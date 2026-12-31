@@ -104,6 +104,7 @@ export class Base {
     return result ?? ((await rbProcCall(this.app, env)) as RackResponse);
   }
 
+  react(env: RackEnv): Reaction | Promise<Reaction>;
   async react(env: RackEnv): Promise<Reaction> {
     const result = await rbFSend(this, this.options.reaction, env);
     if (Array.isArray(result) && result.length === 3) return result as RackResponse;

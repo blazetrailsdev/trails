@@ -139,12 +139,7 @@ export class AllMessages {
 
 type AnyMatcher = Matcher | StringMatcher | AllMessages;
 
-type GroupClass = new (
-  listeners: never[],
-  name: string,
-  id: unknown,
-  payload: Record<string, unknown>,
-) => BaseGroup;
+type GroupClass = typeof ListenerGroup;
 
 export abstract class BaseGroup<L = Delegate> {
   protected listeners: L[];
@@ -160,6 +155,11 @@ export abstract class BaseGroup<L = Delegate> {
   abstract start(name: string, id: unknown, payload: Record<string, unknown>): void;
 
   abstract finish(name: string, id: unknown, payload: Record<string, unknown>): void;
+}
+
+declare class ListenerGroup extends BaseGroup {
+  override start(name: string, id: unknown, payload: Record<string, unknown>): void;
+  override finish(name: string, id: unknown, payload: Record<string, unknown>): void;
 }
 
 export abstract class BaseTimeGroup extends BaseGroup<TimedCallback> {
@@ -424,8 +424,7 @@ export class Fanout {
     payload: Record<string, unknown>,
   ): Handle | typeof NullHandle {
     const groups = [...this.groupsFor(name)].map(
-      ([groupKlass, groupedListeners]) =>
-        new groupKlass(groupedListeners as never[], name, id, payload),
+      ([groupKlass, groupedListeners]) => new groupKlass(groupedListeners, name, id, payload),
     );
 
     if (groups.length === 0) {
@@ -592,9 +591,7 @@ export class Subscribers {
     if (procish.length === 1) {
       return new EventObject(pattern, listener as EventObjectCallback);
     }
-    return monotonic
-      ? new MonotonicTimed(pattern, listener as TimedCallback)
-      : new Timed(pattern, listener as TimedCallback);
+    return monotonic ? new MonotonicTimed(pattern, listener) : new Timed(pattern, listener);
   }
 
   static readonly Matcher = Matcher;

@@ -69,12 +69,12 @@ export class VariantWithRecord {
   }
 
   async url(options?: { [k: string]: unknown }): Promise<string | null> {
-    const image = (await this.image) as (One & Pick<Blob, "url">) | null;
+    const image = await this.image;
     return (await image?.url(options)) ?? null;
   }
 
   async download(block?: (chunk: Uint8Array) => unknown): Promise<Uint8Array | void | null> {
-    const image = (await this.image) as (One & Pick<Blob, "download">) | null;
+    const image = await this.image;
     return (await image?.download(block)) ?? null;
   }
 
@@ -105,12 +105,12 @@ export class VariantWithRecord {
   /** @internal */
   private async createOrFindRecord({ image }: { image: Image }): Promise<void> {
     this._record = await Base.connectedTo({ role: writingRole() }, async () => {
-      return (await this.blob.variantRecords.createOrFindByBang(
+      return await this.blob.variantRecords.createOrFindByBang(
         { variation_digest: this.variation.digest },
         async (record: VariantRecord) => {
           await record.image.attach(image);
         },
-      )) as VariantRecord;
+      );
     });
   }
 

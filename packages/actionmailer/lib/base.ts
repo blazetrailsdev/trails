@@ -531,7 +531,7 @@ export class Base extends AbstractController.Base {
   protected *eachTemplate(paths: string[], name: string): Generator<Template> {
     const templates = this.lookupContext.findAll(name, paths) as Template[];
     if (templates.length === 0) {
-      throw new ActionView.MissingTemplate(paths as never, name, paths, false, "mailer");
+      throw new ActionView.MissingTemplate(paths, name, paths, false, "mailer");
     } else {
       const seen = new Set<string | null>();
       for (const template of templates) {

@@ -113,7 +113,7 @@ export function beforeFormat(data: Data, payload: Data): Data {
   let result: Data | null | undefined | void = null;
   if (rtest(classVariables.beforeFormat))
     result = rbProcCall(classVariables.beforeFormat, data, payload) as Data | null;
-  return rtest(result) ? (result as Data) : data;
+  return rtest(result) ? result : data;
 }
 
 export function ignoreActions(actions: string | string[] | null | undefined): void {
@@ -161,27 +161,34 @@ export function removeExistingLogSubscriptions(): void {
   removeEventReporterLogSubscriptions();
 }
 
+type EventReporter = NonNullable<typeof TopLevel.ActiveSupport>["eventReporter"];
+type EventSubscriberClass = Extract<
+  Parameters<EventReporter["unsubscribe"]>[0],
+  abstract new (...args: never[]) => object
+>;
+
 /** @internal */
 function removeEventReporterLogSubscriptions(): void {
   for (const klass of trailsEventReporterLogSubscriberClasses()) {
-    TopLevel.ActiveSupport!.eventReporter.unsubscribe(klass as never);
+    TopLevel.ActiveSupport!.eventReporter.unsubscribe(klass);
   }
 }
 
 /** @internal */
-function trailsEventReporterLogSubscriberClasses(): object[] {
+function trailsEventReporterLogSubscriberClasses(): EventSubscriberClass[] {
   if (!constDefined(TopLevel.ActiveSupport!, "EventReporter::LogSubscriber")) return [];
 
   const superclass = constantize("ActiveSupport::EventReporter::LogSubscriber") as {
     prototype: object;
   };
-  return [ActionController.LogSubscriber, ActionViewLogSubscriber].filter((klass) =>
-    Object.prototype.isPrototypeOf.call(superclass.prototype, klass.prototype),
+  return [ActionController.LogSubscriber, ActionViewLogSubscriber].filter(
+    (klass): klass is typeof klass & EventSubscriberClass =>
+      Object.prototype.isPrototypeOf.call(superclass.prototype, klass.prototype),
   );
 }
 
 export function unsubscribe(component: string, subscriber: object): void {
-  const events = publicInstanceMethods(subscriber.constructor as new () => object, false).filter(
+  const events = publicInstanceMethods(subscriber.constructor, false).filter(
     (method) => method !== "call",
   );
   for (let event of events) {

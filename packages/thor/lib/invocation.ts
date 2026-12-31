@@ -107,12 +107,16 @@ async function invoke(this: InvocationHost, name: unknown = null, ...args: unkno
   );
 }
 
-async function invokeCommand(this: Invocation, command: Command, ...args: unknown[]) {
+async function invokeCommand(
+  this: Invocation & Parameters<Command["run"]>[0],
+  command: Command,
+  ...args: unknown[]
+) {
   const current = this._invocations.get(this.constructor)!;
 
   if (!current.includes(command.name)) {
     current.push(command.name);
-    return command.run(this as never, ...(args as [unknown[]?]));
+    return command.run(this, ...(args as [unknown[]?]));
   }
 }
 

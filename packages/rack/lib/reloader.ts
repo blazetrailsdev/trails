@@ -4,7 +4,7 @@ import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { Mutex } from "@blazetrails/ruby-compat/mutex";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Thread } from "@blazetrails/ruby-compat/thread";
-import { extend } from "@blazetrails/ruby-compat/include";
+import { extend, type Extended } from "@blazetrails/ruby-compat/include";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { puts } from "@blazetrails/ruby-compat/io";
 import { rbFLoad } from "@blazetrails/ruby-compat/load";
@@ -14,7 +14,8 @@ import type { FsStatResult } from "@blazetrails/ruby-compat/fs-adapter";
 import { Rack } from "./namespaces.js";
 
 interface StatHost {
-  cache: Record<string, string>;
+  /** @internal */
+  _cache: Record<string, string>;
   safeStat(
     file: string | null | false | undefined,
   ): [string, FsStatResult] | false | null | undefined;
@@ -39,7 +40,7 @@ export const Stat = {
       let mtime: Date | undefined;
       if (!(found && stat && (mtime = stat.mtime))) continue;
 
-      this.cache[file] = found;
+      this._cache[file] = found;
 
       const result = await block(found, mtime);
       if (result != null) results.push(result);
@@ -52,7 +53,7 @@ export const Stat = {
     file: string,
     paths: string[],
   ): [string | false, FsStatResult | false] {
-    let found: string | null | false | undefined = this.cache[file];
+    let found: string | null | false | undefined = this._cache[file];
     if (!found && new Pathname(file).isAbsolute()) found = file;
     const safe = this.safeStat(found) || [];
     found = safe[0];
@@ -83,12 +84,15 @@ export const Stat = {
         error instanceof Errno.ENOTDIR ||
         error instanceof Errno.ESRCH
       ) {
-        return hashDelete(this.cache, file) != null ? false : null;
+        return hashDelete(this._cache, file) != null ? false : null;
       }
       throw error;
     }
   },
 };
+
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface Reloader extends Extended<typeof Stat> {}
 
 export class Reloader {
   static Stat = Stat;
@@ -96,7 +100,8 @@ export class Reloader {
   private app: any;
   private cooldown: number;
   private last: number;
-  private cache: Record<string, string>;
+  /** @internal */
+  _cache: Record<string, string>;
   private mtimes: Record<string, Date>;
   private reloadMutex: Mutex;
 
@@ -104,7 +109,7 @@ export class Reloader {
     this.app = app;
     this.cooldown = cooldown;
     this.last = Date.now() / 1000 - cooldown;
-    this.cache = {};
+    this._cache = {};
     this.mtimes = {};
     this.reloadMutex = new Mutex();
 
@@ -126,7 +131,7 @@ export class Reloader {
   }
 
   async reloadBang(stderr: { write(string: string): unknown } = $stderr): Promise<unknown[]> {
-    return (this as unknown as typeof Stat).rotation.call(this as never, async (file, mtime) => {
+    return this.rotation(async (file, mtime) => {
       const previousMtime = (this.mtimes[file] ??= mtime);
       if (mtime > previousMtime) return this.safeLoad(file, mtime, stderr);
       return null;

@@ -169,7 +169,7 @@ export class Jbuilder {
   }
 
   targetBang(): string {
-    return ToJsonWithActiveSupportEncoder.toJSON.call(this._attributes as never);
+    return ToJsonWithActiveSupportEncoder.toJSON.call(this._attributes);
   }
 
   /** @internal */

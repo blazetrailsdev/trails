@@ -12,7 +12,10 @@ import "../devise-security.js";
 import "../validators/password-complexity-validator.js";
 import { Compatibility } from "./compatibility.js";
 
-type ValidatorClass = new (options: never) => object;
+type ValidatorClass = Extract<
+  Parameters<Base["validatesWith"]>[0],
+  new (options: Record<string, unknown>) => object
+>;
 
 type SecureValidatableRecord = Base &
   SecureValidatable & {
@@ -126,18 +129,21 @@ export class SecureValidatable {
 
     base.validate(async (record: SecureValidatableRecord) => {
       if (rtest(record.emailValidation)) {
-        await record.validatesWith(constGet(SecureValidatable, "EmailValidator") as never, {
-          attributes: "email",
-        });
+        await record.validatesWith(
+          constGet(SecureValidatable, "EmailValidator") as ValidatorClass,
+          {
+            attributes: "email",
+          },
+        );
       }
     });
 
     base.validate(
       async (record: SecureValidatableRecord) => {
         await record.validatesWith(
-          (typeof record.passwordComplexityValidator === "function"
+          typeof record.passwordComplexityValidator === "function"
             ? record.passwordComplexityValidator
-            : constantize(classify(record.passwordComplexityValidator))) as never,
+            : (constantize(classify(record.passwordComplexityValidator)) as ValidatorClass),
           { attributes: "password", ...record.passwordComplexity },
         );
       },

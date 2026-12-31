@@ -65,7 +65,7 @@ describe("a class macro an app's packages register", () => {
     const { macroModules } = await import("../scripts/model-macros.ts");
     const modules = await macroModules();
     expect(modules["@blazetrails/devise"]).toMatch(/packages\/devise\/dist\/model-macros\.js$/);
-    expect(modules["@blazetrails/trails"]).toBe(modules["@blazetrails/activestorage"]);
+    expect(modules["@blazetrails/trails"]).toMatch(/packages\/trails\/model-macros\.mjs$/);
   });
 });
 

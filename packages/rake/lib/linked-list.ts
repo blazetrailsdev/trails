@@ -13,8 +13,8 @@ export class LinkedList<T = unknown> {
     this.tail = tail;
   }
 
-  conj(item: T): LinkedList<T> {
-    return (this.constructor as typeof LinkedList).cons(item, this);
+  conj<U = T>(item: T | U): LinkedList<T | U> {
+    return (this.constructor as typeof LinkedList).cons<T | U>(item, this);
   }
 
   isEmpty(): boolean {

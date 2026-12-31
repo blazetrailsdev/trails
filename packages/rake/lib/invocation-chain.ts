@@ -39,7 +39,7 @@ class EmptyInvocationChain extends LinkedList.EmptyLinkedList {
   }
 
   append<T>(invocation: T): InvocationChain<T> {
-    return this.conj(invocation as never) as unknown as InvocationChain<T>;
+    return this.conj(invocation) as InvocationChain<T>;
   }
 
   override toString(): string {

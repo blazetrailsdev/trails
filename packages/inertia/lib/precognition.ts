@@ -53,7 +53,7 @@ export function filterErrors(errors: Errors, request: InertiaRequest): Errors {
   return slice(
     errors as Record<string, unknown>,
     ...onlyKeys,
-    ...(onlyKeys.map((key) => Symbol.for(key)) as never[]),
+    ...onlyKeys.map((key) => Symbol.for(key)),
   );
 }
 

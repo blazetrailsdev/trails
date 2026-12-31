@@ -794,7 +794,7 @@ export function buildWhereClause(
         return key.map((k) => {
           k = isSymbol(k) ? symbolToS(k) : toS(k);
           return this.model.attributeAliases[k] || k;
-        }) as never;
+        });
       } else {
         key = isSymbol(key) ? symbolToS(key) : toS(key);
         return this.model.attributeAliases[key] || key;
@@ -1358,7 +1358,7 @@ function excludingBang<R extends QueryMethodsHost>(this: R, records: unknown[]):
     );
     if (literalIds.length > 0) {
       const ids = this.model.unscoped().where(new Map([[pk, literalIds]]));
-      excluded.push(ids.whereClause.ast as Nodes.Node);
+      excluded.push(ids.whereClause.ast);
     }
     inlineSubquery = inlineSubqueryOf(
       this.model.unscoped().where(new Nodes.Grouping(new Nodes.Or(excluded))),
@@ -2035,7 +2035,7 @@ export function arelColumn(
     if (fallback) return fallback(name);
     if (Arel.arelNode(field)) return field;
     if (isSymbol)
-      return Arel.sql(modelClass.adapterClass().quoteTableName(field as string), {
+      return Arel.sql(modelClass.adapterClass().quoteTableName(field), {
         retryable: true,
       });
     return Arel.sql(field as string);

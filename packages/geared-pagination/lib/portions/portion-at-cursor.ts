@@ -8,13 +8,10 @@ import { Ratios } from "../ratios.js";
 
 /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- a relation over any model. */
 type AnyRelation = Relation<any>;
-interface Node {
-  or(other: Node): Node;
-  and(other: Node): Node;
-}
-interface Table {
-  get(name: string): { eq(v: unknown): Node; gt(v: unknown): Node; lt(v: unknown): Node };
-}
+type Table = AnyRelation["table"];
+type Attribute = ReturnType<Table["get"]>;
+type Predication = ReturnType<Attribute["eq" | "gt" | "lt"]>;
+type Node = Predication | ReturnType<Predication["and" | "or"]>;
 
 export class PortionAtCursor {
   static Selection: typeof Selection;
@@ -51,9 +48,7 @@ export class PortionAtCursor {
     let from = this.froms.get(scope);
     if (from === undefined) {
       if (scope.orderValues.length === 0 && scope.limitValue == null) {
-        from = this.selectionFrom(scope)
-          .order(this.orderings() as never)
-          .limit(this.limit());
+        from = this.selectionFrom(scope).order(this.orderings()).limit(this.limit());
       } else {
         throw new ArgumentError(
           `Can't paginate relation with ORDER BY or LIMIT clauses (got ${scope.toSql()})`,
@@ -84,7 +79,7 @@ export class PortionAtCursor {
   }
 
   /** @internal */
-  private orderings(): Record<string, string> {
+  private orderings(): Record<string, Order["direction"]> {
     return Object.fromEntries(this.orders.map((order) => [order.attribute, order.direction]));
   }
 
@@ -111,7 +106,7 @@ export class Selection {
   from(cursor: Cursor): AnyRelation {
     const condition = this.conditionOn(cursor);
     if (condition) {
-      return this.scope.where(condition as never) as unknown as AnyRelation;
+      return this.scope.where(condition);
     } else {
       return this.scope.all();
     }
@@ -119,7 +114,7 @@ export class Selection {
 
   /** @internal */
   private table(): Table {
-    return this.scope.table as unknown as Table;
+    return this.scope.table;
   }
 
   /** @internal */

@@ -25,7 +25,7 @@ describe("InboundEmailTest", () => {
   it("source returns the contents of the raw email", async () => {
     expect(
       new TextDecoder().decode(
-        await (await t.createInboundEmailFromFixture("welcome.eml"))!.source(),
+        (await (await t.createInboundEmailFromFixture("welcome.eml"))!.source())!,
       ),
     ).toBe(await t.fileFixture("welcome.eml").read());
   });

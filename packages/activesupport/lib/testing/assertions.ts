@@ -726,6 +726,10 @@ export function _addAssertions(n: number): void {
 }
 
 /** @noRailsEquivalent PERMANENT */
+export function assert(value: false, message?: string | (() => string) | null): never;
+/** @noRailsEquivalent PERMANENT */
+export function assert(value: unknown, message?: string | (() => string) | null): true;
+/** @noRailsEquivalent PERMANENT */
 export function assert(value: unknown, message: string | (() => string) | null = null): true {
   _assertions += 1;
   if (value == null || value === false) {
@@ -737,7 +741,7 @@ export function assert(value: unknown, message: string | (() => string) | null =
 }
 
 /** @noRailsEquivalent PERMANENT */
-export function flunk(msg: string | (() => string) | null = null): true {
+export function flunk(msg: string | (() => string) | null = null): never {
   msg ??= "Epic Fail!";
   return assert(false, msg);
 }

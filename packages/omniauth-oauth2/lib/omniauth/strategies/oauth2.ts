@@ -327,7 +327,7 @@ export class OAuth2 {
       .authCode()
       .getToken(
         verifier,
-        merge({ redirect_uri: redirectUri }, (await this.tokenParams()).toHash() as never),
+        merge({ redirect_uri: redirectUri }, (await this.tokenParams()).toHash()),
         this.deepSymbolize(this.options.authTokenParams as object),
       );
   }

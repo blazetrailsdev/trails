@@ -26,17 +26,17 @@ Object.assign(SubscriptionAdapter.loadPath, {
 });
 
 describe("ActionCable::Server::Configuration", () => {
-  it("has Rails' defaults", () => {
+  it("has Rails' defaults", async () => {
     const config = new Configuration();
     expect(config.logTags).toEqual([]);
     expect(config.logTags).not.toBe(new Configuration().logTags);
     expect(config.workerPoolSize).toBe(4);
     expect(config.disableRequestForgeryProtection).toBe(false);
     expect(config.allowSameOriginAsHost).toBe(true);
-    const [status, headers, body] = config.healthCheckApplication({});
+    const [status, headers, body] = await config.healthCheckApplication({});
     expect(status).toBe(200);
-    expect(headers["content-type"]).toBe("text/html");
-    expect(headers["date"]).toMatch(/GMT$/);
+    expect((headers as Record<string, string>)["content-type"]).toBe("text/html");
+    expect((headers as Record<string, string>)["date"]).toMatch(/GMT$/);
     expect(body).toEqual([]);
   });
 

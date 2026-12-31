@@ -386,7 +386,7 @@ export function failOn<T>(
     return block();
   } catch (e) {
     if (!(e instanceof exceptionClass)) throw e;
-    return flunk(message ?? e.message) as never;
+    return flunk(message ?? e.message);
   }
 }
 

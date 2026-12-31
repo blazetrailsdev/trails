@@ -7,7 +7,7 @@ import type { Blob } from "../../../models/active-storage/blob.js";
 type ControllerClass = typeof ActionController.Base;
 
 interface SetBlobHost {
-  blob: Blob;
+  blob: Blob | null;
   params: { get(key: string): string | null | undefined };
   head(status: string): void;
   blobScope(): typeof Blob;

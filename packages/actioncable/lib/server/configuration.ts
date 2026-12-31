@@ -1,6 +1,11 @@
-import { camelize, type BroadcastLogger, type Logger } from "@blazetrails/activesupport";
+import {
+  camelize,
+  type BroadcastLogger,
+  type Logger,
+  type ParameterFilter,
+} from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
-import { CONTENT_TYPE } from "@blazetrails/rack";
+import { CONTENT_TYPE, type RackResponse } from "@blazetrails/rack";
 import { excBacktrace, excSetBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
 import { block, fetch } from "@blazetrails/ruby-compat/hash";
 import { rbFRequire, rbRequireLoaded as require } from "@blazetrails/ruby-compat/load";
@@ -19,8 +24,6 @@ const BUILT_IN_ADAPTERS: Record<string, () => Promise<Record<string, unknown>>> 
     import("@blazetrails/actioncable/subscription-adapter/test"),
 };
 
-type RackResponse = [number, Record<string, string>, unknown[]];
-
 export class Configuration {
   logger: Logger | BroadcastLogger | null = null;
   logTags: unknown[];
@@ -29,13 +32,13 @@ export class Configuration {
   disableRequestForgeryProtection: boolean;
   allowedRequestOrigins: unknown;
   allowSameOriginAsHost: boolean;
-  filterParameters: unknown[];
+  filterParameters: NonNullable<ConstructorParameters<typeof ParameterFilter>[0]>;
   cable: Record<string, unknown> | null = null;
   url: unknown;
   mountPath: unknown;
   precompileAssets: unknown;
   healthCheckPath: unknown;
-  healthCheckApplication: (env: unknown) => RackResponse;
+  healthCheckApplication: (env: unknown) => RackResponse | Promise<RackResponse>;
 
   constructor() {
     this.logTags = [];

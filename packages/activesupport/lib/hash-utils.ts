@@ -37,12 +37,12 @@ export function deepMerge<T extends AnyObject>(
 
 export function deepMergeBang<T extends AnyObject>(
   target: T,
-  other: AnyObject,
+  other: AnyObject | Hash<unknown, unknown>,
   block?: (key: string, thisVal: unknown, otherVal: unknown) => unknown,
 ): T {
   const entries: [string, unknown][] =
-    (other as unknown) instanceof Hash
-      ? [...(other as unknown as Hash<unknown, unknown>)].map(([k, v]) => [rbObjAsString(k), v])
+    other instanceof Hash
+      ? [...other].map(([k, v]) => [rbObjAsString(k), v])
       : Object.entries(other);
   for (const [key, otherVal] of entries) {
     if (!Object.hasOwn(target, key)) {
@@ -292,6 +292,10 @@ export function transformKeys<V>(
   hash: AnyObject | Map<string, V>,
   block: (key: string) => string,
 ): Record<string, unknown> | Map<string, V>;
+export function transformKeys<K, T>(
+  hash: AnyObject | Map<K, unknown>,
+  block: (key: string | K) => T,
+): Record<string, unknown> | Map<T, unknown>;
 /** @perf 1.5x — PERMANENT */
 export function transformKeys(
   hash: AnyObject | Map<unknown, unknown>,

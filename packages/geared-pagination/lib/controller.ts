@@ -6,7 +6,9 @@ import { Recordset } from "./recordset.js";
 /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- a relation over any model. */
 type AnyRelation = any;
 
-interface ControllerHost {
+type HeadersController = ConstructorParameters<typeof Headers>[0]["controller"];
+
+interface ControllerHost extends HeadersController {
   page?: unknown;
   params: { get(key: string): unknown };
   currentPageFrom(records: AnyRelation, options?: { orderedBy?: unknown; perPage?: unknown }): Page;
@@ -43,7 +45,7 @@ export const Controller = {
   /** @internal */
   async setPaginatedHeaders(this: ControllerHost): Promise<void> {
     if (this.isGearedPage()) {
-      await new Headers({ page: this.page as Page, controller: this as never }).apply();
+      await new Headers({ page: this.page as Page, controller: this }).apply();
     }
   },
 

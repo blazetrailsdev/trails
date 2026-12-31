@@ -61,7 +61,7 @@ export class CollectionCheckBoxes extends Base {
 
   /** @internal */
   private hiddenFieldName(): string {
-    return `${CollectionHelpers.hiddenFieldName.call(this as never)}[]`;
+    return `${CollectionHelpers.hiddenFieldName.call(this)}[]`;
   }
 }
 

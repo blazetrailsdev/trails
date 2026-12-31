@@ -252,7 +252,7 @@ export const Controller = {
 
   /** @internal */
   inertiaConfiguration(this: ControllerInstance): Configuration {
-    return this.constructor._inertiaConfiguration().bindController(this as never);
+    return this.constructor._inertiaConfiguration().bindController(this);
   },
 
   /** @internal */
@@ -382,7 +382,7 @@ Concern.included.call(Controller, null, function (this: ControllerClassHost) {
     const format = this.request.format as () => { isHtml(): boolean } | null;
     if (!(format.call(this.request)?.isHtml() || this.request.isXhr())) return;
     if (this.isForgeryProtectionHeaderOnly()) return;
-    if (await XsrfCookieRefreshPolicy.isSkip(this as never)) return;
+    if (await XsrfCookieRefreshPolicy.isSkip(this)) return;
 
     this.cookies().set("XSRF-TOKEN", await this.formAuthenticityToken());
   });

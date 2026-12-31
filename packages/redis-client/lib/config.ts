@@ -45,7 +45,7 @@ export interface CommonOptions {
   sslParams?: Record<string, unknown> | null;
   driver?: string | Driver | null;
   protocol?: number;
-  clientImplementation?: new (config: never, kwargs?: never) => unknown;
+  clientImplementation?: new (config: ClientConfig, kwargs?: ConfigOptions) => RedisClient;
   commandBuilder?: CommandGenerator;
   inheritSocket?: boolean;
   reconnectAttempts?: number | number[] | false | null;
@@ -242,7 +242,7 @@ export const Common = {
   },
 
   newClient(this: Config, kwargs: ClientOptions = {}): RedisClient {
-    return new this._clientImplementation(this as never, kwargs as never) as RedisClient;
+    return new this._clientImplementation(this, kwargs);
   },
 
   isRetriable(this: CommonConfigHost, attempt: number): number | false | null {

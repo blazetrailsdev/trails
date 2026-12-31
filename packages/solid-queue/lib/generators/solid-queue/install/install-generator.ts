@@ -18,30 +18,20 @@ export class InstallGenerator extends Base {
     await this.template("lib/tasks/clear-solid-queue-finished-jobs.ts");
     await this.template("db/queue_schema.ts");
     await this.template("bin/jobs");
-    await chmod.call(this as never, "bin/jobs", 0o755 & ~File.umask(), { verbose: false });
+    await chmod.call(this, "bin/jobs", 0o755 & ~File.umask(), { verbose: false });
   }
 
   /** @missingRailsArgs join — PERMANENT */
   async configureAdapterAndDatabase(): Promise<void> {
-    await prependToFile.call(
-      this as never,
-      "config/application.ts",
-      'import "@blazetrails/solid-queue";\n',
-    );
+    await prependToFile.call(this, "config/application.ts", 'import "@blazetrails/solid-queue";\n');
 
     const pathname = File.join(this.destinationRoot, "config/environments/production.ts");
 
+    await gsubFile.call(this, pathname, /\n\s*this\.config\.solidQueue\.connectsTo\s+=.*\n/, "\n", {
+      verbose: false,
+    });
     await gsubFile.call(
-      this as never,
-      pathname,
-      /\n\s*this\.config\.solidQueue\.connectsTo\s+=.*\n/,
-      "\n",
-      {
-        verbose: false,
-      },
-    );
-    await gsubFile.call(
-      this as never,
+      this,
       pathname,
       /(\/\/ )?this\.config\.activeJob\.queueAdapter\s+=.*\n/,
       'this.config.activeJob.queueAdapter = "solid_queue";\n' +

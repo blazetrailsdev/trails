@@ -27,7 +27,7 @@ async function rawEmailOf(inboundEmail: InboundEmail): Promise<Uint8Array> {
   await (
     await inboundEmail.rawEmail.attachment
   )?.blob;
-  return await inboundEmail.rawEmail.download();
+  return (await inboundEmail.rawEmail.download())!;
 }
 
 describe("ActionMailbox::Ingresses::Postmark::InboundEmailsControllerTest", () => {

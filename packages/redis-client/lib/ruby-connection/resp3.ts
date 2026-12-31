@@ -23,6 +23,7 @@ export interface RESP3Source {
 export type CommandBuffer = (string | Uint8Array)[];
 
 type Deadline = number | null;
+type Dumper = { dump(object: unknown, buffer: CommandBuffer): void }["dump"];
 
 const EOL = "\r\n";
 const EOL_SIZE = 2;
@@ -119,7 +120,7 @@ export const RESP3 = {
       );
     }
     const method = DUMP_TYPES[type as keyof typeof DUMP_TYPES];
-    RESP3[method](object as never, buffer);
+    (RESP3 as Record<typeof method, Dumper>)[method](object, buffer);
   },
 
   dumpArray(array: unknown[], buffer: CommandBuffer): CommandBuffer {

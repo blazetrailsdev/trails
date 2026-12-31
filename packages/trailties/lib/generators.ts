@@ -104,8 +104,8 @@ export class Generators {
   static configureBang(config: GeneratorsConfiguration): void {
     if (config.apiOnly) Generators.apiOnlyBang();
     if (!config.colorizeLogging) Generators.noColorBang();
-    deepMergeBang(Generators.aliases(), config.aliases as never);
-    deepMergeBang(Generators.options(), config.options as never);
+    deepMergeBang(Generators.aliases(), config.aliases);
+    deepMergeBang(Generators.options(), config.options);
     Object.assign(Generators.fallbacks(), config.fallbacks);
     Generators.templatesPath().push(...config.templates);
     Generators.templatesPath().splice(0, Infinity, ...new Set(Generators.templatesPath()));

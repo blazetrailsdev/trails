@@ -56,7 +56,7 @@ export class Engine extends BaseEngine {
     this.initializer("action_cable.health_check_application", () => {
       onLoad("action_cable", function (this: Configuration) {
         this.healthCheckApplication = (env) =>
-          (HealthController.action("show") as RackApp)(env as RackEnv) as never;
+          (HealthController.action("show") as RackApp)(env as RackEnv);
       });
     });
 

@@ -224,11 +224,11 @@ export class ExplainProxy<T extends M, M extends Base = T> {
   }
 
   first(limit?: number): Promise<string> {
-    return this.execExplain(() => this._relation.first(limit as never));
+    return this.execExplain(() => this._relation.first(limit));
   }
 
   last(limit?: number): Promise<string> {
-    return this.execExplain(() => this._relation.last(limit as never));
+    return this.execExplain(() => this._relation.last(limit));
   }
 
   maximum(columnName: string | ArelNode): Promise<string> {
@@ -2240,9 +2240,11 @@ export interface Relation<T extends M, G extends boolean = false, M extends Base
   findSoleBy(...conditions: unknown[]): Promise<T>;
   first(): Promise<T | null>;
   first(n: number): Promise<T[]>;
+  first(n?: number): Promise<T | T[] | null>;
   firstBang(): Promise<T>;
   last(): Promise<T | null>;
   last(n: number): Promise<T[]>;
+  last(n?: number): Promise<T | T[] | null>;
   lastBang(): Promise<T>;
   sole(): Promise<T>;
   take(): Promise<T | null>;

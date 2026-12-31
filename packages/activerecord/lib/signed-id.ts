@@ -129,7 +129,7 @@ export class RelationMethods<T extends Base = Base> {
   findSignedBang(
     this: Relation<T>,
     ...args: [signedId: string, options?: { purpose?: string; onRotation?: OnRotation | null }]
-  ): Promise<T> {
+  ): Promise<T | null> {
     return this.scoping(() => this.model.findSignedBang(...args));
   }
 }
@@ -156,7 +156,7 @@ export async function findSignedBang<T extends AbstractModel>(
   this: T,
   signedId: string,
   { purpose, onRotation }: { purpose?: string; onRotation?: OnRotation | null } = {},
-): Promise<InstanceType<T>> {
+): Promise<InstanceType<T> | null> {
   const options = onRotation != null ? { onRotation } : {};
   const id = this.signedIdVerifier.verify(signedId, {
     purpose: this.combineSignedIdPurposes(purpose),
@@ -165,7 +165,7 @@ export async function findSignedBang<T extends AbstractModel>(
   if (id != null && id !== false) {
     return this.find(id);
   }
-  return null as never;
+  return null;
 }
 
 export function combineSignedIdPurposes(modelClass: typeof Base, purpose?: string): string {

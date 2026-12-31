@@ -29,7 +29,6 @@ import {
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import type { TypeMap } from "../../type/type-map.js";
 import { NotImplementedError } from "../../errors.js";
 import { Value as TimeValue } from "../../type/time.js";
 
@@ -247,10 +246,10 @@ export function sanitizeAsSqlComment(value: unknown): string {
 }
 
 export function lookupCastType(
-  this: { typeMap: TypeMap },
+  this: { typeMap: { lookup(sqlType: string | number | null): ValueType } },
   sqlType: string | number | null,
 ): ValueType {
-  return this.typeMap.lookup(sqlType as string | null);
+  return this.typeMap.lookup(sqlType);
 }
 
 /** @internal */

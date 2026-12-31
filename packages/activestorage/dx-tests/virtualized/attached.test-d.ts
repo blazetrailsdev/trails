@@ -13,10 +13,13 @@ class User extends Base {
 }
 
 describe("attachments", () => {
-  it("are declared on the model", () => {
+  it("are declared on the model", async () => {
     const user = new User();
     expectTypeOf(user.avatar).toEqualTypeOf<One>();
-    void user.avatar.download();
+    expectTypeOf(await user.avatar.download()).toEqualTypeOf<Uint8Array | null>();
+    expectTypeOf(await user.avatar.download((chunk) => chunk.byteLength)).toEqualTypeOf<
+      void | null
+    >();
     expectTypeOf(user.photos).toEqualTypeOf<Many>();
     expectTypeOf(user.setAvatar("signed-id")).toEqualTypeOf<Promise<void>>();
     // @ts-expect-error Ruby raises NoMethodError: undefined method 'avatars' for a User

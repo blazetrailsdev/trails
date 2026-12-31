@@ -51,7 +51,8 @@ export class Queue {
       const oldestEnqueuedAt =
         ((await ReadyExecution.queuedAs(this.name).minimum("created_at")) as Time | null) ?? now;
 
-      this._latency = toI(now.minus(oldestEnqueuedAt as never)) as number;
+      // eslint-disable-next-line blazetrails/ruby-compat-native-required -- `Math.trunc` answers `-0` for a fraction below zero, where `to_i` answers `0`.
+      this._latency = toI(now.minus(oldestEnqueuedAt)) as number;
     }
     return this._latency;
   }

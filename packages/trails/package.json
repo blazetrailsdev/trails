@@ -9,9 +9,10 @@
   },
   "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/trails#readme",
   "trails": {
-    "modelMacros": "@blazetrails/activestorage/model-macros.js"
+    "modelMacros": "./model-macros.mjs"
   },
   "files": [
+    "model-macros.mjs",
     "README.md",
     "LICENSE",
     "NOTICE"

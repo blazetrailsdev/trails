@@ -77,7 +77,7 @@ describe("ActionMailbox::Ingresses::Mandrill::InboundEmailsControllerTest", () =
     await (
       await inboundEmail.rawEmail.attachment
     )?.blob;
-    expect(new TextDecoder().decode(await inboundEmail.rawEmail.download())).toBe(
+    expect(new TextDecoder().decode((await inboundEmail.rawEmail.download())!)).toBe(
       await t.fileFixture("../files/welcome.eml").read(),
     );
     expect(inboundEmail.message_id).toBe("0CB459E0-0336-41DA-BC88-E6E28C697DDB@37signals.com");

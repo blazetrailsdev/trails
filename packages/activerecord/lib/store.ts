@@ -25,15 +25,17 @@ interface CoderLike {
   load(v: unknown): unknown;
 }
 
+type ClassLike = NonNullable<ConstructorParameters<typeof YAMLColumn>[1]>;
+
 export class IndifferentCoder {
   private readonly coder: CoderLike;
 
-  constructor(attrName: string, coderOrClassName?: CoderLike | null) {
+  constructor(attrName: string, coderOrClassName?: CoderLike | ClassLike | null) {
     this.coder =
       typeof (coderOrClassName as CoderLike | null)?.load === "function" &&
       typeof (coderOrClassName as CoderLike | null)?.dump === "function"
         ? (coderOrClassName as CoderLike)
-        : new YAMLColumn(attrName, (coderOrClassName ?? Object) as never);
+        : new YAMLColumn(attrName, (coderOrClassName ?? Object) as ClassLike);
   }
 
   dump(obj: unknown): unknown {

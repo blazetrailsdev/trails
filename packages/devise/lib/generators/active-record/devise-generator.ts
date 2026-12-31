@@ -137,11 +137,12 @@ export class DeviseGenerator extends Base {
         })!.configurationHash;
       } else {
         return (
-          ActiveRecordBase.configurations().configsFor({
-            envName: Trails.env,
-            specName: "primary",
-          } as never) as unknown as { config: Record<string, unknown> }
-        ).config;
+          ActiveRecordBase.configurations() as unknown as {
+            configsFor(options: { envName: typeof Trails.env; specName: string }): {
+              config: Record<string, unknown>;
+            };
+          }
+        ).configsFor({ envName: Trails.env, specName: "primary" }).config;
       }
     } else {
       return (

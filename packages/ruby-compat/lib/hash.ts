@@ -54,13 +54,13 @@ export function block(fn: (...args: never[]) => unknown): unknown {
     case 1:
       blk = function (this: unknown, _a: never): unknown {
         // eslint-disable-next-line prefer-rest-params
-        return fn.apply(this, arguments as unknown as never[]);
+        return Reflect.apply(fn, this, arguments) as unknown;
       };
       break;
     case 2:
       blk = function (this: unknown, _a: never, _b: never): unknown {
         // eslint-disable-next-line prefer-rest-params
-        return fn.apply(this, arguments as unknown as never[]);
+        return Reflect.apply(fn, this, arguments) as unknown;
       };
       break;
     default:
@@ -331,6 +331,10 @@ export type ConflictBlock<T> = ((key: string, oldValue: T, newValue: T) => T) & 
  * @nativeForm `{ ...h, ...other }` maxArgs=2 argumentsDispatch enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#merge` (`vendor/ruby/v3.3.11/hash.c:4144`).
  */
+export function merge<T, U>(
+  hash: Record<string, T>,
+  ...others: Hash<unknown, U>[]
+): Record<string, T | U>;
 export function merge<H extends object, const O extends object>(
   hash: H,
   other: O,
@@ -392,12 +396,18 @@ export function update<T, H extends Map<string, T>>(
   ...others: (Record<string, T> | Map<string, T> | ToHash | ConflictBlock<T>)[]
 ): H;
 /**
+ * Ruby core `Hash#update` (`vendor/ruby/v3.3.11/hash.c:4028`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export function update<K, V, H extends Map<K, V>>(hash: H, ...others: unknown[]): H;
+/**
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#update` (`vendor/ruby/v3.3.11/hash.c:4028`).
  * @perf 2.5x — PERMANENT
  */
 export function update<T>(
   hash: Record<string, T> | Map<string, T>,
-  ...others: (Record<string, T> | Map<string, T> | ToHash | ConflictBlock<T>)[]
+  ...others: unknown[]
 ): Record<string, T> | Map<string, T> {
   const block = rbBlockGivenP(others[others.length - 1])
     ? (others.pop() as ConflictBlock<T>)
@@ -527,7 +537,7 @@ export function hashDelete(hash: object, key: unknown, block?: (key: never) => u
     }
   }
   if (block) {
-    return block(key as never);
+    return Reflect.apply(block, undefined, [key]) as unknown;
   } else {
     return null;
   }
@@ -724,7 +734,22 @@ export function hashAset<T>(hash: object, key: unknown, val: T): T | Promise<T> 
  * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#delete_if` (`vendor/ruby/v3.3.11/hash.c:2564`).
  */
-export function deleteIf<T>(hash: Record<string, T>, block: PairBlock<T>): Record<string, T> {
+export function deleteIf<K, V>(hash: Hash<K, V>, block: (key: K, value: V) => unknown): Hash<K, V>;
+/**
+ * Ruby core `Hash#delete_if` (`vendor/ruby/v3.3.11/hash.c:2564`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export function deleteIf<T>(hash: Record<string, T>, block: PairBlock<T>): Record<string, T>;
+/**
+ * Ruby core `Hash#delete_if` (`vendor/ruby/v3.3.11/hash.c:2564`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export function deleteIf<T>(
+  hash: Record<string, T> | Hash<string, T>,
+  block: PairBlock<T>,
+): Record<string, T> | Hash<string, T> {
   if (hash instanceof Hash) return hash.deleteIf(block);
   for (const key of Object.keys(hash)) {
     const rejected = block(key, hash[key]);
@@ -1030,7 +1055,7 @@ export function transformValues(
  * @nativeForm `Object.fromEntries(ks.map((k) => [k, h[k]]))` maxArgs=64 kinds=object
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#slice` (`vendor/ruby/v3.3.11/hash.c:2651`).
  */
-export function slice<T>(hash: Record<string, T>, ...keys: string[]): Record<string, T>;
+export function slice<T>(hash: Record<string, T>, ...keys: (string | symbol)[]): Record<string, T>;
 /**
  * The Map arm: `rb_hash_slice` answers a bare `Hash` (`rb_hash_new_with_size`)
  * whatever the receiver's class.
@@ -1522,8 +1547,12 @@ export class Hash<K, V> extends Map<K, V> {
    *
    * @noRailsEquivalent PERMANENT
    */
-  toJSON(state?: unknown): Record<string, V> {
-    if ((state as { [generatorState]?: true } | null)?.[generatorState]) return this as never;
+  toJSON(state: unknown): this | Record<string, V>;
+  /** @noRailsEquivalent PERMANENT */
+  toJSON(): Record<string, V>;
+  /** @noRailsEquivalent PERMANENT */
+  toJSON(state?: unknown): this | Record<string, V> {
+    if ((state as { [generatorState]?: true } | null)?.[generatorState]) return this;
     const result = Object.create(null) as Record<string, V>;
     for (const [key, value] of this) {
       result[typeof key === "symbol" ? key.description! : String(key)] = value;
@@ -1800,7 +1829,7 @@ export class Hash<K, V> extends Map<K, V> {
    * @noRailsEquivalent PERMANENT — Ruby core `Hash#merge` (`vendor/ruby/v3.3.11/hash.c:4144`).
    */
   merge(...argv: (object | undefined)[]): Hash<K, V> {
-    return merge(this as never, ...(argv as never[])) as unknown as Hash<K, V>;
+    return update(dup(this), ...argv);
   }
 
   /** `hash_iterating_p` (`vendor/ruby/v3.3.11/hash.c:1339`). */
@@ -2080,7 +2109,7 @@ export class Hash<K, V> extends Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   update(...others: unknown[]): this {
-    return update(this as never, ...(others as never[])) as unknown as this;
+    return update(this, ...others);
   }
 
   /**

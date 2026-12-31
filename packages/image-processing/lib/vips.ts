@@ -47,7 +47,8 @@ vips.operationBlock = (name: string, state: boolean) => {
 /** @noRailsEquivalent PERMANENT */
 export function foreignFindLoad(filename: string): string | null {
   try {
-    vips.Image.newFromFile(filename, { foreignFindLoad: true } as never).delete();
+    const options: Record<string, unknown> = { foreignFindLoad: true };
+    vips.Image.newFromFile(filename, options).delete();
   } catch (error) {
     return (
       /unable to call (VipsForeignLoad\w+)/.exec(String((error as Error).message))?.[1] ?? null

@@ -8,7 +8,6 @@ import {
   type ClassInfo,
   type RuntimeCall,
   type AssociationCall,
-  type RichTextCall,
   type SecurePasswordCall,
   type SecureTokenCall,
   type DelegatedTypeCall,
@@ -36,7 +35,6 @@ export const STATE_MACHINE_METHODS = "__TrailsStateMachineMethods";
 const SM_IMPORT = `import("@blazetrails/state-machines")`;
 export const AASM_METHODS = "__TrailsAASMMethods";
 const AASM_IMPORT = `import("@blazetrails/aasm")`;
-const RICH_TEXT = `import("@blazetrails/actiontext/rich-text.js").RichText`;
 
 export type SchemaColumnValue =
   | string
@@ -697,8 +695,6 @@ function renderCall(
     case "belongsTo":
     case "hasOne":
       return renderSingularAssoc(info, call, aliases, targets, isKnownTarget, schema);
-    case "hasRichText":
-      return renderRichText(info, call);
     case "hasSecurePassword":
       return renderSecurePassword(info, call);
     case "hasSecureToken":
@@ -975,23 +971,6 @@ function isRequiredForeignKey(
   if (fk === undefined) return false;
   const value = schema[tableNameFor(info)]?.[fk];
   return value !== undefined && typeof value !== "string" && value.null === false;
-}
-
-function renderRichText(info: ClassInfo, call: RichTextCall): RenderedLine[] {
-  const suffix = camelize(call.name);
-  const associationName = `richText${suffix}`;
-  return [
-    line(`declare ${renderDeclaredMemberName(call.name)}: ${RICH_TEXT};`, call.name, false),
-    line(`declare is${suffix}: () => Promise<boolean>;`, `is${suffix}`, false),
-    line(`declare set${suffix}: (body: unknown) => Promise<void>;`, `set${suffix}`, false),
-    line(
-      `declare ${associationName}: ${notLoaded(`${RICH_TEXT} | null`, `.with${camelize(associationName)}()`, info.name, associationName)};`,
-      associationName,
-      false,
-    ),
-    scopeLine(info, `with${camelize(associationName)}`, []),
-    scopeLine(info, `with${camelize(associationName)}AndEmbeds`, []),
-  ];
 }
 
 function accessorLine(name: string, readerType: string, writerType: string): RenderedLine {

@@ -248,6 +248,7 @@ export class Base extends Group<GeneratorOptions> {
   declare apply: OmitThisParameter<typeof ThorActions.apply>;
   declare inRoot: <T>(block: () => T | Promise<T>) => Promise<T>;
   declare injectIntoFile: (destination: string, ...args: unknown[]) => unknown;
+  declare insertIntoFile: typeof ThorActions.Actions.insertIntoFile;
   declare prependFile: (path: string, ...args: unknown[]) => unknown;
   declare directory: OmitThisParameter<typeof ThorActions.Actions.directory>;
   declare emptyDirectory: OmitThisParameter<typeof ThorActions.Actions.emptyDirectory>;
@@ -257,8 +258,9 @@ export class Base extends Group<GeneratorOptions> {
   declare injectIntoClass: OmitThisParameter<typeof ThorActions.Actions.injectIntoClass>;
   declare copyFile: OmitThisParameter<typeof ThorActions.Actions.copyFile>;
   declare run: OmitThisParameter<typeof ThorActions.run>;
+  declare inside: ThorActions.ActionsHost["inside"];
   /** @internal */
-  declare protected _cleanupOptionsAndSet: ThorActions.ActionsHost["_cleanupOptionsAndSet"];
+  declare _cleanupOptionsAndSet: ThorActions.ActionsHost["_cleanupOptionsAndSet"];
 
   environment = Actions.environment;
   application = Actions.application;
