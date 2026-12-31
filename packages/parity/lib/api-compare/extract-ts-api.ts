@@ -6188,11 +6188,8 @@ export function seatedClassExpression(
  * (`(Ns as { Name: unknown }).Name = …`), that parenthesized expression.
  */
 export function seatDocNode(node: ts.ExpressionStatement): ts.Node {
-  let first: ts.Expression = node.expression;
-  while (ts.isBinaryExpression(first) || ts.isPropertyAccessExpression(first)) {
-    first = ts.isBinaryExpression(first) ? first.left : first.expression;
-  }
-  return ts.isParenthesizedExpression(first) ? first : node;
+  const first = node.getFirstToken();
+  return first?.kind === ts.SyntaxKind.OpenParenToken ? first.parent : node;
 }
 
 /**

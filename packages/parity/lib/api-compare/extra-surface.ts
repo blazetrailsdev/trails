@@ -107,8 +107,9 @@ import {
   TS_PARENT_ALIASES,
   buildEntitiesByName,
   resolveEntityByDeclaringFile,
-  ancestryOf,
   resolveModuleName,
+  resolveTsOwner,
+  rubyClassClaims,
 } from "./compare.js";
 import { operatorSpelling } from "./operator-order-spelling.js";
 import { stdlibFilesByTsFile, stdlibPrivates } from "./stdlib-privates.js";
@@ -752,7 +753,7 @@ function staleMovedDeclarations(extras: readonly ExtraName[], reason: string): s
 
 import { classifyReason, type Permanence } from "./missing-rails-call-tags.js";
 import { buildPrivatesReport } from "./privates-surface.js";
-import { claimsTaggedConstructor, moduleOfTaggedConstructor } from "./inlined-bodies.js";
+import { moduleOfTaggedConstructor } from "./inlined-bodies.js";
 
 export const description = "list public TS names with no Rails counterpart and gate their receipts";
 
@@ -2496,7 +2497,8 @@ export function inlinedModuleMembers(
  * Their constructor inlines the `initialize` that the module's `included` hook
  * mixes in, and compare.ts pairs it with that module (`includerConstructors`),
  * so neither the class nor its constructor is extra. As there, a Ruby class of
- * the file that claims the constructor comes first.
+ * the file comes first when it resolves to that TS class (`resolveTsOwner`) and
+ * claims its constructor.
  */
 export function moduleIncluderClasses(
   classes: readonly ClassInfo[],
@@ -2504,27 +2506,33 @@ export function moduleIncluderClasses(
   rubyPkg: PackageInfo,
   moduleFqnByShort: Map<string, string[]>,
 ): string[] {
-  return classes
-    .filter(({ name, instanceMethods }) => {
-      const tags = instanceMethods.find((m) => m.name === "constructor")?.inlinedFrom ?? [];
-      const includer = moduleOfTaggedConstructor(
-        name,
-        tags,
-        mirrored,
-        rubyPkg.modules,
-        (incName, contextFqn) => resolveModuleName(incName, contextFqn, moduleFqnByShort),
-      );
-      if (includer === undefined) return false;
-      return !mirrored.some(
-        ({ fqn, info, isClass }) =>
-          isClass === true &&
-          claimsTaggedConstructor(fqn, name, tags, () => {
-            const { ancestors, inherited } = ancestryOf(info, fqn, rubyPkg, moduleFqnByShort);
-            return new Set([...ancestors.prepended, ...ancestors.included, ...inherited]);
-          }),
-      );
-    })
-    .map(({ name }) => name);
+  const constructors = new Map<string, MethodInfo>();
+  for (const { name, instanceMethods } of classes) {
+    const ctor = instanceMethods.find((m) => m.name === "constructor");
+    if (ctor !== undefined) constructors.set(name, ctor);
+  }
+  const callSetOf = (owner: string): string[][] | undefined => {
+    const { calls, inlinedFrom } = constructors.get(owner)!;
+    if (calls !== undefined) return [calls];
+    return inlinedFrom === undefined ? undefined : [[]];
+  };
+  const owners = new Set(constructors.keys());
+  const bodied = new Set([...owners].filter((o) => constructors.get(o)!.bodyless !== true));
+  const ownerOf = (fqn: string): string | undefined =>
+    resolveTsOwner(owners, fqn, { callSetOf }) ?? resolveTsOwner(bodied, fqn, { callSetOf });
+  const resolve = (incName: string, contextFqn: string): string =>
+    resolveModuleName(incName, contextFqn, moduleFqnByShort);
+
+  return [...constructors].flatMap(([owner, { inlinedFrom: tags = [] }]) => {
+    if (!moduleOfTaggedConstructor(owner, tags, mirrored, rubyPkg.modules, resolve)) return [];
+    const claimed = mirrored.some(
+      ({ fqn }) =>
+        Object.hasOwn(rubyPkg.classes, fqn) &&
+        ownerOf(fqn) === owner &&
+        rubyClassClaims(fqn, owner, tags, rubyPkg, moduleFqnByShort),
+    );
+    return claimed ? [] : [owner];
+  });
 }
 
 /**

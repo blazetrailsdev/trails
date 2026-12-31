@@ -3781,7 +3781,7 @@ export function resolveModuleName(
 }
 
 /** The modules a class's own mixins put in its ancestors, and the ones its superclasses hold. */
-export function ancestryOf(
+function ancestryOf(
   klass: ClassInfo,
   fqn: string,
   rubyPkg: PackageInfo,
@@ -3806,6 +3806,21 @@ export function ancestryOf(
     inherited,
     ancestors: moduleAncestors(klass, fqn, rubyPkg.modules, resolve, inherited),
   };
+}
+
+/** {@link claimsTaggedConstructor} over the ancestry the package records for the Ruby class. */
+export function rubyClassClaims(
+  fqn: string,
+  owner: string,
+  tags: readonly InlinedFrom[],
+  rubyPkg: PackageInfo,
+  moduleFqnByShort: Map<string, string[]>,
+): boolean {
+  return claimsTaggedConstructor(fqn, owner, tags, () => {
+    const klass = rubyPkg.classes[fqn];
+    const { ancestors, inherited } = ancestryOf(klass, fqn, rubyPkg, moduleFqnByShort);
+    return new Set([...ancestors.prepended, ...ancestors.included, ...inherited]);
+  });
 }
 
 /**
@@ -6241,12 +6256,7 @@ function compareUnder(
         const owner = resolveOwner("initialize", "constructor", tsFile, fqn, "instance").tsClass;
         const tags = owner && tsInlinedFromByFileOwner.get(tsFile)?.get(owner);
         if (!owner || !tags || !Object.hasOwn(rubyPkg.classes, fqn)) return owner;
-        const klass = rubyPkg.classes[fqn];
-        const claims = claimsTaggedConstructor(fqn, owner, tags, () => {
-          const { ancestors, inherited } = ancestryOf(klass, fqn, rubyPkg, moduleFqnByShort);
-          return new Set([...ancestors.prepended, ...ancestors.included, ...inherited]);
-        });
-        return claims ? owner : undefined;
+        return rubyClassClaims(fqn, owner, tags, rubyPkg, moduleFqnByShort) ? owner : undefined;
       };
       const inlinedSegmentsFor = (
         rubyName: string,

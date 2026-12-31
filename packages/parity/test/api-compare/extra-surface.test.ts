@@ -3963,12 +3963,33 @@ describe("@noRailsEquivalent — extractor to report", () => {
       expect(score(seat(tagged), ["Ladders"]).extras).toEqual(["Base", "constructor"]);
     });
 
-    it("is extra when a Ruby class of the file includes the cited module itself", () => {
-      const runner = (includes: string[]) => ({
-        Runner: rubyClass({ name: "Runner", file: "stepped_task.rb", includes }),
+    describe("beside a Ruby class of the file", () => {
+      const runner = (includes: string[], file = "stepped_task.rb") => ({
+        Runner: rubyClass({
+          name: "Runner",
+          file,
+          includes,
+          instance: [{ ...method("rewind"), file: "stepped_task.rb" }],
+        }),
       });
-      expect(score(seat(tagged), ["Steps"], runner(["Steps"])).extras).toContain("Base");
-      expect(score(seat(tagged), ["Steps"], runner([])).extras).toEqual([]);
+      const port = `export class Runner { ${tagged} rewind(): void {} }`;
+
+      it("is extra when that class includes the cited module itself", () => {
+        expect(score(seat(tagged), ["Steps"], runner(["Steps"])).extras).toContain("Base");
+      });
+
+      it("is extra when that class is reopened in the file and homed in another", () => {
+        const reopened = runner(["Steps"], "elsewhere.rb");
+        expect(score(seat(tagged), ["Steps"], reopened).extras).toContain("Base");
+      });
+
+      it("is not extra when that class has a TS class of its own", () => {
+        expect(score(`${seat(tagged)} ${port}`, ["Steps"], runner(["Steps"])).extras).toEqual([]);
+      });
+
+      it("is not extra when that class does not include the cited module", () => {
+        expect(score(seat(tagged), ["Steps"], runner([])).extras).toEqual([]);
+      });
     });
 
     it("is extra without the tag", () => {
