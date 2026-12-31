@@ -299,7 +299,7 @@ DSL.task("top");
   with_options(to: "a#w") { |o| o.get "w1"; o.get "w2"; r.get "no" }
   LIST.each { |page| get page; page.get "p"; Other.get "a" }
   LIST.each { |a, (b, *c), d = 1, e: 2, **nil| b.get "b"; c.get "c"; d.get "d"; e.get "e"; f.get "no" }
-  LIST.each(&->(m) { m.get "a" }); LIST.each { _1.get "a"; _2.get "b" }
+  LIST.each(&->(m) { m.get "a" }); LIST.each { _1.get "a"; _2.get "b" }; LIST.each { it.get "a" }
   if ADMIN then def draw_all(r) = r.get("a") end
 end`,
         "rails/lib/tasks/a.rake":
@@ -307,7 +307,7 @@ end`,
       }),
     );
     const { routes } = read["config/routes.rb"];
-    expect(routes!.map((r) => `${r.draws} ${r.inside}`).join()).toBe("2 2,2 2,4 4,1 1,2 2");
+    expect(routes!.map((r) => `${r.draws} ${r.inside}`).join()).toBe("2 2,2 2,4 4,1 1,2 2,1 1");
     expect(read["lib/tasks/a.rake"].tasks!.map((t) => t.name)).toEqual(["a:b", "a:c"]);
   });
 

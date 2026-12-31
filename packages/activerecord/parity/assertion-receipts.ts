@@ -12,12 +12,12 @@ const dumpedRange = (test: string, ...rows: (readonly [line: number, dumped: str
 
 export const activerecord: Record<string, AssertionReceipt[]> = {
   ...dumpedRange("date subtype", [666, '"2024-01-01"..."2025-01-01"']),
+  ...dumpedRange("infinity", [682, "-::Float::INFINITY..::Float::INFINITY"]),
   ...dumpedRange(
     "infinity date range",
     [699, '-::Float::INFINITY..."2025-01-01"'],
     [701, '"2024-01-01"...::Float::INFINITY'],
   ),
-  ...dumpedRange("infinity", [682, "-::Float::INFINITY..::Float::INFINITY"]),
   ...dumpedRange("integer subtype", [658, "1...10"], [659, "1..10"]),
   ...dumpedRange("nil bounds", [691, "nil..10"], [692, "1..nil"]),
   ...dumpedRange("nil date range", [709, 'nil..."2025-01-01"'], [711, '"2024-01-01"...nil']),

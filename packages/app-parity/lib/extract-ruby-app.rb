@@ -1079,7 +1079,7 @@ class RoutesVisitor < Prism::Visitor
 
   def on_param?(node)
     receiver = node.receiver if node.is_a?(Prism::CallNode)
-    receiver.is_a?(Prism::ItLocalVariableReadNode) || (receiver.is_a?(Prism::LocalVariableReadNode) && @params.include?(receiver.name))
+    receiver&.slice == "it" || (receiver.is_a?(Prism::LocalVariableReadNode) && @params.include?(receiver.name))
   end
 
   def draws(node) = ((own_call?(node) || on_param?(node)) && node.arguments && DRAWS.include?(node.name) ? 1 : 0) + inside(node)

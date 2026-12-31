@@ -86,7 +86,7 @@ class Sorbet < Prism::Visitor
 
   def generic(node)
     at = node.location
-    name = node.receiver.name.to_s
+    name = node.receiver.slice[GENERIC, 1]
     blank(at.start_offset, at.end_offset)
     seated = prefixed?(at) ? name.ljust(at.length) : name.rjust(at.length)
     return @blanked[at.start_offset...at.end_offset] = seated if at.start_line == at.end_line
