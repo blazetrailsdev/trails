@@ -142,6 +142,14 @@ describe("the message of an assertion that fails on a relation in an instance va
           /^Expected #<[\w:]*Holder:(0x\w+) @recent_posts=\[#<[\w:]+:0x\w+>\], @owner=#<[\w:]*Holder:\1 \.\.\.>> to be nil\.$/,
         ],
         [
+          () => assertNil(Object.assign(new Holder(Post.all()), { inspect: true })),
+          /^Expected #<[\w:]*Holder:0x\w+ @recent_posts=#<Post::ActiveRecord_Relation:0x\w+>, @owner=nil, @inspect=true> to be nil\.$/,
+        ],
+        [
+          () => assertNil(new Holder([Post.all(), new Uint8Array([97, 255])])),
+          /@recent_posts=\[#<Post::ActiveRecord_Relation:0x\w+>, "a\\xFF"\], @owner=nil>/,
+        ],
+        [
           () => assertNil(Object.create({}, { posts: { value: Post.all(), enumerable: true } })),
           /^Expected \{"posts"=>#<Post::ActiveRecord_Relation:0x\w+>\} to be nil\.$/,
         ],

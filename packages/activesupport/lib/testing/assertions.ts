@@ -4,7 +4,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { excBacktrace, excSetBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
 import { getChildProcess } from "@blazetrails/ruby-compat/child-process-adapter";
-import { isModuleObject } from "@blazetrails/ruby-compat/classpath";
+import { classpaths, isModuleObject } from "@blazetrails/ruby-compat/classpath";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { Exception } from "@blazetrails/ruby-compat/exception";
 import { hashAref, keys } from "@blazetrails/ruby-compat/hash";
@@ -671,8 +671,7 @@ export async function assertNoChanges<T>(
     let error = `\`${codeString}\` changed.`;
     if (message) error = `${message}.\n${error}`;
     if (Minitest.VERSION > "6") {
-      const [exp, act] = [withInspects(before, inspects), withInspects(after, inspects)];
-      error = `${error}\n${MinitestAssertions.diff(exp, act)}`;
+      error = `${error}\n${MinitestAssertions.diff(withInspects(before, inspects), withInspects(after, inspects))}`;
     }
     return error;
   };
@@ -1130,7 +1129,9 @@ function isObjInspected(obj: unknown): obj is Record<string, unknown> {
     typeof obj === "object" &&
     obj !== null &&
     !isPlainHash(obj) &&
+    !(obj instanceof Uint8Array) &&
     !(obj instanceof Error) &&
+    !classpaths.has(obj) &&
     typeof (obj as { inspect?: unknown }).inspect !== "function"
   );
 }
@@ -1192,13 +1193,17 @@ function withInspects(
   }
   if (!(obj instanceof Map) && isObjInspected(obj)) {
     const copy = Object.create(Object.getPrototypeOf(obj) as object) as object;
-    copies.set(obj, copy);
+    const inspected = Object.create(copy, {
+      inspect: {
+        value: () =>
+          rbAnyToS(obj).slice(0, -1) + rbObjInspect(copy).slice(rbAnyToS(copy).length - 1),
+      },
+    }) as object;
+    copies.set(obj, inspected);
     for (const name of Object.keys(obj)) {
       Object.defineProperty(copy, name, { value: copyOf(obj[name]), enumerable: true });
     }
-    return Object.defineProperty(copy, "inspect", {
-      value: () => rbAnyToS(obj).slice(0, -1) + rbObjInspect(copy).slice(rbAnyToS(copy).length - 1),
-    });
+    return inspected;
   }
   const hash = new Map<unknown, unknown>();
   copies.set(obj, hash);
