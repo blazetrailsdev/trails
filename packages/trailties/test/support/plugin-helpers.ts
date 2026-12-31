@@ -50,6 +50,14 @@ export class PluginHelpers {
     }
 
     await linkFrameworkPackages(pluginPath);
+    const { devDependencies = {} } = JSON.parse(gemspec) as { devDependencies?: object };
+    for (const name of Object.keys(devDependencies)) {
+      if (!name.startsWith("@blazetrails/")) continue;
+      await FileUtils.lnSfAsync(
+        File.join(TRAILS_FRAMEWORK_ROOT, "packages", File.basename(name)),
+        `${pluginPath}/node_modules/@blazetrails`,
+      );
+    }
     for (const name of [
       "node_modules/vitest",
       "node_modules/vite",

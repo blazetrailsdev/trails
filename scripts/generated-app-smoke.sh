@@ -75,7 +75,9 @@ describe("generated app", () => {
   it("queries an association", async () => {
     const author = await Author.create({ name: "Ursula" });
     await Book.create({ title: "The Dispossessed", author });
-    const books = await Book.joins(":author").where({ authors: { name: "Ursula" } }).pluck("title");
+    const books = await Book.joins(":author")
+      .where({ authors: { name: "Ursula" } })
+      .pluck("title");
     expect(books).toEqual(["The Dispossessed"]);
   });
 });

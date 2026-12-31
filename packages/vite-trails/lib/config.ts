@@ -26,12 +26,13 @@ export const Config = {
 const EngineAssets = {
   watchedPaths(this: ViteAssetsConfig): readonly string[] {
     const paths = rbCallSuper(this, EngineAssets.watchedPaths) as readonly string[];
+    const enginePaths = Assets.paths
+      .map((path) => new Pathname(path).relativePathFrom(this.root).toString())
+      .filter((path) => path !== "app/assets");
+    if (enginePaths.length === 0) return paths;
     return Object.freeze([
       ...paths,
-      ...Assets.paths
-        .map((path) => new Pathname(path).relativePathFrom(this.root).toString())
-        .filter((path) => path !== "app/assets")
-        .map((path) => `${path}/**/*`),
+      ...enginePaths.map((path) => `${path}/**/*`),
       "config/{application,environments/*}.{js,ts}",
     ]);
   },
