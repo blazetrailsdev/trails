@@ -213,6 +213,7 @@ import {
   uncomparedInlinedTags,
   INLINED_FROM_PAIRS_FILE,
   type InlinedFromPair,
+  type ModuleAncestors,
 } from "./inlined-bodies.js";
 import { isStdlibMixinGap, stdlibMixinRows } from "./stdlib-mixin-surface.js";
 
@@ -3779,6 +3780,34 @@ export function resolveModuleName(
   return nearestNamespaceMatch(incName, contextFqn, candidates) ?? incName;
 }
 
+/** The modules a class's own mixins put in its ancestors, and the ones its superclasses hold. */
+export function ancestryOf(
+  klass: ClassInfo,
+  fqn: string,
+  rubyPkg: PackageInfo,
+  moduleFqnByShort: Map<string, string[]>,
+): { inherited: Set<string>; ancestors: ModuleAncestors } {
+  const resolve = (incName: string, contextFqn: string) =>
+    resolveModuleName(incName, contextFqn, moduleFqnByShort);
+  const classFqnByShort = new Map<string, string[]>();
+  for (const name of Object.keys(rubyPkg.classes)) {
+    const short = name.split("::").pop()!;
+    classFqnByShort.set(short, [...(classFqnByShort.get(short) ?? []), name]);
+  }
+  const inherited = inheritedModules(
+    klass,
+    fqn,
+    rubyPkg.classes,
+    rubyPkg.modules,
+    resolve,
+    (name, ctx) => resolveModuleName(name, ctx, classFqnByShort),
+  );
+  return {
+    inherited,
+    ancestors: moduleAncestors(klass, fqn, rubyPkg.modules, resolve, inherited),
+  };
+}
+
 /**
  * Build the direct `include`/`extend` graph: module FQN → FQNs that mix it in.
  *
@@ -6208,34 +6237,13 @@ function compareUnder(
 
       const guardedOnly = new Map<string, { owner: string; tags: InlinedFrom[] }>();
       const includerConstructors = new Map<string, string>();
-      const ancestryOf = (klass: ClassInfo, fqn: string) => {
-        const resolve = (incName: string, contextFqn: string) =>
-          resolveModuleName(incName, contextFqn, moduleFqnByShort);
-        const classFqnByShort = new Map<string, string[]>();
-        for (const name of Object.keys(rubyPkg.classes)) {
-          const short = name.split("::").pop()!;
-          classFqnByShort.set(short, [...(classFqnByShort.get(short) ?? []), name]);
-        }
-        const inherited = inheritedModules(
-          klass,
-          fqn,
-          rubyPkg.classes,
-          rubyPkg.modules,
-          resolve,
-          (name, ctx) => resolveModuleName(name, ctx, classFqnByShort),
-        );
-        return {
-          inherited,
-          ancestors: moduleAncestors(klass, fqn, rubyPkg.modules, resolve, inherited),
-        };
-      };
       const taggedOwnerOf = (fqn: string, tsFile: string): string | undefined => {
         const owner = resolveOwner("initialize", "constructor", tsFile, fqn, "instance").tsClass;
         const tags = owner && tsInlinedFromByFileOwner.get(tsFile)?.get(owner);
         if (!owner || !tags || !Object.hasOwn(rubyPkg.classes, fqn)) return owner;
         const klass = rubyPkg.classes[fqn];
         const claims = claimsTaggedConstructor(fqn, owner, tags, () => {
-          const { ancestors, inherited } = ancestryOf(klass, fqn);
+          const { ancestors, inherited } = ancestryOf(klass, fqn, rubyPkg, moduleFqnByShort);
           return new Set([...ancestors.prepended, ...ancestors.included, ...inherited]);
         });
         return claims ? owner : undefined;
@@ -6291,7 +6299,7 @@ function compareUnder(
           (rubyPkg.modules[fqn] as unknown as ClassInfo | undefined)?.instanceMethods.find(
             (m) => m.name === "initialize",
           );
-        const { ancestors } = ancestryOf(klass, rubyModule);
+        const { ancestors } = ancestryOf(klass, rubyModule, rubyPkg, moduleFqnByShort);
         const sameFile = sameFileInitializeModules(klass, ancestors, rubyPkg.modules);
         const byOwner = tsInlinedFromByFileOwner.get(tsFile);
         const resolved = byOwner === undefined ? undefined : taggedOwnerOf(rubyModule, tsFile);

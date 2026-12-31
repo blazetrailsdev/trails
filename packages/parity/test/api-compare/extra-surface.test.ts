@@ -3893,7 +3893,11 @@ describe("@noRailsEquivalent — extractor to report", () => {
       constructor() { (this as any)._step = 0; }
     `;
 
-    function score(source: string, hookIncludes = ["Steps"]) {
+    function score(
+      source: string,
+      hookIncludes = ["Steps"],
+      beside: Record<string, ClassInfo> = {},
+    ) {
       const ruby: ApiManifest = {
         source: "ruby",
         generatedAt: "",
@@ -3906,6 +3910,7 @@ describe("@noRailsEquivalent — extractor to report", () => {
                 instance: [method("initialize")],
               }),
               "Elsewhere::Base": rubyClass({ name: "Base", file: "elsewhere.rb" }),
+              ...beside,
             },
             modules: {
               Steps: rubyClass({
@@ -3956,6 +3961,14 @@ describe("@noRailsEquivalent — extractor to report", () => {
 
     it("is extra when no module of the file includes the cited one", () => {
       expect(score(seat(tagged), ["Ladders"]).extras).toEqual(["Base", "constructor"]);
+    });
+
+    it("is extra when a Ruby class of the file includes the cited module itself", () => {
+      const runner = (includes: string[]) => ({
+        Runner: rubyClass({ name: "Runner", file: "stepped_task.rb", includes }),
+      });
+      expect(score(seat(tagged), ["Steps"], runner(["Steps"])).extras).toContain("Base");
+      expect(score(seat(tagged), ["Steps"], runner([])).extras).toEqual([]);
     });
 
     it("is extra without the tag", () => {

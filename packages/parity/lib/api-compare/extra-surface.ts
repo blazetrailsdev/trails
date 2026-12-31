@@ -107,6 +107,7 @@ import {
   TS_PARENT_ALIASES,
   buildEntitiesByName,
   resolveEntityByDeclaringFile,
+  ancestryOf,
   resolveModuleName,
 } from "./compare.js";
 import { operatorSpelling } from "./operator-order-spelling.js";
@@ -751,7 +752,7 @@ function staleMovedDeclarations(extras: readonly ExtraName[], reason: string): s
 
 import { classifyReason, type Permanence } from "./missing-rails-call-tags.js";
 import { buildPrivatesReport } from "./privates-surface.js";
-import { moduleOfTaggedConstructor } from "./inlined-bodies.js";
+import { claimsTaggedConstructor, moduleOfTaggedConstructor } from "./inlined-bodies.js";
 
 export const description = "list public TS names with no Rails counterpart and gate their receipts";
 
@@ -2491,6 +2492,42 @@ export function inlinedModuleMembers(
 }
 
 /**
+ * The TS classes of a file that stand for the includer of one of its modules.
+ * Their constructor inlines the `initialize` that the module's `included` hook
+ * mixes in, and compare.ts pairs it with that module (`includerConstructors`),
+ * so neither the class nor its constructor is extra. As there, a Ruby class of
+ * the file that claims the constructor comes first.
+ */
+export function moduleIncluderClasses(
+  classes: readonly ClassInfo[],
+  mirrored: readonly RubyEntity[],
+  rubyPkg: PackageInfo,
+  moduleFqnByShort: Map<string, string[]>,
+): string[] {
+  return classes
+    .filter(({ name, instanceMethods }) => {
+      const tags = instanceMethods.find((m) => m.name === "constructor")?.inlinedFrom ?? [];
+      const includer = moduleOfTaggedConstructor(
+        name,
+        tags,
+        mirrored,
+        rubyPkg.modules,
+        (incName, contextFqn) => resolveModuleName(incName, contextFqn, moduleFqnByShort),
+      );
+      if (includer === undefined) return false;
+      return !mirrored.some(
+        ({ fqn, info, isClass }) =>
+          isClass === true &&
+          claimsTaggedConstructor(fqn, name, tags, () => {
+            const { ancestors, inherited } = ancestryOf(info, fqn, rubyPkg, moduleFqnByShort);
+            return new Set([...ancestors.prepended, ...ancestors.included, ...inherited]);
+          }),
+      );
+    })
+    .map(({ name }) => name);
+}
+
+/**
  * The Ruby side of a package, bucketed by `.rb`: each file's entities (a
  * reopening file's method-file-filtered), the module short-name index the
  * mixin walk resolves through, and the TS files those `.rb`s cover. Shared
@@ -2954,22 +2991,10 @@ function buildPackageReport(
             rubyPkg.fileHashKeys?.[rubyFile] ?? [],
             scopedAllowed,
           );
-    // A constructor that inlines the `initialize` a module's `included` hook mixes
-    // in is compared as that module's includer (compare.ts `includerConstructors`),
-    // so neither it nor the class standing for the includer is extra.
     const mirrored = rubyFile === null ? [] : (rubyFiles.get(rubyFile) ?? []);
-    for (const c of classes) {
-      const tags = c.instanceMethods.find((m) => m.name === "constructor")?.inlinedFrom ?? [];
-      const includer = moduleOfTaggedConstructor(
-        c.name,
-        tags,
-        mirrored,
-        rubyPkg.modules,
-        (incName, contextFqn) => resolveModuleName(incName, contextFqn, moduleFqnByShort),
-      );
-      if (includer === undefined) continue;
-      allowed.add(c.name);
-      scopedAllowed.set(c.name, new Set(scopedAllowed.get(c.name)).add("constructor"));
+    for (const name of moduleIncluderClasses(classes, mirrored, rubyPkg, moduleFqnByShort)) {
+      allowed.add(name);
+      scopedAllowed.set(name, new Set(scopedAllowed.get(name)).add("constructor"));
     }
     const tsNameOwners =
       scopedAllowed.size === 0
