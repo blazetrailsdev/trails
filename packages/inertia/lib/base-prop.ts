@@ -1,6 +1,9 @@
 import type { ActionController } from "@blazetrails/actionpack";
 
-export type Controller = InstanceType<typeof ActionController.Base>;
+export type Controller = Omit<
+  InstanceType<typeof ActionController.Base>,
+  "constructor" | "cookies"
+>;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type PropBlock<T = unknown> = (this: any, controller: any) => T | PromiseLike<T>;

@@ -7,7 +7,10 @@ export type TypeOptions = { precision?: number; scale?: number; limit?: number }
   unknown
 >;
 export type TypeFactory = (name: string, ...args: unknown[]) => ValueType;
-export type TypeClass = new (...args: never[]) => ValueType;
+declare class Klass extends ValueType {
+  constructor(...args: unknown[]);
+}
+export type TypeClass = typeof Klass;
 
 export class TypeRegistry {
   /** @internal */
@@ -19,7 +22,7 @@ export class TypeRegistry {
 
   register(typeName: string, klass: TypeClass | null = null, block?: TypeFactory): void {
     if (block === undefined) {
-      block = (_: string, ...args: unknown[]) => new klass!(...(args as never[]));
+      block = (_: string, ...args: unknown[]) => new klass!(...args);
       if (rbObjRespondTo(block, "ruby2Keywords")) {
         (block as unknown as { ruby2Keywords(): void }).ruby2Keywords();
       }

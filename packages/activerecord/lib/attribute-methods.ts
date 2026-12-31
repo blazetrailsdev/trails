@@ -2,7 +2,6 @@ import { CodeGenerator, include, indexWith } from "@blazetrails/activesupport";
 import { markModuleObject } from "@blazetrails/ruby-compat/classpath";
 import { AttributeMethods as AMAttributeMethods, Model } from "@blazetrails/activemodel";
 import { rbFCaller } from "@blazetrails/ruby-compat/backtrace-location";
-import type { Concurrent } from "@blazetrails/ruby-compat/concurrent/map";
 import { type Hash, hasKey, keys as hashKeys } from "@blazetrails/ruby-compat/hash";
 import {
   constSet,
@@ -48,6 +47,10 @@ export interface AttributeMethods {
   attributePresent(name: string): boolean;
   attributeNames(): string[];
 }
+
+type ModelInstanceMethodsHost = ThisParameterType<
+  typeof AMAttributeMethods.AttributeMethods.methodMissing
+>;
 
 interface AttributeRecord {
   constructor: typeof Base;
@@ -98,7 +101,7 @@ export function respondToMissing(
 }
 
 export function methodMissing(
-  this: AttributeRecord & InstanceMethodHost,
+  this: AttributeRecord & InstanceMethodHost & ModelInstanceMethodsHost,
   name: string,
   ...args: unknown[]
 ): unknown {
@@ -119,16 +122,16 @@ export function methodMissing(
   if (method) {
     return method.bindCall(this, ...args);
   } else {
-    return AMAttributeMethods.AttributeMethods.methodMissing.call(this as never, name, ...args);
+    return AMAttributeMethods.AttributeMethods.methodMissing.call(this, name, ...args);
   }
 }
 
 export function isRespondTo(
-  this: AttributeRecord & InstanceMethodHost,
+  this: AttributeRecord & InstanceMethodHost & ModelInstanceMethodsHost,
   name: string,
   includePrivate: boolean = false,
 ): boolean {
-  if (!AMAttributeMethods.AttributeMethods.isRespondTo.call(this as never, name, includePrivate))
+  if (!AMAttributeMethods.AttributeMethods.isRespondTo.call(this, name, includePrivate))
     return false;
 
   if (this._attributes) {
@@ -190,7 +193,7 @@ export class GeneratedAttributeMethods {
   }
 }
 
-export interface AttributeMethodsHost {
+export interface AttributeMethodsHost extends ThisParameterType<typeof loadSchema> {
   name: string;
   /** @internal */
   _attributeMethodsGenerated?: boolean;
@@ -198,10 +201,7 @@ export interface AttributeMethodsHost {
   _aliasAttributesMassGenerated?: boolean;
   /** @internal */
   _generatedAttributeMethods?: GeneratedAttributeMethods;
-  attributeAliases?: Record<string, string>;
   isDangerousAttributeMethod(name: string): boolean;
-  /** @internal */
-  _ignoredColumns?: string[];
   prototype: any;
   isBaseClass(): boolean;
   attributeNames(): string[];
@@ -209,9 +209,6 @@ export interface AttributeMethodsHost {
   aliasAttribute(newName: string, oldName: string): void;
   hasAttribute(attrName: string): boolean;
   _hasAttribute(attrName: string): boolean;
-  attributeMethodPatterns: AttributeMethodPattern[];
-  /** @internal */
-  attributeMethodPatternsCache(): InstanceType<typeof Concurrent.Map<string, unknown>>;
   /** @internal */
   generatedAttributeMethods(): GeneratedAttributeMethods;
   defineAttributeMethodPattern(
@@ -219,13 +216,6 @@ export interface AttributeMethodsHost {
     attrName: string,
     options: { owner: CodeGenerator; as: string; override?: boolean },
   ): void;
-  defineAttributeMethods?(): boolean;
-  generateAliasAttributeMethods?(
-    codeGenerator: CodeGenerator,
-    newName: string,
-    oldName: string,
-  ): void;
-  generateAliasAttributes?(): void;
 }
 
 const __FILE__ = import.meta.url;
@@ -285,7 +275,7 @@ export function generatedAttributeMethods(this: AttributeMethodsHost): Generated
 }
 
 export function aliasAttribute(this: AttributeMethodsHost, newName: string, oldName: string): void {
-  AMAttributeMethods.ClassMethods.aliasAttribute.call(this as never, newName, oldName);
+  AMAttributeMethods.ClassMethods.aliasAttribute.call(this, newName, oldName);
 
   if (Object.hasOwn(this, "_aliasAttributesMassGenerated") && this._aliasAttributesMassGenerated) {
     CodeGenerator.batch(this.generatedAttributeMethods(), __FILE__, __LINE__, (codeGenerator) => {
@@ -350,14 +340,11 @@ export function defineAttributeMethods(this: AttributeMethodsHost): boolean {
       return false;
     }
 
-    if (!this.isBaseClass()) rbClassSuperclass(this)!.defineAttributeMethods!();
+    if (!this.isBaseClass()) rbClassSuperclass(this)!.defineAttributeMethods();
 
     if (!this.isAbstractClass()) {
-      loadSchema.call(this as never);
-      AMAttributeMethods.ClassMethods.defineAttributeMethods.call(
-        this as never,
-        ...this.attributeNames(),
-      );
+      loadSchema.call(this);
+      AMAttributeMethods.ClassMethods.defineAttributeMethods.call(this, ...this.attributeNames());
       if (this._hasAttribute("id") && !this._hasAttribute("id_value"))
         this.aliasAttribute("id_value", "id");
     }
@@ -371,14 +358,14 @@ export function defineAttributeMethods(this: AttributeMethodsHost): boolean {
 
 export function generateAliasAttributes(this: AttributeMethodsHost): void {
   if (rbClassSuperclass(this) !== ActiveRecord.Base) {
-    rbClassSuperclass(this)!.generateAliasAttributes!();
+    rbClassSuperclass(this)!.generateAliasAttributes();
   }
   if (Object.hasOwn(this, "_aliasAttributesMassGenerated") && this._aliasAttributesMassGenerated) {
     return;
   }
   CodeGenerator.batch(this.generatedAttributeMethods(), __FILE__, __LINE__, (codeGenerator) => {
     for (const [oldName, newNames] of AMAttributeMethods.ClassMethods.aliasesByAttributeName.call(
-      this as never,
+      this,
     )) {
       for (const newName of newNames) {
         generateAliasAttributeMethods.call(this, codeGenerator, newName, oldName);
@@ -391,7 +378,7 @@ export function generateAliasAttributes(this: AttributeMethodsHost): void {
 export function undefineAttributeMethods(this: AttributeMethodsHost): void {
   GeneratedAttributeMethods.LOCK.synchronize(() => {
     if (Object.hasOwn(this, "_attributeMethodsGenerated") && this._attributeMethodsGenerated) {
-      AMAttributeMethods.ClassMethods.undefineAttributeMethods.call(this as never);
+      AMAttributeMethods.ClassMethods.undefineAttributeMethods.call(this);
     }
     this._attributeMethodsGenerated = false;
     this._aliasAttributesMassGenerated = false;

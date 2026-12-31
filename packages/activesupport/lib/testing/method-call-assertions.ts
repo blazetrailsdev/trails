@@ -139,13 +139,29 @@ export class Mock {
 }
 
 /** @internal */
-export function assertCalled<T extends object, R extends void | Promise<void> = void>(
+export function assertCalled<T extends object>(
+  object: T,
+  methodName: keyof T & string,
+  message: string | null,
+  options: { times?: number; returns?: unknown } | undefined,
+  block: () => Promise<void>,
+): Promise<void>;
+/** @internal */
+export function assertCalled<T extends object>(
+  object: T,
+  methodName: keyof T & string,
+  message: string | null,
+  options?: { times?: number; returns?: unknown },
+  block?: () => void,
+): void;
+/** @internal */
+export function assertCalled<T extends object>(
   object: T,
   methodName: keyof T & string,
   message: string | null,
   { times = 1, returns = null }: { times?: number; returns?: unknown } = {},
-  block?: () => R,
-): R extends Promise<void> ? Promise<void> : void {
+  block?: () => void | Promise<void>,
+): void | Promise<void> {
   let timesCalled = 0;
 
   const check = () => {
@@ -164,19 +180,34 @@ export function assertCalled<T extends object, R extends void | Promise<void> = 
     undefined,
     block,
   );
-  if (result) return result.then(check) as never;
+  if (result) return result.then(check);
   check();
-  return undefined as never;
 }
 
 /** @internal */
-export function assertCalledWith<T extends object, R extends void | Promise<void> = void>(
+export function assertCalledWith<T extends object>(
+  object: T,
+  methodName: keyof T & string,
+  args: unknown[],
+  options: { returns?: unknown; [kwarg: string]: unknown } | undefined,
+  block: () => Promise<void>,
+): Promise<void>;
+/** @internal */
+export function assertCalledWith<T extends object>(
+  object: T,
+  methodName: keyof T & string,
+  args: unknown[],
+  options?: { returns?: unknown; [kwarg: string]: unknown },
+  block?: () => void,
+): void;
+/** @internal */
+export function assertCalledWith<T extends object>(
   object: T,
   methodName: keyof T & string,
   args: unknown[],
   { returns = false, ...kwargs }: { returns?: unknown; [kwarg: string]: unknown } = {},
-  block?: () => R,
-): R extends Promise<void> ? Promise<void> : void {
+  block?: () => void | Promise<void>,
+): void | Promise<void> {
   const mock = new Mock();
   expectCalledWith(mock, args, { returns, ...kwargs });
 
@@ -188,18 +219,31 @@ export function assertCalledWith<T extends object, R extends void | Promise<void
     block,
   );
 
-  if (result) return result.then(() => assertMock(mock)) as never;
+  if (result) return result.then(() => assertMock(mock));
   assertMock(mock);
-  return undefined as never;
 }
 
 /** @internal */
-export function assertNotCalled<T extends object, R extends void | Promise<void> = void>(
+export function assertNotCalled<T extends object>(
   object: T,
   methodName: keyof T & string,
   message: string | null,
-  block?: () => R,
-): R extends Promise<void> ? Promise<void> : void {
+  block: () => Promise<void>,
+): Promise<void>;
+/** @internal */
+export function assertNotCalled<T extends object>(
+  object: T,
+  methodName: keyof T & string,
+  message: string | null,
+  block?: () => void,
+): void;
+/** @internal */
+export function assertNotCalled<T extends object>(
+  object: T,
+  methodName: keyof T & string,
+  message: string | null,
+  block?: () => void | Promise<void>,
+): void | Promise<void> {
   return assertCalled(object, methodName, message, { times: 0 }, block);
 }
 

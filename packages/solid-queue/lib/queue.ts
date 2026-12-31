@@ -1,6 +1,5 @@
 import { Duration } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
-import { toI } from "@blazetrails/ruby-compat/numeric";
 import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { Job } from "./job.js";
 import { Pause } from "./pause.js";
@@ -51,7 +50,7 @@ export class Queue {
       const oldestEnqueuedAt =
         ((await ReadyExecution.queuedAs(this.name).minimum("created_at")) as Time | null) ?? now;
 
-      this._latency = toI(now.minus(oldestEnqueuedAt as never)) as number;
+      this._latency = Math.trunc(now.minus(oldestEnqueuedAt));
     }
     return this._latency;
   }

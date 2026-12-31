@@ -79,7 +79,7 @@ export interface ActionsHost {
   /** @internal */
   _destinationStack: string[];
   destinationRoot: string;
-  options: Record<string, unknown>;
+  options: { force?: unknown; pretend?: unknown; quiet?: unknown; skip?: unknown };
   shell: Basic;
   sayStatus(status: unknown, message: unknown, logStatus?: unknown): void;
   inside: typeof inside;

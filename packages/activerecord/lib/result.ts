@@ -317,7 +317,8 @@ export class Result {
   }
 }
 
-const EMPTY_ARRAY = Object.freeze([]) as unknown as never[];
+const EMPTY_ARRAY: never[] = [];
+Object.freeze(EMPTY_ARRAY);
 const EMPTY_HASH: ColumnTypes = Object.freeze({});
 
 ActiveRecord.Result = Result;

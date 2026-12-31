@@ -24,6 +24,10 @@ export type CommandBuffer = (string | Uint8Array)[];
 
 type Deadline = number | null;
 
+interface Dumper {
+  dump(object: unknown, buffer: CommandBuffer): void;
+}
+
 const EOL = "\r\n";
 const EOL_SIZE = 2;
 const DUMP_TYPES = Object.freeze({
@@ -119,7 +123,8 @@ export const RESP3 = {
       );
     }
     const method = DUMP_TYPES[type as keyof typeof DUMP_TYPES];
-    RESP3[method](object as never, buffer);
+    const dumpers: Record<typeof method, Dumper["dump"]> = RESP3;
+    dumpers[method](object, buffer);
   },
 
   dumpArray(array: unknown[], buffer: CommandBuffer): CommandBuffer {

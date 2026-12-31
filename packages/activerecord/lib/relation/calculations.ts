@@ -39,6 +39,7 @@ import {
   arelColumns,
   buildJoinDependencies,
   eachJoinDependencies,
+  type QueryMethodsHost,
 } from "./query-methods.js";
 import { ONE_AS_ONE } from "./finder-methods.js";
 
@@ -103,10 +104,10 @@ interface CalculationConnection {
   ): Promise<import("../result.js").Result>;
 }
 
-interface CalculationRelation {
+interface CalculationRelation extends QueryMethodsHost {
   /** @internal */
   skipQueryCacheIfNecessary<R>(block: () => R | Promise<R>): R | Promise<R>;
-  model: CalculationRelation["_model"];
+  model: CalculationRelation["_model"] & QueryMethodsHost["model"];
   primaryKey: string | string[];
   _model: {
     arelTable: any;
@@ -136,18 +137,13 @@ interface CalculationRelation {
   distinctBang(value?: boolean): unknown;
   unscope(...args: unknown[]): CalculationRelation;
   unscopeBang(...args: unknown[]): CalculationRelation;
-  except(...skips: string[]): CalculationRelation;
   arel(): SelectManager;
   buildSubquery(subqueryAlias: string | Nodes.SqlLiteral, selectValue: unknown): SelectManager;
-  spawn(): CalculationRelation;
   /** @internal */
   aggregateColumn(columnName: string | ArelNode | number | null): unknown;
   _values: Record<string, unknown>;
   groupValues: Array<string | ArelNode>;
   orderValues: Array<string | ArelNode>;
-  whereClause: { isContradiction(): boolean };
-  havingClause: { isEmpty(): boolean; ast: Nodes.Node };
-  selectValues: (string | symbol | ArelNode)[];
   withValues: Array<Record<string, unknown>>;
   /** @internal */
   applyJoinDependency(options?: {
@@ -165,9 +161,6 @@ interface CalculationRelation {
   readonly isScheduled: boolean;
   /** @internal */
   readonly _loadResult?: Promise<unknown> | null;
-  records(): Promise<
-    Array<{ _readAttribute(name: string): unknown; get(attrName: string): unknown }>
-  >;
   /** @internal */
   _records: Array<{ _readAttribute(name: string): unknown; get(attrName: string): unknown }>;
   table: Table;
@@ -211,15 +204,9 @@ interface CalculationRelation {
   skipQueryCacheIfNecessary<R>(block: () => R): R;
   /** @internal */
   _materializeDeferredDistinctPkPredicates(): Promise<void> | void;
-  /** @internal */
-  eagerLoadValues: unknown[];
-  includesValues: unknown[];
-  /** @internal */
-  clone(): CalculationRelation;
   hasLimitOrOffset: boolean;
   /** @internal */
   readonly isEagerLoading: boolean;
-  except(...values: string[]): CalculationRelation;
   group(...args: unknown[]): CalculationRelation;
   ids(): Promise<unknown[]> | unknown[];
   /** @internal */
@@ -425,7 +412,7 @@ export async function pluck(
   if (this.isNullRelation()) return [];
 
   if (this.loaded && isAllAttributes.call(this, columnNames)) {
-    return enumerablePluck(await this.records(), ...(columnNames as never[]));
+    return enumerablePluck(await this.records(), ...columnNames);
   }
 
   if (hasInclude.call(this, columnNames[0] ?? null)) {
@@ -436,7 +423,7 @@ export async function pluck(
   this._model.disallowRawSqlBang(this.flattenedArgs(columnNames) as (string | symbol | ArelNode)[]);
   const relation = this.spawn();
   const columns = relation.arelColumns(columnNames);
-  relation.selectValues = columns as (string | ArelNode)[];
+  relation.selectValues = columns;
   const result = await this.skipQueryCacheIfNecessary(() =>
     this.whereClause.isContradiction() && !isPossibleAggregation.call(this, columnNames)
       ? Result.empty({ async: this._async })
@@ -472,7 +459,7 @@ export async function pick(
   >
 ): Promise<unknown> {
   if (this.loaded && isAllAttributes.call(this, columnNames)) {
-    return enumerablePick(await this.records(), ...(columnNames as never[]));
+    return enumerablePick(await this.records(), ...columnNames);
   }
 
   return this.limit(1)
@@ -518,7 +505,7 @@ export function ids(this: CalculationRelation): Promise<unknown[]> | unknown[] {
 
   const columns = this.arelColumns(primaryKeyArray);
   const relation = this.spawn();
-  relation.selectValues = columns as (string | ArelNode)[];
+  relation.selectValues = columns;
 
   return (async () => {
     const result = relation.whereClause.isContradiction()
@@ -712,7 +699,7 @@ export function aggregateColumn(
     return columnName;
   }
   if (columnName === ":all") return star();
-  return arelColumn.call(this as never, columnName == null ? "" : String(columnName));
+  return arelColumn.call(this, columnName == null ? "" : String(columnName));
 }
 
 /** @internal */
@@ -921,7 +908,7 @@ export async function executeGroupedCalculation(
     if (associated) groupFields = kernelArray(association.foreignKey());
   }
   const relation = this.except("group").distinctBang(false) as CalculationRelation;
-  const groupNodes = arelColumns.call(relation as never, groupFields) as ArelNode[];
+  const groupNodes = arelColumns.call(relation, groupFields) as ArelNode[];
 
   return this.model.withConnection(async (connection) => {
     const columnAliasTracker = new ColumnAliasTracker(connection);
@@ -942,9 +929,7 @@ export async function executeGroupedCalculation(
 
     const selectValues: ArelNode[] = [selectValue];
     if (!this.havingClause.isEmpty()) {
-      selectValues.push(
-        ...(arelColumns.call(this as never, this.selectValues as never[]) as ArelNode[]),
-      );
+      selectValues.push(...(arelColumns.call(this, this.selectValues) as ArelNode[]));
     }
     selectValues.push(
       ...groupColumns.map(([aliaz, field]) => {
@@ -1106,7 +1091,7 @@ export function typeCastCalculatedValue(
 export async function selectForCount(this: CalculationRelation): Promise<string> {
   if (this.selectValues.length === 0) return ":all";
   return this.withConnection((conn) =>
-    (arelColumns.call(this as never, this.selectValues as never[]) as ArelNode[])
+    (arelColumns.call(this, this.selectValues) as ArelNode[])
       .map((column) => conn.visitor.compile(column))
       .join(", "),
   );

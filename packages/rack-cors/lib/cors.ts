@@ -67,7 +67,7 @@ export class Cors {
     if (block == null) return;
 
     if (block.length === 1) {
-      block.call(undefined as never, this);
+      rbProcCall(block, this);
     } else {
       block.call(this, this);
     }
@@ -82,7 +82,7 @@ export class Cors {
     this.allResources().push((resources = new Resources()));
 
     if (block.length === 1) {
-      return block.call(undefined as never, resources);
+      return rbProcCall(block, resources) as T;
     } else {
       return block.call(resources, resources);
     }

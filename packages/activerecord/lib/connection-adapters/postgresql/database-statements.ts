@@ -11,6 +11,7 @@ import {
   extractTableRefFromInsertSql,
   transactionIsolationLevels,
   type ExplainOption,
+  type DatabaseStatementsDefaultsHost,
 } from "../abstract/database-statements.js";
 import { ExplainPrettyPrinter } from "./explain-pretty-printer.js";
 import { b } from "@blazetrails/ruby-compat/string/b";
@@ -94,10 +95,10 @@ export function isWriteQuery(sql: string | null): boolean {
 }
 
 /** @internal */
-interface ExecInsertHost extends LastInsertIdResultHost {
+interface ExecInsertHost extends DatabaseStatementsDefaultsHost {
+  quote: LastInsertIdResultHost["quote"];
   isUseInsertReturning(): boolean;
   lock: { synchronize<T>(block: () => Promise<T>): Promise<T> };
-  primaryKey(tableName: string): unknown;
   defaultSequenceName(tableRef: string, pk: string | null): Promise<string | null> | string | null;
   /** @internal */
   lastInsertIdResult(sequenceName: string): Promise<Result>;
@@ -113,15 +114,7 @@ export async function execInsert(
   returning?: string[] | null,
 ): Promise<Result> {
   if (this.isUseInsertReturning() || pk === false) {
-    return DatabaseStatements.execInsert.call(
-      this as never,
-      sql,
-      name,
-      binds,
-      pk,
-      sequenceName,
-      returning,
-    );
+    return DatabaseStatements.execInsert.call(this, sql, name, binds, pk, sequenceName, returning);
   }
   return this.lock.synchronize(async () => {
     const result = await this.internalExecQuery(sql, name, binds);

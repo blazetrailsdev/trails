@@ -35,14 +35,15 @@ export class Tick {
   }
 }
 
-export class RepeaterTime extends Repeater<Tick> {
+export class RepeaterTime extends Repeater<Tick | string> {
+  declare type: Tick;
   static Tick = Tick;
 
   /** @internal */
   currentTime: RubyTime | null;
 
   constructor(time: string, options: Record<string, unknown> = {}) {
-    super(time as never, options);
+    super(time, options);
     this.currentTime = null;
     this.options = options;
     const timeParts = stringSplit(time, ":");

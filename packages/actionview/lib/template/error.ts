@@ -94,7 +94,8 @@ export class Results {
   }
 }
 
-type MissingTemplatePath = { allTemplatePaths?(): readonly TemplatePath[] } | null | undefined;
+type MissingTemplatePath =
+  { allTemplatePaths?(): readonly TemplatePath[]; toString(): string } | null | undefined;
 
 export class MissingTemplate extends ActionViewError {
   static {

@@ -543,7 +543,7 @@ export class Request {
     resetFlashSession.call(this);
   }
 
-  set session(session: Session) {
+  set session(session: unknown) {
     Session.set(this, session);
   }
 

@@ -29,6 +29,7 @@ import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { ActionCable, Channel } from "../namespaces.js";
 import { Subscriptions } from "../connection/subscriptions.js";
+import type { Configuration } from "../server/configuration.js";
 import { TestHelper } from "../test-helper.js";
 import { Base } from "./base.js";
 
@@ -85,7 +86,7 @@ export class ConnectionStub {
   readonly transmissions: Data[];
   readonly identifiers: string[];
   readonly subscriptions: Subscriptions;
-  readonly logger: unknown;
+  readonly logger: Logger;
   /** @internal */
   private _connectionIdentifier?: string;
 
@@ -93,8 +94,8 @@ export class ConnectionStub {
     return (this.server as { pubsub: unknown }).pubsub;
   }
 
-  get config(): unknown {
-    return (this.server as { config: unknown }).config;
+  get config(): Configuration {
+    return (this.server as { config: Configuration }).config;
   }
 
   constructor(identifiers: Data = {}) {
@@ -105,7 +106,7 @@ export class ConnectionStub {
       Object.defineProperty(this, identifier, { value: val, configurable: true });
     }
 
-    this.subscriptions = new Subscriptions(this as never);
+    this.subscriptions = new Subscriptions(this);
     this.identifiers = Object.keys(identifiers);
     this.logger = TaggedLogging.new(new Logger(new StringIO()));
   }
@@ -209,7 +210,7 @@ function stubConnection(this: Host, identifiers: Data = {}): ConnectionStub {
 async function subscribe(this: Host, params: Data = {}): Promise<StubbedSubscription> {
   this._connection ??= stubConnection.call(this);
   this._subscription = new ((this.constructor as unknown as BehaviorClass).channelClass())(
-    this.connection as never,
+    this.connection!,
     CHANNEL_IDENTIFIER,
     withIndifferentAccess(params),
   ) as StubbedSubscription;

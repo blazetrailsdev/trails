@@ -760,7 +760,8 @@ export function handleWarnings(
   _sql: string,
 ): void | Promise<void> {}
 
-interface DatabaseStatementsDefaultsHost {
+/** @noRailsEquivalent PERMANENT */
+export interface DatabaseStatementsDefaultsHost {
   pool: ConnectionPool | NullPool;
   databaseVersion: unknown;
   supportsInsertReturning(): boolean;

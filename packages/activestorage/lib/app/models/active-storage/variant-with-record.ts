@@ -105,12 +105,12 @@ export class VariantWithRecord {
   /** @internal */
   private async createOrFindRecord({ image }: { image: Image }): Promise<void> {
     this._record = await Base.connectedTo({ role: writingRole() }, async () => {
-      return (await this.blob.variantRecords.createOrFindByBang(
+      return await this.blob.variantRecords.createOrFindByBang(
         { variation_digest: this.variation.digest },
         async (record: VariantRecord) => {
           await record.image.attach(image);
         },
-      )) as VariantRecord;
+      );
     });
   }
 

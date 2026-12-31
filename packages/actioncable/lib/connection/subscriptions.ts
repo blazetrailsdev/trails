@@ -13,7 +13,7 @@ import { Base } from "../channel/base.js";
 
 interface SubscriptionsConnection {
   logger: { error(message: string): unknown; info(message: string): unknown };
-  rescueWithHandler(exception: unknown): unknown;
+  rescueWithHandler?(exception: unknown): unknown;
 }
 
 interface Subscription {
@@ -55,7 +55,7 @@ export class Subscriptions {
           return this.logger.error(`Received unrecognized command in ${rbInspect(data)}`);
       }
     } catch (e) {
-      await this.connection.rescueWithHandler(e);
+      await this.connection.rescueWithHandler!(e);
       return this.logger.error(
         `Could not execute command from (${rbInspect(data)}) [${rbObjClassname(e)} - ${(e as Error).message}]: ${excBacktrace(
           e as Error,

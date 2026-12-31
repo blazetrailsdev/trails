@@ -176,7 +176,7 @@ export class ClassMethods {
       return objects;
     } else if (id === ":all") {
       const records = await this.all();
-      for (const record of records) await record.update(attributes as Record<string, unknown>);
+      for (const record of records) await record.update(attributes);
       return records;
     } else {
       if (id instanceof ActiveRecord.Base) {
@@ -186,7 +186,7 @@ export class ClassMethods {
         );
       }
       const object = await this.find(id);
-      await object.update(attributes as Record<string, unknown>);
+      await object.update(attributes);
       return object;
     }
   }
@@ -231,7 +231,7 @@ export class ClassMethods {
       return objects;
     } else if (id === ":all") {
       const records = await this.all();
-      for (const record of records) await record.updateBang(attributes as Record<string, unknown>);
+      for (const record of records) await record.updateBang(attributes);
       return records;
     } else {
       if (id instanceof ActiveRecord.Base) {
@@ -241,7 +241,7 @@ export class ClassMethods {
         );
       }
       const object = await this.find(id);
-      await object.updateBang(attributes as Record<string, unknown>);
+      await object.updateBang(attributes);
       return object;
     }
   }
@@ -649,9 +649,7 @@ export async function updateColumns<T extends UpdateColumnsRecord>(
 
   const updateConstraints = this._queryConstraintsHash();
   attributes = eachWithObject(
-    attributes instanceof Map
-      ? (attributes as Map<string, unknown>)
-      : Object.entries(attributes as Record<string, unknown>),
+    attributes instanceof Map ? attributes : Object.entries(attributes),
     {} as Record<string, unknown>,
     ([k, v], h) => {
       h[k] = this._attributes.writeCastValue(k, v);
@@ -675,11 +673,7 @@ interface ReloadRecord {
   _associationCache: Map<string, { owner: unknown }>;
   isApplyScoping(options: object | null): unknown;
   _findRecord(options: object | null): Promise<unknown>;
-  constructor: {
-    prototype: object;
-    connectionPool(): { clearQueryCache(): void };
-    unscoped<R>(block: () => R | Promise<R>): Promise<R>;
-  };
+  constructor: typeof Base;
 }
 
 /**
@@ -704,7 +698,7 @@ export async function reload<T extends ReloadRecord>(
   if (_virtualAttributePrototypes.has(prototype) || prototype === this.constructor.prototype) {
     Object.setPrototypeOf(this, freshPrototype);
   } else {
-    AttributeMethods.ClassMethods.undefineAttributeMethods.call(rbObjSingletonClass(this) as never);
+    AttributeMethods.ClassMethods.undefineAttributeMethods.call(rbObjSingletonClass(this));
     if (_virtualAttributePrototypes.has(freshPrototype)) {
       Object.defineProperties(prototype, Object.getOwnPropertyDescriptors(freshPrototype));
       rbClearMethodCache();

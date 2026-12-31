@@ -46,7 +46,7 @@ export class Hash<K = unknown, V = unknown> extends RbHash<K, V> {
   }
 
   override toJSON(...args: unknown[]): Record<string, V> {
-    return this.toHash().toJSON(...args) as Record<string, V>;
+    return this.toHash().toJSON(args[0]) as Record<string, V>;
   }
 
   /** @internal */

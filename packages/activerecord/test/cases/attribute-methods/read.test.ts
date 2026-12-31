@@ -46,8 +46,7 @@ describe("ReadTest", () => {
       static defineCall = Base.defineCall;
       static isAbstractClass = Base.isAbstractClass;
     }
-    Object.setPrototypeOf(Klass, Base);
-    return Klass;
+    return Object.setPrototypeOf(Klass, Base) as typeof Base & typeof Klass;
   }
 
   it("define attribute methods", () => {

@@ -59,9 +59,9 @@ ${descriptions.join("\n")}`;
         deleteIf(
           groupBy(await GitHubApiHelper.getFilesInMaster(), ([fn]) =>
             fn.slice(0, Math.max(fn.indexOf("/"), 0)),
-          ) as never,
+          ),
           (fn) => isBlank(fn),
-        ) as unknown as Iterable<[string, [string, string][]]>,
+        ),
         ([name, files]) => new Theme(name, files),
       ));
     } catch (e) {

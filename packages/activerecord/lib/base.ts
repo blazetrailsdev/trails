@@ -597,6 +597,9 @@ export class Base extends Model {
   declare static defineAttributeMethods: typeof _defineAttributeMethods;
   declare static undefineAttributeMethods: typeof _undefineAttributeMethods;
   declare static aliasAttribute: typeof _aliasAttribute;
+  declare static eagerlyGenerateAliasAttributeMethods: AttributeMethodsClassHalf["eagerlyGenerateAliasAttributeMethods"];
+  declare static aliasAttributeMethodDefinition: typeof _aliasAttributeMethodDefinition;
+  declare static aliasesByAttributeName: AttributeMethodsClassHalf["aliasesByAttributeName"];
   declare static generateAliasAttributes: typeof _generateAliasAttributes;
   declare static _defaultAttributes: typeof _arDefaultAttributes;
   /** @internal */
@@ -1596,11 +1599,11 @@ export class Base extends Model {
     this: T,
     signedId: string,
     options?: { purpose?: string; onRotation?: (() => void) | null },
-  ): Promise<InstanceType<T>> {
+  ): Promise<InstanceType<T> | null> {
     return _findSignedBang.call<
       T,
       [string, { purpose?: string; onRotation?: (() => void) | null } | undefined],
-      Promise<InstanceType<T>>
+      Promise<InstanceType<T> | null>
     >(this, signedId, options);
   }
 

@@ -21,7 +21,7 @@ export class JsonCsrf extends Base {
     this.defaultOptions({ allowIf: null });
   }
 
-  declare react: (env: RackEnv) => Promise<RackResponse | null>;
+  declare react: Base["deny"];
 
   override async call(env: RackEnv): Promise<RackResponse> {
     const request = new Request(env);
@@ -62,4 +62,4 @@ export class JsonCsrf extends Base {
   }
 }
 
-JsonCsrf.prototype.react = JsonCsrf.prototype.deny as never;
+JsonCsrf.prototype.react = JsonCsrf.prototype.deny;

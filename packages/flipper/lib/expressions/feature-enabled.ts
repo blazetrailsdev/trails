@@ -21,7 +21,7 @@ export class FeatureEnabled {
   /** @inventedArm forkLocal — PERMANENT */
   static async call(
     featureName: unknown,
-    { context }: { context: FeatureEnabledContext } = {} as never,
+    { context }: { context?: FeatureEnabledContext } = {},
   ): Promise<boolean> {
     checkArity(arguments.length - 1, 1, 1);
     return await Thread.forkLocal(this.EVALUATING_KEY, async () => {
@@ -30,8 +30,8 @@ export class FeatureEnabled {
       );
       Thread.current().set(this.EVALUATING_KEY, evaluating);
       featureName = rbObjAsString(featureName);
-      const currentFeature = rbObjAsString(context.featureName);
-      const instanceKey = context.flipperInstanceKey;
+      const currentFeature = rbObjAsString(context!.featureName);
+      const instanceKey = context!.flipperInstanceKey;
       const featureIdentity = rtest(instanceKey) ? [instanceKey, featureName] : featureName;
       const currentIdentity = rtest(instanceKey) ? [instanceKey, currentFeature] : currentFeature;
 
@@ -42,9 +42,9 @@ export class FeatureEnabled {
         if (evaluating.has(featureIdentity)) return false;
 
         evaluating.add(featureIdentity);
-        const actor = context.actor;
-        const featureResolver = Object.hasOwn(context, "featureResolver")
-          ? context.featureResolver!
+        const actor = context!.actor;
+        const featureResolver = Object.hasOwn(context!, "featureResolver")
+          ? context!.featureResolver!
           : TopLevel.Flipper!;
         if (rtest(actor)) {
           return await featureResolver.isEnabled(featureName as string, actor);

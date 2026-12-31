@@ -7,7 +7,7 @@ import { JWA } from "./jwa.js";
 import { JSON } from "./json.js";
 
 export class Token {
-  readonly header: Record<string, unknown>;
+  readonly header: Record<string, unknown> | null;
   readonly payload: unknown;
   private _signature?: Uint8Array | string;
   private _encodedSignature?: string;
@@ -24,7 +24,7 @@ export class Token {
     payload: unknown;
     header?: Record<string, unknown> | null;
   }) {
-    this.header = header == null ? (header as never) : Object.fromEntries(Object.entries(header));
+    this.header = header == null ? null : Object.fromEntries(Object.entries(header));
     this.payload = payload;
   }
 
@@ -78,7 +78,7 @@ export class Token {
 
     const signer = JWA.createSigner({ algorithm, key });
     for (const [k, v] of Object.entries(signer.jwa.header())) {
-      if (!Object.hasOwn(this.header, k)) this.header[k] = v;
+      if (!Object.hasOwn(this.header!, k)) this.header![k] = v;
     }
     this._signature = signer.sign({ data: this.signingInput() });
 

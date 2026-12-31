@@ -237,6 +237,12 @@ export const FL_SINGLETON = Symbol.for("@blazetrails/ruby-compat:FL_SINGLETON");
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
+export function rbObjSingletonClass<C extends abstract new (...args: never) => object>(obj: {
+  constructor: C;
+}): C;
+/** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/class.c:2240`. */
+export function rbObjSingletonClass(obj: object): abstract new (...args: never) => object;
+/** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/class.c:2240`. */
 export function rbObjSingletonClass(obj: object): abstract new (...args: never) => object {
   if (typeof obj === "function") throw new TypeError("can't define singleton");
   const proto = Object.getPrototypeOf(obj);

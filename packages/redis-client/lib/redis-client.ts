@@ -86,7 +86,7 @@ export interface Driver {
 
 /** @noRailsEquivalent PERMANENT */
 export interface ClientOptions {
-  id?: unknown;
+  id?: string | null;
   connectTimeout?: Timeout;
   readTimeout?: Timeout;
   writeTimeout?: Timeout;

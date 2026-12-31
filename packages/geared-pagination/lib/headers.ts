@@ -5,7 +5,10 @@ import type { Page } from "./page.js";
 
 interface HeadersController {
   headers: Map<string, string> | Record<string, string>;
-  request: { url: string; format(): { isJson?(): boolean } | null | undefined };
+  request: {
+    url: string;
+    format(): { symbol?: string | null; isJson?(): boolean } | null | undefined;
+  };
 }
 
 export class Headers {
@@ -55,7 +58,7 @@ export class Headers {
 
   /** @internal */
   private uri({ page }: { page: unknown }): string {
-    const uri = URI.parse(this.request().url)!;
+    const uri = URI.parse(this.request().url);
     uri.setQueryValues({
       ...(uri.queryValues() ?? {}),
       page: page as string,

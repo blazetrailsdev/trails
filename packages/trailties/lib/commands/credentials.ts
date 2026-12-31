@@ -146,8 +146,8 @@ export class CredentialsCommand extends Base {
     const yaml = await (await this.credentials()).read();
     if (yaml != null) {
       try {
-        let value = YAML.load(yaml);
-        value = stringSplit(path, ".").reduce((doc, key) => fetch(doc as never, key), value);
+        let value = YAML.load(yaml) as Record<string, unknown>;
+        value = stringSplit(path, ".").reduce((doc, key) => fetch(doc, key), value);
         this.say(toS(value));
       } catch (e) {
         if (!(e instanceof KeyError || e instanceof NoMethodError)) throw e;

@@ -194,7 +194,7 @@ export function typeCast(this: QuotingDispatchHost, value: unknown): unknown {
  * @missingRailsCall quote — PERMANENT
  */
 export function lookupCastType(this: RegtypeOidHost, sqlType: string | null): ValueType {
-  return abstractLookupCastType.call(this as never, regtypeOid.call(this, sqlType));
+  return abstractLookupCastType.call(this, regtypeOid.call(this, sqlType));
 }
 
 /** @internal */
@@ -206,7 +206,7 @@ function encodeArray(this: QuotingDispatchHost, arrayData: ArrayData): string {
 }
 
 export interface LookupableTypeMap {
-  lookup(oid: number, fmod: number, sqlType: string): ValueType;
+  lookup(oid: number, fmod?: number, sqlType?: string): ValueType;
 }
 
 export interface RegtypeOidHost {

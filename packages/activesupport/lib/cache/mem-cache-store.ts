@@ -46,16 +46,16 @@ export class MemCacheStore extends Store implements CacheStore {
   static buildMemCache(...addresses: unknown[]): MemCacheClient {
     addresses = addresses.flat();
     const options = extractOptionsBang(addresses) as StoreOptions;
-    if (addresses.filter((address) => address != null).length === 0) addresses = null as never;
+    const servers = addresses.filter((address) => address != null).length === 0 ? null : addresses;
     const poolOptions = this.retrievePoolOptions(options);
 
     if (poolOptions) {
       return new ConnectionPool(
         poolOptions,
-        () => new Client(addresses, { ...options, threadsafe: false }),
+        () => new Client(servers, { ...options, threadsafe: false }),
       );
     } else {
-      return new Client(addresses, options);
+      return new Client(servers, options);
     }
   }
 

@@ -590,7 +590,7 @@ export class TestRequest extends AbstractTestRequest {
   ) {
     super(env);
 
-    this.session = session as never;
+    this.session = session;
     this.sessionOptions = { ...TestSession.DEFAULT_OPTIONS };
     this._controllerClass = controllerClass;
   }

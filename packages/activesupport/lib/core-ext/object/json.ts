@@ -20,15 +20,12 @@ export interface ToJsonWithActiveSupportEncoderHost {
 }
 
 function toJSON(this: ToJsonWithActiveSupportEncoderHost, options: string): unknown;
-function toJSON(this: ToJsonWithActiveSupportEncoderHost, options?: EncodeOptions | null): string;
-function toJSON(
-  this: ToJsonWithActiveSupportEncoderHost,
-  options?: EncodeOptions | RubyJSON.State | string | null,
-): unknown {
+function toJSON(this: unknown, options?: EncodeOptions | null): string;
+function toJSON(this: unknown, options?: EncodeOptions | RubyJSON.State | string | null): unknown {
   if (options instanceof RubyJSON.State) {
     return toS(this);
   } else if (typeof options === "string") {
-    return rawJsonBignums(this.asJson());
+    return rawJsonBignums((this as ToJsonWithActiveSupportEncoderHost).asJson());
   } else {
     return ActiveSupportJSON.encode(this, options ?? undefined);
   }

@@ -147,6 +147,8 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
     return this.isKey(key);
   }
 
+  fetch(key: string | symbol, ...extras: [] | [V | Block<V>]): V;
+  fetch<T>(key: string | symbol, defaultValue: T): V | T;
   fetch(key: string | symbol, ...extras: [] | [V | Block<V>]): V {
     return super.fetch(this.convertKey(key), ...extras) as V;
   }
@@ -361,7 +363,7 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
     const klass = this.constructor as typeof HashWithIndifferentAccess<V>;
     if (NOT_GIVEN === hash) {
       if (block) {
-        return new klass(super.transformKeys(block as (key: string) => string));
+        return new klass(super.transformKeys(block));
       } else {
         return toEnum(this, "transformKeys");
       }
@@ -394,13 +396,13 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
   }
 
   transformValues<W = V>(block: (value: V) => W): HashWithIndifferentAccess<W> {
-    const hash = this.dup() as unknown as HashWithIndifferentAccess<W>;
-    (hash as unknown as HashWithIndifferentAccess<V>).transformValuesBang(block as never);
-    return hash;
+    return this.dup().transformValuesBang(block);
   }
 
-  transformValuesBang(block: (value: V) => V): this {
-    for (const [k, v] of [...this]) super.set(k, block(v));
+  transformValuesBang(block: (value: V) => V): this;
+  transformValuesBang<W>(block: (value: V) => W): HashWithIndifferentAccess<W>;
+  transformValuesBang(block: (value: V) => unknown): unknown {
+    for (const [k, v] of [...this]) super.set(k, block(v) as V);
     return this;
   }
 

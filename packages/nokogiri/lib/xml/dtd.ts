@@ -63,10 +63,11 @@ export class DTD extends Node {
     return Object.keys(this.attributes);
   }
 
-  override each(block: (pair: [string, never]) => void): Record<string, AttributeDecl> {
+  /** @ts-expect-error TS2416: docs/porting/override-arity.md, "Override signature on the instance side". */
+  override each(block: (pair: [string, AttributeDecl]) => void): Record<string, AttributeDecl> {
     const attributes = this.attributes;
     for (const [key, value] of Object.entries(attributes)) {
-      block([key, value as never]);
+      block([key, value]);
     }
     return attributes;
   }

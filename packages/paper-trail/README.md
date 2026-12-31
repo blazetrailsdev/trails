@@ -14,9 +14,6 @@ interface Article {
 -->
 
 ```ts
-import type { PaperTrailModel } from "@blazetrails/paper-trail";
-
-interface Article extends PaperTrailModel {}
 class Article extends ApplicationRecord {
   static {
     this.hasPaperTrail();

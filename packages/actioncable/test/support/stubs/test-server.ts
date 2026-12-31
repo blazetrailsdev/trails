@@ -12,7 +12,7 @@ export type AdapterClass = new (server: TestServer) => unknown;
 class FakeConfiguration extends Configuration {
   declare subscriptionAdapter: AdapterClass;
   declare logTags: unknown[];
-  declare filterParameters: unknown[];
+  declare filterParameters: Configuration["filterParameters"];
   declare cable: Record<string, unknown>;
 
   // @ts-expect-error TS2377 test_server.rb:11-15 initialize omits super

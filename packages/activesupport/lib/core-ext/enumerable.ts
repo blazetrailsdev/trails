@@ -108,6 +108,14 @@ export function indexWith<T, V>(
   }
 }
 
+export function pluck(
+  collection: Iterable<{ get(key: string): unknown }>,
+  ...keys: unknown[]
+): unknown[];
+export function pluck<T, K extends keyof T>(
+  collection: Iterable<T> | Each<T>,
+  ...keys: K[]
+): T[K][] | T[K][][];
 export function pluck<T, K extends keyof T>(
   collection: Iterable<T> | Each<T>,
   ...keys: K[]
@@ -195,6 +203,14 @@ export function without<T>(collection: T[], ...elements: T[]): T[] {
   return excluding(collection, ...elements);
 }
 
+export function pick(
+  collection: Iterable<{ get(key: string): unknown }>,
+  ...keys: unknown[]
+): unknown;
+export function pick<T, K extends keyof T>(
+  collection: Iterable<T> | Each<T>,
+  ...keys: K[]
+): T[K] | T[K][] | null;
 export function pick<T, K extends keyof T>(
   collection: Iterable<T> | Each<T>,
   ...keys: K[]
