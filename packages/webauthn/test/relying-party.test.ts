@@ -1,3 +1,4 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { describe, expect, it, vi } from "vitest";
 import { FakeAuthenticator } from "../lib/fake-authenticator.js";
 import { FakeClient } from "../lib/fake-client.js";
@@ -35,20 +36,6 @@ const stored = (
   publicKey: relyingParty.encoder.encode(publicKey),
   signCount: 0,
 });
-
-function captureStderr(block: () => void): string {
-  let stderr = "";
-  const write = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
-    stderr += String(chunk);
-    return true;
-  });
-  try {
-    block();
-  } finally {
-    write.mockRestore();
-  }
-  return stderr;
-}
 
 describe("RelyingParty", () => {
   const setup = () => {
@@ -246,9 +233,11 @@ describe("RelyingParty", () => {
     describe("when given a String", () => {
       const allowedOrigins = "https://login.example.test";
 
-      it("throws a warning", () => {
-        const stderr = captureStderr(() => new RelyingParty({ allowedOrigins }));
-        expect(stderr).toMatch(/Passing a String to `allowed_origins` is deprecated/);
+      it("throws a warning", async () => {
+        await expect(() => new RelyingParty({ allowedOrigins })).toOutput(
+          /Passing a String to `allowed_origins` is deprecated/,
+          "stderr",
+        );
       });
 
       it("wraps it in an Array", () => {
@@ -260,9 +249,11 @@ describe("RelyingParty", () => {
     describe("when given a Set", () => {
       const allowedOrigins = new Set(["https://login.example.test"]);
 
-      it("throws a warning", () => {
-        const stderr = captureStderr(() => new RelyingParty({ allowedOrigins }));
-        expect(stderr).toMatch(/Passing a Set to `allowed_origins` is deprecated/);
+      it("throws a warning", async () => {
+        await expect(() => new RelyingParty({ allowedOrigins })).toOutput(
+          /Passing a Set to `allowed_origins` is deprecated/,
+          "stderr",
+        );
       });
 
       it("keeps it as is", () => {
@@ -274,9 +265,8 @@ describe("RelyingParty", () => {
     describe("when given an Array", () => {
       const allowedOrigins = ["https://login.example.test"];
 
-      it("does not throw a warning", () => {
-        const stderr = captureStderr(() => new RelyingParty({ allowedOrigins }));
-        expect(stderr).toBe("");
+      it("does not throw a warning", async () => {
+        await expect(() => new RelyingParty({ allowedOrigins })).not.toOutput(undefined, "stderr");
       });
 
       it("keeps it as is", () => {
@@ -287,9 +277,8 @@ describe("RelyingParty", () => {
     describe("when given nil", () => {
       const allowedOrigins = null;
 
-      it("does not throw a warning", () => {
-        const stderr = captureStderr(() => new RelyingParty({ allowedOrigins }));
-        expect(stderr).toBe("");
+      it("does not throw a warning", async () => {
+        await expect(() => new RelyingParty({ allowedOrigins })).not.toOutput(undefined, "stderr");
       });
 
       it("keeps it as nil", () => {
@@ -303,10 +292,12 @@ describe("RelyingParty", () => {
         configuration().allowedOrigins = allowedOrigins;
       };
 
-      it("throws a warning", () => {
+      it("throws a warning", async () => {
         silenceWarnings(assign);
-        const stderr = captureStderr(assign);
-        expect(stderr).toMatch(/Passing a String to `allowed_origins` is deprecated/);
+        await expect(assign).toOutput(
+          /Passing a String to `allowed_origins` is deprecated/,
+          "stderr",
+        );
       });
 
       it("wraps it in an Array", () => {
@@ -320,9 +311,11 @@ describe("RelyingParty", () => {
     describe("when given a String", () => {
       const allowedTopOrigins = "https://app.example.test";
 
-      it("throws a warning", () => {
-        const stderr = captureStderr(() => new RelyingParty({ allowedTopOrigins }));
-        expect(stderr).toMatch(/Passing a String to `allowed_top_origins` is deprecated/);
+      it("throws a warning", async () => {
+        await expect(() => new RelyingParty({ allowedTopOrigins })).toOutput(
+          /Passing a String to `allowed_top_origins` is deprecated/,
+          "stderr",
+        );
       });
 
       it("wraps it in an Array", () => {
@@ -334,9 +327,11 @@ describe("RelyingParty", () => {
     describe("when given an Array", () => {
       const allowedTopOrigins = ["https://app.example.test"];
 
-      it("does not throw a warning", () => {
-        const stderr = captureStderr(() => new RelyingParty({ allowedTopOrigins }));
-        expect(stderr).toBe("");
+      it("does not throw a warning", async () => {
+        await expect(() => new RelyingParty({ allowedTopOrigins })).not.toOutput(
+          undefined,
+          "stderr",
+        );
       });
 
       it("keeps it as is", () => {
@@ -347,9 +342,11 @@ describe("RelyingParty", () => {
     describe("when given nil", () => {
       const allowedTopOrigins = null;
 
-      it("does not throw a warning", () => {
-        const stderr = captureStderr(() => new RelyingParty({ allowedTopOrigins }));
-        expect(stderr).toBe("");
+      it("does not throw a warning", async () => {
+        await expect(() => new RelyingParty({ allowedTopOrigins })).not.toOutput(
+          undefined,
+          "stderr",
+        );
       });
 
       it("keeps it as nil", () => {
@@ -363,10 +360,12 @@ describe("RelyingParty", () => {
         configuration().allowedTopOrigins = allowedTopOrigins;
       };
 
-      it("throws a warning", () => {
+      it("throws a warning", async () => {
         silenceWarnings(assign);
-        const stderr = captureStderr(assign);
-        expect(stderr).toMatch(/Passing a String to `allowed_top_origins` is deprecated/);
+        await expect(assign).toOutput(
+          /Passing a String to `allowed_top_origins` is deprecated/,
+          "stderr",
+        );
       });
 
       it("wraps it in an Array", () => {

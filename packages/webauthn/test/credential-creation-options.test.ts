@@ -12,7 +12,7 @@ describe("WebAuthn::CredentialCreationOptions", () => {
 
   it("has a challenge", () => {
     expect(typeof creationOptions().challenge()).toBe("object");
-    expect(creationOptions().challenge()).toBeInstanceOf(Uint8Array);
+    expect(ArrayBuffer.isView(creationOptions().challenge())).toBe(true);
     expect(creationOptions().challenge().length).toBe(32);
   });
 

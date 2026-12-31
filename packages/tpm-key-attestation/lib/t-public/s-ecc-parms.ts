@@ -2,12 +2,18 @@ import { Record, concat, uint, type Read } from "../bin-data.js";
 import { ALG_NULL } from "../constants.js";
 
 export class SEccParms extends Record {
+  /** @noRailsEquivalent PERMANENT */
   symmetric = 0;
+  /** @noRailsEquivalent PERMANENT */
   scheme = 0;
+  /** @noRailsEquivalent PERMANENT */
   schemeHashAlg = 0;
+  /** @noRailsEquivalent PERMANENT */
   curveId = 0;
+  /** @noRailsEquivalent PERMANENT */
   kdf = 0;
 
+  /** @noRailsEquivalent PERMANENT */
   override doRead(io: Read): void {
     this.symmetric = io.readUint(2);
     this.scheme = io.readUint(2);
@@ -16,6 +22,7 @@ export class SEccParms extends Record {
     this.kdf = io.readUint(2);
   }
 
+  /** @noRailsEquivalent PERMANENT */
   override toBinaryS(): Uint8Array {
     return concat(
       uint(this.symmetric, 2),

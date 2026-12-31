@@ -53,7 +53,7 @@ export class Apple extends Base {
         value.length === 1 &&
         rbEqual(
           value[0].value[0].value,
-          OpenSSL.Digest.digest("SHA256", concat(authenticatorData.data(), clientDataHash)),
+          OpenSSL.Digest.SHA256.digest(concat(authenticatorData.data(), clientDataHash)),
         )
       );
     }

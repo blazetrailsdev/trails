@@ -30,9 +30,9 @@ export class AuthenticatorData {
 
   readonly signCount: number;
   /** @internal */
-  readonly rpIdHash: Uint8Array;
+  private readonly rpIdHash: Uint8Array;
   /** @internal */
-  readonly credential: FakeCredential | null;
+  private readonly credential: FakeCredential | null;
   /** @internal */
   private readonly userPresent: boolean;
   /** @internal */

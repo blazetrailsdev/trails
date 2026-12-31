@@ -12,12 +12,17 @@ export class SAttest extends Record {
     return this.read(io);
   }
 
+  /** @noRailsEquivalent PERMANENT */
   magic = 0;
+  /** @noRailsEquivalent PERMANENT */
   attestedType = 0;
+  /** @noRailsEquivalent PERMANENT */
   readonly qualifiedSigner = new SizedBuffer(`${this.debugName}.qualified_signer`);
+  /** @noRailsEquivalent PERMANENT */
   readonly extraData = new SizedBuffer(`${this.debugName}.extra_data`);
   private readonly _attested = new SCertifyInfo(`${this.debugName}.attested`);
 
+  /** @noRailsEquivalent PERMANENT */
   get attested(): SCertifyInfo {
     if (this.attestedType !== ST_ATTEST_CERTIFY) {
       throw new IndexError(
@@ -27,6 +32,7 @@ export class SAttest extends Record {
     return this._attested;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   override doRead(io: Read): void {
     this.magic = io.readUint(4);
     this.attestedType = io.readUint(2);
@@ -36,6 +42,7 @@ export class SAttest extends Record {
     this.attested.doRead(io);
   }
 
+  /** @noRailsEquivalent PERMANENT */
   override toBinaryS(): Uint8Array {
     return concat(
       uint(this.magic, 4),

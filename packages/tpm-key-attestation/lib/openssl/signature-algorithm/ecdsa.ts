@@ -2,7 +2,7 @@ import { DelegateClass } from "@blazetrails/ruby-compat/delegate";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { SignatureAlgorithm } from "../namespaces.js";
-import { Base, UnsupportedParameterError, type VerifyKey as Key } from "./base.js";
+import { Base, UnsupportedParameterError, type VerifyKeyLike as Key } from "./base.js";
 
 type EC = InstanceType<typeof OpenSSL.PKey.EC>;
 type Group = InstanceType<typeof OpenSSL.PKey.EC.Group>;
@@ -97,7 +97,7 @@ export class ECDSA extends Base<SigningKey, VerifyKey> {
   }
 
   /** @internal */
-  override formattedSignature(signature: Uint8Array): Uint8Array {
+  protected override formattedSignature(signature: Uint8Array): Uint8Array {
     const n = Math.ceil(this.verifyKeyLength() / BYTE_LENGTH);
 
     if (signature.length === n * 2) {

@@ -1,5 +1,6 @@
 import { CBOR } from "@blazetrails/cbor";
 import { unpack } from "@blazetrails/ruby-compat/array";
+import { first } from "@blazetrails/ruby-compat/enumerable";
 import { EOFError } from "@blazetrails/ruby-compat/eof-error";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
@@ -44,9 +45,13 @@ export class AttestedCredentialData extends Record {
   static readonly ID_LENGTH_LENGTH = ID_LENGTH_LENGTH;
   static readonly Credential = Credential;
 
+  /** @noRailsEquivalent PERMANENT */
   rawAaguid: Uint8Array = new Uint8Array(AAGUID_LENGTH);
+  /** @noRailsEquivalent PERMANENT */
   idLength = 0;
+  /** @noRailsEquivalent PERMANENT */
   id: Uint8Array = new Uint8Array(0);
+  /** @noRailsEquivalent PERMANENT */
   trailingBytes: Uint8Array = new Uint8Array(0);
   private _credential?: Credential;
   private _coseKey?: ReturnType<typeof COSE.Key.deserialize>;
@@ -62,7 +67,7 @@ export class AttestedCredentialData extends Record {
     }
   }
 
-  /** @internal */
+  /** @noRailsEquivalent PERMANENT */
   override doRead(io: Read): void {
     this.rawAaguid = io.readbytes(AAGUID_LENGTH);
     this.idLength = io.readbits(16);
@@ -70,7 +75,7 @@ export class AttestedCredentialData extends Record {
     this.trailingBytes = io.readAll();
   }
 
-  /** @internal */
+  /** @noRailsEquivalent PERMANENT */
   override toBinaryS(): Uint8Array {
     return concat(
       this.rawAaguid,
@@ -129,7 +134,7 @@ export class AttestedCredentialData extends Record {
   /** @internal */
   private publicKeyLength(): number {
     return (this._publicKeyLength ??= CBOR.encode(
-      new CBOR.Unpacker(new StringIO(this.trailingBytes)).each().next().value,
+      first(new CBOR.Unpacker(new StringIO(this.trailingBytes)).each()),
     ).length);
   }
 }

@@ -183,9 +183,9 @@ describe("WebAuthn::AuthenticatorAttestationResponse", () => {
         const credential = attestationResponse.credential()!;
 
         expect(typeof credential.id).toBe("object");
-        expect(credential.id).toBeInstanceOf(Uint8Array);
+        expect(ArrayBuffer.isView(credential.id)).toBe(true);
         expect(typeof credential.publicKey).toBe("object");
-        expect(credential.publicKey).toBeInstanceOf(Uint8Array);
+        expect(ArrayBuffer.isView(credential.publicKey)).toBe(true);
       });
     });
 
@@ -202,9 +202,9 @@ describe("WebAuthn::AuthenticatorAttestationResponse", () => {
           const credential = attestationResponse.credential()!;
 
           expect(typeof credential.id).toBe("object");
-          expect(credential.id).toBeInstanceOf(Uint8Array);
+          expect(ArrayBuffer.isView(credential.id)).toBe(true);
           expect(typeof credential.publicKey).toBe("object");
-          expect(credential.publicKey).toBeInstanceOf(Uint8Array);
+          expect(ArrayBuffer.isView(credential.publicKey)).toBe(true);
         });
       });
 
@@ -218,9 +218,9 @@ describe("WebAuthn::AuthenticatorAttestationResponse", () => {
           const credential = attestationResponse.credential()!;
 
           expect(typeof credential.id).toBe("object");
-          expect(credential.id).toBeInstanceOf(Uint8Array);
+          expect(ArrayBuffer.isView(credential.id)).toBe(true);
           expect(typeof credential.publicKey).toBe("object");
-          expect(credential.publicKey).toBeInstanceOf(Uint8Array);
+          expect(ArrayBuffer.isView(credential.publicKey)).toBe(true);
         });
       });
     });

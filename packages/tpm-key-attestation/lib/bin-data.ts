@@ -3,16 +3,17 @@ import { IOError } from "@blazetrails/ruby-compat/io-error";
 
 /** @noRailsEquivalent PERMANENT */
 export class Read {
-  private offset = 0;
+  private _offset = 0;
 
-  constructor(private readonly bytes: Uint8Array) {}
+  /** @noRailsEquivalent PERMANENT */
+  constructor(private readonly _bytes: Uint8Array) {}
 
   /** @noRailsEquivalent PERMANENT */
   readbytes(n: number): Uint8Array {
-    const left = this.bytes.length - this.offset;
+    const left = this._bytes.length - this._offset;
     if (n > 0 && left === 0) throw new EOFError("End of file reached");
     if (left < n) throw new IOError("data truncated");
-    return this.bytes.slice(this.offset, (this.offset += n));
+    return this._bytes.slice(this._offset, (this._offset += n));
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -31,12 +32,12 @@ export class Read {
 
   /** @noRailsEquivalent PERMANENT */
   bytesRemaining(): number {
-    return this.bytes.length - this.offset;
+    return this._bytes.length - this._offset;
   }
 
   /** @noRailsEquivalent PERMANENT */
   readAll(): Uint8Array {
-    return this.bytes.slice(this.offset, (this.offset = this.bytes.length));
+    return this._bytes.slice(this._offset, (this._offset = this._bytes.length));
   }
 }
 
@@ -64,6 +65,7 @@ export function concat(...strings: (Uint8Array | string)[]): Uint8Array {
 
 /** @noRailsEquivalent PERMANENT */
 export abstract class Record {
+  /** @noRailsEquivalent PERMANENT */
   constructor(
     /** @noRailsEquivalent PERMANENT */
     readonly debugName = "obj",

@@ -17,6 +17,11 @@ configure((config) => {
 
 ## Registering a credential
 
+<!-- typecheck:setup
+import { Credential, generateUserId } from "@blazetrails/webauthn";
+declare const params: Parameters<typeof Credential.fromCreate>[0];
+-->
+
 ```ts
 const options = Credential.optionsForCreate({
   user: { id: generateUserId(), name: "ana@example.com" },
@@ -34,6 +39,13 @@ credential.signCount();
 
 ## Signing in
 
+<!-- typecheck:setup
+import { Credential } from "@blazetrails/webauthn";
+declare const params: Parameters<typeof Credential.fromGet>[0];
+declare const challenge: string;
+declare const stored: { publicKey: string; signCount: number };
+-->
+
 ```ts
 const options = Credential.optionsForGet({ allow: ["credential-id"] });
 
@@ -48,6 +60,16 @@ and `verifyAuthentication` on it. `verifyAuthentication` is the one async method
 its last argument may load the stored credential from the database, and **its
 promise must be awaited**. Everything else is synchronous, and throws.
 
+<!-- typecheck:setup
+import type { Credential, RelyingParty } from "@blazetrails/webauthn";
+declare const relyingParty: RelyingParty;
+declare const params: Parameters<typeof Credential.fromGet>[0];
+declare const challenge: string;
+declare const WebauthnCredential: {
+  findBy(attributes: { webauthnId: string }): Promise<{ publicKey: string; signCount: number }>;
+};
+-->
+
 ```ts
 const [credential, stored] = await relyingParty.verifyAuthentication(
   params,
@@ -61,6 +83,10 @@ const [credential, stored] = await relyingParty.verifyAuthentication(
 
 `FakeClient` answers as a browser and its authenticator would. It holds private
 keys in memory, so it is not in the main entry.
+
+<!-- typecheck:setup
+declare const challenge: string;
+-->
 
 ```ts
 import { FakeClient } from "@blazetrails/webauthn/fake-client";

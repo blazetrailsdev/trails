@@ -1,3 +1,4 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { configuration, PublicKeyCredential } from "../../lib/index.js";
 import "../spec-helper.js";
@@ -80,9 +81,9 @@ describe("WebAuthn::PublicKeyCredential::RequestOptions", () => {
     expect(hash["allowCredentials"]).toEqual([]);
     expect(hash["extensions"]).toEqual({});
     expect(hash["challenge"]).toBeTruthy();
-    expect(hash).not.toHaveProperty("userVerification");
-    expect(hash).not.toHaveProperty("rpId");
-    expect(hash).not.toHaveProperty("hints");
+    expect(hash).not.toHaveKey("userVerification");
+    expect(hash).not.toHaveKey("rpId");
+    expect(hash).not.toHaveKey("hints");
   });
 
   it("accepts shorthand for allow_credentials", () => {
@@ -101,7 +102,7 @@ describe("WebAuthn::PublicKeyCredential::RequestOptions", () => {
 
       describe("and appid extension is not requested in the options", () => {
         it("automatically adds it with the value in the configuration", () => {
-          expect(requestOptions().extensions).not.toEqual({});
+          expect(requestOptions().extensions).not.toBeEmpty();
           expect(requestOptions().extensions["appid"]).toBe("https://u2f-login.example.com");
         });
       });
@@ -111,7 +112,7 @@ describe("WebAuthn::PublicKeyCredential::RequestOptions", () => {
           new RequestOptions({ extensions: { appid: "https://another-login.example.com" } });
 
         it("leaves the value that was originally requested", () => {
-          expect(requestOptions().extensions).not.toEqual({});
+          expect(requestOptions().extensions).not.toBeEmpty();
           expect(requestOptions().extensions["appid"]).toBe("https://another-login.example.com");
         });
       });
@@ -120,7 +121,7 @@ describe("WebAuthn::PublicKeyCredential::RequestOptions", () => {
     describe("is not set in the configuration", () => {
       describe("and appid extension is not requested in the options", () => {
         it("does not adds it automatically", () => {
-          expect(requestOptions().extensions).toEqual({});
+          expect(requestOptions().extensions).toBeEmpty();
         });
       });
 
@@ -129,7 +130,7 @@ describe("WebAuthn::PublicKeyCredential::RequestOptions", () => {
           new RequestOptions({ extensions: { appid: "https://another-login.example.com" } });
 
         it("leaves the value that was originally requested", () => {
-          expect(requestOptions().extensions).not.toEqual({});
+          expect(requestOptions().extensions).not.toBeEmpty();
           expect(requestOptions().extensions["appid"]).toBe("https://another-login.example.com");
         });
       });

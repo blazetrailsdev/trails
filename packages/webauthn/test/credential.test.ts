@@ -29,7 +29,7 @@ describe("Credential", () => {
         expect(credential.id).not.toHaveLength(0);
         expect(credential.publicKey()).not.toHaveLength(0);
         expect(typeof credential.publicKey()).toBe("string");
-        expect(credential.publicKey()).not.toBeInstanceOf(Uint8Array);
+        expect(ArrayBuffer.isView(credential.publicKey())).not.toBe(true);
         expect(credential.signCount()).toBe(0);
       });
     });
@@ -44,7 +44,7 @@ describe("Credential", () => {
         expect(credential.id).not.toHaveLength(0);
         expect(credential.publicKey()).not.toHaveLength(0);
         expect(typeof credential.publicKey()).toBe("string");
-        expect(credential.publicKey()).not.toBeInstanceOf(Uint8Array);
+        expect(ArrayBuffer.isView(credential.publicKey())).not.toBe(true);
         expect(credential.signCount()).toBe(0);
       });
     });
@@ -59,7 +59,7 @@ describe("Credential", () => {
         expect(credential.id).not.toHaveLength(0);
         expect(credential.publicKey()).not.toHaveLength(0);
         expect(typeof credential.publicKey()).toBe("object");
-        expect(credential.publicKey()).toBeInstanceOf(Uint8Array);
+        expect(ArrayBuffer.isView(credential.publicKey())).toBe(true);
         expect(credential.signCount()).toBe(0);
       });
     });

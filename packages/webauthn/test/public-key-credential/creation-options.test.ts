@@ -1,3 +1,4 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { configuration, generateUserId, PublicKeyCredential } from "../../lib/index.js";
 import "../spec-helper.js";
@@ -149,11 +150,11 @@ describe("WebAuthn::PublicKeyCredential::CreationOptions", () => {
     expect(hash["timeout"]).toBe(300_000);
     expect(hash["challenge"]).toBeTruthy();
     expect(hash["extensions"]).toEqual({});
-    expect(hash).not.toHaveProperty("excludeCredentials");
-    expect(hash).not.toHaveProperty("authenticatorSelection");
-    expect(hash).not.toHaveProperty("attestation");
-    expect(hash).not.toHaveProperty("attestationFormats");
-    expect(hash).not.toHaveProperty("hints");
+    expect(hash).not.toHaveKey("excludeCredentials");
+    expect(hash).not.toHaveKey("authenticatorSelection");
+    expect(hash).not.toHaveKey("attestation");
+    expect(hash).not.toHaveKey("attestationFormats");
+    expect(hash).not.toHaveKey("hints");
   });
 
   it("accepts shorthand for exclude_credentials", () => {

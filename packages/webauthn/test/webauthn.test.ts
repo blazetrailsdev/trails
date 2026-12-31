@@ -79,7 +79,7 @@ describe("WebAuthn", () => {
       it("is encoded", () => {
         const { userId } = setup("base64url");
         expect(typeof userId).toBe("string");
-        expect(userId).not.toBeInstanceOf(Uint8Array);
+        expect(ArrayBuffer.isView(userId)).not.toBe(true);
       });
 
       it("is 64 bytes long", () => {
@@ -92,7 +92,7 @@ describe("WebAuthn", () => {
       it("is encoded", () => {
         const { userId } = setup("base64");
         expect(typeof userId).toBe("string");
-        expect(userId).not.toBeInstanceOf(Uint8Array);
+        expect(ArrayBuffer.isView(userId)).not.toBe(true);
       });
 
       it("is 64 bytes long", () => {
@@ -105,7 +105,7 @@ describe("WebAuthn", () => {
       it("is not encoded", () => {
         const { userId } = setup(false);
         expect(typeof userId).toBe("object");
-        expect(userId).toBeInstanceOf(Uint8Array);
+        expect(ArrayBuffer.isView(userId)).toBe(true);
       });
 
       it("is 64 bytes long", () => {

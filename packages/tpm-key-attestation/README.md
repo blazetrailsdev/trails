@@ -7,6 +7,14 @@ was made inside it. `@blazetrails/webauthn` verifies Windows Hello with it. The
 `openssl-signature_algorithm` gem 1.3.0 (`vendor/openssl-signature_algorithm`)
 is ported in the same package. The package has no npm dependency.
 
+<!-- typecheck:setup
+declare const certifyInfo: Uint8Array;
+declare const signature: Uint8Array;
+declare const certifiedKey: Uint8Array;
+declare const certificates: Uint8Array[];
+declare const qualifyingData: Uint8Array;
+-->
+
 ```ts
 import { ALG_RSASSA, ALG_SHA256, KeyAttestation } from "@blazetrails/tpm-key-attestation";
 

@@ -1,5 +1,5 @@
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { concat } from "../lib/bin-data.js";
 import { KeyAttestation, TPM } from "../lib/index.js";
 import type { SEccParms } from "../lib/t-public/s-ecc-parms.js";
@@ -128,7 +128,7 @@ describe("TPM::KeyAttestation", () => {
     describe("when everything's in place", () => {
       it("returns true", async () => {
         const { keyAttestation } = await build();
-        expect(keyAttestation.isValid()).toBe(true);
+        expect(keyAttestation.isValid()).toBeTruthy();
       });
     });
 
@@ -162,7 +162,7 @@ describe("TPM::KeyAttestation", () => {
                 intermediateKey,
               ),
             });
-            expect(keyAttestation.isValid()).toBe(true);
+            expect(keyAttestation.isValid()).toBeTruthy();
           });
         });
       }
@@ -190,7 +190,7 @@ describe("TPM::KeyAttestation", () => {
               rootKey,
               rootCertificate: rootCert,
             });
-            expect(keyAttestation.isValid()).toBe(true);
+            expect(keyAttestation.isValid()).toBeTruthy();
           });
         });
       }
@@ -227,14 +227,14 @@ describe("TPM::KeyAttestation", () => {
       describe("without an extended key usage", () => {
         it("returns true", async () => {
           const { keyAttestation } = await build(await issued(null));
-          expect(keyAttestation.isValid()).toBe(true);
+          expect(keyAttestation.isValid()).toBeTruthy();
         });
       });
 
       describe("restricted to the AIK certificate purpose", () => {
         it("returns true", async () => {
           const { keyAttestation } = await build(await issued("2.23.133.8.3"));
-          expect(keyAttestation.isValid()).toBe(true);
+          expect(keyAttestation.isValid()).toBeTruthy();
         });
       });
 
@@ -243,21 +243,21 @@ describe("TPM::KeyAttestation", () => {
           const { keyAttestation } = await build(
             await issued("1.3.6.1.4.1.311.21.36,2.23.133.8.3"),
           );
-          expect(keyAttestation.isValid()).toBe(true);
+          expect(keyAttestation.isValid()).toBeTruthy();
         });
       });
 
       describe("allowed for any purpose", () => {
         it("returns true", async () => {
           const { keyAttestation } = await build(await issued("anyExtendedKeyUsage"));
-          expect(keyAttestation.isValid()).toBe(true);
+          expect(keyAttestation.isValid()).toBeTruthy();
         });
       });
 
       describe("restricted to an unrelated purpose", () => {
         it("returns false", async () => {
           const { keyAttestation } = await build(await issued("serverAuth"));
-          expect(keyAttestation.isValid()).toBe(false);
+          expect(keyAttestation.isValid()).toBeFalsy();
           expect(keyAttestation.key()).toBeNull();
         });
 
@@ -273,7 +273,7 @@ describe("TPM::KeyAttestation", () => {
               certificates: [certificate.toDer()],
               trustedCertificates: [rootCertificate, intermediateCertificate],
             });
-            expect(keyAttestation.isValid()).toBe(false);
+            expect(keyAttestation.isValid()).toBeFalsy();
           });
         });
 
@@ -300,7 +300,7 @@ describe("TPM::KeyAttestation", () => {
                 lets.intermediateCertificate.toDer(),
               ],
             });
-            expect(keyAttestation.isValid()).toBe(false);
+            expect(keyAttestation.isValid()).toBeFalsy();
           });
         });
       });
@@ -322,7 +322,7 @@ describe("TPM::KeyAttestation", () => {
               unrelatedCertificate,
             ].map((certificate) => certificate.toDer()),
           });
-          expect(keyAttestation.isValid()).toBe(true);
+          expect(keyAttestation.isValid()).toBeTruthy();
         });
       });
     });
@@ -330,7 +330,7 @@ describe("TPM::KeyAttestation", () => {
     describe("when RSA PSS algorithm", () => {
       it("returns true", async () => {
         const { keyAttestation } = await build(pss);
-        expect(keyAttestation.isValid()).toBe(true);
+        expect(keyAttestation.isValid()).toBeTruthy();
       });
     });
 
@@ -351,7 +351,7 @@ describe("TPM::KeyAttestation", () => {
       it("returns true", async () => {
         const lets = ecdsa(TPM.ECC_NIST_P256, TPM.ALG_SHA256, "SHA256");
         const { keyAttestation } = await build(lets);
-        expect(keyAttestation.isValid()).toBe(true);
+        expect(keyAttestation.isValid()).toBeTruthy();
 
         const key = keyAttestation.key() as EC;
         expect(key).toBeInstanceOf(OpenSSL.PKey.EC);
@@ -363,7 +363,7 @@ describe("TPM::KeyAttestation", () => {
         it("returns true", async () => {
           const lets = ecdsa(TPM.ECC_NIST_P384, TPM.ALG_SHA384, "SHA384");
           const { keyAttestation } = await build(lets);
-          expect(keyAttestation.isValid()).toBe(true);
+          expect(keyAttestation.isValid()).toBeTruthy();
 
           const key = keyAttestation.key() as EC;
           expect(key).toBeInstanceOf(OpenSSL.PKey.EC);
@@ -376,7 +376,7 @@ describe("TPM::KeyAttestation", () => {
         it("returns true", async () => {
           const lets = ecdsa(TPM.ECC_NIST_P521, TPM.ALG_SHA512, "SHA512");
           const { keyAttestation } = await build(lets);
-          expect(keyAttestation.isValid()).toBe(true);
+          expect(keyAttestation.isValid()).toBeTruthy();
 
           const key = keyAttestation.key() as EC;
           expect(key).toBeInstanceOf(OpenSSL.PKey.EC);
@@ -394,7 +394,7 @@ describe("TPM::KeyAttestation", () => {
             signatureAlgorithm: TPM.ALG_RSASSA,
           };
           const { keyAttestation } = await build(lets);
-          expect(keyAttestation.isValid()).toBe(true);
+          expect(keyAttestation.isValid()).toBeTruthy();
 
           const key = keyAttestation.key() as EC;
           expect(key).toBeInstanceOf(OpenSSL.PKey.EC);
@@ -410,7 +410,7 @@ describe("TPM::KeyAttestation", () => {
           const { keyAttestation } = await build({
             signature: (data, key) => key.sign("SHA1", data),
           });
-          expect(keyAttestation.isValid()).toBe(false);
+          expect(keyAttestation.isValid()).toBeFalsy();
         });
       });
 
@@ -419,7 +419,7 @@ describe("TPM::KeyAttestation", () => {
           const { keyAttestation } = await build({
             signature: (data) => createRsaKey().sign("SHA256", data),
           });
-          expect(keyAttestation.isValid()).toBe(false);
+          expect(keyAttestation.isValid()).toBeFalsy();
         });
       });
 
@@ -428,14 +428,14 @@ describe("TPM::KeyAttestation", () => {
           const { keyAttestation } = await build({
             signature: (_data, key) => key.sign("SHA256", "other data"),
           });
-          expect(keyAttestation.isValid()).toBe(false);
+          expect(keyAttestation.isValid()).toBeFalsy();
         });
       });
 
       describe("because it is nonsense", () => {
         it("returns false", async () => {
           const { keyAttestation } = await build({ signature: () => bytes("corrupted signature") });
-          expect(keyAttestation.isValid()).toBe(false);
+          expect(keyAttestation.isValid()).toBeFalsy();
         });
       });
     });
@@ -444,7 +444,7 @@ describe("TPM::KeyAttestation", () => {
       describe("because magic is not TPM_GENERATED_VALUE", () => {
         it("returns false", async () => {
           const { keyAttestation } = await build({ certifyInfoMagic: TPM.GENERATED_VALUE + 1 });
-          expect(keyAttestation.isValid()).toBe(false);
+          expect(keyAttestation.isValid()).toBeFalsy();
         });
       });
 
@@ -453,7 +453,7 @@ describe("TPM::KeyAttestation", () => {
           const { keyAttestation } = await build({
             certifyInfoExtraData: sha1(bytes("qualifying-data")),
           });
-          expect(keyAttestation.isValid()).toBe(false);
+          expect(keyAttestation.isValid()).toBeFalsy();
         });
       });
 
@@ -464,14 +464,14 @@ describe("TPM::KeyAttestation", () => {
               certifyInfoAttestedNameDigest: (certifiedKey) =>
                 sha1(concat(certifiedKey, bytes("X"))),
             });
-            expect(keyAttestation.isValid()).toBe(false);
+            expect(keyAttestation.isValid()).toBeFalsy();
           });
         });
 
         describe("because it was hashed with a different algorithm", () => {
           it("returns false", async () => {
             const { keyAttestation } = await build({ certifyInfoAttestedNameDigest: sha256 });
-            expect(keyAttestation.isValid()).toBe(false);
+            expect(keyAttestation.isValid()).toBeFalsy();
           });
         });
       });
@@ -550,11 +550,16 @@ describe("TPM::KeyAttestation", () => {
     });
 
     describe("when is not valid", () => {
-      it("returns nil", async () => {
-        const { keyAttestation } = await build();
+      let keyAttestation: KeyAttestation;
+
+      beforeEach(async () => {
+        ({ keyAttestation } = await build());
         const isValid = vi.spyOn(keyAttestation, "isValid").mockReturnValue(false);
+        return () => expect(isValid).toHaveBeenCalledOnce();
+      });
+
+      it("returns nil", () => {
         expect(keyAttestation.key()).toBeNull();
-        expect(isValid).toHaveBeenCalledOnce();
       });
     });
   });

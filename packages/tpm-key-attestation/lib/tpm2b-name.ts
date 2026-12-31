@@ -4,8 +4,10 @@ import { TPM } from "./namespaces.js";
 import { TpmtHa } from "./tpmt-ha.js";
 
 export class Tpm2bName extends Record {
+  /** @noRailsEquivalent PERMANENT */
   readonly name = new TpmtHa(`${this.debugName}.name`);
 
+  /** @noRailsEquivalent PERMANENT */
   get nameSize(): number {
     return this.name.toBinaryS().length;
   }
@@ -14,11 +16,13 @@ export class Tpm2bName extends Record {
     return rbEqual(this.name.toBinaryS(), otherName);
   }
 
+  /** @noRailsEquivalent PERMANENT */
   override doRead(io: Read): void {
     io.readUint(2);
     this.name.doRead(io);
   }
 
+  /** @noRailsEquivalent PERMANENT */
   override toBinaryS(): Uint8Array {
     return concat(uint(this.nameSize, 2), this.name.toBinaryS());
   }

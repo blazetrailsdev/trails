@@ -169,7 +169,7 @@ export class FakeAuthenticator {
 
   /** @internal */
   private hashed(target: string): Uint8Array {
-    return OpenSSL.Digest.digest("SHA256", target);
+    return OpenSSL.Digest.SHA256.digest(target);
   }
 }
 

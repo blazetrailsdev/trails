@@ -18,7 +18,9 @@ export class Base {
   static readonly LABEL_KID = 2;
   static readonly LABEL_KTY = 1;
 
+  /** @noRailsEquivalent PERMANENT */
   declare static enforceType: (map: KeyMap) => void;
+  /** @noRailsEquivalent PERMANENT */
   declare static keywordArgumentsForInitialize: (map: KeyMap) => object;
 
   static deserialize<T extends Base>(this: KeyClass<T>, cbor: Uint8Array): T {

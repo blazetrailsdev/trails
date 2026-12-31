@@ -24,7 +24,7 @@ describe("webauthn", () => {
     expectTypeOf(options.challenge()).toEqualTypeOf<string>();
     const credential = Credential.fromCreate(params());
     expectTypeOf(credential.verify(options.challenge())).toEqualTypeOf<true>();
-    expectTypeOf(credential.publicKey()).toEqualTypeOf<string>();
+    expectTypeOf(credential.publicKey()).toEqualTypeOf<string | null>();
     // @ts-expect-error Ruby raises ArgumentError: missing keyword: :user
     Credential.optionsForCreate({});
   });

@@ -5323,6 +5323,9 @@ importers:
         specifier: workspace:*
         version: link:../tpm-key-attestation
     devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
       '@simplewebauthn/server':
         specifier: 14.2.1
         version: 14.2.1

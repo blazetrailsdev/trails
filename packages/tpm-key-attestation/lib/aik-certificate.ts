@@ -33,6 +33,7 @@ export class AIKCertificate extends SimpleDelegator {
     return new this(new OpenSSL.X509.Certificate(certificateDer));
   }
 
+  /** @noRailsEquivalent PERMANENT */
   constructor(certificate: Certificate) {
     super(certificate);
   }

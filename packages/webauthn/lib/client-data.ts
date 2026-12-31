@@ -43,14 +43,14 @@ export class ClientData {
   }
 
   hash(): Uint8Array {
-    return OpenSSL.Digest.digest("SHA256", this.clientDataJson!);
+    return OpenSSL.Digest.SHA256.digest(this.clientDataJson!);
   }
 
   /** @internal */
   private data(): Data {
     if (this._data === undefined) {
       if (this.clientDataJson != null) {
-        this._data = JSON.parse(new TextDecoder().decode(this.clientDataJson)) as Data;
+        this._data = JSON.parse(this.clientDataJson) as Data;
       } else {
         throw new ClientDataMissingError("Client Data JSON is missing");
       }

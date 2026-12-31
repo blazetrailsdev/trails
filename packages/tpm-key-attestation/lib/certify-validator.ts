@@ -19,7 +19,7 @@ import {
   RSAPKCS1,
   RSAPSS,
 } from "./openssl/signature-algorithm.js";
-import type { VerifyKey } from "./openssl/signature-algorithm/base.js";
+import type { VerifyKeyLike } from "./openssl/signature-algorithm/base.js";
 import type { PublicArea } from "./public-area.js";
 import { SAttest } from "./s-attest.js";
 
@@ -68,7 +68,7 @@ export class CertifyValidator {
     this.hashAlgorithm = hashAlgorithm;
   }
 
-  isValid(signingKey: VerifyKey): boolean {
+  isValid(signingKey: VerifyKeyLike): boolean {
     return this.isValidInfo() && this.isValidSignature(signingKey);
   }
 
@@ -83,7 +83,7 @@ export class CertifyValidator {
   }
 
   /** @internal */
-  private isValidSignature(verifyKey: VerifyKey): boolean {
+  private isValidSignature(verifyKey: VerifyKeyLike): boolean {
     try {
       const parameters: { hashFunction: string; curve?: string } = {
         hashFunction: this.opensslHashFunction(),

@@ -4,8 +4,6 @@ import { OKP } from "../key/okp.js";
 import { SignatureAlgorithm, type AnyKey, type PKey } from "./signature-algorithm.js";
 
 export class EdDSA extends SignatureAlgorithm {
-  declare readonly hashFunction?: undefined;
-
   /** @internal */
   protected override isValidKey(key: AnyKey): boolean {
     const coseKey = this.toCoseKey(key);

@@ -6,22 +6,26 @@ export class SignatureVerificationError extends Error {}
 export class UnsupportedParameterError extends Error {}
 export class VerifyKeyError extends Error {}
 
-export interface SigningKey {
+export interface SigningKeyLike {
   sign(digest: string | null, data: string | Uint8Array): Uint8Array;
 }
 
-export interface VerifyKey {
+export interface VerifyKeyLike {
   verify(digest: string | null, signature: string | Uint8Array, data: string | Uint8Array): boolean;
 }
 
-export class Base<S extends SigningKey = SigningKey, V extends VerifyKey = VerifyKey> {
+export class Base<
+  S extends SigningKeyLike = SigningKeyLike,
+  V extends VerifyKeyLike = VerifyKeyLike,
+> {
   /** @internal */
   protected _signingKey?: S;
   /** @internal */
   protected _verifyKey?: V;
+  /** @noRailsEquivalent PERMANENT */
   declare readonly hashFunction: string;
   /** @internal */
-  formattedSignature?(signature: Uint8Array): Uint8Array;
+  protected formattedSignature?(signature: Uint8Array): Uint8Array;
 
   get signingKey(): S {
     return this._signingKey!;
@@ -31,7 +35,7 @@ export class Base<S extends SigningKey = SigningKey, V extends VerifyKey = Verif
     return this._verifyKey!;
   }
 
-  set verifyKey(key: VerifyKey) {
+  set verifyKey(key: VerifyKeyLike) {
     if (this.isCompatibleVerifyKey(key)) {
       this._verifyKey = key as V;
     } else {
@@ -39,7 +43,7 @@ export class Base<S extends SigningKey = SigningKey, V extends VerifyKey = Verif
     }
   }
 
-  isCompatibleVerifyKey(verifyKey: VerifyKey): boolean {
+  isCompatibleVerifyKey(verifyKey: VerifyKeyLike): boolean {
     return rbObjRespondTo(verifyKey, "verify");
   }
 

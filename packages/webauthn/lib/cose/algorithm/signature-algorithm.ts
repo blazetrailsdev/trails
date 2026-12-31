@@ -20,7 +20,8 @@ export interface SignatureAlgorithmClass {
 }
 
 export abstract class SignatureAlgorithm extends Base {
-  abstract readonly hashFunction?: string;
+  /** @noRailsEquivalent PERMANENT */
+  declare readonly hashFunction?: string;
 
   verify(key: AnyKey, signature: Uint8Array, verificationData: Data): true {
     if (!this.isCompatibleKey(key)) {

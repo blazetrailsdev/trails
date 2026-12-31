@@ -23,6 +23,7 @@ let trustedCertificates: Certificate[] | undefined;
 class Error extends StandardError {}
 
 export class KeyAttestation {
+  /** @noRailsEquivalent PERMANENT */
   declare static VERSION: typeof VERSION;
   static readonly Error = Error;
 

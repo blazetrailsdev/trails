@@ -79,7 +79,11 @@ export class PKey {
     privateDer: Uint8Array | null;
   } | null = null;
 
-  /** `ossl_pkey_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:648`). */
+  /**
+   * `ossl_pkey_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:648`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   constructor() {
     if (new.target === PKey) {
       throw new RbTypeError("OpenSSL::PKey::PKey can't be instantiated directly");

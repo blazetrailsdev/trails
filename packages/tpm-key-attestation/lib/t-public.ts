@@ -48,8 +48,11 @@ export class TPublic extends Record {
     return this.read(io);
   }
 
+  /** @noRailsEquivalent PERMANENT */
   algType = 0;
+  /** @noRailsEquivalent PERMANENT */
   nameAlg = 0;
+  /** @noRailsEquivalent PERMANENT */
   readonly authPolicy = new SizedBuffer(`${this.debugName}.auth_policy`);
   private readonly _parameters = {
     [ALG_ECC]: new SEccParms(`${this.debugName}.parameters`),
@@ -60,10 +63,12 @@ export class TPublic extends Record {
     [ALG_RSA]: new SizedBuffer(`${this.debugName}.unique`),
   };
 
+  /** @noRailsEquivalent PERMANENT */
   get parameters(): SEccParms | SRsaParms {
     return this._parameters[this.choice("parameters")];
   }
 
+  /** @noRailsEquivalent PERMANENT */
   get unique(): TpmsEccPoint | SizedBuffer {
     return this._unique[this.choice("unique")];
   }
@@ -75,6 +80,7 @@ export class TPublic extends Record {
     );
   }
 
+  /** @noRailsEquivalent PERMANENT */
   override doRead(io: Read): void {
     this.algType = io.readUint(2);
     this.nameAlg = io.readUint(2);
@@ -84,6 +90,7 @@ export class TPublic extends Record {
     this.unique.doRead(io);
   }
 
+  /** @noRailsEquivalent PERMANENT */
   override toBinaryS(): Uint8Array {
     return concat(
       uint(this.algType, 2),

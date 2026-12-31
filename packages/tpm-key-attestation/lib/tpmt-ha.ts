@@ -8,9 +8,11 @@ export class TpmtHa extends Record {
   static readonly DIGEST_LENGTH_SHA1 = 160;
   static readonly DIGEST_LENGTH_SHA256 = 256;
 
+  /** @noRailsEquivalent PERMANENT */
   hashAlg = 0;
   private _digest = new Map<number, Uint8Array>();
 
+  /** @noRailsEquivalent PERMANENT */
   get digest(): Uint8Array {
     const length = this.digestLength();
     return this._digest.get(this.hashAlg) ?? new Uint8Array(length);
@@ -35,11 +37,13 @@ export class TpmtHa extends Record {
     }
   }
 
+  /** @noRailsEquivalent PERMANENT */
   override doRead(io: Read): void {
     this.hashAlg = io.readUint(2);
     this.digest = io.readbytes(this.digestLength());
   }
 
+  /** @noRailsEquivalent PERMANENT */
   override toBinaryS(): Uint8Array {
     return concat(uint(this.hashAlg, 2), this.digest);
   }

@@ -51,6 +51,7 @@ export abstract class AuthenticatorResponse {
     this.relyingParty = relyingParty;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   abstract authenticatorData(): AuthenticatorData;
 
   verify(
@@ -143,7 +144,7 @@ export abstract class AuthenticatorResponse {
   protected isValidRpId(rpId: string | null): boolean {
     if (rpId == null) return false;
 
-    return rbEqual(OpenSSL.Digest.digest("SHA256", rpId), this.authenticatorData().rpIdHash);
+    return rbEqual(OpenSSL.Digest.SHA256.digest(rpId), this.authenticatorData().rpIdHash);
   }
 
   /** @internal */

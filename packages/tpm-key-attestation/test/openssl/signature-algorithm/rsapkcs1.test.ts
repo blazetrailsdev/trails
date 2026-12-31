@@ -50,8 +50,9 @@ describe("OpenSSL::SignatureAlgorithm::RSAPKCS1", () => {
         { hashFunction: "SHA384" },
       );
       const verify = () => verifierAlgorithm.verify(signature, toBeSigned);
-      expect(verify).toThrow(SignatureAlgorithm.SignatureVerificationError);
-      expect(verify).toThrow("Signature verification failed");
+      expect(verify).toThrow(
+        new SignatureAlgorithm.SignatureVerificationError("Signature verification failed"),
+      );
     });
   });
 });

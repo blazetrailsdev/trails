@@ -118,8 +118,9 @@ describe("OpenSSL::SignatureAlgorithm::ECDSA", () => {
       const set = () => {
         verifierAlgorithm.verifyKey = ECDSA.VerifyKey.deserialize(verifyKeyString);
       };
-      expect(set).toThrow(SignatureAlgorithm.VerifyKeyError);
-      expect(set).toThrow("Incompatible verify key for algorithm");
+      expect(set).toThrow(
+        new SignatureAlgorithm.VerifyKeyError("Incompatible verify key for algorithm"),
+      );
     });
   });
 

@@ -35,10 +35,15 @@ export class AuthenticatorData extends Record {
   static readonly SIGN_COUNT_LENGTH = SIGN_COUNT_LENGTH;
   static readonly AttestedCredentialData = AttestedCredentialData;
 
+  /** @noRailsEquivalent PERMANENT */
   dataLength = 0;
+  /** @noRailsEquivalent PERMANENT */
   rpIdHash: Uint8Array = new Uint8Array(RP_ID_HASH_LENGTH);
+  /** @noRailsEquivalent PERMANENT */
   flags = Object.fromEntries(FLAGS.map((name) => [name, 0])) as Flags;
+  /** @noRailsEquivalent PERMANENT */
   signCount = 0;
+  /** @noRailsEquivalent PERMANENT */
   trailingBytes: Uint8Array = new Uint8Array(0);
   private _attestedCredentialData?: AttestedCredentialData;
   private _extensionData?: unknown;
@@ -52,7 +57,7 @@ export class AuthenticatorData extends Record {
     }
   }
 
-  /** @internal */
+  /** @noRailsEquivalent PERMANENT */
   override doRead(io: Read): void {
     this.dataLength = io.bytesRemaining();
     this.rpIdHash = io.readbytes(RP_ID_HASH_LENGTH);
@@ -62,7 +67,7 @@ export class AuthenticatorData extends Record {
     this.trailingBytes = io.readAll();
   }
 
-  /** @internal */
+  /** @noRailsEquivalent PERMANENT */
   override toBinaryS(): Uint8Array {
     const bits = FLAGS.reduce((byte, name) => (byte << 1) | this.flags[name], 0);
     return concat(

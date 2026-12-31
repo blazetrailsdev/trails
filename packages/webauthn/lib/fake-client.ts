@@ -197,7 +197,7 @@ export class FakeClient {
 
   /** @internal */
   private hashed(data: Uint8Array): Uint8Array {
-    return OpenSSL.Digest.digest("SHA256", data);
+    return OpenSSL.Digest.SHA256.digest(data);
   }
 
   /** @internal */

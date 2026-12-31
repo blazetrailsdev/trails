@@ -3,14 +3,18 @@ import { TPM } from "./namespaces.js";
 import { SizedBuffer } from "./sized-buffer.js";
 
 export class TpmsEccPoint extends Record {
+  /** @noRailsEquivalent PERMANENT */
   readonly x = new SizedBuffer(`${this.debugName}.x`);
+  /** @noRailsEquivalent PERMANENT */
   readonly y = new SizedBuffer(`${this.debugName}.y`);
 
+  /** @noRailsEquivalent PERMANENT */
   override doRead(io: Read): void {
     this.x.doRead(io);
     this.y.doRead(io);
   }
 
+  /** @noRailsEquivalent PERMANENT */
   override toBinaryS(): Uint8Array {
     return concat(this.x.toBinaryS(), this.y.toBinaryS());
   }
