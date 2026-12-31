@@ -549,8 +549,10 @@ Ruled by the operator on 2026-11-19.
 - **A plugin's Gemfile-only gems are `devDependencies`.** The plugin's
   `package.json` is its gemspec and its Gemfile. `dependencies` hold what the
   gemspec's `rails` stands for; the database driver and the asset pipeline, which
-  Rails lists only in the Gemfile, are `devDependencies`. Under `--skip-gemspec`
-  the file is the Gemfile alone and lists them all in `dependencies`.
+  Rails lists only in the Gemfile, are `devDependencies`. So is
+  `@blazetrails/trails-tsc`, the compiler, which no Rails Gemfile lists. Under
+  `--skip-gemspec` the file is the Gemfile alone and lists them all in
+  `dependencies`.
 - **"Gemfile" is spelled "package".** trails code never says "gemfile". A port
   of `GemfileEntry` and its builders keeps the rest of each Rails name, with
   the token translated: `TS_CLASS_RENAMES` (`parity/conventions.ts`) makes
