@@ -1,4 +1,5 @@
 import { fetch, hashAref } from "@blazetrails/ruby-compat/hash";
+import { Set } from "@blazetrails/ruby-compat/set";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { FeaturesHash } from "../../../lib/adapter.js";
 import { OperationLogger } from "../../../lib/adapters/operation-logger.js";
