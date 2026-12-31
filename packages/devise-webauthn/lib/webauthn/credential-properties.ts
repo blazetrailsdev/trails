@@ -4,13 +4,13 @@ import type { PublicKeyCredentialWithAttestation } from "@blazetrails/webauthn";
 import { Devise } from "../namespaces.js";
 
 /** @noRailsEquivalent PERMANENT */
-export interface CredentialRecordAttributes {
+export type CredentialRecordAttributes = {
   external_id: string;
   public_key: string | null;
   sign_count: number | null;
   discoverable: boolean;
   uv_initialized: boolean;
-}
+};
 
 export class CredentialProperties {
   /** @noRailsEquivalent PERMANENT */

@@ -135,7 +135,7 @@ export class SecondFactorWebauthnCredentialsController extends DeviseController 
 
   /** @internal */
   private isPromotable(securityKey: WebauthnCredentialRecord): boolean {
-    return securityKey.discoverable && securityKey.uv_initialized;
+    return securityKey.hasDiscoverable && securityKey.hasUv_initialized;
   }
 
   /** @internal */

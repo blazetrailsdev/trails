@@ -45,7 +45,8 @@ export class WebauthnTwoFactorAuthenticatable extends Base {
   }
 
   override isStore(): boolean {
-    return super.isStore() && !this.resourceClass().skipSessionStorage.includes("paramsAuth");
+    const to = this.mapping().to as Mapping["to"] & WebauthnTwoFactorAuthenticatableModel;
+    return super.isStore() && !to.skipSessionStorage.includes("paramsAuth");
   }
 
   async authenticateBang(): Promise<void> {

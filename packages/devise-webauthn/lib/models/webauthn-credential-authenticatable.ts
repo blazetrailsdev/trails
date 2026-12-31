@@ -6,7 +6,7 @@ import { WebAuthn } from "@blazetrails/webauthn";
 import { Devise } from "../namespaces.js";
 
 /** @noRailsEquivalent PERMANENT */
-export interface WebauthnCredentialRecord extends Base {
+export type WebauthnCredentialRecord = Base & {
   external_id: string;
   name: string;
   public_key: string;
@@ -14,7 +14,9 @@ export interface WebauthnCredentialRecord extends Base {
   authentication_factor: string | null;
   discoverable: boolean;
   uv_initialized: boolean;
-}
+  hasDiscoverable: boolean;
+  hasUv_initialized: boolean;
+};
 
 /** @noRailsEquivalent PERMANENT */
 export type WebauthnCredentials = CollectionProxy<WebauthnCredentialRecord>;

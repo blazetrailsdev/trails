@@ -9,11 +9,11 @@ import { Devise } from "../namespaces.js";
 const PURPOSE = "devise_webauthn_two_factor";
 
 /** @noRailsEquivalent PERMANENT */
-export interface SignInAttempt {
+export type SignInAttempt = {
   id: unknown;
   scope: string;
   remember_me: boolean;
-}
+};
 
 export class TwoFactorToken {
   static readonly PURPOSE = PURPOSE;

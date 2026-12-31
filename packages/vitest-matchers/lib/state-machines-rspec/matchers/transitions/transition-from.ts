@@ -68,7 +68,7 @@ export class HandleTransitionFromMatcher {
     }
     if (!this.introspector.isEventDefined(event)) {
       throw new StateMachinesIntrospectorError(
-        `${rbModToS(this.subject.constructor)} does not define event :${event}`,
+        `${rbModToS(this.subject.constructor as new () => object)} does not define event :${event}`,
       );
     }
     return event;
@@ -82,7 +82,7 @@ export class HandleTransitionFromMatcher {
     const state = this.introspector.state(stateName);
     if (state === undefined) {
       throw new StateMachinesIntrospectorError(
-        `${rbModToS(this.subject.constructor)} does not define state: ${stateName}`,
+        `${rbModToS(this.subject.constructor as new () => object)} does not define state: ${stateName}`,
       );
     }
     return state.value();
@@ -92,7 +92,7 @@ export class HandleTransitionFromMatcher {
     const state = this.introspector.state(this.fromState);
     if (state === undefined) {
       throw new StateMachinesIntrospectorError(
-        `${rbModToS(this.subject.constructor)} does not define state: ${this.fromState ?? ""}`,
+        `${rbModToS(this.subject.constructor as new () => object)} does not define state: ${this.fromState ?? ""}`,
       );
     }
     this.subject[this.introspector.stateMachineAttribute()] = state.value();

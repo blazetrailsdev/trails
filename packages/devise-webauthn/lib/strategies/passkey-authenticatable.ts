@@ -21,7 +21,7 @@ interface Resource {
 
 interface PasskeyAuthenticatableModel {
   skipSessionStorage: string[];
-  findBy(conditions: { webauthn_id: string }): Promise<Resource | null>;
+  findBy(conditions: { webauthn_id: string | null }): Promise<Resource | null>;
 }
 
 export interface PasskeyAuthenticatable extends ChallengeStoreAccess, PublicKeyCredentialParam {}
@@ -41,7 +41,8 @@ export class PasskeyAuthenticatable extends Base {
   }
 
   override isStore(): boolean {
-    return super.isStore() && !this.resourceClass().skipSessionStorage.includes("paramsAuth");
+    const to = this.mapping().to as Mapping["to"] & PasskeyAuthenticatableModel;
+    return super.isStore() && !to.skipSessionStorage.includes("paramsAuth");
   }
 
   async authenticateBang(): Promise<void> {
@@ -49,10 +50,11 @@ export class PasskeyAuthenticatable extends Base {
       const expectedChallenge = await this.challengeStore().consume("passkeyAuthentication");
       const passkeyFromParams = WebAuthn.Credential.fromGet(this.publicKeyCredentialParam()!);
 
-      const userHandle = passkeyFromParams.userHandle();
-      if (userHandle == null) return void this.failBang(":passkey_not_found");
+      if (passkeyFromParams.userHandle() == null) return void this.failBang(":passkey_not_found");
 
-      const resource = await this.resourceClass().findBy({ webauthn_id: userHandle });
+      const resource = await this.resourceClass().findBy({
+        webauthn_id: passkeyFromParams.userHandle(),
+      });
       const storedPasskey = await resource?.passkeys.findBy({ external_id: passkeyFromParams.id });
 
       if (isBlank(storedPasskey)) return void this.failBang(":passkey_not_found");
@@ -89,13 +91,15 @@ export class PasskeyAuthenticatable extends Base {
 
   /** @internal */
   private isRememberMe(): boolean {
-    const paramsAuthHash = this.paramsAuthHash();
-    return isPlainObject(paramsAuthHash) && Devise.TRUE_VALUES.includes(paramsAuthHash.rememberMe);
+    return (
+      isPlainObject(this.paramsAuthHash()) &&
+      Devise.TRUE_VALUES.includes(this.paramsAuthHash()!.rememberMe)
+    );
   }
 
   /** @internal */
-  private paramsAuthHash(): unknown {
-    return this.params()[this.scope!];
+  private paramsAuthHash(): Record<string, unknown> | undefined {
+    return this.params()[this.scope!] as Record<string, unknown> | undefined;
   }
 
   /** @internal */
