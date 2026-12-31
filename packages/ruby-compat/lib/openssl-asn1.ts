@@ -26,6 +26,11 @@ const OIDS: Record<string, string> = {
   secp256k1: "1.3.132.0.10",
   prime239v2: "1.2.840.10045.3.1.5",
   "id-ecPublicKey": "1.2.840.10045.2.1",
+  rsaEncryption: "1.2.840.113549.1.1.1",
+  X25519: "1.3.101.110",
+  X448: "1.3.101.111",
+  ED25519: "1.3.101.112",
+  ED448: "1.3.101.113",
 };
 
 /**
@@ -60,8 +65,41 @@ function _encodeLength(n: number): Uint8Array {
  * @internal
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:729
  */
-function _tlv(identifier: number, content: Uint8Array): Uint8Array {
-  return _concat([Uint8Array.of(identifier), _encodeLength(content.length), content]);
+function _tlv(bits: number, tag: number, content: Uint8Array): Uint8Array {
+  return _concat([_encodeIdentifier(bits, tag), _encodeLength(content.length), content]);
+}
+
+/**
+ * @internal
+ * vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:729
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+function _encodeIdentifier(bits: number, tag: number): Uint8Array {
+  if (tag < 0x1f) return Uint8Array.of(bits | tag);
+  const bytes = [tag & 0x7f];
+  for (let n = tag >>> 7; n > 0; n >>>= 7) bytes.unshift((n & 0x7f) | 0x80);
+  return Uint8Array.of(bits | 0x1f, ...bytes);
+}
+
+/**
+ * The tag number at `offset`, and the offset of the length after it.
+ *
+ * @internal
+ * vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:871
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+function _readTag(der: Uint8Array, offset: number): [number, number] {
+  const low = der[offset] & 0x1f;
+  if (low !== 0x1f) return [low, offset + 1];
+  let tag = 0;
+  for (let at = offset + 1; ; at++) {
+    const byte = der[at];
+    if (byte === undefined || tag > 0xffffff) throw new ASN1Error("header too long");
+    tag = tag * 128 + (byte & 0x7f);
+    if (!(byte & 0x80)) return [tag, at + 1];
+  }
 }
 
 /**
@@ -70,8 +108,8 @@ function _tlv(identifier: number, content: Uint8Array): Uint8Array {
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-function _indefinite(identifier: number, content: Uint8Array): Uint8Array {
-  return _concat([Uint8Array.of(identifier, 0x80), content, Uint8Array.of(0, 0)]);
+function _indefinite(bits: number, tag: number, content: Uint8Array): Uint8Array {
+  return _concat([_encodeIdentifier(bits, tag), Uint8Array.of(0x80), content, Uint8Array.of(0, 0)]);
 }
 
 /**
@@ -95,9 +133,10 @@ function _encodeInteger(value: BN | bigint | number): Uint8Array {
 
 /**
  * @internal
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:729
  */
-function _encodeOid(value: string): Uint8Array {
+export function _encodeOid(value: string): Uint8Array {
   const dotted = Object.hasOwn(OIDS, value) ? OIDS[value] : value;
   if (!/^\d+(\.\d+)+$/.test(dotted)) throw new ASN1Error(`invalid OBJECT ID ${value}`);
   const arcs = dotted.split(".").map((a) => BigInt(a));
@@ -117,9 +156,10 @@ function _encodeOid(value: string): Uint8Array {
 
 /**
  * @internal
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:1331
  */
-function _decodeOid(bytes: Uint8Array): string {
+export function _decodeDottedOid(bytes: Uint8Array): string {
   const arcs: bigint[] = [];
   let v = 0n;
   for (const b of bytes) {
@@ -131,7 +171,15 @@ function _decodeOid(bytes: Uint8Array): string {
   }
   const first = arcs.shift()!;
   const head = first < 80n ? [first / 40n, first % 40n] : [2n, first - 80n];
-  const dotted = [...head, ...arcs].join(".");
+  return [...head, ...arcs].join(".");
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _decodeOid(bytes: Uint8Array): string {
+  const dotted = _decodeDottedOid(bytes);
   const sn = Object.entries(OIDS).find(([, oid]) => oid === dotted);
   return sn ? sn[0] : dotted;
 }
@@ -164,14 +212,14 @@ export class ASN1Data {
       ? _concat((this.value as ASN1Data[]).map((v) => v.toDer()))
       : (this.value as Uint8Array);
     const constructed = Array.isArray(this.value) ? 0x20 : 0;
-    const identifier = TAG_CLASS_BITS[this.tagClass] | constructed | this.tag;
+    const bits = TAG_CLASS_BITS[this.tagClass] | constructed;
     if (this.indefiniteLength) {
       if (!constructed) {
         throw new ASN1Error("indefinite length form cannot be used with primitive encoding");
       }
-      return _indefinite(identifier, content);
+      return _indefinite(bits, this.tag, content);
     }
-    return _tlv(identifier, content);
+    return _tlv(bits, this.tag, content);
   }
 }
 
@@ -209,7 +257,9 @@ export class Primitive extends ASN1Data {
 
   /** @internal */
   protected _contents(): Uint8Array {
-    return this.value as Uint8Array;
+    return typeof this.value === "string"
+      ? new TextEncoder().encode(this.value)
+      : (this.value as Uint8Array);
   }
 
   override toDer(): Uint8Array {
@@ -217,10 +267,10 @@ export class Primitive extends ASN1Data {
     const encode = this.indefiniteLength && this._constructedBit() ? _indefinite : _tlv;
     const cls = TAG_CLASS_BITS[this.tagClass];
     if (this.tagging === "EXPLICIT") {
-      const inner = encode(klass.UNIVERSAL_TAG | this._constructedBit(), this._contents());
-      return encode(cls | 0x20 | this.tag, inner);
+      const inner = encode(this._constructedBit(), klass.UNIVERSAL_TAG, this._contents());
+      return encode(cls | 0x20, this.tag, inner);
     }
-    return encode(cls | this._constructedBit() | this.tag, this._contents());
+    return encode(cls | this._constructedBit(), this.tag, this._contents());
   }
 
   /** @internal */
@@ -286,12 +336,6 @@ export class OctetString extends Primitive {
  */
 export class UTF8String extends Primitive {
   static override readonly UNIVERSAL_TAG = 12;
-
-  protected override _contents(): Uint8Array {
-    return typeof this.value === "string"
-      ? new TextEncoder().encode(this.value)
-      : (this.value as Uint8Array);
-  }
 }
 
 /**
@@ -306,7 +350,7 @@ export class BitString extends Primitive {
   unusedBits = 0;
 
   protected override _contents(): Uint8Array {
-    return _concat([Uint8Array.of(this.unusedBits), this.value as Uint8Array]);
+    return _concat([Uint8Array.of(this.unusedBits), super._contents()]);
   }
 }
 
@@ -394,13 +438,13 @@ export function _decodeAt(der: Uint8Array, offset: number): [ASN1Data, number] {
   if (id === undefined) throw new ASN1Error("too long");
   const constructed = (id & 0x20) !== 0;
   /** @noRailsEquivalent PERMANENT */
-  const tag = id & 0x1f;
+  const [tag, lengthAt] = _readTag(der, offset);
   /** @noRailsEquivalent PERMANENT */
   const tagClass = (Object.entries(TAG_CLASS_BITS).find(([, bits]) => bits === (id & 0xc0))![0] ??
     "UNIVERSAL") as TagClass;
-  if (constructed) return _decodeCons(der, offset, tag, tagClass);
-  if (der[offset + 1] === 0x80) throw new ASN1Error("indefinite length for primitive value");
-  const [len, start] = _readLength(der, offset + 1);
+  if (constructed) return _decodeCons(der, lengthAt, tag, tagClass);
+  if (der[lengthAt] === 0x80) throw new ASN1Error("indefinite length for primitive value");
+  const [len, start] = _readLength(der, lengthAt);
   const end = start + len;
   if (end > der.length) throw new ASN1Error("too long");
   const content = der.subarray(start, end);
@@ -438,14 +482,14 @@ export function _decodeAt(der: Uint8Array, offset: number): [ASN1Data, number] {
  */
 function _decodeCons(
   der: Uint8Array,
-  offset: number,
+  lengthAt: number,
   tag: number,
   tagClass: TagClass,
 ): [ASN1Data, number] {
-  const indefinite = der[offset + 1] === 0x80;
+  const indefinite = der[lengthAt] === 0x80;
   const [len, start] = indefinite
-    ? [der.length - offset - 2, offset + 2]
-    : _readLength(der, offset + 1);
+    ? [der.length - lengthAt - 1, lengthAt + 1]
+    : _readLength(der, lengthAt);
   let end = start + len;
   if (end > der.length) throw new ASN1Error("too long");
   const available = der.subarray(0, end);
@@ -484,13 +528,27 @@ export const ASN1 = {
   Null: ASN1Null,
   Sequence,
   Set: ASN1Set,
+  BOOLEAN: 1,
+  INTEGER: 2,
+  BIT_STRING: 3,
+  OCTET_STRING: 4,
+  NULL: 5,
+  OBJECT: 6,
+  ENUMERATED: 10,
+  UTF8STRING: 12,
+  SEQUENCE: 16,
+  SET: 17,
+  PRINTABLESTRING: 19,
+  IA5STRING: 22,
 
   /**
-   * `ossl_asn1_decode` (`vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:995`).
+   * `ossl_asn1_decode` (`vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:995`), over
+   * DER or an object `ossl_to_der_if_possible` reads.
    *
    * @noRailsEquivalent PERMANENT
    */
-  decode(der: Uint8Array): ASN1Data {
+  decode(obj: Uint8Array | { toDer(): Uint8Array }): ASN1Data {
+    const der = obj instanceof Uint8Array ? obj : obj.toDer();
     const [node, end] = _decodeAt(der, 0);
     if (end !== der.length) throw new ASN1Error("extra data bytes");
     return node;

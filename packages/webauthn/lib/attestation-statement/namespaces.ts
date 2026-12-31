@@ -1,0 +1,40 @@
+import type { from, FormatNotSupportedError, FORMAT_TO_CLASS } from "../attestation-statement.js";
+import { WebAuthn } from "../namespaces.js";
+import type { AndroidKey } from "./android-key.js";
+import type { Apple } from "./apple.js";
+import type { Base, UnsupportedAlgorithm } from "./base.js";
+import type { FidoU2f } from "./fido-u2f.js";
+import type { None } from "./none.js";
+import type { Packed } from "./packed.js";
+import type { TPM } from "./tpm.js";
+
+export const AttestationStatement = { name: "WebAuthn::AttestationStatement" } as {
+  readonly name: string;
+  ATTESTATION_TYPE_NONE: "None";
+  ATTESTATION_TYPE_BASIC: "Basic";
+  ATTESTATION_TYPE_SELF: "Self";
+  ATTESTATION_TYPE_ATTCA: "AttCA";
+  ATTESTATION_TYPE_BASIC_OR_ATTCA: "Basic_or_AttCA";
+  ATTESTATION_TYPE_ANONCA: "AnonCA";
+  ATTESTATION_TYPES_WITH_ROOT: readonly string[];
+  ATTESTATION_FORMAT_NONE: "none";
+  ATTESTATION_FORMAT_FIDO_U2F: "fido-u2f";
+  ATTESTATION_FORMAT_PACKED: "packed";
+  ATTESTATION_FORMAT_ANDROID_SAFETYNET: "android-safetynet";
+  ATTESTATION_FORMAT_ANDROID_KEY: "android-key";
+  ATTESTATION_FORMAT_TPM: "tpm";
+  ATTESTATION_FORMAT_APPLE: "apple";
+  FORMAT_TO_CLASS: typeof FORMAT_TO_CLASS;
+  from: typeof from;
+  FormatNotSupportedError: typeof FormatNotSupportedError;
+  UnsupportedAlgorithm: typeof UnsupportedAlgorithm;
+  Base: typeof Base;
+  AndroidKey: typeof AndroidKey;
+  Apple: typeof Apple;
+  FidoU2f: typeof FidoU2f;
+  None: typeof None;
+  Packed: typeof Packed;
+  TPM: typeof TPM;
+};
+
+WebAuthn.AttestationStatement = AttestationStatement;

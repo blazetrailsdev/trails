@@ -11,6 +11,7 @@
   "activerecord",
   "activestorage",
   "activesupport",
+  "android-key-attestation",
   "arel",
   "browser-runtime",
   "builder",
@@ -84,6 +85,7 @@
   "stimulus",
   "strong-migrations",
   "thor",
+  "tpm-key-attestation",
   "trails-i18n",
   "trails-tsc",
   "trailties",
@@ -92,5 +94,6 @@
   "useragent",
   "vite-assets",
   "vite-trails",
-  "vitest-matchers"
+  "vitest-matchers",
+  "webauthn"
 ]

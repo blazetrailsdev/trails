@@ -12,3 +12,4 @@
 (^|/)packages/paper-trail/test/fixtures/ruby-written/versions\.sqlite3$
 (^|/)packages/state-machines-audit-trail/test/fixtures/ruby-written/vehicles\.sqlite3$
 (^|/)packages/libxml2-wasm/wasm/libxml2raw\.mjs$
+(^|/)packages/tpm-key-attestation/lib/certificates/

@@ -1,0 +1,86 @@
+{
+  "conf": "[dir_seq]\nseq = EXPLICIT:4,SEQUENCE:dir_seq_seq\n[dir_seq_seq]\nset = SET:dir_set\n[dir_set]\nseq.1 = SEQUENCE:dir_seq_1\nseq.2 = SEQUENCE:dir_seq_2\n[dir_seq_1]\noid=OID:2.23.133.2.1\nstr=UTF8:\"id:4E544300\"\n[dir_seq_2]\noid=OID:2.23.133.2.3\nstr=UTF8:\"id:42\"\n[misc]\na=INTEGER:300\nb=BOOL:TRUE\nc=NULL\nd=IA5STRING:abc\ne=IMP:3,OCTETSTRING:xyz\nf=EXP:20,INT:0x10\ng=FORMAT:HEX,OCT:0a0b\nh=INTEGER:-129\ni=UTF8:é\n",
+  "key": "MHcCAQEEILHuv5/gkdxqy++6T3+cwch5KtCnZo1Iavy0ERkTfQtWoAoGCCqGSM49AwEHoUQDQgAEWFf6tpOjyj/5Cv6e/ntDzJ9fFYDf+vAhGT26/LJwbr3j6vc6odQ2LhP561Y+XpY8Ou43xTgzDcMLhcqMkKxTKA==",
+  "certificate": "MIIBtTCCAVygAwIBAgIJDxI0VniQq83vMAoGCCqGSM49BAMCMDExCzAJBgNVBAYTAlVZMRUwEwYDVQQKDAzDgWNjZW50ICBJbmMxCzAJBgNVBAMMAmNuMCAXDTIwMDEwMjAzMDQwNVoYDzIwNTEwMTAyMDMwNDA1WjAxMQswCQYDVQQGEwJVWTEVMBMGA1UECgwMw4FjY2VudCAgSW5jMQswCQYDVQQDDAJjbjBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABFhX+raTo8o/+Qr+nv57Q8yfXxWA3/rwIRk9uvyycG694+r3OqHUNi4T+etWPl6WPDruN8U4Mw3DC4XKjJCsUyijWzBZMB0GA1UdDgQWBBR4TMhS/CIDSwOotOzhEQ3x2ADQoTA4BgNVHREBAf8ELjAspCowKDEmMA4GBWeBBQIDDAVpZDo0MjAUBgVngQUCAQwLaWQ6NEU1NDQzMDAwCgYIKoZIzj0EAwIDRwAwRAIgAjaXKLgVGc1F5GfWQ+nnnfgffTGCK66o1gZ7VlJ5kLcCID39Po0VFa0p2tx2z0I9Tng7U9EbCpKcS36dOUflWbYU",
+  "modified": "MIIBtTCCAVygAwIBAQIJDxI0VniQq83vMAoGCCqGSM49BAMCMDExCzAJBgNVBAYTAlVZMRUwEwYDVQQKDAzDgWNjZW50ICBJbmMxCzAJBgNVBAMMAmNuMCAXDTIxMDEwMTAwMDAwMFoYDzIwNTEwMTAyMDMwNDA1WjAxMQswCQYDVQQGEwJVWTEVMBMGA1UECgwMw4FjY2VudCAgSW5jMQswCQYDVQQDDAJjbjBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABFhX+raTo8o/+Qr+nv57Q8yfXxWA3/rwIRk9uvyycG694+r3OqHUNi4T+etWPl6WPDruN8U4Mw3DC4XKjJCsUyijWzBZMB0GA1UdDgQWBBR4TMhS/CIDSwOotOzhEQ3x2ADQoTA4BgNVHREBAf8ELjAspCowKDEmMA4GBWeBBQIDDAVpZDo0MjAUBgVngQUCAQwLaWQ6NEU1NDQzMDAwCgYIKoZIzj0EAwIDRwAwRAIgAjaXKLgVGc1F5GfWQ+nnnfgffTGCK66o1gZ7VlJ5kLcCID39Po0VFa0p2tx2z0I9Tng7U9EbCpKcS36dOUflWbYU",
+  "subject_key_identifier": "eEzIUvwiA0sDqLTs4REN8dgA0KE=",
+  "extensions": [
+    {
+      "oid": "basicConstraints",
+      "config": "CA:FALSE",
+      "critical": true,
+      "value": "CA:FALSE",
+      "value_der": "MAA=",
+      "to_der": "MAwGA1UdEwEB/wQCMAA="
+    },
+    {
+      "oid": "basicConstraints",
+      "config": "CA:TRUE,pathlen:3",
+      "critical": false,
+      "value": "CA:TRUE, pathlen:3",
+      "value_der": "MAYBAf8CAQM=",
+      "to_der": "MA8GA1UdEwQIMAYBAf8CAQM="
+    },
+    {
+      "oid": "keyUsage",
+      "config": "keyCertSign,cRLSign",
+      "critical": true,
+      "value": "Certificate Sign, CRL Sign",
+      "value_der": "AwIBBg==",
+      "to_der": "MA4GA1UdDwEB/wQEAwIBBg=="
+    },
+    {
+      "oid": "extendedKeyUsage",
+      "config": "serverAuth,clientAuth,2.23.133.8.3,1.3.6.1.4.1.311.21.36,anyExtendedKeyUsage",
+      "critical": false,
+      "value": "TLS Web Server Authentication, TLS Web Client Authentication, Attestation Identity Key Certificate, 1.3.6.1.4.1.311.21.36, Any Extended Key Usage",
+      "value_der": "MCwGCCsGAQUFBwMBBggrBgEFBQcDAgYFZ4EFCAMGCSsGAQQBgjcVJAYEVR0lAA==",
+      "to_der": "MDUGA1UdJQQuMCwGCCsGAQUFBwMBBggrBgEFBQcDAgYFZ4EFCAMGCSsGAQQBgjcVJAYEVR0lAA=="
+    },
+    {
+      "oid": "subjectKeyIdentifier",
+      "config": "hash",
+      "critical": false,
+      "value": "78:4C:C8:52:FC:22:03:4B:03:A8:B4:EC:E1:11:0D:F1:D8:00:D0:A1",
+      "value_der": "BBR4TMhS/CIDSwOotOzhEQ3x2ADQoQ==",
+      "to_der": "MB0GA1UdDgQWBBR4TMhS/CIDSwOotOzhEQ3x2ADQoQ=="
+    },
+    {
+      "oid": "subjectAltName",
+      "config": "DNS:a.b,IP:1.2.3.4",
+      "critical": false,
+      "value": "DNS:a.b, IP Address:1.2.3.4",
+      "value_der": "MAuCA2EuYocEAQIDBA==",
+      "to_der": "MBQGA1UdEQQNMAuCA2EuYocEAQIDBA=="
+    },
+    {
+      "oid": "1.2.3.4",
+      "config": "DER:04:03:41:42:43",
+      "critical": false,
+      "value": "..ABC",
+      "value_der": "BANBQkM=",
+      "to_der": "MAwGAyoDBAQFBANBQkM="
+    },
+    {
+      "oid": "1.2.3.4",
+      "config": "ASN1:SEQUENCE:misc",
+      "critical": false,
+      "value": "0&...,.......abc..xyz.......\n...........",
+      "value_der": "MCYCAgEsAQH/BQAWA2FiY4MDeHl6tAMCARAEAgoLAgL/fwwEw4PCqQ==",
+      "to_der": "MC8GAyoDBAQoMCYCAgEsAQH/BQAWA2FiY4MDeHl6tAMCARAEAgoLAgL/fwwEw4PCqQ=="
+    }
+  ],
+  "san": {
+    "value_der": "MCykKjAoMSYwDgYFZ4EFAgMMBWlkOjQyMBQGBWeBBQIBDAtpZDo0RTU0NDMwMA==",
+    "name": [
+      ["tcg-at-tpmVersion", "id:42", 12],
+      ["tcg-at-tpmManufacturer", "id:4E544300", 12]
+    ]
+  },
+  "subject": [
+    ["C", "UY", 19],
+    ["O", "Áccent  Inc", 12],
+    ["CN", "cn", 12]
+  ],
+  "high_tag": "MBi/hT4DAgEAv4RYAgUAnx8BAaEFMQMCAQI="
+}

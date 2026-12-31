@@ -1,0 +1,4 @@
+{
+  "tpm-key-attestation": 2,
+  "openssl-signature-algorithm": 1
+}

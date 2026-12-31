@@ -53,6 +53,9 @@ export const ECOSYSTEMS: readonly {
       "responders",
       "bcrypt",
       "rotp",
+      "webauthn",
+      "android-key-attestation",
+      "tpm-key-attestation",
     ],
   },
   {

@@ -334,6 +334,24 @@ and COSE keys with. The repository has no tags, so `ref` is the commit that set 
 The gem is a C extension; its own `doclib/` lists every method in Ruby, and `parity:api`
 compares against that.
 
+## `vendor/webauthn/`, `vendor/cose/` — the webauthn anchors
+
+RFC 0480 ports `webauthn` (**3.5.2**) to `packages/webauthn`, less its Android SafetyNet
+statement, and `cose` (**1.4.0**), which reads its keys, to `packages/webauthn/lib/cose`, less
+the HMAC and symmetric keys. Both are cloned from git because the `.gem`s ship no `spec/`.
+
+## `vendor/tpm-key_attestation/`, `vendor/openssl-signature_algorithm/` — the TPM anchors
+
+RFC 0480 ports `tpm-key_attestation` (**0.14.3**) to `packages/tpm-key-attestation`, and
+`openssl-signature_algorithm` (**1.3.0**), its one runtime dependency besides `bindata` and
+`openssl`, to `lib/openssl/` in the same package, less `Ed25519`. The TPM vendors' root
+certificates in `packages/tpm-key-attestation/lib/certificates` are byte-for-byte copies.
+
+## `vendor/android_key_attestation/` — the android_key_attestation anchor
+
+RFC 0480 ports `android_key_attestation` (**0.3.0**) whole to `packages/android-key-attestation`.
+It has no runtime dependency.
+
 ## `vendor/discard/` — the discard anchor
 
 `packages/discard` ports `discard` (**2.0.0**) whole. Its one runtime dependency is

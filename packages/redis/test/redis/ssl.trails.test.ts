@@ -69,7 +69,7 @@ describe.runIf(process.env.REDIS_URL)("ssl_params", () => {
     const dir = mkdtempSync(join(tmpdir(), "redis-ssl-"));
     onTestFinished(() => rmSync(dir, { recursive: true }));
     const der = join(dir, "trusted-cert.der");
-    writeFileSync(der, new OpenSSL.X509.Certificate(pem.cert)._der!);
+    writeFileSync(der, new OpenSSL.X509.Certificate(pem.cert).toDer());
     expect(await ping({ sslParams: { caFile, cert: der, key } })).toBe("PONG");
   });
 

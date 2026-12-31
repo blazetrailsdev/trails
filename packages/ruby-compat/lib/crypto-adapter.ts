@@ -53,7 +53,16 @@ export interface CryptoAdapter {
   timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean;
   getCipherInfo?(name: string): { keyLength: number; ivLength: number; mode: string } | undefined;
   generateRsaKeyPair?(modulusLength: number, publicExponent?: number): RsaKeyPair;
-  sign?(algorithm: string, data: Uint8Array, privateKeyPem: string): Bytes;
+  generateKeyPair?(type: "ed25519" | "ed448" | "x25519" | "x448"): KeyPairDer;
+  publicKeyDer?(privateKeyDer: Uint8Array): Bytes;
+  sign?(algorithm: string | null, data: Uint8Array, privateKeyPem: string): Bytes;
+  verify?(
+    algorithm: string | null,
+    data: Uint8Array,
+    publicKeyDer: Uint8Array,
+    signature: Uint8Array,
+    options?: VerifyOptions,
+  ): boolean;
   createECDH?(curve: string): EcdhAdapter;
   opensslVersion?(): string;
   hkdfSync?(
@@ -72,6 +81,17 @@ export interface EcdhAdapter {
   getPrivateKey(): Bytes;
   setPrivateKey(key: Uint8Array): void;
   computeSecret(other: Uint8Array): Bytes;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export interface VerifyOptions {
+  pssSaltLength: number | "auto" | "digest";
+}
+
+/** @noRailsEquivalent PERMANENT */
+export interface KeyPairDer {
+  publicKeyDer: Uint8Array;
+  privateKeyDer: Uint8Array;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -135,7 +155,34 @@ interface NodeCrypto {
       privateKeyEncoding: { type: "pkcs8"; format: "pem" };
     },
   ): { publicKey: Uint8Array; privateKey: string };
-  sign(algorithm: string, data: Uint8Array, key: string): Bytes;
+  generateKeyPairSync(
+    type: "ed25519" | "ed448" | "x25519" | "x448",
+    options: {
+      publicKeyEncoding: { type: "spki"; format: "der" };
+      privateKeyEncoding: { type: "pkcs8"; format: "der" };
+    },
+  ): { publicKey: Uint8Array; privateKey: Uint8Array };
+  createPublicKey(key: { key: Uint8Array; format: "der"; type: "pkcs8" }): {
+    export(options: { type: "spki"; format: "der" }): Bytes;
+  };
+  sign(algorithm: string | null, data: Uint8Array, key: string): Bytes;
+  verify(
+    algorithm: string | null,
+    data: Uint8Array,
+    key: {
+      key: Uint8Array;
+      format: "der";
+      type: "spki";
+      padding?: number;
+      saltLength?: number;
+    },
+    signature: Uint8Array,
+  ): boolean;
+  constants: {
+    RSA_PKCS1_PSS_PADDING: number;
+    RSA_PSS_SALTLEN_AUTO: number;
+    RSA_PSS_SALTLEN_DIGEST: number;
+  };
   createECDH(curve: string): EcdhAdapter;
   hkdfSync(
     digest: string,
@@ -201,8 +248,34 @@ function wrapNodeCrypto(nodeCrypto: NodeCrypto): CryptoAdapter {
       });
       return { publicKeyDer: publicKey, privateKeyPem: privateKey };
     },
-    sign(algorithm: string, data: Uint8Array, privateKeyPem: string): Bytes {
+    generateKeyPair(type): KeyPairDer {
+      const { publicKey, privateKey } = nodeCrypto.generateKeyPairSync(type, {
+        publicKeyEncoding: { type: "spki", format: "der" },
+        privateKeyEncoding: { type: "pkcs8", format: "der" },
+      });
+      return { publicKeyDer: publicKey, privateKeyDer: privateKey };
+    },
+    publicKeyDer(privateKeyDer: Uint8Array): Bytes {
+      return nodeCrypto
+        .createPublicKey({ key: privateKeyDer, format: "der", type: "pkcs8" })
+        .export({ type: "spki", format: "der" });
+    },
+    sign(algorithm: string | null, data: Uint8Array, privateKeyPem: string): Bytes {
       return nodeCrypto.sign(algorithm, data, privateKeyPem);
+    },
+    verify(algorithm, data, publicKeyDer, signature, options): boolean {
+      const key = { key: publicKeyDer, format: "der", type: "spki" } as const;
+      if (options === undefined) return nodeCrypto.verify(algorithm, data, key, signature);
+      const { constants } = nodeCrypto;
+      const { pssSaltLength } = options;
+      const saltLength =
+        pssSaltLength === "auto"
+          ? constants.RSA_PSS_SALTLEN_AUTO
+          : pssSaltLength === "digest"
+            ? constants.RSA_PSS_SALTLEN_DIGEST
+            : pssSaltLength;
+      const padding = constants.RSA_PKCS1_PSS_PADDING;
+      return nodeCrypto.verify(algorithm, data, { ...key, padding, saltLength }, signature);
     },
     createECDH(curve: string): EcdhAdapter {
       return nodeCrypto.createECDH(curve);

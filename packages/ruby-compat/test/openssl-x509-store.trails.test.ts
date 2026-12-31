@@ -86,7 +86,7 @@ describe("OpenSSL::X509::Store", () => {
     expect(cert.subject.toString()).toBe("/DC=org/DC=fake/CN=Fake");
     expect(cert.issuer.toString()).toBe("/DC=org/DC=fake-ca/CN=Fake CA");
     expect(cert.serial.toI()).toBe(2n);
-    expect(cert.publicKey!.toDer()).toEqual(leafKey.publicKey.toDer());
+    expect(cert.publicKey!.publicToDer()).toEqual(leafKey.publicKey.toDer());
     expect(cert.verify(rootKey)).toBe(true);
   });
 
@@ -126,7 +126,7 @@ describe("OpenSSL::X509::Store", () => {
       "30223020a01ea01c861a687474703a2f2f7777772e6578616d706c652e636f6d2f63726c",
     );
     const reason = new X509.Extension("CRLReason", new OpenSSL.ASN1.Enumerated(1));
-    expect(hex(reason._toDer())).toBe("300a0603551d1504030a0101");
+    expect(hex(reason.toDer())).toBe("300a0603551d1504030a0101");
     const revoked = new X509.Revoked();
     revoked.serial = 2;
     revoked.time = new Date();
@@ -398,7 +398,7 @@ describe("OpenSSL::X509::Store", () => {
   });
 
   it("raises ExtensionError for an unknown extension name", () => {
-    expect(() => new X509.Extension("noSuchExtension", new Uint8Array([5, 0]))._toDer()).toThrow(
+    expect(() => new X509.Extension("noSuchExtension", new Uint8Array([5, 0])).toDer()).toThrow(
       X509.ExtensionError,
     );
   });

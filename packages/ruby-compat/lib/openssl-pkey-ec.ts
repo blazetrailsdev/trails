@@ -4,13 +4,7 @@ import { ASN1, ASN1Data, ObjectId, type BitString, type OctetString } from "./op
 import { BN } from "./openssl-bn.js";
 import { DigestInstance } from "./digest.js";
 import { OpenSSLError } from "./openssl-error.js";
-
-/**
- * `OpenSSL::PKey::PKeyError` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1739`).
- *
- * @noRailsEquivalent PERMANENT
- */
-export class PKeyError extends OpenSSLError {}
+import { PKey, PKeyError, _hostVerify, _pem, _unpem } from "./openssl-pkey.js";
 
 /**
  * `OpenSSL::PKey::ECError` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1581`).
@@ -254,6 +248,47 @@ export function _fixed(n: bigint, len: number): Uint8Array {
 
 /**
  * @internal
+ * vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1338-1353
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+function _isOnCurve(c: Curve, P: { x: bigint; y: bigint }): boolean {
+  return c.binary
+    ? (_gfMul(P.y, P.y ^ P.x, c.p) ^ _gfMul(_gfMul(P.x, P.x, c.p), P.x ^ c.a, c.p) ^ c.b) === 0n
+    : _mod(P.y * P.y - (P.x * P.x * P.x + c.a * P.x + c.b), c.p) === 0n;
+}
+
+/**
+ * @internal
+ * vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1194
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+function _isEcdsaSigValue(sig: Uint8Array): boolean {
+  try {
+    const seq = ASN1.decode(sig);
+    const ints = seq.value as ASN1Data[];
+    if (!(seq instanceof ASN1.Sequence) || seq.indefiniteLength || ints.length !== 2) return false;
+    if (!ints.every((i) => i instanceof ASN1.Integer && (i.value as BN).toI() >= 0n)) return false;
+    const der = seq.toDer();
+    return der.length === sig.length && der.every((byte, i) => byte === sig[i]);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * @internal
+ * vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1090
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+function _digestName(digest: string | { algorithm: string } | null): string {
+  return digest === null ? "sha256" : typeof digest === "string" ? digest : digest.algorithm;
+}
+
+/**
+ * @internal
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1212
  */
 function _decodePoint(c: Curve, bytes: Uint8Array): Affine {
@@ -265,10 +300,7 @@ function _decodePoint(c: Curve, bytes: Uint8Array): Affine {
   if (c.binary && (P.x >> BigInt(c.bits) !== 0n || P.y >> BigInt(c.bits) !== 0n)) {
     throw new PointError("EC_POINT_oct2point: invalid encoding");
   }
-  const onCurve = c.binary
-    ? (_gfMul(P.y, P.y ^ P.x, c.p) ^ _gfMul(_gfMul(P.x, P.x, c.p), P.x ^ c.a, c.p) ^ c.b) === 0n
-    : _mod(P.y * P.y - (P.x * P.x * P.x + c.a * P.x + c.b), c.p) === 0n;
-  if (!onCurve) {
+  if (!_isOnCurve(c, P)) {
     throw new PointError("EC_POINT_oct2point: point is not on curve");
   }
   return P;
@@ -297,29 +329,6 @@ function _ecdh(curve: string): EcdhAdapter {
     throw new NotImplementedError("the crypto adapter has no ECDH");
   }
   return crypto.createECDH(curve);
-}
-
-/**
- * @internal
- * @nativeForm none
- * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:778
- */
-export function _pem(label: string, der: Uint8Array): string {
-  const base64 = btoa(String.fromCharCode(...der));
-  const lines = base64.match(/.{1,64}/g) ?? [];
-  return `-----BEGIN ${label}-----\n${lines.join("\n")}\n-----END ${label}-----\n`;
-}
-
-/**
- * @internal
- * @nativeForm none
- * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:184
- */
-export function _unpem(text: string): { label: string; der: Uint8Array } | null {
-  const m = text.match(/-----BEGIN ([A-Z0-9 ]+)-----([\s\S]*?)-----END \1-----/);
-  if (!m) return null;
-  const bin = atob(m[2].replace(/\s+/g, ""));
-  return { label: m[1], der: Uint8Array.from(bin, (ch) => ch.charCodeAt(0)) };
 }
 
 /**
@@ -394,8 +403,25 @@ export class Point {
    */
   readonly _point: Affine;
 
-  /** @noRailsEquivalent PERMANENT */
-  constructor(group: Group, encoded: BN | Uint8Array) {
+  /**
+   * `vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1602`
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  static readonly Error = PointError;
+
+  /**
+   * `ossl_ec_point_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1212`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  constructor(...args: [group: Group, encoded: BN | Uint8Array] | [point: Point]) {
+    if (args.length === 1) {
+      this.group = args[0].group;
+      this._point = args[0]._point;
+      return;
+    }
+    const [group, encoded] = args;
     this.group = group;
     const bytes = encoded instanceof BN ? encoded.toS(2) : encoded;
     this._point = _decodePoint(group._curve, bytes);
@@ -432,12 +458,13 @@ export class Point {
 
 /**
  * `OpenSSL::PKey::EC` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:139`).
- * Key agreement goes through the host's ECDH; ECDSA over a digest is computed
- * here, as Node's `crypto.sign` always hashes its input.
+ * Key agreement goes through the host's ECDH, and `sign` and `verify` through its
+ * ECDSA where it has one. ECDSA over a digest is computed here, as Node's
+ * `crypto.sign` always hashes its input.
  *
  * @noRailsEquivalent PERMANENT
  */
-export class EC {
+export class EC extends PKey {
   static readonly Group = Group;
   static readonly Point = Point;
 
@@ -468,6 +495,7 @@ export class EC {
    * @noRailsEquivalent PERMANENT
    */
   constructor(arg: string | Uint8Array | Group | EC) {
+    super();
     if (arg instanceof EC) {
       this.group = arg.group;
       this._privateKey = arg._privateKey;
@@ -509,19 +537,27 @@ export class EC {
       return key;
     }
     if (items[0] instanceof ASN1.Integer && items[1] instanceof ASN1.Sequence) {
-      const alg = items[1].value as ObjectId[];
+      const alg = EC._checkAlgorithm(items[1]);
       return EC._fromSec1Wrapped(
         String(alg[1].value),
         (items[2] as OctetString).value as Uint8Array,
       );
     }
     if (items[0] instanceof ASN1.Sequence && items[1] instanceof ASN1.BitString) {
-      const alg = items[0].value as ObjectId[];
+      const alg = EC._checkAlgorithm(items[0]);
       const key = new EC(new Group(String(alg[1].value)));
       key._publicKey = new Point(key.group, items[1].value as Uint8Array);
       return key;
     }
     throw new ECError("invalid curve name");
+  }
+
+  private static _checkAlgorithm(algorithm: ASN1Data): ObjectId[] {
+    const alg = algorithm.value as ObjectId[];
+    if (alg[0]?.value !== "id-ecPublicKey" || !(alg[1] instanceof ObjectId)) {
+      throw new ECError("invalid curve name");
+    }
+    return alg;
   }
 
   private static _fromSec1Wrapped(curve: string, sec1: Uint8Array): EC {
@@ -657,22 +693,64 @@ export class EC {
    *
    * @noRailsEquivalent PERMANENT
    */
-  sign(digest: string | null, data: Uint8Array | string): Uint8Array {
+  override sign(
+    digest: string | { algorithm: string } | null,
+    data: Uint8Array | string,
+  ): Uint8Array {
+    if (!this._privateKey) throw new ECError("Private EC key needed!");
     const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
-    return this.dsaSignAsn1(new DigestInstance(digest ?? "sha256").update(bytes).digest());
+    const name = _digestName(digest);
+    const crypto = getCrypto();
+    if (crypto.sign !== undefined && this._publicKey !== null) {
+      return new Uint8Array(crypto.sign(name, bytes, this.toPem()));
+    }
+    return this.dsaSignAsn1(new DigestInstance(name).update(bytes).digest());
   }
 
   /**
-   * `PKey#verify` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1194`).
+   * `PKey#verify` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1194`). OpenSSL
+   * answers an error, and not a mismatch, for a signature that is not the DER of
+   * an `ECDSA-Sig-Value`.
    *
    * @noRailsEquivalent PERMANENT
    */
-  verify(digest: string | null, signature: Uint8Array, data: Uint8Array | string): boolean {
+  override verify(
+    digest: string | { algorithm: string } | null,
+    signature: Uint8Array | string,
+    data: Uint8Array | string,
+  ): boolean {
     const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
-    return this.dsaVerifyAsn1(
-      new DigestInstance(digest ?? "sha256").update(bytes).digest(),
-      signature,
+    const sig = typeof signature === "string" ? new TextEncoder().encode(signature) : signature;
+    const name = _digestName(digest);
+    if (sig.length === 0) return false;
+    if (!_isEcdsaSigValue(sig)) throw new PKeyError("EVP_DigestVerify");
+    return (
+      _hostVerify(name, this, sig, bytes) ??
+      this.dsaVerifyAsn1(new DigestInstance(name).update(bytes).digest(), sig)
     );
+  }
+
+  /**
+   * `ossl_ec_key_check_key` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:537-573`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  checkKey(): true {
+    const c = this.group._curve;
+    const pub = this._publicKey;
+    if (pub === null) throw new ECError("EVP_PKEY_public_check: passed a null parameter");
+    const Q = pub._point;
+    if (!pub.group.equals(this.group) || Q === null || !_isOnCurve(c, Q)) {
+      throw new ECError("EVP_PKEY_public_check: point is not on curve");
+    }
+    if (_mul(c, c.n, Q) !== null) throw new ECError("EVP_PKEY_public_check: invalid public key");
+    if (this._privateKey !== null) {
+      const d = this._privateKey.toI();
+      if (d < 1n || d >= c.n || !this._derivePublicKey().equals(pub)) {
+        throw new ECError("EVP_PKEY_check: invalid private key");
+      }
+    }
+    return true;
   }
 
   private _digestInt(data: Uint8Array): bigint {
@@ -707,7 +785,25 @@ export class EC {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  publicToDer(): Uint8Array {
+  override get oid(): string {
+    return "id-ecPublicKey";
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  override privateToDer(): Uint8Array {
+    if (!this._privateKey) throw new PKeyError("i2d_PKCS8PrivateKey_bio");
+    const items = (ASN1.decode(this.toDer()).value as ASN1Data[]).filter(
+      (item) => item.tagClass === "UNIVERSAL" || item.tag !== 0,
+    );
+    return new ASN1.Sequence([
+      new ASN1.Integer(0),
+      (ASN1.decode(this.publicToDer()).value as ASN1Data[])[0],
+      new ASN1.OctetString(new ASN1.Sequence(items).toDer()),
+    ]).toDer();
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  override publicToDer(): Uint8Array {
     return new ASN1.Sequence([
       new ASN1.Sequence([
         new ASN1.ObjectId("id-ecPublicKey"),
@@ -715,11 +811,6 @@ export class EC {
       ]),
       new ASN1.BitString(this._publicKey!.toOctetString("uncompressed")),
     ]).toDer();
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  publicToPem(): string {
-    return _pem("PUBLIC KEY", this.publicToDer());
   }
 }
 
@@ -739,7 +830,9 @@ export function pkeyRead(data: string | Uint8Array): EC {
           : new TextEncoder().encode(data),
     );
   } catch (e) {
-    if (e instanceof ECError) throw new PKeyError("Could not parse PKey");
+    if (e instanceof ECError || e instanceof PointError) {
+      throw new PKeyError("Could not parse PKey");
+    }
     throw e;
   }
 }

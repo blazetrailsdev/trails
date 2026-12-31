@@ -93,7 +93,7 @@ LiveBuffer.queueSize = null;
 
 type ControllerClass = new () => Metal;
 
-export interface RequestOptions {
+export type RequestOptions = {
   params?: Record<string, unknown> | null;
   session?: Record<string, unknown>;
   flash?: Record<string, string>;
@@ -102,7 +102,7 @@ export interface RequestOptions {
   xhr?: boolean;
   as?: string;
   method?: string;
-}
+};
 
 interface BehaviorClassMethods {
   tests(controllerClass: ControllerClass | string): void;

@@ -1,0 +1,10 @@
+{
+  "webauthn": {
+    "total": 0,
+    "byFile": {}
+  },
+  "cose": {
+    "total": 0,
+    "byFile": {}
+  }
+}

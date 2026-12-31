@@ -56,7 +56,7 @@ const NESTED_ERRORS: Readonly<Record<string, string>> = {
     "OpenSSL::HMACError OpenSSL::KDF::KDFError OpenSSL::OpenSSLError " +
     "OpenSSL::PKCS12::PKCS12Error OpenSSL::PKey::ECError OpenSSL::PKey::PKeyError OpenSSL::PKey::RSAError OpenSSL::SSL::SSLError " +
     "OpenSSL::X509::CRLError OpenSSL::X509::CertificateError OpenSSL::X509::ExtensionError " +
-    "OpenSSL::X509::StoreError OpenURI::HTTPError OpenURI::HTTPRedirect " +
+    "OpenSSL::X509::NameError OpenSSL::X509::StoreError OpenURI::HTTPError OpenURI::HTTPRedirect " +
     "OpenURI::TooManyRedirects OptionParser::AmbiguousOption OptionParser::InvalidArgument " +
     "OptionParser::InvalidOption OptionParser::MissingArgument OptionParser::NeedlessArgument " +
     "OptionParser::ParseError PStore::Error Resolv::ResolvError Resolv::ResolvTimeout " +

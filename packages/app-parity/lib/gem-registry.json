@@ -32,6 +32,10 @@
     "framework": true
   },
   "addressable": { "package": "@blazetrails/addressable", "version": "2.10.0" },
+  "android_key_attestation": {
+    "package": "@blazetrails/android-key-attestation",
+    "version": "0.3.0"
+  },
   "auth-sanitizer": { "package": "@blazetrails/oauth2", "version": "0.2.7" },
   "bcrypt": { "package": "@blazetrails/bcrypt", "version": "3.1.20" },
   "builder": { "package": "@blazetrails/builder", "version": "3.3.0" },
@@ -39,6 +43,7 @@
   "chronic": { "package": "@blazetrails/chronic", "version": "0.10.2" },
   "chunky_png": { "package": "@blazetrails/chunky-png", "version": "1.4.0" },
   "connection_pool": { "package": "@blazetrails/connection-pool", "version": "3.0.3" },
+  "cose": { "package": "@blazetrails/webauthn", "version": "1.4.0" },
   "crass": { "package": "@blazetrails/crass", "version": "1.0.10" },
   "csshttprequest": { "package": "@blazetrails/rack-contrib", "version": "1.0.3" },
   "dalli": { "package": "@blazetrails/dalli", "version": "5.5.0" },
@@ -113,6 +118,10 @@
   "omniauth_openid_connect": {
     "package": "@blazetrails/omniauth-openid-connect",
     "version": "0.8.2"
+  },
+  "openssl-signature_algorithm": {
+    "package": "@blazetrails/tpm-key-attestation",
+    "version": "1.3.0"
   },
   "orm_adapter": { "package": "@blazetrails/orm-adapter", "version": "0.5.0" },
   "pagy": { "package": "@blazetrails/pagy", "version": "43.8.9" },
@@ -190,6 +199,7 @@
   },
   "terrapin": { "package": "@blazetrails/ember-cli-trails", "version": "1.1.1" },
   "thor": { "package": "@blazetrails/thor", "version": "1.5.0" },
+  "tpm-key_attestation": { "package": "@blazetrails/tpm-key-attestation", "version": "0.14.3" },
   "turbo-rails": { "package": "@blazetrails/turbo", "version": "2.0.23" },
   "tzinfo": { "package": "@blazetrails/tzinfo", "version": "2.0.6" },
   "useragent": { "package": "@blazetrails/useragent", "version": "0.16.11" },
@@ -197,5 +207,6 @@
   "vite_ruby": { "package": "@blazetrails/vite-assets", "version": "3.11.1" },
   "warden": { "package": "@blazetrails/warden", "version": "1.2.9" },
   "web-push": { "package": "@blazetrails/web-push", "version": "3.1.0" },
+  "webauthn": { "package": "@blazetrails/webauthn", "version": "3.5.2" },
   "zeitwerk": { "package": "@blazetrails/zeitwerk", "version": "2.8.1" }
 }
