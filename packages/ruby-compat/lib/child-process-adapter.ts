@@ -10,6 +10,7 @@ export interface SpawnSyncOptions {
   env?: Record<string, string | undefined>;
   encoding?: "utf8" | "utf-8";
   cwd?: string;
+  timeout?: number;
   out?: string;
   in?: string;
   inheritStdin?: boolean;
@@ -388,6 +389,7 @@ function wrap(cp: NodeChildProcess, cluster?: NodeCluster): ChildProcessAdapter 
           env: options?.env ?? { ...processEnv },
           encoding: options?.encoding ?? "utf8",
           cwd: options?.cwd,
+          ...(options?.timeout != null ? { timeout: options.timeout, killSignal: "SIGKILL" } : {}),
           ...(outFile !== null || inFile !== null || options?.inheritStdin
             ? {
                 stdio: [

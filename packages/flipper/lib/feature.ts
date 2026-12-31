@@ -37,7 +37,7 @@ export interface Instrumenter {
   instrument<T>(
     name: string,
     payload: Payload,
-    block: (payload: Payload) => T | Promise<T>,
+    block?: (payload: Payload) => T | Promise<T>,
   ): T | null | void | Promise<T | null>;
 }
 

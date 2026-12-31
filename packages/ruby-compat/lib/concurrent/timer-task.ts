@@ -3,6 +3,7 @@ import { constSet } from "../include.js";
 import { ScheduledTask } from "../scheduled-task.js";
 import { Thread } from "../thread.js";
 import { globalIoExecutor } from "../thread-pool-executor.js";
+import { Event } from "./event.js";
 import { Concurrent } from "./map.js";
 
 type Executor = { post(task: () => unknown): unknown };
@@ -36,6 +37,7 @@ export class TimerTask {
   private _scheduled: ScheduledTask<[number]> | undefined;
   private _generation = 0;
   private _inFlight: Promise<[unknown, unknown]> | null = null;
+  private _stoppedEvent = new Event();
   private readonly _observers: ((time: Date, result: unknown, error: unknown) => unknown)[] = [];
 
   /** @noRailsEquivalent PERMANENT */
@@ -48,6 +50,7 @@ export class TimerTask {
       executionInterval: number;
       runNow?: boolean;
       executor?: Executor;
+      name?: string | null;
     },
     task: (task: TimerTask) => unknown,
   ) {
@@ -56,6 +59,14 @@ export class TimerTask {
     this._runNow = runNow;
     this._executor = executor ?? globalIoExecutor();
     this._task = task;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  static execute(
+    opts: ConstructorParameters<typeof TimerTask>[0],
+    task: (task: TimerTask) => unknown,
+  ): TimerTask {
+    return new TimerTask(opts, task).execute();
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -76,6 +87,7 @@ export class TimerTask {
   execute(): this {
     if (!this._running) {
       this._running = true;
+      if (this._stoppedEvent.isSet()) this._stoppedEvent = new Event();
       const generation = this._generation;
       const inFlight = this._inFlight;
       if (inFlight) {
@@ -102,7 +114,18 @@ export class TimerTask {
     this._generation += 1;
     this._scheduled?.cancel();
     this._scheduled = undefined;
+    this._stoppedEvent.set();
     return true;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  kill(): true {
+    return this.shutdown();
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  waitForTermination(timeout: number | null = null): Promise<boolean> {
+    return this._stoppedEvent.wait(timeout);
   }
 
   private _scheduleNextTask(interval = this.executionInterval): void {

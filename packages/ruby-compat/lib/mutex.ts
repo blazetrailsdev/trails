@@ -18,6 +18,7 @@ interface MutexData {
   adapter: AsyncContextAdapter | null;
   release: (() => void) | null;
   owner: Fiber | null;
+  thread: Thread | null;
 }
 
 const MUTEX_DATA = new WeakMap<object, MutexData>();
@@ -33,6 +34,7 @@ function mutexData(self: object): MutexData {
       adapter: null,
       release: null,
       owner: null,
+      thread: null,
     };
     MUTEX_DATA.set(self, data);
   }
@@ -69,10 +71,12 @@ export class Mutex {
       data.chain = mine;
       data.fiber = Symbol("mutex");
       data.owner = Fiber.current();
+      data.thread = Thread.current();
       data.release = () => {
         data.fiber = null;
         data.release = null;
         data.owner = null;
+        data.thread = null;
         if (data.chain === mine) data.chain = null;
         unlock();
       };
@@ -118,10 +122,12 @@ export class Mutex {
 
     data.fiber = Symbol("mutex");
     data.owner = fiber;
+    data.thread = Thread.current();
     data.release = () => {
       data.fiber = null;
       data.release = null;
       data.owner = null;
+      data.thread = null;
       if (data.chain === tail) data.chain = null;
       unlock();
     };
@@ -195,7 +201,9 @@ export class Mutex {
    * A recursive lock is found after an `await` by an `AsyncContext#run`, which
    * copies every live store. An `isLazy` block starts without one, and passes
    * `frame` whatever could lock again once the block has awaited. A recursive
-   * lock before its first `await` is found either way.
+   * lock before its first `await` is found either way. A `Thread` the block
+   * starts inherits those stores but is not the owner, so it waits; a `Fiber` of
+   * the same thread raises (`vendor/ruby/v3.3.11/thread_sync.c:373-375`).
    *
    * @noRailsEquivalent PERMANENT — Ruby core `Mutex#synchronize`
    * (`vendor/ruby/v3.3.11/thread_sync.c:697`).
@@ -207,8 +215,16 @@ export class Mutex {
     const data = mutexData(this);
     const storage = data.storage!;
 
-    if (data.fiber !== null && (data.running === data.fiber || storage.getStore() === data.fiber)) {
-      throw new ThreadError("deadlock; recursive locking");
+    if (
+      data.fiber !== null &&
+      (data.running === data.fiber || storage.getStore() === data.fiber) &&
+      data.thread === Thread.current()
+    ) {
+      throw new ThreadError(
+        data.owner === Fiber.current()
+          ? "deadlock; recursive locking"
+          : "deadlock; lock already owned by another fiber belonging to the same thread",
+      );
     }
 
     const predecessor = data.chain;
@@ -223,10 +239,12 @@ export class Mutex {
       const fiber = Symbol("mutex");
       data.fiber = fiber;
       data.owner = Fiber.current();
+      data.thread = Thread.current();
       const release = (data.release = () => {
         data.fiber = null;
         data.release = null;
         data.owner = null;
+        data.thread = null;
         if (data.chain === tail) data.chain = null;
         unlock();
       });

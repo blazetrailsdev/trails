@@ -1,17 +1,26 @@
 import "../../constants.http-client.generated.js";
+import { Base64 } from "@blazetrails/ruby-compat/base64";
+import { getChildProcess } from "@blazetrails/ruby-compat/child-process-adapter";
+import { File } from "@blazetrails/ruby-compat/file";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import type { HttpDebugOutput } from "@blazetrails/ruby-compat/http-adapter";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { HTTP } from "@blazetrails/ruby-compat/net/http";
-import type { Net } from "@blazetrails/ruby-compat/net/protocol";
-import { rbObjAsString, rbObjId, TopLevel } from "@blazetrails/ruby-compat/object";
+import { Net } from "@blazetrails/ruby-compat/net/protocol";
+import { rbInspect, rbObjAsString, rbObjId, TopLevel } from "@blazetrails/ruby-compat/object";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { Process } from "@blazetrails/ruby-compat/process";
-import { runtime, runtimeVersion } from "@blazetrails/ruby-compat/process-adapter";
+import {
+  env as ENV,
+  getProcessAdapter,
+  runtime,
+  runtimeVersion,
+} from "@blazetrails/ruby-compat/process-adapter";
 import { RUBY_PLATFORM } from "@blazetrails/ruby-compat/ruby-platform";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Socket } from "@blazetrails/ruby-compat/socket";
 import { Thread } from "@blazetrails/ruby-compat/thread";
-import type { HTTP as URIHTTP } from "@blazetrails/ruby-compat/uri";
+import { Generic as URIGeneric, type HTTP as URIHTTP } from "@blazetrails/ruby-compat/uri";
 import { kernelURI } from "@blazetrails/ruby-compat/uri/common";
 import { VERSION } from "../../version.js";
 import { RedactedDebugOutput } from "./redacted-debug-output.js";
@@ -32,6 +41,24 @@ export type ClientOptions = {
   debugOutput?: HttpDebugOutput | null;
 };
 type RequestOptions = { headers?: Record<string, string>; body?: Body };
+
+const POST_SYNC = `
+const fs = require("fs");
+const { url, headers, body } = JSON.parse(fs.readFileSync(0, "utf8"));
+fetch(url, {
+  method: "POST",
+  headers,
+  body: Buffer.from(body, "base64"),
+  redirect: "manual",
+}).then(async (response) => {
+  await response.arrayBuffer();
+  fs.writeSync(1, "\\n" + JSON.stringify([String(response.status), response.statusText]) + "\\n");
+  require("process").exit();
+}).catch(({ message, cause }) => {
+  fs.writeSync(2, [message, cause?.code, cause?.message].filter(Boolean).join(": "));
+  require("process").exit(1);
+});
+`;
 
 export class Client {
   static readonly DEFAULT_HEADERS: Readonly<Record<string, string>> = Object.freeze({
@@ -95,6 +122,50 @@ export class Client {
 
   async post(path: string, body: Body = null): Promise<HTTPResponse> {
     return await this.perform(HTTP.Post, path, this.headers, { body });
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  postSync(path: string, body: Uint8Array, timeout: number): HTTPResponse {
+    const execPath = getProcessAdapter().execPath?.() ?? "";
+    if (!/^(node|nodejs|bun)[\d.-]*(\.exe)?$/i.test(File.basename(execPath))) {
+      throw new RuntimeError(`can't post at exit: ${rbInspect(execPath)} is not node or bun`);
+    }
+    const uri = this.uriForPath(path);
+    const request = this.buildRequest(HTTP.Post, uri, this.headers, {});
+    const headers: Record<string, string> = {};
+    request.eachCapitalized((key, value) => (headers[key] = value));
+    const env = Object.fromEntries(
+      Object.entries(ENV).filter(([key]) => !/^(https?|all|no)_proxy$/i.test(key)),
+    );
+    const proxy = ENV.http_proxy || ("REQUEST_METHOD" in ENV ? ENV.CGI_HTTP_PROXY : ENV.HTTP_PROXY);
+    const noProxy = ENV.no_proxy || ENV.NO_PROXY || "";
+    const host = uri.hostname!;
+    const addr = /^[\d.]+$|:/.test(host) ? host : null;
+    if (
+      proxy &&
+      !/^(localhost$|127\.|::1$)/i.test(host) &&
+      URIGeneric.isUseProxy(host, addr, uri.port, noProxy)
+    ) {
+      Object.assign(env, { http_proxy: proxy, https_proxy: proxy, NODE_USE_ENV_PROXY: "1" });
+    }
+    const { status, stdout, stderr, error } = getChildProcess().spawnSync(
+      execPath,
+      ["-e", POST_SYNC],
+      {
+        input: JSON.stringify({
+          url: `${uri.scheme}://${uri.host}:${uri.port}${uri.requestUri()}`,
+          headers,
+          body: Base64.strictEncode64(body),
+        }),
+        env,
+        timeout: Math.ceil(timeout * 1000),
+      },
+    );
+    if (error) throw error;
+    const result = /^\["\d+",".*"\]$/m.exec(stdout);
+    if (status !== 0 || !result) throw new RuntimeError(stderr);
+    const [code, message] = JSON.parse(result[0]) as [string, string];
+    return new Net.HTTPResponse("1.1", code, message);
   }
 
   async delete(path: string, body: Body = null): Promise<HTTPResponse> {

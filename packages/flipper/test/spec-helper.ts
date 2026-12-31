@@ -1,12 +1,39 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { beforeEach, expect, it } from "vitest";
+import { HTTP } from "@blazetrails/ruby-compat/net/http";
+import { Net } from "@blazetrails/ruby-compat/net/protocol";
+import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
+import { afterEach, beforeEach, expect, it, type MockInstance, vi } from "vitest";
+import { Telemetry } from "../lib/cloud/telemetry.js";
 import type { DSL } from "../lib/dsl.js";
 import type { Feature } from "../lib/feature.js";
 import { Flipper } from "../lib/flipper.js";
 
-beforeEach(() => {
+setEnv("FLIPPER_CLOUD_LOGGING_ENABLED", "false");
+
+type Http = InstanceType<typeof HTTP>;
+let telemetryStub: MockInstance<Http["request"]>;
+
+beforeEach(async () => {
+  const request = HTTP.prototype.request;
+  telemetryStub = vi.spyOn(HTTP.prototype, "request").mockImplementation(async function (
+    this: Http,
+    req,
+    ...args
+  ) {
+    if (this.address === "www.flippercloud.io" && req.path === "/adapter/telemetry") {
+      const response = new Net.HTTPOK("1.1", "200", "OK");
+      return Object.assign(response, { _body: new Uint8Array(0), _read: true });
+    }
+    return await request.call(this, req, ...args);
+  });
+  await Telemetry.reset();
   Flipper.unregisterGroups();
   Flipper.configuration = null;
+});
+
+afterEach(async () => {
+  await Telemetry.reset();
+  telemetryStub.mockRestore();
 });
 
 type PercentageClass = new (value: unknown) => { value: number | bigint };

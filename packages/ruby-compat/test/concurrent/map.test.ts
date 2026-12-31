@@ -55,6 +55,7 @@ describe("Concurrent::Map", () => {
     const map = new Concurrent.Map<string, number>({ initialCapacity: 2 });
     expect(map.set("a", 1)).toBe(1);
     map.set("b", 2);
+    expect([map.isEmpty(), new Concurrent.Map().isEmpty()]).toEqual([false, true]);
     expect([map.keys(), map.values()]).toEqual([
       ["a", "b"],
       [1, 2],

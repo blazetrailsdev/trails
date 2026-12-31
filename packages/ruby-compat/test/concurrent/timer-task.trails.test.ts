@@ -25,6 +25,16 @@ describe("TimerTask", () => {
     expect(runs).toBe(after);
   });
 
+  it("TimerTask.execute starts it, and wait_for_termination answers whether it was shut down", async () => {
+    const task = TimerTask.execute({ executionInterval: 60, name: "timer" }, () => {});
+    expect(await task.waitForTermination(0.01)).toBe(false);
+    task.kill();
+    expect(await task.waitForTermination(1)).toBe(true);
+    task.execute();
+    expect(await task.waitForTermination(0.01)).toBe(false);
+    task.shutdown();
+  });
+
   it("execution_interval= takes effect on the next run, and rejects a non-positive value", async () => {
     const task = new TimerTask({ executionInterval: 0.03 }, (self) => {
       runs += 1;

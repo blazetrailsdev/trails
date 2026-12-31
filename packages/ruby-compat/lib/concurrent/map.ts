@@ -55,13 +55,15 @@ export class Map<K, V> {
   /**
    * `initial_capacity:` is a sizing hint the MRI backend never reads
    * (`vendor/ruby/v3.3.11/hash.c:1782` `rb_hash_initialize` takes no capacity).
+   * A block passed alone may stand in its slot.
    *
    * @noRailsEquivalent PERMANENT
    */
   constructor(
-    _options: { initialCapacity?: number } | null = null,
+    options: { initialCapacity?: number } | ((map: Map<K, V>, key: K) => V) | null = null,
     defaultProc?: (map: Map<K, V>, key: K) => V,
   ) {
+    if (typeof options === "function") defaultProc = options;
     if (defaultProc) this.defaultProc = (key) => defaultProc(this, key);
   }
 
@@ -161,6 +163,17 @@ export class Map<K, V> {
     const arr: K[] = [];
     this.eachPair((k) => arr.push(k));
     return arr;
+  }
+
+  /**
+   * `Concurrent::Map#empty?` (concurrent-ruby, not vendored): whether
+   * `each_pair` yields nothing (`vendor/ruby/v3.3.11/hash.c:3023`
+   * `rb_hash_empty_p` over the backend).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  isEmpty(): boolean {
+    return this.backend.size === 0;
   }
 
   /**
