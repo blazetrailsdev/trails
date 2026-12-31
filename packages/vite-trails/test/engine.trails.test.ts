@@ -41,7 +41,8 @@ describe("ViteTrails::Engine", () => {
     );
   });
 
-  it("finds the assets of every engine, the last loaded first", async () => {
+  it("finds the assets of every engine, in the order railtiesOrder gives them", async () => {
+    const { Application } = await import("@blazetrails/trailties");
     const root = File.realpath(Dir.mktmpdir());
     try {
       for (const dir of ["app", "first/app/assets", "last/app/assets", "bare"])
@@ -55,8 +56,19 @@ describe("ViteTrails::Engine", () => {
               ]),
           },
         });
-      const app = engine("app");
-      app.orderedRailties = () => [[engine("first"), engine("bare"), engine("last"), app]];
+      const [first, last] = [engine("first"), engine("last")];
+      const railties = [first, engine("bare"), last];
+      const appWith = (railtiesOrder: unknown[]) =>
+        Object.defineProperties(engine("app"), {
+          config: { value: { railtiesOrder } },
+          railties: {
+            value: () => ({
+              minus: (order: unknown[]) => railties.filter((railtie) => !order.includes(railtie)),
+            }),
+          },
+          orderedRailties: { value: Application.prototype.orderedRailties },
+        });
+      const app = appWith([":all"]);
       const viteAssets = ViteAssets.reloadWith({ root, skipCompatibilityCheck: true });
       await viteAssets.prewarmConfig();
 
@@ -65,15 +77,24 @@ describe("ViteTrails::Engine", () => {
       )!;
       await initializer.run(app);
 
-      const paths = [`${root}/last/app/assets`, `${root}/first/app/assets`];
-      expect(Assets.enginePaths).toEqual(paths);
-      expect(JSON.parse(viteAssets.env()["TRAILS_ENGINE_ASSETS"])).toEqual(paths);
+      const mainApp = `${root}/app/assets`;
+      const paths = [mainApp, `${root}/last/app/assets`, `${root}/first/app/assets`];
+      expect(Assets.paths).toEqual(paths);
+      expect(JSON.parse(viteAssets.env()["TRAILS_ENGINE_ASSETS"])).toEqual({ mainApp, paths });
       await initializer.run(app);
       const watched = viteAssets.config().watchedPaths();
       expect(watched.filter((path) => path === "last/app/assets/**/*")).toHaveLength(1);
+      expect(watched).not.toContain("app/assets/**/*");
       expect(viteAssets.config().watchAdditionalPaths).toEqual([]);
+
+      await initializer.run(appWith([{ instance: () => first }, ":main_app", ":all"]));
+      expect(Assets.paths).toEqual([
+        `${root}/first/app/assets`,
+        mainApp,
+        `${root}/last/app/assets`,
+      ]);
     } finally {
-      Assets.enginePaths = [];
+      Assets.paths = [];
       ViteAssets.reloadWith();
       FileUtils.rmRf(root);
     }

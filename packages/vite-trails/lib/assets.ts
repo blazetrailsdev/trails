@@ -8,7 +8,7 @@ import { ViteAssets } from "@blazetrails/vite-assets";
 import { ViteTrails } from "./vite-trails.js";
 
 const ASSETS_DIR = "app/assets";
-const ASSET = /^.*\/app\/assets\/[^/]+\/(.+)$/;
+const ASSET = /^.*\/app\/assets\/([^/]+\/.+)$/;
 const SCRIPT = /\.[cm]?[jt]sx?$/;
 
 let digestedPaths: ReadonlyMap<string, string> = new Map();
@@ -16,7 +16,7 @@ let digestedPaths: ReadonlyMap<string, string> = new Map();
 /** @noRailsEquivalent PERMANENT */
 export class Assets {
   /** @noRailsEquivalent PERMANENT */
-  static enginePaths: string[] = [];
+  static paths: string[] = [];
 
   /** @internal */
   private readonly app: unknown;
@@ -30,7 +30,7 @@ export class Assets {
     if (request.isGet() || request.isHead()) {
       const source = Utils.cleanPathInfo(Utils.unescapePath(request.pathInfo));
       const { root } = ViteAssets.config();
-      const file = [root.join(ASSETS_DIR).toString(), ...Assets.enginePaths]
+      const file = Assets.paths
         .map((path) => new Pathname(`${path}${source}`))
         .find((path) => File.isFile(path.toString()));
       if (file !== undefined) {
@@ -53,14 +53,19 @@ export class Assets {
       await ViteAssets.instance().manifest().refresh(),
     )) {
       const path = File.expandPath(name, config.viteRootDir().toString());
-      const logicalPath = ASSET.exec(path)?.[1];
-      if (logicalPath === undefined) continue;
+      const asset = ASSET.exec(path)?.[1];
+      if (asset === undefined) continue;
       (path.startsWith(assetsDir) ? paths : enginePaths).set(
-        logicalPath,
+        asset,
         (!SCRIPT.test(name) && css?.[0]) || file,
       );
     }
-    digestedPaths = new Map([...enginePaths, ...paths]);
+    digestedPaths = new Map(
+      [
+        ...enginePaths,
+        ...[...paths].map(([asset, file]) => [asset, enginePaths.get(asset) ?? file] as const),
+      ].map(([asset, file]) => [asset.replace(/^[^/]+\//, ""), file]),
+    );
   }
 }
 

@@ -116,13 +116,19 @@ async function applicationRoot(viteRoot: string): Promise<string> {
 /** @noRailsEquivalent PERMANENT */
 async function engineAssets(): Promise<[name: string, file: string][]> {
   const files = new Map<string, string>();
-  for (const base of JSON.parse(env.TRAILS_ENGINE_ASSETS ?? "[]") as string[]) {
+  const { mainApp, paths } = JSON.parse(env.TRAILS_ENGINE_ASSETS ?? '{"paths":[]}') as {
+    mainApp?: string;
+    paths: string[];
+  };
+  for (const base of paths) {
     for (const name of await Dir.globAsync(ENGINE_ASSETS, 0, { base })) {
       const file = getPath().join(base, name);
       if (!files.has(name) && (await File.isFileAsync(file))) files.set(name, file);
     }
   }
-  return [...files].map(([name, file]) => [`engines/${name}`, file]);
+  return [...files]
+    .filter(([name, file]) => mainApp === undefined || file !== getPath().join(mainApp, name))
+    .map(([name, file]) => [`engines/${name}`, file]);
 }
 
 /** @noRailsEquivalent PERMANENT */

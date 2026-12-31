@@ -53,15 +53,24 @@ export class Engine extends TrailsEngine {
 
     /** @noRailsEquivalent PERMANENT */
     this.initializer("vite_trails.engine_assets", async (app: Application) => {
+      const { root } = ViteAssets.config();
+      const mainApp = root.join("app/assets").toString();
       const engines = [...app.orderedRailties()]
         .reverse()
         .flat()
         .reverse()
-        .filter((railtie) => railtie instanceof TrailsEngine && railtie !== app);
-      Assets.enginePaths = (engines as TrailsEngine[])
-        .flatMap((engine) => engine.paths().get("app/assets")!.paths().map(String))
-        .filter((path) => File.isDirectory(path));
-      ViteAssets.env()["TRAILS_ENGINE_ASSETS"] = JSON.stringify(Assets.enginePaths);
+        .filter((railtie) => railtie instanceof TrailsEngine);
+      Assets.paths = (engines as TrailsEngine[]).flatMap((engine) =>
+        (engine as unknown) === app
+          ? [mainApp]
+          : engine
+              .paths()
+              .get("app/assets")!
+              .paths()
+              .map(String)
+              .filter((path) => File.isDirectory(path)),
+      );
+      ViteAssets.env()["TRAILS_ENGINE_ASSETS"] = JSON.stringify({ mainApp, paths: Assets.paths });
     });
 
     /** @noRailsEquivalent PERMANENT */
