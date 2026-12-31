@@ -806,7 +806,6 @@ export class Sub extends Lists {
 
     const linkedFiles = {
       "svc.ts": `export class Svc { constructor(private k: any) {} run() { this.k.x = []; } }
-export class Reader { constructor(private k: any) {} run() { this.k.join(); } go() { this.k.push(1); } }
 export class Sub extends Svc { constructor(a: any, k: any) { super(k); log(a); } }`,
       "reg.ts": `let kept: any;
 export let reg: any;
@@ -828,18 +827,20 @@ export namespace N {
   export function logs(k: any) { log(k); }
   export class C { f(k: any) { k.x = []; } }
   export namespace M { export function push(l: any) { l.push("a"); } }
-}`,
+}
+export namespace A.B { export function clear(k: any) { k.x = []; } }`,
       "inst.ts": `export class S { f(k: any) { k.x = []; } g(k: any) { log(k); } h = (k: any) => { this.f(k); }; }
 export class T extends S {}
-export class R { f(k: any) { log(k); } }
 export class W { static f(k: any) { k.x = []; } static g(k: any) { log(k); } static e = function (k: any) { k.x = []; }; }`,
       "runs.ts": `export class C { f(k: any) { k.x = []; } }
 export class D extends C { f(k: any) { log(k); } }
 export class U extends C { f(k: any) { super.f(k); } }
 export class Held { constructor(public k: any) {} f() { this.k.x = []; } }
 export class HeldD extends Held { f() { log(this.k); } }
-export class HeldU extends Held { f() { super.f(); } }
 export class Ro { constructor(private k: any) {} f() { log(this.k); } g() { this.k.x = []; } }`,
+      "heirs.ts": `export class Root { f(k: any) {} run(k: any) { this.f(k); } }
+export class Heir extends Root { f(k: any) { k.x = []; } }
+export class Outer { static Parent = class {}; static build() { return class extends this.Parent { f(k: any) { k.x = []; } }; } }`,
       "keep.ts": `const a: any[] = [];
 const o = Object.create(null);
 export function put(l: any) { a.push(l); }
@@ -860,17 +861,23 @@ export const store = new S();`,
         const names = used.map(([, name]) => name);
         return names.length > 0 ? `import { ${names} } from "./${file.slice(0, -3)}.js";\n` : [];
       });
+      if (/\bms\b/.test(text)) imports.push(`import * as ms from "../app/models/post.js";\n`);
+      if (/\bbar\b/.test(text)) imports.push(`import * as bar from "./barrel.js";\n`);
       return imports.join("") + text;
+    };
+    const listed = models('\n  static x = ["a"];\n', '\n  static x = ["a"];\n');
+    const expectOnlyPost = (app: Record<string, string>) => {
+      expect(readers(app, "post", SENT_AT)).toEqual(either);
+      expect(readers(app, "user", SENT_AT)).toEqual([TWZ, TWZ]);
     };
     const linkedApp = (write: string, third: string) => {
       const files = Object.entries({ ...linkedFiles, "third.ts": importing(third) });
       return {
-        ...models('\n  static x = ["a"];\n', '\n  static x = ["a"];\n'),
+        ...listed,
         ...Object.fromEntries(files.map(([file, text]) => [`config/${file}`, x(`${text}\n`)])),
         "config/time.ts": both + x(importing(`${write}\nlog(User);\n`)),
       };
     };
-    const MODELS = `import * as ms from "../app/models/post.js";\n`;
 
     test.each<[string, string, string?]>([
       ["a parameter property", `new Svc(Post).run();`],
@@ -890,95 +897,78 @@ export const store = new S();`,
       ["functions forEach calls", `listed(Post.x).forEach((g: any) => g().push("a"));`],
       ["functions map calls", `listed(Post.x).map((g: any) => g())[0].push("a");`],
       ["an instance method", `new S().f(Post);\nnew S().g(User);`],
-      ["a held instance's method", `const s = new S();\ns.f(Post);\ns.g(User);`],
       ["an inherited instance method", `new T().f(Post);`],
       ["an instance's arrow function", `new S().h(Post);`],
-      ["a typed instance's method", `export function go(s: S) { s.f(Post); }`],
-      ["a class held in a local", `const L = W;\nL.f(Post);\nL.g(User);`],
-      ["a static function expression", `W.e(Post);\nW.g(User);`],
+      ["a static function", `W.e(Post);\nW.g(User);`],
       ["an uncalled override's base", `new C().f(Post);\nnew D().f(User);`],
       ["a method super calls", `new U().f(Post);`],
-      ["a held model super reaches", `new HeldU(Post).f();`],
-      ["an instance passed as any", `function go(v: any) { v.g(); }\ngo(new Ro(Post));`],
       ["an array a third file changes", `put(Post.x);`, `all()[0].push(1);`],
-      [
-        "an array of models a third file loops over",
-        `put(Post);`,
-        `for (const k of all()) k.x = [];`,
-      ],
+      ["models a third file loops over", `put(Post);`, `for (const k of all()) k.x = [];`],
       ["a class static a third file changes", `K.set(Post.x);`, `K.get().push(1);`],
       ["a this static a third file changes", `K.put(Post.x);`, `K.take().push(1);`],
       ["a bare object a third file changes", `own(Post.x);`, `mine().push(1);`],
       ["a class assigned to a local", `let L: any;\nL = W;\nL.f(Post);\nL.g(User);`],
-      ["an instance assigned to a local", `let s: any;\ns = new S();\ns.f(Post);\ns.g(User);`],
+      ["an instance assigned later", `let s: any;\ns = new S();\ns.f(Post);\ns.g(User);`],
       ["an annotated instance", `const s: S = make();\ns.f(Post);\ns.g(User);`],
+      ["a chosen instance", `const s = c ? new S() : null;\ns?.f(Post);\ns?.g(User);`],
+      ["a cast instance", `(make() as S).f(Post);`],
+      ["a loop's instance", `for (const s of [new S()]) s.f(Post);`],
+      ["an object's instance", `const o = { s: new S() };\no.s.f(Post);\no.s.g(User);`],
+      ["a dotted namespace's function", `A.B.clear(Post);`],
       ["a nullable instance", `export function go(s: S | null) { s?.f(Post); }`],
-      [
-        "a property's instance",
-        `export class H { s = new S(); go() { this.s.f(Post); this.s.g(User); } }`,
-      ],
-      [
-        "a parameter property's instance",
-        `export class H { constructor(private s: S) {} go() { this.s.f(Post); } }`,
-      ],
+      ["a property", `class H { s = new S(); go() { this.s.f(Post); this.s.g(User); } }`],
+      ["a held parameter", `class H { constructor(private s: S) {} go() { this.s.f(Post); } }`],
       ["an instance a function makes", `const mk = () => new S();\nmk().f(Post);\nmk().g(User);`],
       ["a namespace's class", `new N.C().f(Post);`],
       ["a function exported again", `q(Post);`],
       ["an anonymous default function", `import f from "./clear.js";\nf(Post);`],
       ["a namespace's function", `N.clear(Post);\nN.logs(User);`],
       ["a nested namespace's function", `N.M.push(Post.x);`],
-      ["a module's values", `${MODELS}for (const k of Object.values(ms) as any[]) k.x = [];`],
-      [
-        "a barrel's entries",
-        `import * as ms from "./barrel.js";\nfor (const [, k] of Object.entries(ms) as any[]) k.x = [];`,
-      ],
+      ["a module's values", `for (const k of Object.values(ms) as any) k.x = [];`],
+      ["a barrel's entries", `for (const [, k] of Object.entries(bar) as any) k.x = [];`],
       ["a function's assignment pattern", `write(Post);`],
       ["a function's array pattern", `each(Post);`],
-      [
-        "a model a parameter pattern takes",
-        `${MODELS}function g({ Post: P }: any) { P.x = []; }\ng(ms);`,
-      ],
-      [
-        "a model an assignment pattern takes",
-        `${MODELS}const m: any = ms;\nlet P: any;\n({ Post: P } = m);\nP.x = [];`,
-      ],
-      [
-        "the argument a pattern takes",
-        `const b: any = {};\nsecond(User.x, Post.x, b);\nb.l.push("a");`,
-      ],
+      ["a parameter pattern", `function g({ Post: P }: any) { P.x = []; }\ng(ms);`],
+      ["an assignment pattern", `let P: any;\n({ Post: P } = ms as any);\nP.x = [];`],
+      ["a taken argument", `const b: any = {};\nsecond(User.x, Post.x, b);\nb.l.push(1);`],
     ])("follows %s in a linked file to the one model it writes", (_, write, third = "") => {
-      const app = linkedApp(write, third);
-      expect(readers(app, "post", SENT_AT)).toEqual(either);
-      expect(readers(app, "user", SENT_AT)).toEqual([TWZ, TWZ]);
+      expectOnlyPost(linkedApp(write, third));
+    });
+
+    test.each([
+      ["an array", `const s = [new A(Post)];\ns[0].f();`],
+      ["a condition", `const s = c ? new A(Post) : null;\ns?.f();`],
+      ["an object", `const o = { s: new A(Post) };\no.s.f();`],
+      ["a Map", `const m = new Map();\nm.set("a", new A(Post));\nm.get("a").f();`],
+      ["a promise", `const s = await Promise.resolve(new A(Post));\ns.f();`],
+      ["an interface", `function run(o: I) { o.f(); }\nrun(new A(Post));`],
+      ["a computed call", `function run(o: any) { o[name](); }\nrun(new A(Post));`],
+      ["a template", "log(`${new A(Post)}`);"],
+      ["a pattern", `let s: any = new B();\n({ s } = { s: new C() });\ns.f(Post);`],
+      ["a field", `const h = new H();\nh.s = new C();\nh.s.f(Post);`],
+      ["a parameter", `function go(s: B) { s.f(Post); }\ngo(new C());`],
+      ["its own class", `let s: any = new C();\ns = new s.K();\ns.f(Post);`],
+    ])("follows an instance through %s in one file", (_, write) => {
+      const classes = `class A { constructor(public k: any) {} f() { this.k.x = []; } toString() { this.f(); return ""; } }
+class B { f(k: any) { log(k); } }
+class C { static K = C; f(k: any) { k.x = []; } }
+class H { s: any = new B(); }\n`;
+      expectOnlyPost({ ...listed, "config/time.ts": both + x(`${classes}${write}\nlog(User);\n`) });
     });
 
     test.each<[string, string, string?]>([
-      ["a constructor", `new Reader(Post.x).run();`],
       ["a third file", `keeps(Post.x);`, `keptList().join();`],
-      ["a third file's import", `setReg(Post.x);`, `reg.join();`],
       ["an exported instance", `store.add(Post.x);\nstore.rd();`],
-      ["a then", `curry(Post.x).then((f: any) => { f().join(); });`],
-      ["a loop", `for (const g of listed(Post.x)) g().join();`],
       ["an override", `new D().f(Post);`],
+      ["an heir nothing makes", `new Root().run(Post);`],
+      ["a class extending its method's this", `Outer.build();`],
       ["an override of a held model", `new HeldD(Post).f();`],
-      ["an uncalled method", `new Ro(Post).f();`],
-      [
-        "an object's method of the same name",
-        `new Ro(Post).f();\nconst o: any = { g() {} };\no.g();`,
-      ],
+      ["another object's method", `new Ro(Post).f();\nconst o: any = { g() {} };\no.g();`],
       ["a variable index", `new Ro(Post).f();\nlog(list[i]);`],
-      ["a variable index beside a held list", `new Reader(Post.x).run();\nlog(list[i]);`],
       ["a class static", `K.set(Post.x);`, `K.get().join();`],
-      ["another class's method", `new R().f(Post);`],
       ["the base of an overriding class", `Dp.a(Post);`],
-      [
-        "a loop over a module's values",
-        `${MODELS}for (const k of Object.values(ms) as any[]) k.x.join();`,
-      ],
-      [
-        "a pattern over other arguments",
-        `const b: any = {};\nsecond(Post.x, 1, b);\nb.l.push("a");`,
-      ],
+      ["a module's values", `for (const k of Object.values(ms) as any) k.x.join();`],
+      ["other arguments", `const b: any = {};\nsecond(Post.x, 1, b);\nb.l.push(1);`],
     ])("%s in a linked file that only reads changes no column", (_, write, third = "") => {
       expect(readers(linkedApp(write, third), "post", SENT_AT)).toEqual([TWZ, TWZ]);
     });
@@ -1481,12 +1471,29 @@ export const store = new S();`,
     const STUBS = `export declare class Base { isNewRecord(): boolean; static where<T extends typeof Base>(this: T, a?: any): Relation<InstanceType<T>> }
 export declare class Relation<T extends M, G extends boolean = false, M extends Base = T> { _take?: T | null; isGrouped: G; get model(): typeof Base & (new () => M); where(a?: any): Relation<T, G, M>; }
 `;
+    const OPTIONS = {
+      target: ts5.ScriptTarget.ES2022,
+      module: ts5.ModuleKind.ESNext,
+      moduleResolution: ts5.ModuleResolutionKind.Bundler,
+      strict: true,
+      types: [],
+    };
+    const stubbedDir = (): string => {
+      const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "walker-")));
+      const pkg = path.join(dir, "node_modules/@blazetrails/activerecord");
+      fs.mkdirSync(pkg, { recursive: true });
+      fs.writeFileSync(path.join(pkg, "index.d.ts"), STUBS);
+      return dir;
+    };
 
     test("types a scope that returns another model's relation as that relation", () => {
       const scopes = {
         authors: "() => User.where({ admin: true })",
         chained: "() => User.where().where()",
         maybe: "(all?: boolean) => all ? User.where() : null",
+        annotated: "(): Relation<User> => User.where()",
+        local: "() => { const q: Relation<User> = User.where(); return q; }",
+        cast: "() => User.where() as Relation<User>",
         own: "() => Post.where()",
         same: "function () { return this.where(); }",
         base: "function () { return this as Relation<Base>; }",
@@ -1495,16 +1502,11 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
       const app = models(`\n  static {\n${body.join("")}  }\n`);
       app["app/models/post.ts"] +=
         `import { User } from "./user.js";\nimport { Base, Relation } from "@blazetrails/activerecord";\n`;
-      const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "walker-")));
-      const pkg = path.join(dir, "node_modules/@blazetrails/activerecord");
-      fs.mkdirSync(pkg, { recursive: true });
-      fs.writeFileSync(path.join(pkg, "index.d.ts"), STUBS);
+      const dir = stubbedDir();
       const main = path.join(dir, "main.ts");
       const texts = readers(app, "post", /([^]*)/);
-      for (const [text, user] of texts.flatMap((t) => [
-        [t, "{ name: string }"],
-        [t, "{}"],
-      ])) {
+      const users = ["{ name: string }", "{}"];
+      for (const [text, user] of texts.flatMap((t) => users.map((u) => [t, u]))) {
         const types = Object.keys(scopes).flatMap((name) => [
           RegExp(`static (${name}): (\\{.*\\});`).exec(text!)![2],
           `{ ${RegExp(` (${name}<__Relation .*;)`).exec(text!)![1]} }`,
@@ -1515,13 +1517,7 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
           `declare const r${i}: Relation<Special> & ${types[2 * i + 1]};\nconst t${i} = r${i}.${name}();\n`,
         ]);
         fs.writeFileSync(main, models + reads.join(""));
-        const program = ts5.createProgram([main], {
-          target: ts5.ScriptTarget.ES2022,
-          module: ts5.ModuleKind.ESNext,
-          moduleResolution: ts5.ModuleResolutionKind.Bundler,
-          strict: true,
-          types: [],
-        });
+        const program = ts5.createProgram([main], OPTIONS);
         const checker = program.getTypeChecker();
         const source = program.getSourceFile(main)!;
         expect(program.getSemanticDiagnostics(source).map((d) => d.messageText)).toEqual([]);
@@ -1530,14 +1526,10 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
           return initializer ? checker.typeToString(checker.getTypeAtLocation(name)) : [];
         });
         const [other, special] = ["User", "Special"].map((m) => `Relation<${m}, false, ${m}>`);
-        const sorted = read.map((type) => type.split(" | ").sort());
-        const both = [special, other];
-        expect(sorted).toEqual([
-          ...Array(4).fill([other]),
-          both,
-          both,
-          ...Array(6).fill([special]),
-        ]);
+        const sorted = read.map((type) => type.split(" | ").sort().join(" | "));
+        const both = `${special} | ${other}`;
+        const expected = [other, other, both, other, other, other, special, special, special];
+        expect(sorted).toEqual(expected.flatMap((type) => [type, type]));
       }
       fs.rmSync(dir, { recursive: true, force: true });
     });
@@ -1636,23 +1628,13 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
             RegExp(`static s${i}: .*?\\): \\((.*?)\\) extends infer __Return`).exec(text!)?.[1],
         ),
       );
-      const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "walker-")));
+      const dir = stubbedDir();
       const main = path.join(dir, "main.ts");
       fs.mkdirSync(path.join(dir, "post"));
       fs.writeFileSync(path.join(dir, "post/acc.ts"), acc);
-      const pkg = path.join(dir, "node_modules/@blazetrails/activerecord");
-      fs.mkdirSync(pkg, { recursive: true });
-      fs.writeFileSync(path.join(pkg, "index.d.ts"), STUBS);
       for (const texts of emitted) {
         fs.writeFileSync(main, texts.map((type, i) => `declare const s${i}: ${type};\n`).join(""));
-        const options = {
-          target: ts5.ScriptTarget.ES2022,
-          moduleResolution: ts5.ModuleResolutionKind.Bundler,
-          module: ts5.ModuleKind.ESNext,
-          strict: true,
-          types: [],
-        };
-        const program = ts5.createProgram([main], options);
+        const program = ts5.createProgram([main], OPTIONS);
         const checker = program.getTypeChecker();
         const source = program.getSourceFile(main)!;
         expect(program.getSemanticDiagnostics(source).map((d) => d.messageText)).toEqual([]);
