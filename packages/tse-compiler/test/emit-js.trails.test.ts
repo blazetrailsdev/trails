@@ -19,7 +19,7 @@ async function run(src: string, locals: Record<string, unknown>): Promise<string
     reportDiagnostics: true,
   });
   expect(diagnostics?.map(({ messageText }) => messageText)).toEqual([]);
-  const body = outputText.replace(/^export default /m, "return ");
+  const body = `"use strict"; ${outputText.replace(/^export default /m, "return ")}`;
   const names = Object.keys(scope);
   const render = new Function(...names, body)(...names.map((n) => scope[n])) as (
     context: unknown,
@@ -537,6 +537,30 @@ describe("a block call inside a larger expression", () => {
     [`<% class K\n extends Foo { p = ${T} } %><%= new K().p %>`, "xT"],
     [`<% class K<A> extends\n Foo\n implements\n C { p = ${T} } %><%= new K().p %>`, "xT"],
     ["<% const o = { async class() { %><%= later(1) %><% } }; %><% o.class() %>", "1"],
+    [
+      "<% class K { async n() { %>x<% done(); return 3 } } const v = await new K().n() %><%= v %>z",
+      "x3z",
+    ],
+    [
+      "<% const o = { async n() { %>x<% done(); return 3 } }; const v = await o.n() %><%= v %>z",
+      "x3z",
+    ],
+    [
+      "<% const o = { async *n() { %>x<% done(); yield 3 } }; for await (const v of o.n()) { %><%= v %><% } %>z",
+      "x3z",
+    ],
+    [
+      "<% const o = { async n() { const a = 3; %>x<% done(); return a } }; const v = await o.n() %><%= v %>z",
+      "x3z",
+    ],
+    [
+      "<% const o = { async n() { // c\n %>x<% done(); return 3 } }; const v = await o.n() %><%= v %>z",
+      "x3z",
+    ],
+    [
+      "<% async function n() { /* c */ %>x<% done(); return 3 } const v = await n() %><%= v %>z",
+      "x3z",
+    ],
     ["<% lab: { if (yes) { %><%= later(1) %><% } } %>", "1"],
     ["<% const q = 1\n{ if (yes) { %><%= later(1) %><% } } %>", "1"],
     ["<% switch (1) { case id({ a: 1 }).a: { if (yes) { %><%= later(1) %><% } } } %>", "1"],

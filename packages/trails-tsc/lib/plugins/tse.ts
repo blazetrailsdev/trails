@@ -165,8 +165,9 @@ function lineMappings(
   const arg = (yielded?.[1] ?? yielded?.[2] ?? "").trim();
   const anchor = yielded === null ? value.split("\n")[0] : arg || "context.yield";
   const emitted =
-    /^\s*(?:(?:_ob|context\.outputBuffer)\.\w+\((?:await \(|\(_tseV = \()?)?/u.exec(pieces[0])?.[0]
-      .length ?? 0;
+    /^\s*(?:(?:_ob|context\.outputBuffer)\.\w+\((?:await \(|\(_tse(?:V|Q\(\)\.t) = \()?)?/u.exec(
+      pieces[0],
+    )?.[0].length ?? 0;
   const at = node.kind === "text" ? 0 : pieces[0].indexOf(anchor, emitted);
   const srcCol = valueCol + (yielded !== null && arg !== "" ? value.indexOf(arg) : 0);
   const valueLines = value.split("\n");
