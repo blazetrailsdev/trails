@@ -377,6 +377,20 @@ describe("an assertion that compares a relation", () => {
     ).rejects.toThrow("no_such_column");
   });
 
+  it("stops at the first unequal relation, before a later element that raises", async () => {
+    const post = (await Post.first())!;
+    const strict = {
+      equals() {
+        throw new TypeError("foreign operand");
+      },
+    };
+    expect(assertNotEqual([Post.all(), strict], [Post.limit(1), 1])).toBe(true);
+    expect(await assertNotEqual([Post.all(), strict], [[], 1])).toBe(true);
+    await expect(
+      (async () => assertNotEqual([Post.where({ id: post.id }), strict], [[post], 1]))(),
+    ).rejects.toThrow("foreign operand");
+  });
+
   it("awaits a nested relation in assertChanges and assertNoChanges", async () => {
     const post = (await Post.first())!;
     const relation = () => Post.where({ id: post.id });

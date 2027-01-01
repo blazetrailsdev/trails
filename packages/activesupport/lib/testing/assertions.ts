@@ -1319,16 +1319,24 @@ export function equal(
 ): unknown {
   const comparisons: (() => unknown)[] = [];
   const relations = [...nestedRecords([exp, act])];
-  const result = withMethod(
-    relations,
-    "equals",
-    (self, equals, [other]) => {
-      const operand = Array.isArray(other) ? [...(other as unknown[])] : other;
-      comparisons.push(() => equals.call(self, operand));
-      return true;
-    },
-    () => rbEqual(exp, act),
-  );
+  let result: unknown;
+  try {
+    result = withMethod(
+      relations,
+      "equals",
+      (self, equals, [other]) => {
+        const operand = Array.isArray(other) ? [...(other as unknown[])] : other;
+        comparisons.push(() => equals.call(self, operand));
+        return true;
+      },
+      () => rbEqual(exp, act),
+    );
+  } catch (error) {
+    if (comparisons.length === 0) throw error;
+    comparisons.push(() => {
+      throw error;
+    });
+  }
   const compare = (start = 0): unknown => {
     for (let i = start; i < comparisons.length; i++) {
       const answer = comparisons[i]();
