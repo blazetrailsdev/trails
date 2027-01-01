@@ -409,6 +409,11 @@ try {
   await page.goBack();
   await splash.waitFor();
   console.log("Back returns to the splash");
+  await page.goto(`${url.split("#")[0]}#app=no-such-app`);
+  await page.locator('[data-loading="window"] #loading .flame').waitFor();
+  await splash.waitFor({ timeout: 120_000 });
+  if (new URL(page.url()).hash) throw new Error(`the splash kept the dead link ${page.url()}`);
+  console.log("a link to an app that does not exist opens the splash");
   url = `${url.split("#")[0]}#app=blog`;
   await page.goto(url);
   await running(page);

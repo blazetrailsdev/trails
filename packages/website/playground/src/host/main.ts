@@ -366,12 +366,10 @@ function flushPrecache(): void {
   else setTimeout(post, 1000);
 }
 
-/** Ends the loading screen, which only a page's first boot shows. */
 function loaded(): void {
   delete document.documentElement.dataset.loading;
 }
 
-/** Moves the loading screen from the whole window into the preview, now that the files are there. */
 function shrinkLoading(): void {
   const { dataset } = document.documentElement;
   if (dataset.loading) dataset.loading = "preview";
@@ -1481,7 +1479,6 @@ function switchTo(id: string): void {
   location.reload();
 }
 
-/** Leaves for the page's bare URL, where the splash offers the starters. */
 function showSplash(): void {
   leaving = true;
   location.replace(location.pathname);

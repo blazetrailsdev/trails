@@ -8,7 +8,6 @@ import { requestedApp } from "./requested-app.ts";
 const root = document.documentElement;
 const splash = document.getElementById("splash") as HTMLDialogElement;
 
-/** Loads the playground for the app the URL names. The script in index.html reloads the page if that fails. */
 function load(app: string): void {
   const title =
     app === "new" ? "a new app" : Object.hasOwn(EXAMPLES, app) ? EXAMPLES[app].title : "your app";
