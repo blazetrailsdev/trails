@@ -726,7 +726,7 @@ export abstract class Store {
   }
 
   protected namespaceKey(key: string, callOptions?: CacheOptions): string {
-    let ns =
+    let ns: unknown =
       callOptions && "namespace" in callOptions ? callOptions.namespace : this.options.namespace;
     if (typeof ns === "function") {
       ns = ns();

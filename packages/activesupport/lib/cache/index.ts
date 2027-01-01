@@ -9,7 +9,7 @@ export interface CacheOptions {
   expiresAt?: Time | TimeWithZone | null;
   expireIn?: number | Duration | null;
   expiredIn?: number | Duration | null;
-  namespace?: string | (() => string) | false | null;
+  namespace?: string | (() => unknown) | false | null;
   compress?: boolean | null;
   compressThreshold?: number | false | null;
   compressor?: {

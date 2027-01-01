@@ -6275,6 +6275,26 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
     });
   });
 
+  it("does not read an array or a byte array as an option hash", () => {
+    const info = extractFromFiles("/p", {
+      "lists.ts": `
+        interface Array<T> { length: number; push(item: T): number; [n: number]: T }
+        interface Bytes { byteLength: number; [n: number]: number }
+        interface Row { name?: string; [n: number]: unknown; [key: string]: unknown }
+        export function list(names: Array<string>): void {}
+        export function bytes(data: Bytes): void {}
+        export function carried(role: string, kwargs: { options: Array<string> }): void {}
+        export function row(options: Row): void {}
+      `,
+    });
+    const keys = Object.fromEntries(
+      Object.values(info.modules)
+        .flatMap((m) => [...m.instanceMethods, ...m.classMethods])
+        .map((m) => [m.name, m.optionKeys]),
+    );
+    expect(keys).toEqual({ list: null, bytes: null, carried: null, row: ["name"] });
+  });
+
   it("reads option keys off the body, not the options type", () => {
     const info = extractFromFiles("/p", {
       "schema-definitions.ts": `

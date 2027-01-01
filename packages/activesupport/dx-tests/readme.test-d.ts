@@ -141,6 +141,7 @@ describe("a cache store's options", () => {
   it("name the keys every store reads, and take a store's own", () => {
     void store.increment("hits", 1, { expiresIn: Duration.minutes(5) });
     void store.write("hits", 1, { expiresIn: 60, compress: false, myStoreKey: 1 });
+    void store.read("hits", { namespace: (): string | undefined => undefined });
     void store.fetch("hits", { raceConditionTtl: 10, skipNil: true }, () => 1);
   });
 

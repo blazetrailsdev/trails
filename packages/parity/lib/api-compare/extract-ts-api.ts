@@ -10652,6 +10652,13 @@ export function extractOptionKeys(
     isOpen = checker.getIndexInfosOfType(nestedType).length > 0;
     type = nestedType;
   }
+  // A number index alone is a list (`Array`, `Uint8Array`), whose properties
+  // are methods and not option keys.
+  const indexes = checker.getIndexInfosOfType(type).map((i) => i.keyType.flags);
+  const isList =
+    indexes.some((flags) => (flags & ts.TypeFlags.Number) !== 0) &&
+    !indexes.some((flags) => (flags & ts.TypeFlags.String) !== 0);
+  if (isList) return null;
   const names = checker
     .getPropertiesOfType(type)
     .map((s) => s.getName())
