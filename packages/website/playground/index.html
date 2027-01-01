@@ -16,6 +16,8 @@
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="stylesheet" href="/src/host/style.css" />
     <script>
+      if (/[#&]app=[\w-]|[?&]example=[\w-]/.test(location.search + location.hash))
+        document.documentElement.dataset.loading = "window";
       {
         let timer;
         const retry = () => {
@@ -31,6 +33,7 @@
           else report();
         };
         const report = () => {
+          delete document.documentElement.dataset.loading;
           const status = document.getElementById("status");
           status.textContent = "Could not start";
           status.dataset.state = "error";
@@ -38,18 +41,24 @@
             "The browser could not load the playground's scripts. Reload the page to try again.";
           document.getElementById("overlay").hidden = false;
         };
+        const retrySoon = () => {
+          clearTimeout(timer);
+          timer = setTimeout(retry, 1000);
+        };
         addEventListener(
           "error",
           ({ target }) => {
-            if (!(target instanceof HTMLScriptElement) || target.type !== "module") return;
-            clearTimeout(timer);
-            timer = setTimeout(retry, 1000);
+            if (target instanceof HTMLScriptElement && target.type === "module") retrySoon();
           },
           true,
         );
+        addEventListener("playground:import-failed", () => {
+          if ("started" in document.documentElement.dataset) report();
+          else retrySoon();
+        });
       }
     </script>
-    <script type="module" src="/src/host/main.ts"></script>
+    <script type="module" src="/src/host/index.ts"></script>
   </head>
   <body>
     <div id="bars">
@@ -175,6 +184,39 @@
               <pre id="overlay-text"></pre>
               <p>Fix the file and it restarts. The console has the full output.</p>
             </div>
+            <div id="loading" role="status">
+              <div class="flame" aria-hidden="true">
+                <svg class="flame-shadow" viewBox="0 0 120 150">
+                  <ellipse cx="60" cy="142" rx="34" ry="5" />
+                </svg>
+                <div class="flame-body">
+                  <svg class="flame-outer" viewBox="0 0 120 150">
+                    <path
+                      d="M64 6C61 27 84 37 96 62C112 98 93 138 60 138C27 138 8 98 23 66C27 57 33 52 34 41C42 46 47 53 48 60C57 46 52 23 64 6Z"
+                    />
+                  </svg>
+                  <svg class="flame-inner" viewBox="0 0 120 150">
+                    <path
+                      d="M62 56C62 70 82 77 85 101C87 121 75 133 60 133C45 133 33 121 35 102C37 88 46 85 48 75C53 79 56 83 57 88C63 78 58 67 62 56Z"
+                    />
+                  </svg>
+                  <svg class="flame-eyes" viewBox="0 0 120 150">
+                    <ellipse cx="48" cy="102" rx="4.5" ry="6" />
+                    <ellipse cx="72" cy="102" rx="4.5" ry="6" />
+                    <circle cx="49.6" cy="99.6" r="1.6" fill="#fff" />
+                    <circle cx="73.6" cy="99.6" r="1.6" fill="#fff" />
+                  </svg>
+                  <svg class="flame-mouth" viewBox="0 0 120 150">
+                    <ellipse cx="40" cy="112" rx="5" ry="3" fill="#e8590c" opacity="0.5" />
+                    <ellipse cx="80" cy="112" rx="5" ry="3" fill="#e8590c" opacity="0.5" />
+                    <path d="M52 110Q60 113 68 110Q67 122 60 122Q53 122 52 110Z" />
+                  </svg>
+                </div>
+                <i class="spark"></i><i class="spark"></i><i class="spark"></i>
+              </div>
+              <strong id="loading-title">Loading…</strong>
+              <span id="loading-step" aria-hidden="true"></span>
+            </div>
           </div>
         </div>
         <div
@@ -214,6 +256,12 @@
         </div>
       </section>
     </main>
+    <dialog id="splash" class="modal" aria-labelledby="splash-title" closedby="none">
+      <h2 id="splash-title">Pick an app to explore</h2>
+      <p>Each one is a full-stack trails app that runs in this tab, on SQLite.</p>
+      <nav id="splash-apps" aria-label="Apps"></nav>
+      <p><a href="../docs/playground/">How does this work?</a></p>
+    </dialog>
     <dialog id="generate-dialog" class="modal" aria-labelledby="generate-dialog-title">
       <form method="dialog">
         <h2 id="generate-dialog-title">Generate</h2>

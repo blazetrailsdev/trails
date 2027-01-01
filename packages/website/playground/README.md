@@ -64,6 +64,14 @@ answers TURN servers as well as STUN. Without them a guest whose network blocks 
 
 ![The editor: file tree, source, the app in the preview, and its log in the console](docs/screenshots/index-editor-light.png)
 
+The bare URL opens on a splash that offers the starters and loads no app's data. `#app=<id>` names
+the app to open (`&file=`, `&line=` and `&path=` open a file, a line and a page in it), and the
+loading screen covers the window until the app's files arrive, then the preview until its first page does.
+
+| The splash                                                                        | The app's files have arrived                                                               |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| ![The splash, which lists the starters](docs/screenshots/splash-editor-light.png) | ![The flame in the preview while the app boots](docs/screenshots/booting-editor-light.png) |
+
 The app menu, the open app's name in the header, lists your apps and holds every per-app action:
 **New app…** starts one from the New starter (`templates/new/`, one route and one page) or
 from an example, **Duplicate…** copies the open app with its data or with a freshly seeded

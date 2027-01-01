@@ -1,11 +1,8 @@
-import "@fontsource-variable/bricolage-grotesque";
-import "@fontsource-variable/instrument-sans";
-import "@fontsource-variable/fira-code";
-import "../../../src/lib/brand.css";
 import type { Editor } from "./editor.ts";
 import { EXAMPLES } from "./examples.ts";
 import { installGenerate } from "./generate.ts";
 import { openMail } from "./mail.ts";
+import { opened, reopen } from "./requested-app.ts";
 import { loadDatabase, saveDatabase } from "./storage.ts";
 import { templateFiles as exampleFiles } from "./templates.ts";
 import typeCheckUrl from "virtual:trails-type-check-url";
@@ -14,18 +11,8 @@ import type { CheckResult } from "./type-check.worker.ts";
 import { shareApp } from "./share.ts";
 import { type Changes, WriteQueue } from "./write-queue.ts";
 
-const EXAMPLE_KEY = "trails-browser:example";
 const linked = new URLSearchParams(location.hash.slice(1));
-const requested = linked.get("app") ?? new URLSearchParams(location.search).get("example");
-const savedExample = sessionStorage.getItem(EXAMPLE_KEY) ?? localStorage.getItem(EXAMPLE_KEY);
-const appId = (id: string | null): id is string =>
-  id !== null && /^[\w-]+$/.test(id) && EXAMPLES[id]?.listed !== false;
-const example =
-  appId(requested) || (requested !== null && Object.hasOwn(EXAMPLES, requested))
-    ? requested
-    : appId(savedExample)
-      ? savedExample
-      : "blog";
+const example = opened.app;
 const FILES_KEY = `trails-browser:${example}:files`;
 const COOKIES_KEY = `trails-browser:${example}:cookies`;
 const TMP_KEY = `trails-browser:${example}:tmp`;
@@ -379,14 +366,24 @@ function flushPrecache(): void {
   else setTimeout(post, 1000);
 }
 
+function loaded(): void {
+  delete document.documentElement.dataset.loading;
+}
+
+function shrinkLoading(): void {
+  const { dataset } = document.documentElement;
+  if (dataset.loading) dataset.loading = "preview";
+}
+
 function setStatus(text: string): void {
   if (text === "Running" && !booted) {
     booted = true;
     flushPrecache();
   }
-  statusEl.textContent = text;
+  statusEl.textContent = $("loading-step").textContent = text;
   statusEl.dataset.state =
     text === "Running" ? "ok" : /failed|could not/i.test(text) ? "error" : "busy";
+  if (statusEl.dataset.state === "error") loaded();
 }
 
 function renderConsoleHint(): void {
@@ -492,6 +489,7 @@ function open(path: string): void {
 }
 
 function saveHash(): void {
+  if (opened.leaving) return;
   const hash = new URLSearchParams({ app: example });
   if (current) hash.set("file", current);
   const path = previewLocation() ?? (urlEdited ? "" : urlInput.value);
@@ -519,7 +517,7 @@ function showPhoneSource(): void {
 phoneFile.addEventListener("change", () => open(phoneFile.value));
 addEventListener("hashchange", () => {
   const hash = new URLSearchParams(location.hash.slice(1));
-  if ((hash.get("app") ?? example) !== example) return location.reload();
+  if (!location.hash || (hash.get("app") ?? example) !== example) return reopen();
   const file = hash.get("file");
   const line = Number(hash.get("line"));
   if (file && (file !== current || line)) openAt(file, line || 1);
@@ -867,6 +865,7 @@ function showAppTitle() {
 }
 
 preview.addEventListener("load", () => {
+  if (booted) loaded();
   fitPreview();
   titleWatch?.disconnect();
   showAppTitle();
@@ -1233,6 +1232,7 @@ addEventListener("message", (event: MessageEvent) => {
     }
     case "console":
       log(data.level!, data.text!);
+      if (data.level === "error") shrinkLoading();
       break;
     case "request":
       log("request", data.text!);
@@ -1293,6 +1293,7 @@ addEventListener("message", (event: MessageEvent) => {
         if (line && current === linked.get("file")) openAt(current, line);
         if (code || !wide.matches) linked.delete("line");
       }
+      shrinkLoading();
       flushWrites();
       for (const run of waitingForRuntime.splice(0)) run();
       if (!apps.length) loadApps();
@@ -1349,7 +1350,7 @@ addEventListener("message", (event: MessageEvent) => {
         waitingForRuntime.length = 0;
         log("warn", "The app did not start, so Fork or Export was not run. Fix it and try again.");
       }
-      if (data.text?.includes("there is no app named")) return switchTo("blog");
+      if (data.text?.includes("there is no app named")) return showSplash();
       $("overlay-text").textContent = data.text ?? "";
       overlay.hidden = false;
       break;
@@ -1367,6 +1368,7 @@ addEventListener("message", (event: MessageEvent) => {
       }
       navigate(openRoute ?? previewLocation() ?? (urlInput.value || "/"));
       openRoute = null;
+      setTimeout(loaded, 10_000);
       break;
   }
 });
@@ -1471,9 +1473,14 @@ appMenu.addEventListener("click", (event) => {
 });
 
 function switchTo(id: string): void {
-  sessionStorage.setItem(EXAMPLE_KEY, id);
-  localStorage.setItem(EXAMPLE_KEY, id);
-  location.href = location.pathname;
+  setStatus("Starting…");
+  window.history.pushState(null, "", `${location.pathname}#app=${id}`);
+  reopen();
+}
+
+function showSplash(): void {
+  opened.leaving = true;
+  location.replace(location.pathname);
 }
 
 /** Fills the app list from the runtime, which reads the `apps` pool. */
@@ -1606,6 +1613,7 @@ $("delete-app").onclick = () => {
 };
 
 async function start(): Promise<void> {
+  setTimeout(shrinkLoading, 30_000);
   if (!("serviceWorker" in navigator)) {
     throw new Error(
       "this browser does not support service workers, and the playground needs one to serve the app (a private window can also turn them off)",

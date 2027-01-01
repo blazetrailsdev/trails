@@ -383,6 +383,71 @@ const see = (selector, hasText) =>
 let failed = true;
 try {
   await page.goto(url);
+  const splash = page.locator("#splash[open]");
+  await splash.waitFor();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await splash.waitFor();
+  await page.waitForLoadState("networkidle");
+  const appData =
+    /\/images\/\w+\.sqlite|\/runtime\.html|\/starter-|\/examples\/|\/templates\/|\/editor-|\/host\/main\.ts|\/assets\/main-|monaco/;
+  const eager = [...requestedUrls].find((u) => appData.test(u));
+  if (eager) throw new Error(`the splash loaded an app's data: ${eager}`);
+  if (shots) await page.screenshot({ path: `${shots}/splash-editor-${colorScheme}.png` });
+  console.log("the bare URL shows the splash and loads no app's data");
+  const mainModule = /\/host\/main\.ts|\/assets\/main-/;
+  let releaseMain;
+  const mainReleased = new Promise((resolve) => (releaseMain = resolve));
+  await page.route(mainModule, async (route) => {
+    await mainReleased;
+    await route.continue().catch(() => null);
+  });
+  await Promise.all([
+    page.waitForRequest(mainModule),
+    splash.locator("a", { hasText: "Blog" }).click(),
+  ]);
+  await page.goBack();
+  releaseMain();
+  await splash.waitFor();
+  await page.waitForLoadState("networkidle");
+  await page.unroute(mainModule);
+  if ([...requestedUrls].some((u) => /\/runtime\.html/.test(u)))
+    throw new Error("Back before the playground loaded started an app");
+  console.log("Back before the playground has loaded returns to the splash and starts no app");
+  await splash.locator("a", { hasText: "Blog" }).click();
+  await page.locator('[data-loading="window"] #loading .flame').waitFor();
+  if (shots) await page.screenshot({ path: `${shots}/loading-editor-${colorScheme}.png` });
+  await page.locator('[data-loading="preview"] #loading .flame').waitFor({ timeout: 120_000 });
+  if (!(await page.locator("#tree").isVisible()))
+    throw new Error("the files are hidden while the app boots");
+  if (shots) await page.screenshot({ path: `${shots}/booting-editor-${colorScheme}.png` });
+  await running(page);
+  await page.locator("#loading").waitFor({ state: "hidden" });
+  await see("h1", "Posts");
+  console.log("a chosen app shows the loading screen in the window, then in the preview");
+  await page.goBack();
+  await splash.waitFor();
+  console.log("Back returns to the splash");
+  await holdMessages("files");
+  await splash.locator("a", { hasText: "Blog" }).click();
+  await heldMessages(1);
+  await page.locator('[data-loading="window"]').waitFor();
+  await page
+    .frames()
+    .find((f) => /\/runtime\.html/.test(f.url()))
+    .evaluate(() => console.error("smoke: the runtime failed early"));
+  await page.locator('[data-loading="preview"]').waitFor({ timeout: 10_000 });
+  await releaseMessages();
+  await running(page);
+  console.log("an error before the files arrive shows the console behind the loading screen");
+  await page.goto(`${url.split("#")[0]}#app=no-such-app`);
+  await page.locator('[data-loading="window"] #loading .flame').waitFor();
+  await splash.waitFor({ timeout: 120_000 });
+  if (new URL(page.url()).hash) throw new Error(`the splash kept the dead link ${page.url()}`);
+  console.log("a link to an app that does not exist opens the splash");
+  url = `${url.split("#")[0]}#app=blog`;
+  await page.goto(url);
+  await running(page);
   await page.waitForFunction(() => globalThis.navigator.serviceWorker.controller !== null, null, {
     timeout: 30_000,
   });
