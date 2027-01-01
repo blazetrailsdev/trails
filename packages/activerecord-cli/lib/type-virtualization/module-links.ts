@@ -562,14 +562,41 @@ function isRelated(a: ClassNode, b: ClassNode, link: Link): boolean {
 }
 
 const membersAssigned = bySource((link: Link) =>
-  memo((name: string) =>
-    accessesOf(name, link).flatMap((node) => {
+  memo((name: string) => {
+    const assigned = accessesOf(name, link).flatMap((node) => {
       const holder = heldAt(node);
-      const written = holder && writtenFrom(isAccess(node) ? node : node.parent);
-      return written ? [{ holder, value: written.nested ? node : written.value }] : [];
-    }),
-  ),
+      const access = isAccess(node) ? node : node.parent;
+      const written = holder && writtenFrom(access);
+      return written ? [{ holder, value: written.nested ? access : written.value }] : [];
+    });
+    const called = assignsIn(link).flatMap((call) => {
+      const [holder, ...sources] = call.arguments;
+      const isOther = (source: ts.Node): boolean =>
+        ts.isStringLiteral(source)
+          ? source.text !== name
+          : ts.isObjectLiteralExpression(source) &&
+            source.properties.every((own) => ![name, undefined].includes(lastName(own)));
+      const isAssign = /assign$/.test(call.expression.getText());
+      const isSkipped = isAssign ? sources.every(isOther) : sources.slice(0, 1).some(isOther);
+      return isSkipped ? [] : [{ holder, value: call }];
+    });
+    return [...assigned, ...called];
+  }),
 );
+
+const ASSIGNS = /^(Object\.(assign|definePropert(y|ies))|Reflect\.(set|defineProperty))$/;
+
+const assignsIn = bySource(({ sources }: Link) =>
+  sources
+    .filter(({ text }) => /\b(Object|Reflect)\.(assign|define|set)/.test(text))
+    .flatMap(({ sourceFile }) => ownNodes(sourceFile).filter(ts.isCallExpression))
+    .filter(({ expression }) => ASSIGNS.test(expression.getText())),
+);
+
+function isReplaced(value: ts.Node): boolean {
+  if (ts.isCallExpression(value)) return ASSIGNS.test(value.expression.getText());
+  return isAccess(value) && writtenFrom(value) !== undefined;
+}
 
 function propertiesIn(cls: ClassNode, name: string | undefined): ts.Node[] {
   return cls.members
@@ -915,16 +942,30 @@ const modulesIn = bySource(({ sources }: Link) => {
   );
 });
 
+function spaceOf(name: ts.Identifier): ts.Identifier | undefined {
+  const { parent: outer } = name.parent as Partial<ts.ModuleDeclaration>;
+  const isDotted = ts.isModuleDeclaration(name.parent) && outer && ts.isModuleDeclaration(outer);
+  const parent = isDotted ? outer : (scopeOf(name) as Partial<ts.ModuleBlock>).parent;
+  const space = parent && ts.isModuleDeclaration(parent) ? parent.name : undefined;
+  return space && ts.isIdentifier(space) ? (bindingOf(space) ?? space) : undefined;
+}
+
 function usesOf(name: ts.Identifier, link: Link): ts.Node[] {
   const sourceFile = name.getSourceFile();
-  const uses = namesIn(ownNodes(sourceFile)).filter(
+  const uses: ts.Node[] = namesIn(ownNodes(sourceFile)).filter(
     (used) => used !== name && used.text === name.text && bindingOf(used) === name,
   );
   if (ts.isSourceFile(scopeOf(name))) uses.push(...usersOf({ sourceFile, name: name.text }, link));
+  const space = spaceOf(name);
+  for (const { parent } of space ? usesOf(space, link) : [])
+    if (isAccess(parent) && [name.text, undefined].includes(accessName(parent))) uses.push(parent);
   return uses.map((used) => (holderOf(used) ? used.parent : used));
 }
 
 function isShared(name: ts.Identifier, link: Link): boolean {
+  const space = spaceOf(name);
+  if (space)
+    return isShared(space, link) || usesOf(space, link).some((use) => !isAccess(use.parent));
   if (!ts.isSourceFile(scopeOf(name))) return false;
   const sourceFile = name.getSourceFile();
   const file = sourceFile.fileName.replace(/^.*\/|\.\w+$/g, "");
@@ -954,13 +995,14 @@ function isEscaping(starts: readonly ts.Node[], link: Link): boolean {
     const { parent: cls, kind } = fn as ts.Node;
     const name = lastName(fn);
     if (!name || kind !== ts.SyntaxKind.MethodDeclaration || !isClass(cls)) return true;
+    const isAsync = /\basync\b|\*/.test(fn.getText().split("(")[0]);
     follow(instancesOf(cls, link));
     return accessesOf(name, link).some((used) => {
       if (!mayHold(heldAt(used), cls, isStatic(fn), link)) return false;
       const access = isAccess(used) ? used : used.parent;
       const { parent } = wrapping(access);
       const isCall = ts.isCallExpression(parent) && unwrapped(parent.expression) === access;
-      return !isCall || follow([parent]);
+      return !isCall || isAsync || follow([parent]);
     });
   };
   const isUnreadUse = (node: ts.Node): boolean => {
@@ -1101,7 +1143,10 @@ function usersOfMember(member: ts.ClassElement, link: Link): ts.Node[] {
   if (name === undefined) return [];
   return accessesOf(name, link).filter((used) => {
     const holders = holdersOf(used, isStatic(member), link);
-    const isUnreadHolder = holders.length > 0 && holders.every((holder) => !holder);
+    const holder = heldAt(used);
+    const isUnreadHolder =
+      (holders.length > 0 && holders.every((held) => !held)) ||
+      (holder && valuesOf(link)(holder).some(isReplaced));
     return (
       (isUnreadHolder && !isComputed(used)) ||
       holders.some((holder) => {
