@@ -1006,6 +1006,12 @@ class K { model(k: any) { k.x = []; } } class R { private as: Map<string, any> =
 class K { model(k: any) { k.x = []; } } class R { private as: App[] = []; add() { this.as[0].fill(new K(), Post); } } new R().add();
 class K { model(k: any) { k.x = []; } } const as = Array.from(make()); as[0].fill(new K(), Post);
 class K { model(k: any) { k.x = []; } } const fs: any[] = make(); fs[0](new K(), Post);
+class K { model(k: any) { k.x = []; } } const { w = new Map() } = make(); w.fill(new K(), Post);
+class K { model(k: any) { k.x = []; } } export function go({ w = new Map() }: any) { w.fill(new K(), Post); }
+class K { model(k: any) { k.x = []; } } let w = new Map() as any; w = make(); w.fill(new K(), Post);
+class P { s: any = new Logs(); go() { this.s.f(Post); } } abstract class Q extends P { s = new S(); } class Z extends Q {} new Z().go();
+class P { s: any = new Logs(); go() { this.s.f(Post); } } class Q extends P { constructor(public s: any) { super(); } } new Q(new S()).go();
+class P { static s: any = new Logs(); static go() { this.s.f(Post); } } class Q extends P { static s: any = new S(); } Q.go();
 class K { set model(k: any) { k.x = []; } } app.fill(new K(), Post); ## app.fill(Post, new S());
 class K { model(k: any) { k.x = []; } } app.fill(new K(), Post); ## app.fill(new Resets(), Post);
 class H { constructor(private s: any = new Logs()) {} go() { this.s.f(Post); } } new H(make()).go();
@@ -1255,6 +1261,64 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
         `class K { model(k: any) { k.x = []; } }\ninterface O { w: Map<any, any> }\nconst o: O = { w: new Map() };\no.w.set(new K(), Post);`,
       ],
       ["a typed local of an unread call", "const s: Logs = make();\ns.f(Post);"],
+      [
+        "a static Map of Maps",
+        `class K { model(k: any) { k.x = []; } }\nclass R { static w: Map<string, Map<any, any>> = new Map(); static go() { this.w.get("a")!.set(new K(), Post); } }\nR.go();`,
+      ],
+      [
+        "a Map in an object-typed field",
+        `class K { model(k: any) { k.x = []; } }\nclass R { o: { w: Map<any, any> } = { w: new Map() }; go() { this.o.w.set(new K(), Post); } }\nnew R().go();`,
+      ],
+      [
+        "a Map in an aliased type",
+        `class K { model(k: any) { k.x = []; } }\ntype O = { w: Map<any, any> };\nconst o: O = { w: new Map() };\no.w.set(new K(), Post);`,
+      ],
+      [
+        "an inherited Map member",
+        `class K { model(k: any) { k.x = []; } }\ninterface B { w: Map<any, any> }\ninterface O extends B {}\nconst o: O = { w: new Map() };\no.w.set(new K(), Post);`,
+      ],
+      [
+        "a Map in a Record",
+        `class K { model(k: any) { k.x = []; } }\nconst r: Record<string, Map<any, any>> = {};\nr.a.set(new K(), Post);`,
+      ],
+      [
+        "a Map under an index signature",
+        `class K { model(k: any) { k.x = []; } }\nconst r: { [k: string]: Map<any, any> } = {};\nr[k].set(new K(), Post);`,
+      ],
+      [
+        "a Map in a tuple",
+        `class K { model(k: any) { k.x = []; } }\nconst t: [Map<any, any>, number] = [new Map(), 1];\nt[0].set(new K(), Post);`,
+      ],
+      [
+        "a Map given to a callback",
+        `class K { model(k: any) { k.x = []; } }\nconst w: Map<string, Map<any, any>> = new Map();\nw.forEach((m) => m.set(new K(), Post));`,
+      ],
+      [
+        "a Map of an entry",
+        `class K { model(k: any) { k.x = []; } }\nconst w: Map<string, Map<any, any>> = new Map();\nfor (const [, m] of w) m.set(new K(), Post);`,
+      ],
+      [
+        "a Map or a new one",
+        `class K { model(k: any) { k.x = []; } }\nconst w: Map<string, Map<any, any>> = new Map();\n(w.get("a") ?? new Map()).set(new K(), Post);`,
+      ],
+      [
+        "a destructured Map",
+        `class K { model(k: any) { k.x = []; } }\nexport function go({ w }: { w: Map<any, any> }) { w.set(new K(), Post); }`,
+      ],
+      [
+        "a returned Map",
+        `class K { model(k: any) { k.x = []; } }\nfunction g(): Map<any, any> { return make(); }\ng().set(new K(), Post);`,
+      ],
+      [
+        "a typed field set to an unread call",
+        "class H { s!: Logs; constructor() { this.s = make(); } go() { this.s.f(Post); } }\nnew H().go();",
+      ],
+      ["a cast of an unread call", "(make() as Logs).f(Post);"],
+      ["a typed return of an unread call", "function g(): Logs { return make(); }\ng().f(Post);"],
+      [
+        "an unmade heir",
+        "class P { s: any = new Logs(); go() { this.s.f(Post); } }\nclass Q extends P { s = new S(); }\nclass Z extends Q {}\nnew P().go();",
+      ],
       ["a model beside an instance that reads", `app.fill(new Logs(), Post);`],
       ["a static field a third file reads", `Fills.add(Post.x);`, `Fills.get().join();`],
     ])("%s in a linked file that only reads changes no column", (_, write, third = "") => {
