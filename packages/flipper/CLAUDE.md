@@ -200,9 +200,10 @@ contexts always run, and the `mysql2` and `postgresql` contexts run when `ARCONN
 them, so a lane whose database is down fails. The spec is `FLIPPER_TESTS` in
 `scripts/ci/sql-lanes.mjs`. It creates and drops `flipper_test` itself.
 
-The specs that `load` the adapter's files again use `loadIseqEval` and read each file's
-exports. Ruby's `load` reopens `Flipper::Adapters::ActiveRecord`; `rbFLoad` would seat the
-file's `ActiveRecord` export on `TopLevel`, over the framework's. An ES import is cached, so
+The specs that `load` the adapter's files again use `loadIseqEval`: Ruby's `load` reopens
+`Flipper::Adapters::ActiveRecord`, but `rbFLoad` would seat the file's `ActiveRecord` export
+on `TopLevel`, over the framework's. "models honor table name prefixes and suffixes" reads
+the reloaded models from each file's exports. An ES import is cached, so
 a reloaded `feature.ts` still extends the first `Model`. That does not change the table
 name: `Model` holds no prefix and reads it from `Base` when asked.
 

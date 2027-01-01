@@ -33,7 +33,7 @@ flipper.enable(:disabled)
 flipper.disable(:disabled)
 adapter.sync_version = Flipper::SyncVersion.new("scope", 10)
 
-File.write(File.join(__dir__, "expected.json"), JSON.generate(
+File.write(File.join(__dir__, "expected.json"), JSON.pretty_generate(
   sync_version: adapter.sync_version.to_s,
   gates: adapter.get_all.transform_values { |gates| gates.transform_values { |value| value.is_a?(Set) ? value.sort : value } },
   enabled: flipper.features.sort_by(&:key).to_h { |feature| [feature.key, [feature.enabled?, *ACTORS.map { |actor| feature.enabled?(actor) }]] }

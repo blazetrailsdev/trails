@@ -37,8 +37,22 @@
       "boolean": null,
       "expression": {
         "Any": [
-          { "Equal": [{ "Property": ["plan"] }, "pro"] },
-          { "GreaterThanOrEqualTo": [{ "Property": ["age"] }, 21] }
+          {
+            "Equal": [
+              {
+                "Property": ["plan"]
+              },
+              "pro"
+            ]
+          },
+          {
+            "GreaterThanOrEqualTo": [
+              {
+                "Property": ["age"]
+              },
+              21
+            ]
+          }
         ]
       },
       "actors": [],
