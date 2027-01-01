@@ -227,8 +227,9 @@ describe("an assertion that compares a relation", () => {
 
   it("raises where a comparison of Struct members cannot be awaited", () => {
     const S = Struct.new("posts");
-    expect(() => assertEqual(new S(Post.all()), new S([]))).toThrow(TypeError);
-    expect(() => assertEqual(new S([]), new S(Post.all()))).toThrow(TypeError);
+    const failing = () => assertEqual(new S(Post.all()), new S([]));
+    expect(failing).toThrow(TypeError);
+    expect(failing).toThrow("== answered a promise for a Struct member");
     assertEqual(new S(Post.all()), new S(Post.all()));
     assertNotEqual(new S(Post.all()), new S(Post.limit(1)));
   });

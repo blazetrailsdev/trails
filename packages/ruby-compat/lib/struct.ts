@@ -560,7 +560,17 @@ export class Data {
     return execRecursive(
       "==",
       (d, o: Data, recur) =>
-        recur || this.members().every((k) => rbEqual((d as unknown as Data)[k], o[k])),
+        recur ||
+        this.members().every((k) => {
+          const result: unknown = rbEqual((d as unknown as Data)[k], o[k]);
+          /** @inventedArm if — PERMANENT */
+          if (result instanceof Promise) {
+            throw new TypeError("== answered a promise for a Data member: await its equals", {
+              cause: new Thread(() => result),
+            });
+          }
+          return result as boolean;
+        }),
       this as unknown as StructInstance,
       other,
       other,
