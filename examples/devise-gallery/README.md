@@ -44,8 +44,8 @@ One model cannot hold every module, so each page gets its own model and its own 
 | `PasskeyUser`   | Passkeys                                | Has `databaseAuthenticatable`, which `devise-two-factor`'s modules must not be listed with               |
 | `Admin`         | Strict account                          | Has no sign-up, and `secureValidatable`, from devise-security, takes the place of Devise's `validatable` |
 
-The top of every page shows who is signed in to each, and
-signing out of one leaves the others signed in.
+Every page shows who is signed in to each. On an account type's own page, its account is in "Try it",
+which then comes first. Signing out of one leaves the others signed in.
 
 ## The classic account
 
@@ -366,7 +366,7 @@ without it. Two-factor also needs [its own keys](#two-factor-sign-in).
 | `config/initializers/session-locale.ts`     | Answers each request in the language chosen for the session                |
 | `config/locales/`                           | The words that no package translates                                       |
 | `config/initializers/demo.ts`               | Remembers the account you just locked, for a demo button                   |
-| `app/helpers/application-helper.ts`         | `linkToSource`, and `signedInAccounts` for the top of every page           |
+| `app/helpers/application-helper.ts`         | `linkToSource`, and `signedInAccounts` for the layouts                     |
 | `public/gallery.css`                        | The styles, served as they are, with no asset build                        |
 | `config/environments/development.ts`        | The `letterOpener` delivery method                                         |
 | `test/test-helpers/letter-opener-helper.ts` | Reads the last message letter_opener wrote, so a test can follow links     |

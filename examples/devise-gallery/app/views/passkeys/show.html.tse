@@ -58,7 +58,7 @@
     <% if (passkeys.length === 0) { %>
       <p class="status">You have no passkey yet: only your password signs you in.</p>
     <% } else { %>
-      <p class="status">Sign out at the top of the page, then sign in with a passkey.</p>
+      <p class="status">Sign out above, then sign in with a passkey.</p>
       <ul class="passkeys">
         <% for (const passkey of passkeys) { %>
           <li>

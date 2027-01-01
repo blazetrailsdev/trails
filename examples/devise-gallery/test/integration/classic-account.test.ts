@@ -18,7 +18,7 @@ describe("ClassicAccountTest", () => {
   let t: ApplicationIntegrationTest;
 
   const accounts = () =>
-    [...Nokogiri.HTML5.parse(t.response.body).css(".site .account span")].map((node) =>
+    [...Nokogiri.HTML5.parse(t.response.body).css(".account span")].map((node) =>
       node.text()!.trim(),
     );
 

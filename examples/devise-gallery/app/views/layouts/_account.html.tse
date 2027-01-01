@@ -1,0 +1,4 @@
+<div class="account">
+  <span><%= account.scope %>: <%= account.email %></span>
+  <%= buttonTo("Sign out", account.signOutPath, { method: "delete", "aria-label": `Sign out ${account.email}` }) %>
+</div>

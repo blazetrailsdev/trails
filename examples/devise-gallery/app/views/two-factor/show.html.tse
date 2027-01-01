@@ -56,7 +56,7 @@
   <% } else if (account.otp_required_for_login) { %>
     <p class="status">Two-factor is <strong>on</strong>.</p>
     <p>
-      Sign out at the top of the page, then sign in with a code. The one you turned it on with is
+      Sign out above, then sign in with a code. The one you turned it on with is
       used up, so wait for the next.
     </p>
     <%= await formWith({ url: twoFactorPath(), method: "delete" }, async (f) => { %>

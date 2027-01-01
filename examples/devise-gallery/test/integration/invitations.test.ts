@@ -26,7 +26,7 @@ describe("InvitationsTest", () => {
       ),
     ].map((node) => node.get("value") ?? node.text()!.trim());
 
-  const accounts = () => texts(".site .account span");
+  const accounts = () => texts(".account span");
 
   const flash = async (key: string) => (await t.flash()).get(key);
 

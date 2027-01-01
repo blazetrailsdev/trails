@@ -22,12 +22,6 @@
           <%= buttonTag(name, { name: "locale", value: locale, lang: locale, "aria-pressed": String(locale === I18n!.locale()) }) %>
         <% } %>
       <% }) %>
-      <% for (const { scope, email, signOutPath } of await signedInAccounts()) { %>
-        <div class="account">
-          <span><%= scope %>: <%= email %></span>
-          <%= buttonTo("Sign out", signOutPath, { method: "delete", "aria-label": `Sign out ${email}` }) %>
-        </div>
-      <% } %>
     </header>
 
     <main>
@@ -35,8 +29,14 @@
       <% if (f.get("notice") != null) { %><p class="flash" lang="<%= f.get("lang") ?? I18n!.locale() %>" role="status"><%= f.get("notice") %></p><% } %>
       <% if (f.get("alert") != null) { %><p class="flash alert" lang="<%= f.get("lang") ?? I18n!.locale() %>" role="alert"><%= f.get("alert") %></p><% } %>
 
+      <% const isPluginPage = await isContentFor("content"); %>
+      <% for (const account of await signedInAccounts()) { %>
+        <% if (isPluginPage && account.pagePath === request.path) continue; %>
+        <%= await render("layouts/account", { account }) %>
+      <% } %>
+
       <div lang="<%= isDeviseController() ? I18n!.locale() : "en" %>">
-        <%= (await isContentFor("content")) ? yield("content") : yield %>
+        <%= isPluginPage ? yield("content") : yield %>
       </div>
     </main>
   </body>

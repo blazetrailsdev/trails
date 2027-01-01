@@ -54,8 +54,12 @@ main {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 0.25rem 0.75rem;
-  min-width: 0;
+  margin-block: 1rem;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--panel);
   color: var(--muted);
   font-size: 0.9rem;
 }

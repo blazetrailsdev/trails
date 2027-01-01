@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { ApplicationIntegrationTest } from "../test-helper.ts";
 
 const { Plugin } = await import("../../app/models/plugin.ts");
+const { User } = await import("../../app/models/user.ts");
 
 describe("GalleryTest", () => {
   let t: ApplicationIntegrationTest;
@@ -94,5 +95,22 @@ describe("GalleryTest", () => {
     expect(texts("h1")).toEqual(["How mail opens"]);
     expect(texts("h2")).toEqual(["What it adds", "Try it", "Demo buttons", "Files to read"]);
     expect(texts(".demo button, .demo input[type=submit]").length).toBe(1);
+  });
+
+  it("puts a page's own account in its flow, which comes first, and others above the page", async () => {
+    await User.deleteAll();
+    const params = { user: { email: "ada@example.com", password: "analytical" } };
+    await (await User.createBang(params.user)).confirm();
+    await t.post("/users/sign-in", { params });
+
+    await t.get("/classic-account");
+    expect(texts("h2").slice(0, 3)).toEqual(["Try it", "Demo buttons", "What it adds"]);
+    expect(texts("section[aria-labelledby=flow] .account span")).toEqual(["user: ada@example.com"]);
+    expect(texts(".account")).toHaveLength(1);
+
+    await t.get("/passkeys");
+    expect(texts("h2").slice(0, 2)).toEqual(["What it adds", "Try it"]);
+    expect(texts("main > .account span")).toEqual(["user: ada@example.com"]);
+    expect(texts(".site .account")).toEqual([]);
   });
 });
