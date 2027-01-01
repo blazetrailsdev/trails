@@ -226,7 +226,7 @@ function normalizeRef(rawName: string, conventions: Conventions): string {
  * unproven on the Ruby side, so every export {@link rubyCompatAliases} names
  * for an `expr` receiver is the same call. A ruby-compat Kernel callee
  * ({@link KERNEL_CALLEES}) is its Ruby call there too: `Set.new(@loader.call(h))`
- * (`vendor/ruby-jwt/v3.3.1/lib/jwt/jwk/key_finder.rb:62`) ports as `new Set(rbProcCall(loader, h))`.
+ * (`vendor/ruby-jwt/v3.3.2/lib/jwt/jwk/key_finder.rb:62`) ports as `new Set(rbProcCall(loader, h))`.
  */
 function refKeysEqual(rubyKey: string, tsKey: string, conventions: Conventions): boolean {
   const tilde = rubyKey.indexOf("~");

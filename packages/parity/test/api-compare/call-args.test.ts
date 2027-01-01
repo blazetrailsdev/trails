@@ -354,7 +354,7 @@ describe("compareCallArgs to_s and reserved-word locals", () => {
     ).not.toBe("match");
   });
 
-  // vendor/ruby-jwt/v3.3.1/lib/jwt/jwk/key_finder.rb:62 `Set.new(@jwks_loader.call(key_field => kid))`.
+  // vendor/ruby-jwt/v3.3.2/lib/jwt/jwk/key_finder.rb:62 `Set.new(@jwks_loader.call(key_field => kid))`.
   it("reads a nested Ruby call as its ruby-compat Kernel callee", () => {
     expect(
       compareCallArgs(site("new", ["call:call"]), site("new", ["call:rbProcCall"])).verdict,
