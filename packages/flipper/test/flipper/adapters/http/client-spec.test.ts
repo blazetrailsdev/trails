@@ -1,21 +1,10 @@
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
-import { HTTP } from "@blazetrails/ruby-compat/net/http";
-import { Net } from "@blazetrails/ruby-compat/net/protocol";
 import { kernelURI } from "@blazetrails/ruby-compat/uri/common";
 import type { HTTP as URIHTTP } from "@blazetrails/ruby-compat/uri";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Client } from "../../../../lib/adapters/http/client.js";
 import { Flipper } from "../../../../lib/flipper.js";
-
-type Http = InstanceType<typeof HTTP>;
-function stubRequest(method: string, uri: string): () => void {
-  const stub = vi.fn<() => void>();
-  vi.spyOn(HTTP.prototype, "request").mockImplementation(async function (this: Http, req) {
-    if (`${req.method} http://${this.addrPort()}${req.path}` === `${method} ${uri}`) stub();
-    return new Net.HTTPOK("1.1", "200", "OK");
-  });
-  return stub;
-}
+import { stubRequest } from "../../../support/webmock.js";
 
 describe("Flipper::Adapters::Http::Client", () => {
   afterEach(() => {
@@ -105,7 +94,7 @@ describe("Flipper::Adapters::Http::Client", () => {
       ],
     ]) {
       it(`requests ${expected} for ${path} under ${url}`, async () => {
-        const stub = stubRequest("GET", expected);
+        const stub = stubRequest("GET", expected, {});
         await new Client({ url }).get(path);
         expect(stub).toHaveBeenCalledOnce();
       });

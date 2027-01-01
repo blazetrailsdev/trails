@@ -2,6 +2,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { HTTP } from "@blazetrails/ruby-compat/net/http";
 import { Net } from "@blazetrails/ruby-compat/net/protocol";
 import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { afterEach, beforeEach, expect, it, type MockInstance, vi } from "vitest";
 import { Telemetry } from "../lib/cloud/telemetry.js";
 import type { DSL } from "../lib/dsl.js";
@@ -11,6 +12,17 @@ import { Flipper } from "../lib/flipper.js";
 setEnv("FLIPPER_CLOUD_LOGGING_ENABLED", "false");
 
 type Http = InstanceType<typeof HTTP>;
+
+const netConnect = HTTP.prototype.request;
+HTTP.prototype.request = async function (this: Http, req, ...args) {
+  if (!["localhost", "127.0.0.1", "::1"].includes(this.address)) {
+    throw new RuntimeError(
+      `Real HTTP connections are disabled. Unregistered request: ${req.method} ${this.addrPort()}${req.path}`,
+    );
+  }
+  return await netConnect.call(this, req, ...args);
+};
+
 let telemetryStub: MockInstance<Http["request"]>;
 
 beforeEach(async () => {

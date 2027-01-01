@@ -59,7 +59,7 @@ export class Poll {
   constructor(
     poller: PollerLike,
     adapter: Adapter,
-    options: { synchronizer?: SynchronizerCallable } = {},
+    options: { synchronizer?: SynchronizerCallable; after?: Thread<Promise<void>> } = {},
   ) {
     this.adapter = adapter;
     this.poller = poller;
@@ -71,6 +71,7 @@ export class Poll {
     this._initiallySynced = false;
     this._startInitialSync = () => {
       const thread = new Thread(async () => {
+        await options.after?.join();
         if ((await adapter.features()).size === 0) {
           try {
             await this.poller.sync();
