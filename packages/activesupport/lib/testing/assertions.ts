@@ -1250,7 +1250,10 @@ function isRecords(obj: unknown): obj is AsyncEquals {
 }
 
 /** @noRailsEquivalent PERMANENT */
-export function equal(exp: unknown, act: unknown): unknown {
+export function equal(
+  exp: unknown,
+  act: unknown,
+): boolean | undefined | Promise<boolean | undefined> {
   if (Array.isArray(exp) && isRecords(act)) return equal(act, exp);
   return rbEqual(exp, isRecords(exp) && Array.isArray(act) ? [...act] : act);
 }
