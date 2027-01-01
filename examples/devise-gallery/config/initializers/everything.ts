@@ -3,7 +3,10 @@ import { Manager, Strategies, type Proxy } from "@blazetrails/warden";
 import type { Everything } from "../../app/models/everything.ts";
 
 const isOneOf = (strategy: unknown, ...names: string[]) =>
-  names.some((name) => strategy instanceof (Strategies.get(name) as never));
+  names.some((name) => {
+    const klass = Strategies.get(name);
+    return klass != null && strategy instanceof klass;
+  });
 
 Manager.prependAfterSetUser(
   { except: "fetch", scope: "everything" },
