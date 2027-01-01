@@ -392,7 +392,7 @@ function guarded<K, V>(find: (key: K) => V, inside: (key: K) => V): (key: K) => 
 const writtenValues = bySource((link: Link) =>
   guarded(
     ({ value, path, at }: Assigned): ts.Node[] => {
-      const taken = valuesIn(unwrapped(value as ts.Expression), link, new Set(), path);
+      const taken = valuesIn(unwrapped(value as ts.Expression), link, new Map(), path);
       return taken.length > 0 || !at ? taken : [at];
     },
     () => [],
@@ -402,15 +402,27 @@ const writtenValues = bySource((link: Link) =>
 function valuesIn(
   node: ts.Node,
   link: Link,
-  seen = new Set<ts.Node>(),
+  seen = new Map<ts.Node, ts.Node[]>(),
   path?: Assigned["path"],
 ): ts.Node[] {
   if (isWrapped(node)) {
     const { type } = node as Partial<ts.AsExpression>;
     return [...typesIn(type), ...trusted(valuesIn(node.expression, link, seen), type, link)];
   }
-  if (seen.has(node)) return [];
-  seen.add(node);
+  const known = seen.get(node);
+  if (known) return known;
+  seen.set(node, []);
+  const values = [...new Set(valuesRead(node, link, seen, path))];
+  seen.set(node, values);
+  return values;
+}
+
+function valuesRead(
+  node: ts.Node,
+  link: Link,
+  seen: Map<ts.Node, ts.Node[]>,
+  path?: Assigned["path"],
+): ts.Node[] {
   const through = (nodes: readonly ts.Node[]): ts.Node[] =>
     nodes.flatMap((n) => valuesIn(n, link, seen));
   const opened = (items: readonly ts.Node[]): ts.Node[] =>
@@ -480,9 +492,7 @@ function valuesIn(
     const isOpen = (isPassed && !passed) || written.some((w) => w.taken);
     const made = trusted([...through(values), ...assigned], type, link);
     const held = [...made, ...through([...types, ...(passed ?? [])]), ...items];
-    const isSeen = seen.has(declaration);
-    seen.add(declaration);
-    return isOpen || (held.length === 0 && !isSeen) ? [...held, declaration] : held;
+    return isOpen || held.length === 0 ? [...held, declaration] : held;
   };
   const assignedTo = (
     key: string | undefined,
@@ -557,7 +567,7 @@ function valuesIn(
   if (ts.isCallExpression(node)) {
     const callee = unwrapped(node.expression);
     if (/^Promise\.(resolve|all)$/.test(callee.getText())) return through(node.arguments);
-    const functions = valuesIn(callee, link, new Set(seen)).filter(isFunction);
+    const functions = valuesIn(callee, link, new Map(seen)).filter(isFunction);
     if (functions.length > 0) return returned(functions);
     const isItem = TAKES_ITEM.test(accessName(callee) ?? "");
     if (!isItem && !KEEPS_ITEMS.test(accessName(callee) ?? "")) return [node];

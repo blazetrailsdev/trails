@@ -1016,6 +1016,9 @@ class P { s: any = new Logs(); go() { this.s.f(Post); } } class Q extends P { s:
 class P { s: any = new Logs(); } class Q extends P { constructor(public s: any) { super(); } run() { this.s.f(Post); } } new Q(new S()).run();
 function g(): Logs | App { return make(); } g().f(Post);
 class G { get s(): Logs | App { return make(); } } new G().s.f(Post);
+class H extends S { x = new Logs(); } const h = new H(); (h.x ?? h).f(Post);
+class H extends S { x = new Logs(); } function go(h: H) { (h.x ?? h).f(Post); } go(new H());
+class H extends S { x = new Logs(); } const h = new H(); for (const t of [h.x, h]) t.f(Post);
 class K { set model(k: any) { k.x = []; } } app.fill(new K(), Post); ## app.fill(Post, new S());
 class K { model(k: any) { k.x = []; } } app.fill(new K(), Post); ## app.fill(new Resets(), Post);
 class H { constructor(private s: any = new Logs()) {} go() { this.s.f(Post); } } new H(make()).go();
@@ -1334,6 +1337,10 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
       [
         "a field of a typed return",
         "class H { s = new Logs(); } function g(): H { return new H(); } g().s.f(Post);",
+      ],
+      [
+        "two fields of one holder",
+        "class H { a = new Logs(); b = new Logs(); } const h = new H(); (h.a ?? h.b).f(Post);",
       ],
       ["a model beside an instance that reads", `app.fill(new Logs(), Post);`],
       ["a static field a third file reads", `Fills.add(Post.x);`, `Fills.get().join();`],
