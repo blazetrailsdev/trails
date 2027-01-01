@@ -1610,6 +1610,7 @@ describe("a layout yield in an output tag", () => {
       ["nope as { a: 1; readonly yield: string }", "nope as { a: 1; readonly yield: string }"],
       ["nope as {\n a: 1\n yield: string }", "nope as {\n a: 1\n yield: string }"],
       ["new (class { yield() { return 1 } })()", "new (class { yield() { return 1 } })()"],
+      ["new (class { yield()\n { return 1 } })()", "new (class { yield()\n { return 1 } })()"],
       ["new (class { a() {} static yield = 1 })()", "new (class { a() {} static yield = 1 })()"],
       [
         "new (class { contentFor(a) { return 1 } })()",

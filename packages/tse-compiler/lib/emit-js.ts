@@ -313,7 +313,8 @@ function isPropertyName(code: string, prior: string, at: number): boolean {
   const open = /^[\w$]+\s*\??\s*\(/.exec(rest);
   if (open === null) return false;
   const close = closedBrackets(whole).get(head.length + open[0].length - 1);
-  return close !== undefined && /^\s*:|^[^\S\n]*\{/.test(whole.slice(close + 1));
+  const body = classStart(whole, groups, brace) === null ? /^\s*:|^[^\S\n]*\{/ : /^\s*[:{]/;
+  return close !== undefined && body.test(whole.slice(close + 1));
 }
 
 export function awaitFlowReads(
