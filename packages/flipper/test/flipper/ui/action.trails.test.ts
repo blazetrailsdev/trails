@@ -13,6 +13,9 @@ const yielding = `export default async function () {
   this.outputBuffer += "</main>";
   return this.outputBuffer;
 }`;
+const failing = `export default async function () {
+  throw new Error("layout");
+}`;
 const inner = `export default async function () {
   this.outputBuffer = "key:" + this.params.key;
   return this.outputBuffer;
@@ -53,6 +56,11 @@ describe("Flipper::UI::Action", () => {
     expect(status).toBe(200);
     expect((headers as Record<string, string>)["content-type"]).toBe("text/html");
     expect(body).toEqual(["<main>key:a</main>"]);
+  });
+
+  it("renders the view where the layout yields, so the layout's own error comes first", async () => {
+    await File.writeAsync(File.join(dir, "layout.tse.js"), failing);
+    await expect(run("POST")).rejects.toThrow("layout");
   });
 
   it("sends upstream's Content-Security-Policy", async () => {

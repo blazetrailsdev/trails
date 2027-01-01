@@ -177,10 +177,10 @@ It compares states, and reading a state is async. So the class does not include
 Upstream's constructor blocks: it reads the local adapter, syncs the poller if the
 adapter is empty, and starts the poller. All three are async here, and `Flipper.instance`
 builds its adapter synchronously (RFC 0407, Open question 3). So the constructor does
-that work on a `Thread`, and every read and write joins the thread first. If reading the
-local adapter raises, Ruby's constructor raises and the next `Flipper.instance` tries
-again. Here the read that joined the thread raises, and the next one starts the work
-again.
+that work on a `Thread`, and every read and write joins the thread first. Once that
+work has succeeded, nothing joins it again. If reading the local adapter raises, Ruby's
+constructor raises and the next `Flipper.instance` tries again. Here the read that joined
+the thread raises, and the next one starts the work again.
 
 ## A poller that has never synced polls at once (`Poller#run`)
 

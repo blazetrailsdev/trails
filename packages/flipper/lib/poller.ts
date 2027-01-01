@@ -82,6 +82,7 @@ export class Poller {
     return this._interval;
   }
 
+  /** @inventedArm if — PERMANENT */
   constructor(options: PollerOptions = {} as PollerOptions) {
     this._thread = null;
     this._pid = Process.pid;
@@ -126,6 +127,12 @@ export class Poller {
     this._thread?.kill();
   }
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm throw — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm throw — PERMANENT
+   */
   async run(): Promise<never> {
     for (;;) {
       await rbFSleep(this.jitter());

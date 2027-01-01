@@ -208,8 +208,7 @@ export class Action {
 
     const erb = new TSE(await path.read());
     erb.filename = path.toString();
-    const content = await block?.();
-    return await erb.result(rbFBinding(Object.create(this, { _: { value: () => content } })));
+    return await erb.result(rbFBinding(Object.create(this, { _: { value: block } })));
   }
 
   scriptName(): string {

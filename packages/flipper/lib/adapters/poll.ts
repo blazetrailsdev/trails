@@ -48,8 +48,14 @@ export class Poll {
   /** @internal */
   private _startInitialSync: () => Thread<Promise<void>>;
   /** @internal */
-  private _initialSync: Thread<Promise<void>> | null;
+  private _initialSync: Thread<Promise<void>>;
+  /** @internal */
+  private _initiallySynced: boolean;
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm throw — PERMANENT
+   */
   constructor(
     poller: PollerLike,
     adapter: Adapter,
@@ -62,6 +68,7 @@ export class Poll {
       : async () => await new Synchronizer(this.adapter, await this.pollerSnapshot()).call();
     this._lastSyncedAt = 0;
     this._pollerHasSyncedAt = rbObjRespondTo(poller, "syncedAt");
+    this._initiallySynced = false;
     this._startInitialSync = () => {
       const thread = new Thread(async () => {
         if ((await adapter.features()).size === 0) {
@@ -73,6 +80,7 @@ export class Poll {
         }
 
         await this.poller.start();
+        this._initiallySynced = true;
       });
       thread.reportOnException = false;
       return thread;
@@ -122,14 +130,15 @@ export class Poll {
     return adapter instanceof Memory ? await adapter.snapshot() : adapter;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   */
   private async syncedAdapter(): Promise<Adapter> {
-    const initialSync = (this._initialSync ??= this._startInitialSync());
-    try {
-      await initialSync.join();
-    } catch (error) {
-      if (this._initialSync === initialSync) this._initialSync = null;
-      throw error;
+    if (!this._initiallySynced) {
+      if (!this._initialSync.isAlive()) this._initialSync = this._startInitialSync();
+      await this._initialSync.join();
     }
     await this.poller.start();
     const pollerLastSyncedAt = this._pollerHasSyncedAt

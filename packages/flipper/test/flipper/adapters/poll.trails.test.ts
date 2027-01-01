@@ -1,5 +1,6 @@
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Thread } from "@blazetrails/ruby-compat/thread";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Poll } from "../../../lib/adapters/poll.js";
 import { DSL } from "../../../lib/dsl.js";
 import { Flipper } from "../../../lib/flipper.js";
@@ -17,6 +18,10 @@ describe("Flipper::Adapters::Poll", () => {
     localAdapter = new Memory();
     await Flipper.new(remoteAdapter).enable("search");
     poller = Flipper.Poller.get("poll_trails", { remoteAdapter });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("keeps Flipper.instance synchronous, and the first check sees the remote flags", async () => {
@@ -40,6 +45,16 @@ describe("Flipper::Adapters::Poll", () => {
 
     await expect(instance.features()).rejects.toThrow(new StandardError("no database"));
     expect([...(await instance.features())]).toEqual(["search"]);
+  });
+
+  it("joins the first sync until it has succeeded, and not on later reads", async () => {
+    const join = vi.spyOn(Thread.prototype, "join");
+    const instance = new Poll(poller, localAdapter);
+    await instance.features();
+    expect(join).toHaveBeenCalledTimes(1);
+
+    await instance.features();
+    expect(join).toHaveBeenCalledTimes(1);
   });
 
   it("syncs the local adapter again after the poller has polled", async () => {
