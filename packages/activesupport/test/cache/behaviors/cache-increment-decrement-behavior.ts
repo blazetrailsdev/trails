@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import type { Store, StoreOptions } from "../../../lib/cache/store.js";
+import type { Store } from "../../../lib/cache/store.js";
+import type { CacheOptions } from "../../../lib/cache/index.js";
 import { ActiveSupport } from "../../../lib/namespaces.js";
 import { assertNil } from "../../../lib/testing/assertions.js";
 
@@ -9,7 +10,7 @@ function uniqueKey(): string {
 
 /** @internal */
 export interface CacheIncrementDecrementBehaviorHost {
-  lookupStore(options?: StoreOptions): Store;
+  lookupStore(options?: CacheOptions): Store;
 }
 
 export function cacheIncrementDecrementBehavior(host: CacheIncrementDecrementBehaviorHost): void {

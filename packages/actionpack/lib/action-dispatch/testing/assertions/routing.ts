@@ -188,6 +188,7 @@ export function withRouting<T>(
   return result;
 }
 
+/** @openOptions expectedOptions PERMANENT */
 export function assertRecognizes(
   this: RoutingAssertionsHost,
   expectedOptions: Options,
@@ -215,6 +216,7 @@ export function assertRecognizes(
   assertEqual(expectedOptions, request.pathParameters, msg);
 }
 
+/** @openOptions options PERMANENT */
 export function assertGenerates(
   this: RoutingAssertionsHost,
   expectedPath: string,
@@ -244,6 +246,7 @@ export function assertGenerates(
   assertEqual(expectedPath, generatedPath, msg);
 }
 
+/** @openOptions options PERMANENT */
 export function assertRouting(
   this: RoutingAssertionsHost,
   path: string | PathWithMethod,

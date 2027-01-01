@@ -417,6 +417,7 @@ describe("Migration", () => {
         expect(
           await connection.indexExists("testings", "last_name", {
             include: ["foo"],
+            // @ts-expect-error index_exists? drops where
             where: "first_name = 'john doe'",
           }),
         ).toBeTruthy();
@@ -425,6 +426,7 @@ describe("Migration", () => {
         expect(
           await connection.indexExists("testings", "last_name", {
             include: ["foo"],
+            // @ts-expect-error index_exists? drops where
             where: "first_name = 'john doe'",
           }),
         ).toBeFalsy();

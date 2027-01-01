@@ -7,7 +7,7 @@ import type { ExceptionHandlerLike } from "./config.js";
 import type { Base } from "./backend/base.js";
 import { Config } from "./config.js";
 import { ArgumentError, Disabled, InvalidLocale, MissingTranslation } from "./exceptions.js";
-import type { TranslateOptions } from "./backend/base.js";
+import type { LocalizeOptions, TranslateOptions } from "./backend/base.js";
 import type { Locale } from "./locale.js";
 
 export type { Locale };
@@ -145,14 +145,14 @@ export function translate(
 ): unknown {
   if (locale == null || locale === false) locale = config().locale;
   if (locale === false) throw new Disabled("t");
-  enforceAvailableLocalesBang(locale as Locale);
+  enforceAvailableLocalesBang(locale);
 
   const backend = config().backend;
 
   if (Array.isArray(key)) {
-    return key.map((k) => translateKey(k, throw_, raise, locale as Locale, backend, options));
+    return key.map((k) => translateKey(k, throw_, raise, locale, backend, options));
   } else {
-    return translateKey(key, throw_, raise, locale as Locale, backend, options);
+    return translateKey(key, throw_, raise, locale, backend, options);
   }
 }
 
@@ -188,7 +188,7 @@ export function exists(
   if (locale === false) throw new Disabled("exists?");
   if ((typeof key === "string" && key.length === 0) || key == null) throw new ArgumentError();
 
-  return config().backend.exists(locale as Locale, key as TranslationKey, options);
+  return config().backend.exists(locale, key as TranslationKey, options);
 }
 
 export function transliterate(
@@ -204,9 +204,9 @@ export function transliterate(
   try {
     if (locale == null || locale === false) locale = config().locale;
     if (locale === false) throw new Disabled("transliterate");
-    enforceAvailableLocalesBang(locale as Locale);
+    enforceAvailableLocalesBang(locale);
 
-    return config().backend.transliterate(locale as Locale, key, replacement as string | null);
+    return config().backend.transliterate(locale, key, replacement as string | null);
   } catch (exception) {
     if (!(exception instanceof ArgumentError)) throw exception;
     return handleException(
@@ -221,14 +221,14 @@ export function transliterate(
 
 export function localize(
   object: unknown,
-  { locale = null, format = null, ...options }: TranslateOptions = EMPTY_HASH,
+  { locale = null, format = null, ...options }: LocalizeOptions = EMPTY_HASH,
 ): unknown {
   if (locale == null || locale === false) locale = config().locale;
   if (locale === false) throw new Disabled("l");
-  enforceAvailableLocalesBang(locale as Locale);
+  enforceAvailableLocalesBang(locale);
 
   if (format == null || format === false) format = ":default";
-  return config().backend.localize(locale as Locale, object, format, options);
+  return config().backend.localize(locale, object, format, options);
 }
 
 export const l = localize;

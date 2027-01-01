@@ -1,3 +1,4 @@
+import type { CacheOptions } from "./index.js";
 import { Time } from "@blazetrails/date";
 import { Entry } from "./entry.js";
 import type { Duration } from "../duration.js";
@@ -50,7 +51,9 @@ export const OPTION_ALIASES: Readonly<Record<string, readonly string[]>> = Objec
   expiresIn: Object.freeze(["expireIn", "expiredIn"]),
 });
 
-export const DEFAULT_POOL_OPTIONS: Readonly<StoreOptions> = Object.freeze({ size: 5, timeout: 5 });
+type PoolOptions = { size?: unknown; timeout?: unknown };
+
+export const DEFAULT_POOL_OPTIONS: Readonly<PoolOptions> = Object.freeze({ size: 5, timeout: 5 });
 
 export const MAX_KEY_SIZE = 250;
 
@@ -66,8 +69,6 @@ export interface CacheLogger {
   isDebug?(): boolean;
 }
 
-export type StoreOptions = Record<string, unknown>;
-
 /** @noRailsEquivalent PERMANENT */
 export interface CacheCoder {
   dump(entry: Entry): unknown;
@@ -77,7 +78,7 @@ export interface CacheCoder {
 
 /** @internal */
 export class WriteOptions {
-  constructor(private _opts: StoreOptions) {}
+  constructor(private _opts: CacheOptions) {}
   get expiresIn() {
     return this._opts.expiresIn as number | Duration | undefined;
   }
@@ -111,10 +112,10 @@ export abstract class Store {
     cattrAccessor.call(this, "raiseOnInvalidCacheExpirationTime", { default: false });
   }
 
-  static retrievePoolOptions(options: StoreOptions): StoreOptions | false | undefined {
-    let poolOptions: StoreOptions | boolean | null | undefined;
+  static retrievePoolOptions(options: Record<string, unknown>): PoolOptions | false | undefined {
+    let poolOptions: PoolOptions | boolean | null | undefined;
     if ("pool" in options) {
-      poolOptions = options["pool"] as StoreOptions | boolean | null | undefined;
+      poolOptions = options["pool"] as PoolOptions | boolean | null | undefined;
       delete options["pool"];
     } else {
       poolOptions = true;
@@ -136,14 +137,14 @@ export abstract class Store {
   }
 
   silence = false;
-  options: StoreOptions;
+  options: CacheOptions;
 
   protected coder: CacheCoder;
   protected coderSupportsCompression: boolean;
   /** @internal */
   private _maxKeySize: number | false;
 
-  constructor(options?: StoreOptions) {
+  constructor(options?: CacheOptions) {
     this.options = options ? this.validateOptions(Store.normalizeOptions({ ...options })) : {};
 
     if (!("compress" in this.options)) this.options.compress = true;
@@ -151,11 +152,11 @@ export abstract class Store {
       this.options.compressThreshold = DEFAULT_COMPRESS_LIMIT;
     }
 
-    this._maxKeySize = (this.options.maxKeySize ?? MAX_KEY_SIZE) as number | false;
+    this._maxKeySize = this.options.maxKeySize ?? MAX_KEY_SIZE;
     delete this.options.maxKeySize;
 
     const hadCoder = "coder" in this.options;
-    let coder = this.options.coder as CacheCoder | null | undefined;
+    let coder = this.options.coder;
     delete this.options.coder;
     if (!hadCoder) {
       const legacySerializer = ActiveSupport.Cache._formatVersion < 7.1 && !this.options.serializer;
@@ -197,16 +198,16 @@ export abstract class Store {
 
   fetch(
     name: string,
-    options?: StoreOptions,
+    options?: CacheOptions,
     block?: (key: string, opts: WriteOptions) => unknown,
   ): Promise<unknown>;
   fetch(name: string, block: (key: string, opts: WriteOptions) => unknown): Promise<unknown>;
   async fetch(
     name: string,
-    optionsOrBlock?: StoreOptions | ((key: string, opts: WriteOptions) => unknown),
+    optionsOrBlock?: CacheOptions | ((key: string, opts: WriteOptions) => unknown),
     maybeBlock?: (key: string, opts: WriteOptions) => unknown,
   ): Promise<unknown> {
-    let options: StoreOptions | undefined;
+    let options: CacheOptions | undefined;
     let block: ((key: string, opts: WriteOptions) => unknown) | undefined;
     if (typeof optionsOrBlock === "function") {
       block = optionsOrBlock;
@@ -250,7 +251,7 @@ export abstract class Store {
     }
   }
 
-  async read(name: unknown, options?: StoreOptions): Promise<unknown> {
+  async read(name: unknown, options?: CacheOptions): Promise<unknown> {
     options = this.mergedOptions(options);
     const key = await this.normalizeKey(name, options);
     const version = await this.normalizeVersion(name, options);
@@ -299,7 +300,7 @@ export abstract class Store {
 
   async writeMulti(
     hash: Map<unknown, unknown> | Record<string, unknown>,
-    options?: StoreOptions,
+    options?: CacheOptions,
   ): Promise<Map<unknown, unknown> | Record<string, unknown>> {
     const pairs = hash instanceof Map ? [...hash] : Object.entries(hash);
     if (pairs.length === 0) return hash;
@@ -325,7 +326,7 @@ export abstract class Store {
 
   async fetchMulti(
     ...names:
-      | [...NonNullable<unknown>[], StoreOptions, (key: unknown) => unknown]
+      | [...NonNullable<unknown>[], CacheOptions, (key: unknown) => unknown]
       | [...NonNullable<unknown>[], (key: unknown) => unknown]
   ): Promise<Map<unknown, unknown>> {
     const block = (names as unknown[]).pop() as ((key: unknown) => unknown) | undefined;
@@ -361,7 +362,7 @@ export abstract class Store {
     return ordered;
   }
 
-  async write(name: unknown, value: unknown, options?: StoreOptions): Promise<boolean> {
+  async write(name: unknown, value: unknown, options?: CacheOptions): Promise<boolean> {
     options = this.mergedOptions(options);
     const key = await this.normalizeKey(name, options);
     return await this.instrument("write", key, options, async () =>
@@ -376,13 +377,13 @@ export abstract class Store {
     );
   }
 
-  async delete(name: unknown, options?: StoreOptions): Promise<boolean> {
+  async delete(name: unknown, options?: CacheOptions): Promise<boolean> {
     options = this.mergedOptions(options);
     const key = await this.normalizeKey(name, options);
     return await this.instrument("delete", key, options, () => this.deleteEntry(key, options));
   }
 
-  async deleteMulti(names: unknown[], options?: StoreOptions): Promise<number> {
+  async deleteMulti(names: unknown[], options?: CacheOptions): Promise<number> {
     if (names.length === 0) return 0;
     options = this.mergedOptions(options);
     const keys: (string | Uint8Array)[] = [];
@@ -393,7 +394,7 @@ export abstract class Store {
     );
   }
 
-  async isExist(name: unknown, options?: StoreOptions): Promise<boolean> {
+  async isExist(name: unknown, options?: CacheOptions): Promise<boolean> {
     options = this.mergedOptions(options);
     const key = await this.normalizeKey(name, options);
     return await this.instrument("exist?", key, undefined, async () => {
@@ -406,7 +407,7 @@ export abstract class Store {
     });
   }
 
-  newEntry(value: unknown, options?: StoreOptions): Entry {
+  newEntry(value: unknown, options?: CacheOptions): Entry {
     options = this.mergedOptions(options);
     return new Entry(value, {
       expiresIn: (options.expiresIn as number | Duration | undefined) ?? null,
@@ -414,7 +415,7 @@ export abstract class Store {
     });
   }
 
-  async deleteMatched(_matcher: unknown, _options?: StoreOptions): Promise<void> {
+  async deleteMatched(_matcher: unknown, _options?: CacheOptions): Promise<void> {
     // @nie disposition=keep-as-strategy-hook
     throw new NotImplementedError(`${rbModName(this.constructor)} does not support delete_matched`);
   }
@@ -422,7 +423,7 @@ export abstract class Store {
   async increment(
     _name: string,
     _amount = 1,
-    _options?: StoreOptions,
+    _options?: CacheOptions,
   ): Promise<number | bigint | null> {
     // @nie disposition=keep-as-strategy-hook
     throw new NotImplementedError(`${rbModName(this.constructor)} does not support increment`);
@@ -431,45 +432,45 @@ export abstract class Store {
   async decrement(
     _name: string,
     _amount = 1,
-    _options?: StoreOptions,
+    _options?: CacheOptions,
   ): Promise<number | bigint | null> {
     // @nie disposition=keep-as-strategy-hook
     throw new NotImplementedError(`${rbModName(this.constructor)} does not support decrement`);
   }
 
-  async readCounter(name: unknown, options: StoreOptions = {}): Promise<number | bigint | null> {
+  async readCounter(name: unknown, options: CacheOptions = {}): Promise<number | bigint | null> {
     options = { ...this.mergedOptions(options), raw: true };
     const value = await this.read(name, options);
     return value == null ? null : toI(value);
   }
 
-  async writeCounter(name: unknown, value: unknown, options: StoreOptions = {}): Promise<boolean> {
+  async writeCounter(name: unknown, value: unknown, options: CacheOptions = {}): Promise<boolean> {
     options = { ...this.mergedOptions(options), raw: true };
     return await this.write(name, toI(value), options);
   }
 
-  async cleanup(_options?: StoreOptions): Promise<void> {
+  async cleanup(_options?: CacheOptions): Promise<void> {
     // @nie disposition=keep-as-strategy-hook
     throw new NotImplementedError(`${rbModName(this.constructor)} does not support cleanup`);
   }
 
-  async clear(_options?: StoreOptions): Promise<unknown> {
+  async clear(_options?: CacheOptions): Promise<unknown> {
     // @nie disposition=keep-as-strategy-hook
     throw new NotImplementedError(`${rbModName(this.constructor)} does not support clear`);
   }
 
-  get namespace(): unknown {
+  get namespace(): CacheOptions["namespace"] {
     return this.options.namespace ?? null;
   }
 
-  set namespace(namespace: unknown) {
+  set namespace(namespace: CacheOptions["namespace"]) {
     this.options.namespace = namespace;
   }
 
   protected instrument<T>(
     operation: string,
     key: unknown,
-    options?: StoreOptions,
+    options?: CacheOptions,
     block?: (payload: EventPayload) => T,
   ): T {
     return this._instrument(operation, { options, key }, block);
@@ -478,7 +479,7 @@ export abstract class Store {
   protected instrumentMulti<T>(
     operation: string,
     keys: unknown,
-    options?: StoreOptions,
+    options?: CacheOptions,
     block?: (payload: EventPayload) => T,
   ): T {
     return this._instrument(operation, { multi: true, options, key: keys }, block);
@@ -490,7 +491,7 @@ export abstract class Store {
       multi = false,
       options = null,
       ...payload
-    }: { multi?: boolean; options?: StoreOptions | null } & EventPayload = {},
+    }: { multi?: boolean; options?: CacheOptions | null } & EventPayload = {},
     block?: (payload: EventPayload) => T,
   ): T {
     if (this.logger && this.logger.isDebug?.() && !this.silence) {
@@ -533,16 +534,16 @@ export abstract class Store {
 
   protected abstract readEntry(
     key: string | Uint8Array,
-    options: StoreOptions,
+    options: CacheOptions,
   ): Promise<Entry | null>;
   protected abstract writeEntry(
     key: string | Uint8Array,
     entry: Entry,
-    options: StoreOptions,
+    options: CacheOptions,
   ): Promise<boolean>;
-  protected abstract deleteEntry(key: string | Uint8Array, options: StoreOptions): Promise<boolean>;
+  protected abstract deleteEntry(key: string | Uint8Array, options: CacheOptions): Promise<boolean>;
 
-  protected serializeEntry(entry: Entry, options?: StoreOptions): unknown {
+  protected serializeEntry(entry: Entry, options?: CacheOptions): unknown {
     options = this.mergedOptions(options);
     if (this.coderSupportsCompression && options.compress) {
       return this.coder.dumpCompressed!(entry, options.compressThreshold as number);
@@ -563,7 +564,7 @@ export abstract class Store {
 
   protected async readMultiEntries(
     names: unknown[],
-    options: StoreOptions,
+    options: CacheOptions,
   ): Promise<Map<unknown, unknown>> {
     const results = new Map<unknown, unknown>();
     for (const name of names) {
@@ -584,7 +585,7 @@ export abstract class Store {
 
   protected async writeMultiEntries(
     hash: Hash<string | Uint8Array, Entry>,
-    options: StoreOptions,
+    options: CacheOptions,
   ): Promise<Hash<string | Uint8Array, Entry>> {
     for (const [key, entry] of hash) await this.writeEntry(key, entry, options);
     return hash;
@@ -592,14 +593,14 @@ export abstract class Store {
 
   protected async deleteMultiEntries(
     entries: (string | Uint8Array)[],
-    options: StoreOptions,
+    options: CacheOptions,
   ): Promise<number> {
     let count = 0;
     for (const key of entries) if (await this.deleteEntry(key, options)) count++;
     return count;
   }
 
-  protected mergedOptions(callOptions?: StoreOptions): StoreOptions {
+  protected mergedOptions(callOptions?: CacheOptions): CacheOptions {
     if (!callOptions) return this.options;
 
     callOptions = Store.normalizeOptions({ ...callOptions });
@@ -636,7 +637,7 @@ export abstract class Store {
     }
   }
 
-  static normalizeOptions(options: StoreOptions): StoreOptions {
+  static normalizeOptions(options: CacheOptions): CacheOptions {
     options = { ...options };
     for (const [canonicalName, aliases] of Object.entries(OPTION_ALIASES)) {
       const aliasKey = aliases.find((key) => Object.hasOwn(options, key));
@@ -652,7 +653,7 @@ export abstract class Store {
     return options;
   }
 
-  private validateOptions(options: StoreOptions): StoreOptions {
+  private validateOptions(options: CacheOptions): CacheOptions {
     if ("coder" in options && options.serializer) {
       throw new ArgumentError("Cannot specify :serializer and :coder options together");
     }
@@ -682,12 +683,12 @@ export abstract class Store {
     }
   }
 
-  protected async normalizeKey(key: unknown, options?: StoreOptions): Promise<string | Uint8Array> {
+  protected async normalizeKey(key: unknown, options?: CacheOptions): Promise<string | Uint8Array> {
     key = await this.expandAndNamespaceKey(key, options);
     return this.truncateKey(key as string);
   }
 
-  protected async expandAndNamespaceKey(key: unknown, options?: StoreOptions): Promise<string> {
+  protected async expandAndNamespaceKey(key: unknown, options?: CacheOptions): Promise<string> {
     const strKey = await this.expandedKey(key);
     if (!strKey) throw new ArgumentError("key cannot be blank");
     return this.namespaceKey(strKey, options);
@@ -705,11 +706,9 @@ export abstract class Store {
     }
   }
 
-  protected keyMatcher(pattern: RegExp, options: StoreOptions): RegExp {
+  protected keyMatcher(pattern: RegExp, options: CacheOptions): RegExp {
     const prefix =
-      typeof options.namespace === "function"
-        ? (options.namespace as () => string)()
-        : (options.namespace as string | null | undefined | false);
+      typeof options.namespace === "function" ? options.namespace() : options.namespace;
     if (prefix != null && prefix !== false) {
       let source = pattern.source;
       if (source.startsWith("^")) {
@@ -726,11 +725,11 @@ export abstract class Store {
     }
   }
 
-  protected namespaceKey(key: string, callOptions?: StoreOptions): string {
-    let ns =
+  protected namespaceKey(key: string, callOptions?: CacheOptions): string {
+    let ns: unknown =
       callOptions && "namespace" in callOptions ? callOptions.namespace : this.options.namespace;
     if (typeof ns === "function") {
-      ns = (ns as () => string)();
+      ns = ns();
     }
     const namespace = ns as string | null | undefined;
     return namespace ? `${rbObjAsString(namespace)}:${key}` : key;
@@ -762,7 +761,7 @@ export abstract class Store {
   /** @missingRailsCall try — PERMANENT */
   protected async normalizeVersion(
     key: unknown,
-    options?: StoreOptions,
+    options?: CacheOptions,
   ): Promise<string | undefined> {
     const version = options?.version != null ? toParam(options.version) : null;
     if (version != null && version !== false) return String(version);
@@ -794,7 +793,7 @@ export abstract class Store {
   protected async handleExpiredEntry(
     entry: Entry | null,
     key: string | Uint8Array,
-    options: StoreOptions,
+    options: CacheOptions,
   ): Promise<Entry | null> {
     if (entry && entry.isExpired()) {
       const raceTtl = Number(toI(options.raceConditionTtl));
@@ -809,7 +808,7 @@ export abstract class Store {
     return entry;
   }
 
-  protected getEntryValue(entry: Entry, name: string, options: StoreOptions): unknown {
+  protected getEntryValue(entry: Entry, name: string, options: CacheOptions): unknown {
     this.instrument("fetch_hit", name, options);
     return entry.value;
   }
@@ -817,7 +816,7 @@ export abstract class Store {
   protected async saveBlockResultToCache(
     name: string,
     key: string | Uint8Array,
-    options: StoreOptions,
+    options: CacheOptions,
     block: (key: string, opts: WriteOptions) => unknown,
   ): Promise<unknown> {
     options = { ...options };

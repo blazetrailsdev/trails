@@ -3,6 +3,7 @@ import { fixDiv, fixMod } from "@blazetrails/ruby-compat/numeric";
 import { Chronic } from "../namespaces.js";
 import { Repeater } from "../repeater.js";
 import { Span } from "../span.js";
+import type { ParseOptions } from "../parser.js";
 
 export class RepeaterMonth extends Repeater {
   static MONTH_SECONDS = 2_592_000;
@@ -13,7 +14,7 @@ export class RepeaterMonth extends Repeater {
   /** @internal */
   currentMonthStart: RubyTime | null;
 
-  constructor(type: unknown, options: Record<string, unknown> = {}) {
+  constructor(type: unknown, options: ParseOptions = {}) {
     super(type, options);
     this.currentMonthStart = null;
   }

@@ -16,7 +16,8 @@ import { Store, ArgumentError, NotImplementedError, WriteOptions } from "./cache
 import { DeserializationError } from "./cache/deserialization-error.js";
 
 export { Store, ArgumentError, NotImplementedError, WriteOptions } from "./cache/store.js";
-export type { CacheLogger, StoreOptions } from "./cache/store.js";
+export type { CacheOptions } from "./cache/index.js";
+export type { CacheLogger } from "./cache/store.js";
 export { DeserializationError } from "./cache/deserialization-error.js";
 export { Entry } from "./cache/entry.js";
 

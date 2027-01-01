@@ -6,6 +6,7 @@ import { Chronic } from "../namespaces.js";
 import { Repeater } from "../repeater.js";
 import { Span } from "../span.js";
 import { RepeaterDay } from "./repeater-day.js";
+import type { ParseOptions } from "../parser.js";
 
 export class RepeaterDayPortion extends Repeater<string | number> {
   static PORTIONS: Record<string, Range<number>> = {
@@ -22,7 +23,7 @@ export class RepeaterDayPortion extends Repeater<string | number> {
   /** @internal */
   range: Range<number> | undefined;
 
-  constructor(type: string | number, options: Record<string, unknown> = {}) {
+  constructor(type: string | number, options: ParseOptions = {}) {
     super(type, options);
     this.currentSpan = null;
 

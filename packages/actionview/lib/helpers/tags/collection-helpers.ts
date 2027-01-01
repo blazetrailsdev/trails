@@ -4,6 +4,7 @@ import {
   stringifyKeys,
   type SafeBuffer,
 } from "@blazetrails/activesupport";
+import type { LabelOptions } from "../form-helper.js";
 import { defineModule } from "@blazetrails/ruby-compat/include";
 import { fetch, slice } from "@blazetrails/ruby-compat/hash";
 import { rbObjAsString, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
@@ -63,7 +64,7 @@ export class Builder {
     this._inputHtmlOptions = inputHtmlOptions;
   }
 
-  label(labelHtmlOptions: Record<string, unknown> = {}, block?: () => unknown): SafeBuffer {
+  label(labelHtmlOptions: LabelOptions = {}, block?: () => unknown): SafeBuffer {
     const htmlOptions = {
       ...slice(this._inputHtmlOptions, "index", "namespace"),
       ...labelHtmlOptions,

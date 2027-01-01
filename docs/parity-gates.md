@@ -555,6 +555,22 @@ type than the declared one, write the callback as a method,
 `{ call(user: unknown, auth: Proxy): unknown }["call"]`, whose parameters TypeScript compares
 both ways.
 
+It also counts, per declaration file, the option parameters whose type accepts any key and
+names none: `Record<string, unknown>`, an index signature alone, `object`, `unknown` and `any`,
+written directly, through an alias or in a union. An option parameter is one named `options`,
+`opts` or `kwargs`, or ending in one of them in camelCase (`htmlOptions`), on an exported
+function, a constructor or a public member. A destructured one counts whatever its pattern
+names, because `tsc` keeps the pattern and not the keys. The command fails when a file has more
+than at the merge base, and `--list` prints the count per package.
+
+When it fails, name the keys the Ruby method reads in the parameter's type. A hash whose other
+keys are still used, as HTML attributes are, keeps them: `{ escape?: boolean } & HtmlAttributes`.
+Where there is no key to name, because the keys belong to the app or Ruby reads none that an app
+would pass, write `@openOptions <parameter> PERMANENT` in the method's JSDoc.
+`@openOptions <parameter> CONVERGEABLE <story-id>` names the story that will type it. A
+destructured parameter is named by its rest element, and one with no rest element takes no
+receipt. A receipt of another shape fails, as does one for a parameter that is not open.
+
 ## A measurement that predates the tree
 
 `parity:api:extra` and `parity:api:extra:gate` refuse a `ts-api.json` extracted from other

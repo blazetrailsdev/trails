@@ -62,7 +62,7 @@ export class InvalidLocaleData extends ArgumentError {
 }
 
 export interface MissingTranslationOptions {
-  scope?: TranslationKey | TranslationKey[];
+  scope?: TranslationKey | TranslationKey[] | null;
   default?: unknown;
   [key: string]: unknown;
 }

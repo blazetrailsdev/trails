@@ -4,11 +4,12 @@ import { Date } from "./date.js";
 import { Time } from "./time.js";
 import { Tag } from "./tag.js";
 import type { Token } from "./token.js";
+import type { ParseOptions } from "./parser.js";
 
 export class Scalar extends Tag<number> {
   static DAY_PORTIONS = ["am", "pm", "morning", "afternoon", "evening", "night"];
 
-  static scan(tokens: Token[], options: Record<string, unknown>): Token[] {
+  static scan(tokens: Token[], options: ParseOptions): Token[] {
     for (let i = 0; i < tokens.length; i++) {
       const token = tokens[i];
       const postToken = tokens[i + 1];

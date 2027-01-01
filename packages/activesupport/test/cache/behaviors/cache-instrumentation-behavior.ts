@@ -1,12 +1,13 @@
 import { beforeEach, expect, it } from "vitest";
 import { Hash } from "@blazetrails/ruby-compat/hash";
-import type { Store, StoreOptions } from "../../../lib/cache/store.js";
+import type { Store } from "../../../lib/cache/store.js";
+import type { CacheOptions } from "../../../lib/cache/index.js";
 import { captureNotifications } from "../../../lib/testing/notification-assertions.js";
 import { assertSame } from "../../../lib/testing/assertions.js";
 
 /** @internal */
 export interface CacheInstrumentationBehaviorHost {
-  lookupStore(options?: StoreOptions): Store;
+  lookupStore(options?: CacheOptions): Store;
   storeName: string;
 }
 
@@ -17,9 +18,9 @@ export function cacheInstrumentationBehavior(host: CacheInstrumentationBehaviorH
     cache = host.lookupStore();
   });
 
-  async function normalizedKey(key: string, options?: StoreOptions): Promise<string> {
+  async function normalizedKey(key: string, options?: CacheOptions): Promise<string> {
     return await (
-      cache as unknown as { normalizeKey(key: string, options?: StoreOptions): Promise<string> }
+      cache as unknown as { normalizeKey(key: string, options?: CacheOptions): Promise<string> }
     ).normalizeKey(key, options);
   }
 

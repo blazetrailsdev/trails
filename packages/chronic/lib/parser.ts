@@ -32,8 +32,28 @@ import { Token } from "./token.js";
 /* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include Handlers` (`chronic/parser.rb:5`); the class/interface merge is how the mixin surfaces on the type side. */
 export interface Parser extends Included<typeof Handlers> {}
 
+type Endian = "little" | "middle";
+
+type Now = {
+  readonly year: number | bigint;
+  readonly month: number;
+  readonly day: number;
+};
+
+export type ParseOptions = {
+  context?: "past" | "future" | "none";
+  now?: Now | false | null;
+  hours24?: boolean | null;
+  guess?: boolean | "begin" | "middle" | "end" | null;
+  ambiguousTimeRange?: number | "none";
+  endianPrecedence?: Endian | readonly Endian[] | false | null;
+  ambiguousYearFutureBias?: number;
+};
+
+export type HandlerOptions = Required<ParseOptions> & { text: string };
+
 export class Parser {
-  static DEFAULT_OPTIONS: Record<string, unknown> = {
+  static DEFAULT_OPTIONS: Required<ParseOptions> = {
     context: "future",
     now: null,
     hours24: null,
@@ -47,9 +67,9 @@ export class Parser {
   private static definitions: Record<string, Handler[]> | undefined;
 
   now: RubyTime;
-  readonly options: Record<string, unknown>;
+  readonly options: Required<ParseOptions>;
 
-  constructor(options: Record<string, unknown> = {}) {
+  constructor(options: ParseOptions = {}) {
     this.options = { ...Parser.DEFAULT_OPTIONS, ...options };
     const now = hashDelete(options, "now") as RubyTime | null;
     this.now = now != null && (now as unknown) !== false ? now : Chronic.timeClass().now();
@@ -106,7 +126,7 @@ export class Parser {
     return text;
   }
 
-  guess(span: Span, mode: unknown = "middle"): RubyTime | Span {
+  guess(span: Span, mode: ParseOptions["guess"] = "middle"): RubyTime | Span {
     if (!(mode != null && mode !== false)) return span;
     if (span.width() > 1 && (mode === true || mode === "middle")) {
       return span.begin!.plus(fixDiv(span.width(), 2));
@@ -115,7 +135,7 @@ export class Parser {
     return span.begin!;
   }
 
-  definitions(options: Record<string, unknown> = {}): Record<string, Handler[]> {
+  definitions(options: ParseOptions = {}): Record<string, Handler[]> {
     if (!(options.endianPrecedence != null && options.endianPrecedence !== false)) {
       options.endianPrecedence = ["middle", "little"];
     }
@@ -396,7 +416,7 @@ export class Parser {
   }
 
   /** @internal */
-  private tokenize(text: string, options: Record<string, unknown>): Token[] {
+  private tokenize(text: string, options: ParseOptions): Token[] {
     text = this.preNormalize(text);
     const tokens = stringSplit(text, " ").map((word) => new Token(word));
     for (const tok of [Repeater, Grabber, Pointer, Scalar, Ordinal, Separator, Sign, TimeZone]) {
@@ -406,7 +426,7 @@ export class Parser {
   }
 
   /** @internal */
-  private tokensToSpan(tokens: Token[], options: Record<string, unknown>): Span | null {
+  private tokensToSpan(tokens: Token[], options: HandlerOptions): Span | null {
     const definitions = this.definitions(options);
 
     for (const handler of [...definitions.endian, ...definitions.date]) {

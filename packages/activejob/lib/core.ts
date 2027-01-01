@@ -1,7 +1,14 @@
 import type { ConfiguredJob } from "./configured-job.js";
 import type { Execution } from "./execution.js";
-import { I18n, safeConstantize, seconds, zone } from "@blazetrails/activesupport";
-import { Time } from "@blazetrails/date";
+import {
+  I18n,
+  safeConstantize,
+  seconds,
+  zone,
+  type Duration,
+  type TimeWithZone,
+} from "@blazetrails/activesupport";
+import { Time, type DateTime } from "@blazetrails/date";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { toF, toI } from "@blazetrails/ruby-compat/numeric";
@@ -19,12 +26,12 @@ ActiveJob.UnknownJobClassError = UnknownJobClassError;
 
 type JobData = Record<string, unknown>;
 
-export interface SetOptions {
-  wait?: unknown;
-  waitUntil?: unknown;
-  queue?: unknown;
-  priority?: unknown;
-}
+export type SetOptions = {
+  wait?: number | Duration | false | null;
+  waitUntil?: Time | DateTime | TimeWithZone | false | null;
+  queue?: string | false | null;
+  priority?: number | string | false | null;
+};
 
 interface CoreClass {
   queueNameFromPart(partName: unknown): unknown;

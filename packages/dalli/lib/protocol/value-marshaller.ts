@@ -3,7 +3,8 @@ import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { ValueOverMaxSize, Dalli } from "../dalli.js";
 import { ValueCompressor } from "./value-compressor.js";
-import { ValueSerializer, type RequestOptions } from "./value-serializer.js";
+import { ValueSerializer, type WriteOptions } from "./value-serializer.js";
+import type { ClientOptions } from "../client.js";
 
 type Bytes = Uint8Array;
 const encoder = new TextEncoder();
@@ -36,7 +37,7 @@ export class ValueMarshaller {
   private _marshalOptions: { valueMaxBytes: number };
   readonly maxResponseBytes: number;
 
-  constructor(clientOptions: { [key: string]: unknown }) {
+  constructor(clientOptions: ClientOptions) {
     this._valueSerializer = new ValueSerializer(clientOptions);
     this._valueCompressor = new ValueCompressor(clientOptions);
 
@@ -74,7 +75,7 @@ export class ValueMarshaller {
     return this._valueCompressor.isCompressByDefault();
   }
 
-  store(key: string, value: unknown, options: RequestOptions = null): [Bytes, number] {
+  store(key: string, value: unknown, options: WriteOptions | null = null): [Bytes, number] {
     let bitflags = 0;
     [value, bitflags] = this._valueSerializer.store(value, options, bitflags);
     [value, bitflags] = this._valueCompressor.store(value as Bytes, options, bitflags);

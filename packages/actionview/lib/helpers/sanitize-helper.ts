@@ -9,6 +9,7 @@ import {
 import {
   ActionView as RailsHtmlSanitizer,
   HTML4,
+  type SanitizeOptions as HtmlSanitizeOptions,
   type Sanitizer as HtmlSanitizer,
 } from "@blazetrails/html-sanitizer";
 
@@ -42,12 +43,14 @@ export interface SanitizeHelperClass {
   _safeListSanitizer?: SafeListSanitizer;
 }
 
+export type SanitizeOptions = HtmlSanitizeOptions & Record<string, unknown>;
+
 type SanitizeHelperHost = { constructor: unknown };
 
 export function sanitize(
   this: SanitizeHelperHost,
   html: string | null | undefined,
-  options: Record<string, unknown> = {},
+  options: SanitizeOptions = {},
 ): SafeBuffer | null {
   const result = (this.constructor as SanitizeHelperClass).safeListSanitizer.sanitize(
     html,

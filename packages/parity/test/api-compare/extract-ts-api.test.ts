@@ -6244,6 +6244,57 @@ describe("extractFromProgram — @noRailsEquivalent JSDoc", () => {
     expect(fns.find((m) => m.name === "bag")!.optionKeys).toBeNull();
   });
 
+  it("compares the keys a type names beside an index signature", () => {
+    const info = extractFromFiles("/p", {
+      "tags.ts": `
+        type Record<K extends string, T> = { [P in K]: T };
+        type TagOptions = { escape?: boolean } & Record<string, unknown>;
+        interface Open { raw?: boolean; [key: string]: unknown }
+        export function intersected(options: TagOptions): void {}
+        export function inline(options: { a?: 1 } & { [key: string]: unknown }): void {}
+        export function indexed(options: Open): void {}
+        export function literal(options: { b?: 1; [key: string]: unknown }): void {}
+        export function carried(role: string, kwargs: { options: TagOptions }): void {}
+        export function bag(options: Record<string, unknown>): void {}
+        export function indexOnly(options: { [key: string]: unknown }): void {}
+      `,
+    });
+    const keys = Object.fromEntries(
+      Object.values(info.modules)
+        .flatMap((m) => [...m.instanceMethods, ...m.classMethods])
+        .map((m) => [m.name, m.optionKeys]),
+    );
+    expect(keys).toEqual({
+      intersected: ["escape"],
+      inline: ["a"],
+      indexed: ["raw"],
+      literal: ["b"],
+      carried: ["escape"],
+      bag: null,
+      indexOnly: null,
+    });
+  });
+
+  it("does not read an array or a byte array as an option hash", () => {
+    const info = extractFromFiles("/p", {
+      "lists.ts": `
+        interface Array<T> { length: number; push(item: T): number; [n: number]: T }
+        interface Bytes { byteLength: number; [n: number]: number }
+        interface Row { name?: string; [n: number]: unknown; [key: string]: unknown }
+        export function list(names: Array<string>): void {}
+        export function bytes(data: Bytes): void {}
+        export function carried(role: string, kwargs: { options: Array<string> }): void {}
+        export function row(options: Row): void {}
+      `,
+    });
+    const keys = Object.fromEntries(
+      Object.values(info.modules)
+        .flatMap((m) => [...m.instanceMethods, ...m.classMethods])
+        .map((m) => [m.name, m.optionKeys]),
+    );
+    expect(keys).toEqual({ list: null, bytes: null, carried: null, row: ["name"] });
+  });
+
   it("reads option keys off the body, not the options type", () => {
     const info = extractFromFiles("/p", {
       "schema-definitions.ts": `

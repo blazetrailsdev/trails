@@ -36,6 +36,8 @@ import {
   CheckConstraintDefinition,
   type AddForeignKeyOptions,
   type AddIndexOptions,
+  type ColumnExistsOptions,
+  type IndexExistsOptions,
   type RemoveIndexOptions,
   type AddReferenceOptions,
   type RemoveReferenceOptions,
@@ -105,11 +107,13 @@ export interface CommentStatements {
 }
 
 export interface ExtensionStatements {
+  /** @openOptions options PERMANENT */
   enableExtension(name: string, options?: Record<string, unknown>): Promise<void>;
   disableExtension(name: string, options?: { force?: "cascade" }): Promise<void>;
 }
 
 export interface EnumStatements {
+  /** @openOptions options PERMANENT */
   createEnum(name: string, values: string[], options?: Record<string, unknown>): Promise<void>;
   dropEnum(
     name: string,
@@ -407,15 +411,7 @@ export class SchemaStatements {
     tableName: string,
     columnName: string,
     type?: string | null,
-    options: {
-      limit?: unknown;
-      precision?: unknown;
-      scale?: unknown;
-      default?: unknown;
-      null?: unknown;
-      collation?: unknown;
-      comment?: unknown;
-    } = {},
+    options: ColumnExistsOptions = {},
   ): Promise<boolean> {
     columnName = String(columnName);
     const checks: Array<(c: Column) => unknown> = [];
@@ -856,7 +852,7 @@ export class SchemaStatements {
   async indexExists(
     tableName: string,
     columnName: string | string[] | null | undefined,
-    options: RemoveIndexOptions = {},
+    options: IndexExistsOptions = {},
   ): Promise<boolean> {
     return (await this.indexes(tableName)).some((i) => i.isDefinedFor(columnName, options));
   }

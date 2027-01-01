@@ -3,6 +3,7 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Chronic } from "../namespaces.js";
 import { Repeater } from "../repeater.js";
 import { Span } from "../span.js";
+import type { ParseOptions } from "../parser.js";
 
 export class RepeaterWeekday extends Repeater {
   static DAY_SECONDS = 86400;
@@ -19,7 +20,7 @@ export class RepeaterWeekday extends Repeater {
   /** @internal */
   currentWeekdayStart: RubyTime | null;
 
-  constructor(type: unknown, options: Record<string, unknown> = {}) {
+  constructor(type: unknown, options: ParseOptions = {}) {
     super(type, options);
     this.currentWeekdayStart = null;
   }

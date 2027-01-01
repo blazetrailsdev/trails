@@ -6,6 +6,7 @@ import {
   kernelArray,
   underscore,
 } from "@blazetrails/activesupport";
+import type { LocalizeOptions, TranslateOptions } from "@blazetrails/i18n";
 import { flatten } from "@blazetrails/ruby-compat/array";
 import { rtest } from "@blazetrails/ruby-compat/object";
 import { symbolToS } from "@blazetrails/ruby-compat/symbol";
@@ -15,10 +16,7 @@ export interface TranslationHost {
   constructor: { controllerPath(): string };
 }
 
-export interface TranslateOptions {
-  default?: unknown;
-  [key: string]: unknown;
-}
+export type { LocalizeOptions, TranslateOptions };
 
 /**
  * @inventedArm underscore — PERMANENT
@@ -50,10 +48,6 @@ export function translate(
 }
 
 export const t = translate;
-
-export interface LocalizeOptions {
-  [key: string]: unknown;
-}
 
 export function localize(
   this: TranslationHost,

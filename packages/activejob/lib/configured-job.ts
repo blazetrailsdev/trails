@@ -1,20 +1,21 @@
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import type { PerformLaterArguments } from "./enqueuing.js";
+import type { SetOptions } from "./core.js";
 import type { Execution } from "./execution.js";
 import { ActiveJob } from "./namespaces.js";
 
 interface ConfiguredJobClass {
   new (...args: unknown[]): {
-    set(options: Record<string, unknown>): { performNow(): Promise<unknown> };
-    enqueue(options: Record<string, unknown>): Promise<unknown>;
+    set(options: SetOptions): { performNow(): Promise<unknown> };
+    enqueue(options: SetOptions): Promise<unknown>;
   };
 }
 
 export class ConfiguredJob<T extends Pick<Execution, "perform"> = Execution> {
-  private _options: Record<string, unknown>;
+  private _options: SetOptions;
   private _jobClass: ConfiguredJobClass;
 
-  constructor(jobClass: { prototype: T }, options: Record<string, unknown> = {}) {
+  constructor(jobClass: { prototype: T }, options: SetOptions = {}) {
     this._options = options;
     this._jobClass = jobClass as typeof jobClass & ConfiguredJobClass;
   }

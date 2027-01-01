@@ -1,3 +1,4 @@
+import type { SetOptions } from "@blazetrails/activejob";
 import { Delegator } from "@blazetrails/ruby-compat/delegate";
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -72,11 +73,11 @@ export class MessageDelivery extends Delegator {
     return this._processedMailer || this._mailMessage;
   }
 
-  async deliverLaterBang(options: Record<string, unknown> = {}): Promise<unknown> {
+  async deliverLaterBang(options: SetOptions = {}): Promise<unknown> {
     return await this.enqueueDelivery("deliverNowBang", options);
   }
 
-  async deliverLater(options: Record<string, unknown> = {}): Promise<unknown> {
+  async deliverLater(options: SetOptions = {}): Promise<unknown> {
     return await this.enqueueDelivery("deliverNow", options);
   }
 
@@ -107,7 +108,7 @@ export class MessageDelivery extends Delegator {
   /** @internal */
   protected async enqueueDelivery(
     deliveryMethod: string,
-    options: Record<string, unknown> = {},
+    options: SetOptions = {},
   ): Promise<unknown> {
     if (this.isProcessed()) {
       throw new RuntimeError(

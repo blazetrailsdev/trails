@@ -10,6 +10,7 @@ import { CGI, include, Range, rbInspect, rbObjSingletonClass } from "@blazetrail
 
 import "../support/abstract-unit.js";
 import { Base } from "../../lib/base.js";
+import type { UrlForTarget } from "../../lib/helpers/url-helper.js";
 import { LookupContext } from "../../lib/lookup-context.js";
 import { Template } from "../../lib/template.js";
 import { assertDomEqual } from "../../lib/rails-dom-testing/assertions/dom-assertions.js";
@@ -143,7 +144,7 @@ describe("FormTagHelperTest", () => {
 
   function stubUrlFor(): void {
     const urlFor = view.urlFor;
-    view.urlFor = function (this: Base, options: unknown) {
+    view.urlFor = function (this: Base, options: UrlForTarget) {
       if (options !== null && typeof options === "object") {
         return "http://www.example.com";
       } else {

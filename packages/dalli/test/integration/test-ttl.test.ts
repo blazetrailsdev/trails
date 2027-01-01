@@ -8,6 +8,7 @@ describe("TTL behavior", () => {
     it("raises error with invalid client level expires_in", () => {
       const badData = [{ bad: "expires in data" }, Map, [1, 2, 3]];
       for (const bad of badData) {
+        // @ts-expect-error raises ArgumentError
         expect(() => new Client("foo", { expiresIn: bad })).toThrow(ArgumentError);
       }
     });

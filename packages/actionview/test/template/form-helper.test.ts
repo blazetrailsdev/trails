@@ -47,6 +47,7 @@ import {
 } from "@blazetrails/ruby-compat";
 
 import { Base } from "../../lib/base.js";
+import type { UrlForTarget } from "../../lib/helpers/url-helper.js";
 import { LookupContext } from "../../lib/lookup-context.js";
 import { Template } from "../../lib/template.js";
 import { TSE } from "../../lib/template/handlers/tse.js";
@@ -429,7 +430,7 @@ describe("FormHelperTest", () => {
     view = new (Base.withEmptyTemplateCache())(new LookupContext(null, {}, []), {}, null) as View;
     include(view.constructor, Routes.urlHelpers());
     const urlFor = view.urlFor;
-    view.urlFor = function (this: Base, object: unknown): string {
+    view.urlFor = function (this: Base, object: UrlForTarget): string {
       urlForOptions = object as Record<string, unknown>;
 
       if (isPlainObject(object) && isBlank(object["useRoute"]) && isBlank(object["controller"])) {

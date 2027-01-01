@@ -2,9 +2,10 @@ import { Hash } from "@blazetrails/ruby-compat/hash";
 import { Chronic } from "./namespaces.js";
 import { Tag } from "./tag.js";
 import type { Token } from "./token.js";
+import type { ParseOptions } from "./parser.js";
 
 export class Separator extends Tag<string> {
-  static scan(tokens: Token[], _options: Record<string, unknown>): Token[] {
+  static scan(tokens: Token[], _options: ParseOptions): Token[] {
     for (const token of tokens) {
       let t;
       if ((t = this.scanForCommas(token))) {

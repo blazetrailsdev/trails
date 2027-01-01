@@ -31,6 +31,7 @@ import { ActionControllerError } from "./exceptions.js";
 import type {
   afterAction,
   beforeAction,
+  CallbackOptions,
   skipBeforeAction,
 } from "../../abstract-controller/callbacks.js";
 import type { helperMethod, HelpersClassMethods } from "../../abstract-controller/helpers.js";
@@ -321,24 +322,33 @@ export class RequestForgeryProtection {
   }
 }
 
+type RequestWithEnv = CsrfRequest & { env: Record<string, unknown> };
+
+type CustomCsrfTokenStorage = {
+  fetch(request: RequestWithEnv): ReturnType<CsrfTokenStorage["fetch"]>;
+  store(request: RequestWithEnv, csrfToken: string): Promise<void> | void;
+  reset(request: RequestWithEnv): Promise<void> | void;
+};
+
+export type ProtectFromForgeryOptions = CallbackOptions & {
+  with?: ProtectionMethodName | ProtectionMethodCtor | false | null;
+  store?: "session" | "cookie" | CustomCsrfTokenStorage | false | null;
+};
+
 export function protectFromForgery(
   this: RequestForgeryProtectionHost,
-  options: Record<string, unknown> = {},
+  options: ProtectFromForgeryOptions = {},
 ): void {
   options = { prepend: false, ...options };
 
   this.forgeryProtectionStrategy = this.protectionMethodClass(
-    rtest(options.with)
-      ? (options.with as ProtectionMethodName | ProtectionMethodCtor)
-      : "nullSession",
+    rtest(options.with) ? options.with : "nullSession",
   );
   if (!rtest(this.requestForgeryProtectionToken))
     this.requestForgeryProtectionToken = "authenticity_token";
 
   this.csrfTokenStorageStrategy = this.storageStrategy(
-    rtest(options.store)
-      ? (options.store as "session" | "cookie" | CsrfTokenStorage)
-      : new SessionStore(),
+    rtest(options.store) ? options.store : new SessionStore(),
   );
 
   this.beforeAction(":verifyAuthenticityToken", options);
@@ -347,7 +357,7 @@ export function protectFromForgery(
 
 export function skipForgeryProtection(
   this: RequestForgeryProtectionHost,
-  options: Record<string, unknown> = {},
+  options: CallbackOptions = {},
 ): void {
   this.skipBeforeAction(":verifyAuthenticityToken", {
     raise: false,

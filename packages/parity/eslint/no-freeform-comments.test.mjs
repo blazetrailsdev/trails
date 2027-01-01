@@ -140,6 +140,21 @@ tester.run("no-freeform-comments (@returnsUnknown)", rule, {
   ],
 });
 
+tester.run("no-freeform-comments (@openOptions)", rule, {
+  valid: [
+    `/** @openOptions options PERMANENT */\nexport function f() {}\n`,
+    `/** @openOptions htmlOptions CONVERGEABLE type-the-thing-here */\nexport function f() {}\n`,
+    `/**\n * @openOptions options PERMANENT\n * @openOptions htmlOptions PERMANENT\n */\nexport function f() {}\n`,
+  ],
+  invalid: [
+    {
+      code: `/** @openOptions options PERMANENT — the keys belong to the app */\nexport function f() {}\n`,
+      errors: 1,
+      output: `/** @openOptions options PERMANENT */\nexport function f() {}\n`,
+    },
+  ],
+});
+
 // Position no longer confers a keep: a descriptive summary on a declaration is
 // exactly the form the policy names, so JSDoc earns its place by carrying a
 // flag or it goes.

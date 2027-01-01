@@ -26,5 +26,8 @@ describe("Base", () => {
   it("delivers a message", () => {
     expectTypeOf(delivery.message()).toEqualTypeOf<Promise<Message>>();
     delivery.deliverLater({ wait: 60 });
+    delivery.deliverLaterBang({ queue: "low", priority: 5 });
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'seconds' for a String
+    delivery.deliverLater({ wait: "soon" });
   });
 });

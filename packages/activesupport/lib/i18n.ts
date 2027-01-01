@@ -18,3 +18,4 @@ TopLevel.I18n = I18n;
 runLoadHooks("i18n", Object);
 
 export { I18n };
+export type { LocalizeOptions, TranslateOptions } from "@blazetrails/i18n";

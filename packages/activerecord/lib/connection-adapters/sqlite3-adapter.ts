@@ -506,6 +506,7 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
     await this.dropTable(tableName);
   }
 
+  /** @openOptions options PERMANENT */
   async renameTable(
     tableName: string,
     newName: string,

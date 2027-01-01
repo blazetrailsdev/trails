@@ -34,6 +34,18 @@ const EMPTY_ARRAY: readonly never[] = new Proxy(Object.freeze([]), {
   },
 });
 
+type ErrorMessageBlock<TBase> = (record: TBase | null, options: Record<string, unknown>) => string;
+
+export type ErrorOptions<TBase extends object = object> = {
+  message?: string | ErrorMessageBlock<TBase> | false | null;
+  if?: unknown;
+  unless?: unknown;
+  on?: string | readonly string[] | null;
+  allowNil?: boolean | null;
+  allowBlank?: boolean | null;
+  strict?: boolean | (new (message?: string) => globalThis.Error) | null;
+} & Record<string, unknown>;
+
 export class Errors<TBase extends object = object> {
   private _errors: ActiveModelError[] = [];
   private _base: TBase | null;
@@ -110,7 +122,7 @@ export class Errors<TBase extends object = object> {
   where(
     attribute: string,
     type?: string | ((record: TBase | null, options: Record<string, unknown>) => string),
-    options?: Record<string, unknown>,
+    options?: ErrorOptions<TBase>,
   ): ActiveModelError[] {
     const [normAttr, normType, normOpts] = this.normalizeArguments(attribute, type, options);
     return this._errors.filter((e) => e.match(normAttr, normType, normOpts));
@@ -128,7 +140,7 @@ export class Errors<TBase extends object = object> {
     return this.isInclude(attribute);
   }
 
-  delete(attribute: string, type?: string, options?: Record<string, unknown>): string[] | null {
+  delete(attribute: string, type?: string, options?: ErrorOptions<TBase>): string[] | null {
     [attribute, type, options] = this.normalizeArguments(attribute, type, options);
     const matches = this.where(attribute, type, options);
     for (const error of matches) {
@@ -145,7 +157,7 @@ export class Errors<TBase extends object = object> {
     return Object.freeze([...new Set(this._errors.map((e) => e.attribute))]);
   }
 
-  asJson(options: Record<string, unknown> | null = null): Hash<symbol, string[]> {
+  asJson(options: { fullMessages?: boolean | null } | null = null): Hash<symbol, string[]> {
     return this.toHash((options && options["fullMessages"]) as boolean);
   }
 
@@ -176,9 +188,7 @@ export class Errors<TBase extends object = object> {
       | string
       | null
       | ((record: TBase | null, options: Record<string, unknown>) => string) = ":invalid",
-    options?: {
-      message?: string | ((record: TBase | null, options: Record<string, unknown>) => string);
-    } & Record<string, unknown>,
+    options?: ErrorOptions<TBase>,
   ): ActiveModelError {
     [attribute, type, options] = this.normalizeArguments(attribute, type, options);
     const error = new ActiveModelError(this._base, attribute, type, options);
@@ -197,7 +207,7 @@ export class Errors<TBase extends object = object> {
     attribute: string,
     type:
       string | ((record: TBase | null, options: Record<string, unknown>) => string) = ":invalid",
-    options?: Record<string, unknown>,
+    options?: ErrorOptions<TBase>,
   ): boolean {
     let normType: string;
     [attribute, normType, options] = this.normalizeArguments(attribute, type, options);
@@ -238,7 +248,7 @@ export class Errors<TBase extends object = object> {
   generateMessage(
     attribute: string,
     type: string = ":invalid",
-    options: Record<string, unknown> = {},
+    options: ErrorOptions<TBase> = {},
   ): string {
     return ActiveModelError.generateMessage(attribute, type, this._base, options);
   }

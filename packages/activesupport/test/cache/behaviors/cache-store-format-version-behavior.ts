@@ -8,11 +8,12 @@ import { Entry } from "../../../lib/cache/entry.js";
 import "../../../lib/cache.js";
 import { ActiveSupport } from "../../../lib/namespaces.js";
 import { with as with_ } from "../../../lib/core-ext/object/with.js";
-import type { Store, StoreOptions } from "../../../lib/cache/store.js";
+import type { Store } from "../../../lib/cache/store.js";
+import type { CacheOptions } from "../../../lib/cache/index.js";
 
 /** @internal */
 export interface CacheStoreFormatVersionBehaviorHost {
-  lookupStore(options?: StoreOptions): Store;
+  lookupStore(options?: CacheOptions): Store;
 }
 
 const FORMAT_VERSION_SIGNATURES = new Map<number, [Uint8Array, Uint8Array]>([
@@ -22,9 +23,9 @@ const FORMAT_VERSION_SIGNATURES = new Map<number, [Uint8Array, Uint8Array]>([
 
 const FORMAT_VERSIONS = [...FORMAT_VERSION_SIGNATURES.keys()];
 
-function serializeEntry(store: Store, entry: Entry, options?: StoreOptions): unknown {
+function serializeEntry(store: Store, entry: Entry, options?: CacheOptions): unknown {
   return (
-    store as unknown as { serializeEntry(entry: Entry, options?: StoreOptions): unknown }
+    store as unknown as { serializeEntry(entry: Entry, options?: CacheOptions): unknown }
   ).serializeEntry(entry, options);
 }
 

@@ -29,7 +29,15 @@ import { isPlainHash, rbInspect, rbObjClassname, rtest } from "@blazetrails/ruby
 import { ServersArgNormalizer } from "../servers-arg-normalizer.js";
 import { TtlSanitizer } from "./ttl-sanitizer.js";
 import { ValueMarshaller } from "./value-marshaller.js";
-import type { RequestOptions } from "./value-serializer.js";
+import type {
+  DeleteOptions,
+  MetadataOptions,
+  ReadOptions,
+  RequestOptions,
+  RoutingOptions,
+  WriteOptions,
+} from "./value-serializer.js";
+import type { ClientOptions } from "../client.js";
 
 type Bytes = Uint8Array;
 
@@ -175,7 +183,7 @@ export class Base {
   ]);
 
   weight: number;
-  options: { [key: string]: unknown };
+  options: ClientOptions;
   /** @internal */
   private _rawMode: boolean;
   /** @internal */
@@ -185,7 +193,7 @@ export class Base {
   /** @internal */
   private _version: string | null = null;
 
-  constructor(attribs: string, clientOptions: { [key: string]: unknown } = {}) {
+  constructor(attribs: string, clientOptions: ClientOptions = {}) {
     const [hostname, port, socketType, weight, userCreds] = ServerConfigParser.parse(attribs);
     this.weight = weight;
     this.warnUriCredentials(userCreds);
@@ -265,7 +273,7 @@ export class Base {
     return this._rawMode;
   }
 
-  isRawRequest(options: RequestOptions): boolean {
+  isRawRequest(options: ReadOptions | null | undefined): boolean {
     return this.isRawMode() || (options != null && typeof options === "object" && !!options.raw);
   }
 
@@ -438,26 +446,29 @@ export class Base {
   }
 
   /** @internal */
-  private isCacheNils(opts: RequestOptions): boolean {
+  private isCacheNils(opts: ReadOptions | null | undefined): boolean {
     if (!isPlainHash(opts)) return false;
 
     return opts.cacheNils != null && opts.cacheNils !== false;
   }
 
   /** @internal */
-  private routingTokenKwargs(opts: RequestOptions): { pToken?: unknown; lToken?: unknown } {
+  private routingTokenKwargs(opts: RoutingOptions | null | undefined): {
+    pToken?: unknown;
+    lToken?: unknown;
+  } {
     if (!this.isRoutingTokens(opts)) return {};
 
     return { pToken: opts!.pToken, lToken: opts!.lToken };
   }
 
   /** @internal */
-  private isRoutingTokens(opts: RequestOptions): boolean {
+  private isRoutingTokens(opts: RoutingOptions | null | undefined): boolean {
     return isPlainHash(opts) && (rtest(opts.pToken) || rtest(opts.lToken));
   }
 
   /** @internal */
-  private tombstoneKwargs(opts: RequestOptions): {
+  private tombstoneKwargs(opts: DeleteOptions | null | undefined): {
     stale?: true;
     ttl?: number;
     dropValue?: true;
@@ -554,7 +565,7 @@ export class Base {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  async get(key: string, options: RequestOptions = null): Promise<unknown> {
+  async get(key: string, options: ReadOptions | null = null): Promise<unknown> {
     const request = frame(GET, key, "", "", null, null, this.routingTokenKwargs(options));
     const response = await this.perform(key, request);
     switch (response.header.status) {
@@ -568,7 +579,7 @@ export class Base {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  async gat(key: string, ttl: unknown, options: RequestOptions = null): Promise<unknown> {
+  async gat(key: string, ttl: unknown, options: ReadOptions | null = null): Promise<unknown> {
     ttl = TtlSanitizer.sanitize(ttl);
     const kwargs = this.routingTokenKwargs(options);
     const request = frame(GAT, key, Buffer.alloc(4), "", null, ttl as number, kwargs);
@@ -593,7 +604,7 @@ export class Base {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  async cas(key: string, options: RequestOptions = null): Promise<[unknown, number | bigint]> {
+  async cas(key: string, options: ReadOptions | null = null): Promise<[unknown, number | bigint]> {
     const request = frame(GET, key, "", "", null, null, this.routingTokenKwargs(options));
     const response = await this.perform(key, request);
     if (response.header.status === KEY_NOT_FOUND) return [null, 0];
@@ -603,7 +614,7 @@ export class Base {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  async metaGet(key: string, options: { [key: string]: unknown } = {}): Promise<CacheResultHash> {
+  async metaGet(key: string, options: MetadataOptions = {}): Promise<CacheResultHash> {
     const vivify = rtest(options.vivifyTtl);
     const kwargs = this.routingTokenKwargs(options);
     let response = await this.perform(key, frame(GET, key, "", "", null, null, kwargs));
@@ -647,7 +658,7 @@ export class Base {
     value: unknown,
     ttl: unknown,
     cas: number | bigint | null,
-    options: RequestOptions,
+    options: WriteOptions | null | undefined,
   ): Promise<number | bigint | false | null> {
     return await this.writeStorageReq(SET, key, value, ttl, cas, options);
   }
@@ -657,7 +668,7 @@ export class Base {
     key: string,
     value: unknown,
     ttl: unknown,
-    options: RequestOptions,
+    options: WriteOptions | null | undefined,
   ): Promise<number | bigint | false | null> {
     return await this.writeStorageReq(ADD, key, value, ttl, null, options);
   }
@@ -668,7 +679,7 @@ export class Base {
     value: unknown,
     ttl: unknown,
     cas: number | bigint | null,
-    options: RequestOptions,
+    options: WriteOptions | null | undefined,
   ): Promise<number | bigint | false | null> {
     return await this.writeStorageReq(REPLACE, key, value, ttl, cas, options);
   }
@@ -683,7 +694,7 @@ export class Base {
     rawValue: unknown,
     ttl: unknown,
     cas: number | bigint | null,
-    options: RequestOptions,
+    options: WriteOptions | null | undefined,
   ): [Buffer, number] {
     const [value, bitflags] = this._valueMarshaller.store(key, rawValue, options);
     const extras = Buffer.alloc(8);
@@ -699,7 +710,7 @@ export class Base {
     rawValue: unknown,
     ttl: unknown = null,
     cas: number | bigint | null = null,
-    options: RequestOptions = {},
+    options: WriteOptions | null = {},
   ): Promise<number | bigint | false | null> {
     const request = this.storageFrame(mode, key, rawValue, ttl, cas, options);
     const response = await this.performUnlessQuiet(key, request);
@@ -720,7 +731,7 @@ export class Base {
   async append(
     key: string,
     value: string | Bytes,
-    options?: RequestOptions,
+    options?: RoutingOptions | null,
   ): Promise<boolean | null> {
     return await this.writeAppendPrependReq(APPEND, key, value, options);
   }
@@ -729,7 +740,7 @@ export class Base {
   async prepend(
     key: string,
     value: string | Bytes,
-    options?: RequestOptions,
+    options?: RoutingOptions | null,
   ): Promise<boolean | null> {
     return await this.writeAppendPrependReq(PREPEND, key, value, options);
   }
@@ -739,7 +750,7 @@ export class Base {
     mode: number,
     key: string,
     value: string | Bytes,
-    options: RequestOptions = null,
+    options: RoutingOptions | null = null,
   ): Promise<boolean | null> {
     const request = frame(mode, key, "", value, null, null, this.routingTokenKwargs(options));
     const response = await this.performUnlessQuiet(key, request);
@@ -759,7 +770,7 @@ export class Base {
   async delete(
     key: string,
     cas: number | bigint | null,
-    options: RequestOptions = null,
+    options: DeleteOptions | null = null,
   ): Promise<boolean | null> {
     const request = frame(DELETE, key, "", "", cas, null, {
       ...this.tombstoneKwargs(options),
@@ -784,7 +795,7 @@ export class Base {
     count: number | bigint,
     ttl: unknown,
     initial: number | bigint | null,
-    options: RequestOptions = null,
+    options: RoutingOptions | null = null,
   ): Promise<number | bigint | null> {
     return await this.decrIncr(false, key, count, ttl, initial, options);
   }
@@ -795,7 +806,7 @@ export class Base {
     count: number | bigint,
     ttl: unknown,
     initial: number | bigint | null,
-    options: RequestOptions = null,
+    options: RoutingOptions | null = null,
   ): Promise<number | bigint | null> {
     return await this.decrIncr(true, key, count, ttl, initial, options);
   }
@@ -807,7 +818,7 @@ export class Base {
     delta: number | bigint,
     ttl: unknown,
     initial: number | bigint | null,
-    options: RequestOptions = null,
+    options: RoutingOptions | null = null,
   ): Promise<number | bigint | null> {
     const extras = Buffer.alloc(20);
     extras.writeBigUInt64BE(BigInt(delta), 0);
@@ -882,7 +893,7 @@ export class Base {
   /** @noRailsEquivalent PERMANENT */
   async readMultiReq(
     keys: string[],
-    options: RequestOptions = null,
+    options: ReadOptions | null = null,
   ): Promise<Map<string, unknown>> {
     const results = new Map<string, unknown>();
     await this.pipelinedGet(keys, options, (key, value) => results.set(key, value));
@@ -892,7 +903,7 @@ export class Base {
   /** @noRailsEquivalent PERMANENT */
   async readMultiWithMetadataReq(
     keys: string[],
-    options: RequestOptions = null,
+    options: ReadOptions | null = null,
   ): Promise<Map<string, CacheResultHash>> {
     const hash = new Map<string, CacheResultHash>();
     await this.pipelinedGet(keys, options, (key, value, cas) =>
@@ -906,7 +917,7 @@ export class Base {
     key: string,
     value: unknown,
     ttl: unknown,
-    options: RequestOptions,
+    options: WriteOptions | null | undefined,
   ): Promise<void> {
     await this.write(this.storageFrame(SETQ, key, value, ttl, null, options), null);
   }
@@ -915,7 +926,7 @@ export class Base {
   async writeMultiReq(
     pairs: Map<string, unknown>,
     ttl: unknown,
-    reqOptions: RequestOptions,
+    reqOptions: WriteOptions | null | undefined,
   ): Promise<void> {
     let valueError: MarshalError | ValueOverMaxSize | null = null;
     const entries: [Buffer, number][] = [];
@@ -935,7 +946,7 @@ export class Base {
   /** @noRailsEquivalent PERMANENT */
   async pipelinedDelete(
     key: string,
-    reqOptions: RequestOptions = null,
+    reqOptions: DeleteOptions | null = null,
   ): Promise<{ answered: boolean }> {
     const kwargs = {
       ...this.tombstoneKwargs(reqOptions),
@@ -958,7 +969,7 @@ export class Base {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  async deleteMultiReq(keys: string[], reqOptions: RequestOptions = null): Promise<number> {
+  async deleteMultiReq(keys: string[], reqOptions: DeleteOptions | null = null): Promise<number> {
     const kwargs = {
       ...this.tombstoneKwargs(reqOptions),
       ...this.routingTokenKwargs(reqOptions),
@@ -994,7 +1005,7 @@ export class Base {
   /** @internal */
   async pipelinedGet(
     keys: string[],
-    options: RequestOptions,
+    options: ReadOptions | null | undefined,
     block: (key: string, value: unknown, cas: number | bigint, yielded: () => void) => unknown,
     stopped?: AbortSignal,
     locks?: (<T>(block: () => T) => T)[],

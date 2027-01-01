@@ -36,7 +36,7 @@ import { numStep, type Float } from "@blazetrails/ruby-compat/numeric";
 import "../action-view.js";
 import { Tags } from "../namespaces.js";
 import { FormBuilder } from "./form-helper.js";
-import { TagHelper } from "./tag-helper.js";
+import { TagHelper, type HtmlAttributes } from "./tag-helper.js";
 
 const MINUTES_IN_YEAR = 525600;
 const MINUTES_IN_QUARTER_YEAR = 131400;
@@ -63,8 +63,8 @@ export function distanceOfTimeInWords(
   if (fromTime.compare(toTime)! > 0) {
     [fromTime, toTime] = [toTime, fromTime];
   }
-  const distanceInMinutes = Math.round((toTime.minus(fromTime) as number) / 60.0);
-  const distanceInSeconds = Math.round(toTime.minus(fromTime) as number);
+  const distanceInMinutes = Math.round(toTime.minus(fromTime) / 60.0);
+  const distanceInSeconds = Math.round(toTime.minus(fromTime));
 
   return withOptions(I18n, { locale: options.locale, scope: options.scope }, (locale) => {
     if (distanceInMinutes <= 1) {
@@ -159,14 +159,62 @@ export function relativeTimeInWords(
   }) as string;
 }
 
-type Opts = Record<string, unknown>;
+type DateType = "year" | "month" | "day" | "hour" | "minute" | "second";
+
+export type DateSelectOptions = {
+  object?: unknown;
+  skipDefaultIds?: boolean | null;
+  allowMethodNamesOutsideObject?: boolean | null;
+  selected?: unknown;
+  default?: unknown;
+  order?: readonly DateType[] | null;
+  prompt?: string | boolean | { [type in DateType]?: string | boolean | null } | null;
+  includeBlank?: boolean | null;
+  includeSeconds?: boolean | null;
+  ignoreDate?: boolean | null;
+  tag?: boolean | null;
+  useHidden?: boolean | null;
+  discardYear?: boolean | null;
+  discardMonth?: boolean | null;
+  discardDay?: boolean | null;
+  discardHour?: boolean | null;
+  discardMinute?: boolean | null;
+  discardSecond?: boolean | null;
+  startYear?: number | null;
+  endYear?: number | null;
+  maxYearsAllowed?: number | null;
+  startHour?: number | null;
+  endHour?: number | null;
+  minuteStep?: number | null;
+  ampm?: boolean | null;
+  useTwoDigitNumbers?: boolean | null;
+  useShortMonth?: boolean | null;
+  useMonthNumbers?: boolean | null;
+  addMonthNumbers?: boolean | null;
+  useMonthNames?: readonly (string | null)[] | null;
+  monthFormatString?: string | null;
+  dayFormat?: ((day: number) => unknown) | null;
+  yearFormat?: ((year: number) => unknown) | null;
+  datetimeSeparator?: string | SafeBuffer | null;
+  dateSeparator?: string | SafeBuffer | null;
+  timeSeparator?: string | SafeBuffer | null;
+  disabled?: boolean | null;
+  withCssClasses?: boolean | { [type in DateType]?: unknown } | null;
+  prefix?: string | null;
+  index?: unknown;
+  fieldName?: string | null;
+  includePosition?: boolean | null;
+  discardType?: boolean | null;
+  namespace?: unknown;
+  locale?: string | null;
+};
 
 export function dateSelect(
   this: unknown,
   objectName: unknown,
   method: unknown,
-  options: Opts = {},
-  htmlOptions: Opts = {},
+  options: DateSelectOptions = {},
+  htmlOptions: HtmlAttributes = {},
 ): unknown {
   return new Tags.DateSelect(objectName, method, this, options, htmlOptions).render();
 }
@@ -175,8 +223,8 @@ export function timeSelect(
   this: unknown,
   objectName: unknown,
   method: unknown,
-  options: Opts = {},
-  htmlOptions: Opts = {},
+  options: DateSelectOptions = {},
+  htmlOptions: HtmlAttributes = {},
 ): unknown {
   return new Tags.TimeSelect(objectName, method, this, options, htmlOptions).render();
 }
@@ -185,69 +233,81 @@ export function datetimeSelect(
   this: unknown,
   objectName: unknown,
   method: unknown,
-  options: Opts = {},
-  htmlOptions: Opts = {},
+  options: DateSelectOptions = {},
+  htmlOptions: HtmlAttributes = {},
 ): unknown {
   return new Tags.DatetimeSelect(objectName, method, this, options, htmlOptions).render();
 }
 
 export function selectDatetime(
   datetime: unknown = Time.current(),
-  options: Opts = {},
-  htmlOptions: Opts = {},
+  options: DateSelectOptions = {},
+  htmlOptions: HtmlAttributes = {},
 ): SafeBuffer {
   return new DateTimeSelector(datetime, options, htmlOptions).selectDatetime();
 }
 
 export function selectDate(
   date: unknown = RubyDate.current(),
-  options: Opts = {},
-  htmlOptions: Opts = {},
+  options: DateSelectOptions = {},
+  htmlOptions: HtmlAttributes = {},
 ): SafeBuffer {
   return new DateTimeSelector(date, options, htmlOptions).selectDate();
 }
 
 export function selectTime(
   datetime: unknown = Time.current(),
-  options: Opts = {},
-  htmlOptions: Opts = {},
+  options: DateSelectOptions = {},
+  htmlOptions: HtmlAttributes = {},
 ): SafeBuffer {
   return new DateTimeSelector(datetime, options, htmlOptions).selectTime();
 }
 
 export function selectSecond(
   datetime: unknown,
-  options: Opts = {},
-  htmlOptions: Opts = {},
+  options: DateSelectOptions = {},
+  htmlOptions: HtmlAttributes = {},
 ): SafeBuffer | undefined {
   return new DateTimeSelector(datetime, options, htmlOptions).selectSecond();
 }
 
 export function selectMinute(
   datetime: unknown,
-  options: Opts = {},
-  htmlOptions: Opts = {},
+  options: DateSelectOptions = {},
+  htmlOptions: HtmlAttributes = {},
 ): SafeBuffer {
   return new DateTimeSelector(datetime, options, htmlOptions).selectMinute();
 }
 
 export function selectHour(
   datetime: unknown,
-  options: Opts = {},
-  htmlOptions: Opts = {},
+  options: DateSelectOptions = {},
+  htmlOptions: HtmlAttributes = {},
 ): SafeBuffer {
   return new DateTimeSelector(datetime, options, htmlOptions).selectHour();
 }
 
-export function selectDay(date: unknown, options: Opts = {}, htmlOptions: Opts = {}): SafeBuffer {
+export function selectDay(
+  date: unknown,
+  options: DateSelectOptions = {},
+  htmlOptions: HtmlAttributes = {},
+): SafeBuffer {
   return new DateTimeSelector(date, options, htmlOptions).selectDay();
 }
 
-export function selectMonth(date: unknown, options: Opts = {}, htmlOptions: Opts = {}): SafeBuffer {
+export function selectMonth(
+  date: unknown,
+  options: DateSelectOptions = {},
+  htmlOptions: HtmlAttributes = {},
+): SafeBuffer {
   return new DateTimeSelector(date, options, htmlOptions).selectMonth();
 }
 
-export function selectYear(date: unknown, options: Opts = {}, htmlOptions: Opts = {}): SafeBuffer {
+export function selectYear(
+  date: unknown,
+  options: DateSelectOptions = {},
+  htmlOptions: HtmlAttributes = {},
+): SafeBuffer {
   return new DateTimeSelector(date, options, htmlOptions).selectYear();
 }
 
@@ -290,8 +350,6 @@ export const DateHelper = defineModule({
   selectYear,
   timeTag,
 });
-
-type DateType = "year" | "month" | "day" | "hour" | "minute" | "second";
 
 function isRubyTruthy(value: unknown): boolean {
   return value != null && value !== false;
@@ -343,8 +401,8 @@ export class DateTimeSelector {
 
   constructor(
     datetime: unknown,
-    options: Record<string, unknown> = {},
-    htmlOptions: Record<string, unknown> = {},
+    options: DateSelectOptions = {},
+    htmlOptions: HtmlAttributes = {},
   ) {
     this._options = { ...options };
     this._htmlOptions = { ...htmlOptions };
@@ -834,12 +892,7 @@ export class DateTimeSelector {
 }
 
 export interface DateTimeSelector extends Omit<Included<typeof import("./tag-helper.js")>, "tag"> {
-  tag(
-    name: string,
-    options?: Record<string, unknown> | null,
-    open?: boolean,
-    escape?: boolean,
-  ): SafeBuffer;
+  tag(name: string, options?: HtmlAttributes | null, open?: boolean, escape?: boolean): SafeBuffer;
   /** @internal */
   sec(): unknown;
   /** @internal */
@@ -879,11 +932,17 @@ for (const method of ["sec", "min", "hour", "day", "month", "year"]) {
 
 declare module "./form-helper.js" {
   interface FormBuilder {
-    dateSelect(method: unknown, options?: Opts, htmlOptions?: Opts): unknown;
-    timeSelect(method: unknown, options?: Opts, htmlOptions?: Opts): unknown;
-    datetimeSelect(method: unknown, options?: Opts, htmlOptions?: Opts): unknown;
+    dateSelect(method: unknown, options?: DateSelectOptions, htmlOptions?: HtmlAttributes): unknown;
+    timeSelect(method: unknown, options?: DateSelectOptions, htmlOptions?: HtmlAttributes): unknown;
+    datetimeSelect(
+      method: unknown,
+      options?: DateSelectOptions,
+      htmlOptions?: HtmlAttributes,
+    ): unknown;
   }
 }
+
+type Opts = Record<string, unknown>;
 
 type FormBuilderSelf = {
   objectName: unknown;
