@@ -4,10 +4,18 @@ import {
   type ModelTable,
   type SchemaScopes,
 } from "../type-virtualization/virtualize.js";
-import { classKey, classKeyFile } from "../type-virtualization/transitive-extends-walker.js";
-import type { InheritedDeclarations } from "../type-virtualization/inherited-declarations.js";
-import type { WalkOptions } from "../type-virtualization/walker.js";
 import {
+  classKey,
+  classKeyFile,
+  classKeyName,
+} from "../type-virtualization/transitive-extends-walker.js";
+import {
+  isAssociationCall,
+  type InheritedDeclarations,
+} from "../type-virtualization/inherited-declarations.js";
+import type { AssociationCall, WalkOptions } from "../type-virtualization/walker.js";
+import {
+  computeType,
   computeRelativeImport,
   resolveAutoImports,
   selfNamedTargets,
@@ -22,7 +30,7 @@ import {
 } from "../type-virtualization/url-helpers-included.js";
 import * as ts from "../type-virtualization/ts-ast.js";
 import { walk } from "../type-virtualization/walker.js";
-import { addAssociations, type ModelMacros } from "../type-virtualization/model-macros.js";
+import { membersOf, type ModelMacros } from "../type-virtualization/model-macros.js";
 import type { SchemaColumnValue } from "../type-virtualization/synthesize.js";
 
 const STATIC_BLOCK_PATTERN = /\bstatic\s*\{/;
@@ -50,6 +58,67 @@ export interface ArModelsPluginOptions {
 }
 
 /** @noRailsEquivalent PERMANENT */
+export function macroAssociationsOf(
+  filePath: string,
+  source: string,
+  {
+    isModelClass,
+    modelKeys,
+    inheritedDeclarations,
+    modelRegistry,
+    modelMacros,
+    constantTable,
+    root,
+  }: Pick<WalkOptions, "isModelClass" | "inheritedDeclarations"> &
+    Pick<ArModelsPluginOptions, "modelRegistry" | "modelMacros" | "constantTable" | "root"> & {
+      modelKeys: { has(key: string): boolean };
+    },
+): Map<string, AssociationCall[]> {
+  const out = new Map<string, AssociationCall[]>();
+  if (![...(modelMacros?.keys() ?? [])].some((name) => source.includes(`.${name}(`))) return out;
+  using retained = ts.tsParser().createSourceFile(filePath, source);
+  for (const info of walk(retained.sourceFile, { isModelClass, inheritedDeclarations })) {
+    if (info.skip) continue;
+    const { superclasses = [], reflections = [] } =
+      inheritedDeclarations?.get(classKey(filePath, info.name)) ?? {};
+    const isResolved = (call: AssociationCall, className: string): boolean => {
+      const isDeclaredHere = modelKeys.has(classKey(filePath, className));
+      if (call.inScope || isDeclaredHere) {
+        return isDeclaredHere || [...modelRegistry].some((key) => classKeyName(key) === className);
+      }
+      const targets = constantTableTargets(
+        constantTable ?? new Map(),
+        filePath,
+        [{ ...info, calls: [call] }],
+        computeRelativeImport,
+        (file, name) => modelKeys.has(classKey(file, name)),
+      );
+      const namespaces = { constantTable, root };
+      return (
+        targets.size > 0 ||
+        computeType(modelRegistry, filePath, className, namespaces) !== undefined
+      );
+    };
+    const reflected = new Set(
+      [...info.calls.filter(isAssociationCall), ...reflections.map(({ call }) => call)].map(
+        ({ name }) => name,
+      ),
+    );
+    const added = info.calls
+      .filter((call) => call.kind === "macro")
+      .flatMap((call) => membersOf(call, info, superclasses, modelMacros, undefined, constantTable))
+      .flatMap(({ associations = [] }) => associations);
+    for (const { kind, name, className, inScope } of added) {
+      const call = { kind, name, options: { className: JSON.stringify(className) }, inScope };
+      if (reflected.has(name) || !isResolved(call, className)) continue;
+      reflected.add(name);
+      out.set(info.name, [...(out.get(info.name) ?? []), call]);
+    }
+  }
+  return out;
+}
+
+/** @noRailsEquivalent PERMANENT */
 export function associationTargetsOf(
   constantTable: ConstantTableRows | undefined,
   filePath: string,
@@ -60,14 +129,14 @@ export function associationTargetsOf(
   modelRegistry: ReadonlySet<string>,
   defaultModels?: ReadonlySet<string>,
   root?: string,
-  modelMacros?: ModelMacros,
+  macroAssociations?: WalkOptions["macroAssociations"],
 ): Map<string, string> {
   using retained = ts.tsParser().createSourceFile(filePath, source);
-  const classes = walk(retained.sourceFile, { isModelClass, inheritedDeclarations });
-  for (const info of classes) {
-    const inherited = inheritedDeclarations?.get(classKey(filePath, info.name));
-    addAssociations(info, inherited?.superclasses, modelMacros);
-  }
+  const classes = walk(retained.sourceFile, {
+    isModelClass,
+    inheritedDeclarations,
+    macroAssociations,
+  });
   if (constantTable === undefined) {
     return selfNamedTargets(classes, filePath, modelRegistry, defaultModels, { root });
   }
@@ -131,6 +200,10 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
         cls.name !== undefined && modelKeys.has(classKey(filePath, cls.name.text));
       const isMailerClass: WalkOptions["isModelClass"] = (cls) =>
         cls.name !== undefined && mailerKeys.has(classKey(filePath, cls.name.text));
+      const macroAssociations = macroAssociationsOf(filePath, source, {
+        ...opts,
+        isModelClass,
+      });
       const associationTargets = associationTargetsOf(
         constantTable,
         filePath,
@@ -141,13 +214,13 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
         modelRegistry,
         defaultModels,
         root,
-        modelMacros,
+        macroAssociations,
       );
       const prependImports = resolveAutoImports(
         source,
         filePath,
         modelRegistry,
-        { isModelClass, inheritedDeclarations, modelMacros },
+        { isModelClass, inheritedDeclarations, macroAssociations },
         defaultModels,
         associationTargets,
         { constantTable, root },
@@ -164,7 +237,9 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
         timeZoneAwareAttributes,
         tableNamePrefixes,
         associationTargets,
+        macroAssociations,
         modelMacros,
+        constantTable,
       });
       if (result.text === source && mailerFiles.has(filePath)) return null;
       return { ts: result.text, deltas: result.deltas };

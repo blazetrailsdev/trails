@@ -7,7 +7,7 @@ import {
   type AssociationCall,
   type ClassInfo,
 } from "./walker.js";
-import { isAssociationCall } from "./inherited-declarations.js";
+import { cpathOf, type ConstantTableRows } from "./constant-table.js";
 
 /** @noRailsEquivalent PERMANENT */
 export const UNKNOWN: unique symbol = Symbol.for("@blazetrails/unknown-argument");
@@ -71,7 +71,12 @@ export interface MacroMembers {
   members?: readonly { name: string; type: string; static?: boolean; readonly?: boolean }[];
   scopes?: readonly (string | { name: string; params: readonly string[] })[];
   stringAttributes?: readonly string[];
-  associations?: readonly { kind: AssociationCall["kind"]; name: string; className: string }[];
+  associations?: readonly {
+    kind: AssociationCall["kind"];
+    name: string;
+    className: string;
+    inScope?: boolean;
+  }[];
   imports?: readonly string[];
   unlessDefined?: boolean;
 }
@@ -109,7 +114,10 @@ export interface MacroCall {
 }
 
 /** @noRailsEquivalent PERMANENT */
-export type CallingClass = Pick<ClassInfo, "name" | "calls" | "writtenInterfaces" | "abstract">;
+export type CallingClass = Pick<
+  ClassInfo,
+  "name" | "fileName" | "calls" | "writtenInterfaces" | "abstract"
+>;
 
 /** @noRailsEquivalent PERMANENT */
 export function modelMacros(modules: Iterable<Readonly<Record<string, unknown>>>): ModelMacros {
@@ -132,6 +140,7 @@ export function membersOf(
   superclasses: readonly CallingClass[],
   macros: ModelMacros | undefined,
   superName?: string,
+  constantTable: ConstantTableRows = new Map(),
 ): MacroMembers[] {
   const callsOf = ({ calls }: CallingClass): MacroCall[] =>
     calls.filter((c): c is MacroCall => c.kind === "macro" && c.name === call.name);
@@ -141,11 +150,12 @@ export function membersOf(
   });
   const own = callsOf(info);
   const firstNonAbstract = superclasses.map((klass) => klass.abstract).lastIndexOf(true) + 1;
+  const base = superclasses[firstNonAbstract] ?? info;
   const model = {
     ...read(info),
     className: info.name,
     superName,
-    baseClass: (superclasses[firstNonAbstract] ?? info).name,
+    baseClass: cpathOf(constantTable, base.fileName, base.name) ?? base.name,
     calls: own.map((c) => c.args),
     inheritedCalls: superclasses.flatMap(callsOf).map((c) => c.args),
     superclasses: superclasses.map(read),
@@ -158,23 +168,6 @@ export function membersOf(
       const isOther = (m: { name: string; static?: boolean }) => !m.static || m.name !== call.name;
       return { ...added, members: added.members?.filter(isOther) };
     });
-}
-
-/** @noRailsEquivalent PERMANENT */
-export function addAssociations(
-  info: ClassInfo,
-  superclasses: readonly CallingClass[] = [],
-  macros: ModelMacros | undefined,
-): void {
-  if (info.skip) return;
-  const added = info.calls
-    .filter((call) => call.kind === "macro")
-    .flatMap((call) => membersOf(call, info, superclasses, macros))
-    .flatMap(({ associations = [] }) => associations);
-  for (const { kind, name, className } of added) {
-    if (info.calls.some((call) => isAssociationCall(call) && call.name === name)) continue;
-    info.calls.push({ kind, name, options: { className: JSON.stringify(className) } });
-  }
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -255,8 +248,7 @@ function isConstant(name: ts.Identifier): boolean {
   return name.getSourceFile().statements.some((statement) => {
     if (ts.isClassDeclaration(statement)) return statement.name?.text === name.text;
     if (!ts.isImportDeclaration(statement)) return false;
-    const { name: byDefault, namedBindings } = statement.importClause ?? {};
-    if (byDefault?.text === name.text) return true;
+    const namedBindings = statement.importClause?.namedBindings;
     return (
       namedBindings !== undefined &&
       ts.isNamedImports(namedBindings) &&

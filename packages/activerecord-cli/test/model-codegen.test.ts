@@ -646,6 +646,7 @@ export class Review extends Base {
     ];
     expect(generateModels(tables)).toContain("// SKIPPED books_tags: no primary key\n");
     const out = generateModels(tables, { infer: true });
+    expect(out).toContain("// 2 models, 0 associations from 0 of 1 foreign key.\n");
     expect(out).toContain('this.hasAndBelongsToMany("tags"); // inferred from the column name\n');
     expect(out).toContain('this.hasAndBelongsToMany("books"); // inferred from the column name\n');
   });

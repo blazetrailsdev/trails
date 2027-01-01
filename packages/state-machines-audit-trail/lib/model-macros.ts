@@ -18,8 +18,11 @@ export function stateMachine(args: readonly unknown[], model: MacroModel) {
   const machines = machinesOf(model);
   const machine = name === undefined ? machines[0] : machines.find((m) => m.name === name);
 
-  const members: { name: string; type: string }[] = [];
-  const associations: { kind: string; name: string; className: string }[] = [];
+  const associations: { kind: string; name: string; className: string; inScope: boolean }[] = [];
+  const hasMany = (className: string, inScope: boolean): void => {
+    const name = camelize(tableize(className).split("/").at(-1)!, false);
+    associations.push({ kind: "hasMany", name, className, inScope });
+  };
   for (const {
     name: method,
     args: [options = {}],
@@ -31,13 +34,10 @@ export function stateMachine(args: readonly unknown[], model: MacroModel) {
     if (ownerClass != null) continue;
     if (transitionClass != null) {
       const className = (transitionClass as Options)[CONSTANT];
-      if (typeof className !== "string") continue;
-      const type = `import("@blazetrails/activerecord").AssociationProxy<${className}>`;
-      members.push({ name: camelize(tableize(className), false), type });
+      if (typeof className === "string") hasMany(className, true);
     } else if (machine && !machine.isUnread) {
-      const className = `${model.baseClass}${camelize(machine.attribute ?? machine.name)}Transition`;
-      associations.push({ kind: "hasMany", name: camelize(tableize(className), false), className });
+      hasMany(`${model.baseClass}${camelize(machine.attribute ?? machine.name)}Transition`, false);
     }
   }
-  return { members, associations };
+  return { associations };
 }

@@ -3,6 +3,7 @@ import { extend } from "@blazetrails/ruby-compat/include";
 import { MacroMethods } from "@blazetrails/state-machines";
 import "@blazetrails/state-machines-audit-trail";
 import { describe, expectTypeOf, it } from "vitest";
+import Renamed, { RefundAudit } from "./refund-audit.js";
 import type { SubscriptionStateTransition } from "./subscription-state-transition.js";
 
 class ApplicationRecord extends Base {
@@ -48,6 +49,41 @@ class ProformaInvoice extends Invoice {
 
 class InvoiceReviewStatusTransition extends Base {}
 
+class Refund extends Base {
+  static {
+    extend(this, MacroMethods).stateMachine("status", (machine) => {
+      machine.auditTrail({ class: RefundAudit });
+    });
+  }
+}
+
+class Chargeback extends Base {
+  static {
+    extend(this, MacroMethods).stateMachine("status", (machine) => {
+      machine.auditTrail({ class: Renamed });
+    });
+    extend(this, MacroMethods).stateMachine("state", (machine) => {
+      machine.auditTrail({ ownerClass: Refund });
+    });
+  }
+}
+
+class ChargebackStateTransition extends Base {}
+
+class Contract extends Base {
+  static {
+    this.hasMany("contractStateTransitions", { className: "PaymentAudit" });
+  }
+}
+
+class Lease extends Contract {
+  static {
+    extend(this, MacroMethods).stateMachine("state", (machine) => machine.auditTrail());
+  }
+}
+
+class ContractStateTransition extends Base {}
+
 describe("auditTrail", () => {
   it("adds the association to the default transition class", async () => {
     const subscription = new Subscription();
@@ -71,6 +107,26 @@ describe("auditTrail", () => {
     expectTypeOf(new ProformaInvoice().invoiceReviewStatusTransitions).toEqualTypeOf<
       AssociationProxy<InvoiceReviewStatusTransition>
     >();
+  });
+
+  it("names the association after an imported class", () => {
+    expectTypeOf(new Refund().refundAudits).toEqualTypeOf<AssociationProxy<RefundAudit>>();
+  });
+
+  it("adds nothing for a default import or an ownerClass", () => {
+    const chargeback = new Chargeback();
+    // @ts-expect-error the import names the class, so the association is declared by hand
+    void chargeback.renameds;
+    // @ts-expect-error the association is added to the ownerClass
+    void chargeback.chargebackStateTransitions;
+    expectTypeOf<ChargebackStateTransition>().toExtend<Base>();
+  });
+
+  it("leaves an association the superclass declares as it is", () => {
+    expectTypeOf(new Lease().contractStateTransitions).toEqualTypeOf<
+      AssociationProxy<PaymentAudit>
+    >();
+    expectTypeOf<ContractStateTransition>().toExtend<Base>();
   });
 
   it("takes the transition class itself, never its name", () => {

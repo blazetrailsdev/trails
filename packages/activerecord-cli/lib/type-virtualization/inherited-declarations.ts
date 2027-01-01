@@ -53,6 +53,7 @@ export function inheritDeclarations(
       ...(inherited?.superclasses ?? []),
       {
         name: info.name,
+        fileName: info.fileName,
         calls: info.calls.filter((call) => call.kind === "macro"),
         writtenInterfaces: info.writtenInterfaces,
         abstract: info.abstract,

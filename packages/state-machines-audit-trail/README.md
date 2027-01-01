@@ -56,9 +56,10 @@ cannot be written, the save raises `RecordNotAudited` and the transition is undo
 
 `trails-tsc` types the association that `auditTrail` adds, here `subscriptionStateTransitions`,
 in an app whose `package.json` lists this package, `@blazetrails/state-machines` and
-`@blazetrails/state-machines-activerecord`. A `class` is read when it is the name of a class that
-the file declares or imports. Declare the association by hand when `class` is anything else, or
-when you give an `ownerClass`.
+`@blazetrails/state-machines-activerecord`. A `class` is read when it is the name of a model that
+the file declares or imports by name. Declare the association by hand when `class` is anything
+else, such as a default or renamed import, or when you give an `ownerClass`. An association that
+the model or its superclass declares is left as it is.
 
 ## What is async
 
