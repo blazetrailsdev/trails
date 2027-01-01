@@ -68,6 +68,7 @@ export class Cluster {
   #nextCheck = 0;
   #booted = false;
   #isRestarting = false;
+  readonly #stoppingWorkers = new Set<Worker>();
   #read!: PipeIO;
   #write!: PipeIO;
 
@@ -260,7 +261,9 @@ export class Cluster {
     } catch {
       return;
     }
+    this.#stoppingWorkers.add(worker);
     await worker.exited;
+    this.#stoppingWorkers.delete(worker);
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -322,7 +325,9 @@ export class Cluster {
       for (const thread of this.#background.splice(0)) thread.kill();
       stdout.write("- Gracefully stopping, waiting for requests to finish\n");
       const workers = this.workers.splice(0).flatMap((w) => [w, w.replaces ?? []].flat());
-      await Promise.all(workers.map((worker) => this.stopWorker(worker)));
+      await Promise.all(
+        [...this.#stoppingWorkers, ...workers].map((worker) => this.stopWorker(worker)),
+      );
       if (this.options.pidfile != null) await File.deleteAsync(this.options.pidfile);
       await this.events.fireAfterStopped();
       this.#onStopped();

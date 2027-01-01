@@ -377,7 +377,10 @@ export class Node {
     Node.server = server;
     threadPools.set(server, handler.threadPool);
     halting = false;
+    let isStopping = false;
     const stop = (): void => {
+      if (isStopping) return;
+      isStopping = true;
       halt()
         .then(() => launcher?.events.fireAfterStopped())
         .then(
@@ -448,8 +451,14 @@ export class Node {
   /** @noRailsEquivalent PERMANENT */
   static async shutdown(): Promise<void> {
     const server = Node.server;
-    if (!server) return;
+    if (!server) return Node.#stopped;
     Node.server = null;
+    return (Node.#stopped = Node.#stop(server));
+  }
+
+  static #stopped: Promise<void> = Promise.resolve();
+
+  static async #stop(server: HttpServer): Promise<void> {
     for (const [socket, thread] of unhijacked) {
       socket.destroy();
       thread?.kill();

@@ -48,6 +48,23 @@ describe("Node.run without workers", () => {
     30_000,
   );
 
+  it("finishes the running request however often it is told to stop", async () => {
+    const { child, port, exited, output } = await boot();
+    try {
+      const slow = fetch(`http://127.0.0.1:${port}/slow`).then((res) => res.text());
+      slow.catch(() => {});
+      await expect.poll(output).toContain("slow");
+      child.kill("SIGTERM");
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      child.kill("SIGTERM");
+      expect(await slow).toBe("finished");
+      expect(await exited).toBe(0);
+      expect(output().split("after_stopped")).toHaveLength(2);
+    } finally {
+      child.kill("SIGKILL");
+    }
+  }, 10_000);
+
   it("abandons a request that hijacks after shutdown starts", async () => {
     const { child, port, exited, output } = await boot();
     try {

@@ -3,6 +3,10 @@ import { Node } from "../../dist/handler/node.js";
 
 const app = async (request) => {
   if (request.PATH_INFO === "/block") for (;;);
+  if (request.PATH_INFO === "/slow") {
+    await File.writeAsync(env.CLUSTER_WORKER_SLOW, "");
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
   return [200, { "content-type": "text/plain" }, [String(Process.pid)]];
 };
 const crashes = env.CLUSTER_WORKER_CRASHES_ONCE;

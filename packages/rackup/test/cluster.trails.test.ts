@@ -229,6 +229,37 @@ describe("Cluster", () => {
     }
   }, 10000);
 
+  it.each(["phasedRestart", "restart"] as const)(
+    "waits on stop for the request of a worker %s is stopping",
+    async (restart) => {
+      const port = await freePort();
+      const slow = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "cluster-")), "slow");
+      setEnv("PORT", String(port));
+      setEnv("CLUSTER_WORKER_SLOW", slow);
+      try {
+        const cluster = new Cluster(entry, { workers: 1 });
+        const running = cluster.run();
+        await until(() => cluster.workers.length === 1);
+        const old = cluster.workers[0];
+        await old.listening;
+        const response = fetch(`http://127.0.0.1:${port}/slow`).then((res) => res.text());
+        response.catch(() => {});
+        await until(() => fs.existsSync(slow));
+        const restarting = cluster[restart]();
+        await until(() => old.stopping);
+
+        await cluster.stop();
+        await running;
+        expect(old.hasExited).toBe(true);
+        expect(await response).toBe(String(old.pid));
+        await restarting;
+      } finally {
+        setEnv("CLUSTER_WORKER_SLOW", undefined);
+      }
+    },
+    15000,
+  );
+
   it("worker check interval", async () => {
     setEnv("PORT", String(await freePort()));
     const cluster = new Cluster(entry, { workers: 1, workerCheckInterval: 0.2 });
