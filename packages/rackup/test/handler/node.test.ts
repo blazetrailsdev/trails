@@ -1,11 +1,12 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, onTestFinished, vi } from "vitest";
 import type { IncomingMessage, Server } from "node:http";
-import { connect, type Socket as NetSocket } from "node:net";
+import { connect, type Socket } from "node:net";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { HttpRequest, HttpResponse, StringIO } from "@blazetrails/ruby-compat";
-import { b, Socket, stderr, stdout, strNew, TCPSocket, Thread } from "@blazetrails/ruby-compat";
+import * as Ruby from "@blazetrails/ruby-compat";
+import { b, stderr, stdout, strNew, TCPSocket, Thread } from "@blazetrails/ruby-compat";
 import type { RackApp, RackBody, RackEnv, RackMiddleware } from "@blazetrails/rack";
 import { Files, Lint, RACK_HIJACK, RACK_INPUT, RACK_IS_HIJACK } from "@blazetrails/rack";
 import { Node } from "../../lib/handler/node.js";
@@ -296,7 +297,7 @@ describe("Rack::Handler::Node", () => {
 
   const POOL_THREADS = 5;
 
-  function abandon(url: string, request: string): Promise<NetSocket> {
+  function abandon(url: string, request: string): Promise<Socket> {
     const socket = connect(Number(new URL(url).port), "127.0.0.1");
     return new Promise((resolve) =>
       socket.once("connect", () => {
@@ -1581,7 +1582,7 @@ function openUpgrade(
   path: string,
   pipelined = "",
   extraHeaders = "",
-): Promise<NetSocket> {
+): Promise<Socket> {
   return new Promise((resolve, reject) => {
     const socket = connect(port, "127.0.0.1", () => {
       socket.write(
@@ -1614,7 +1615,7 @@ async function upgradeRequest(
   });
 }
 
-async function rawSocket(url: string, path: string): Promise<NetSocket> {
+async function rawSocket(url: string, path: string): Promise<Socket> {
   const socket = connect(Number(new URL(url).port), "127.0.0.1");
   await new Promise((resolve) => socket.once("connect", resolve));
   socket.write(`GET ${path} HTTP/1.1\r\nhost: 127.0.0.1\r\nconnection: close\r\n\r\n`);
@@ -1673,38 +1674,29 @@ describe("Node.run listening", () => {
     await run;
   });
 
-  it.runIf(Socket.ipAddressList().some((addrinfo) => addrinfo.isIpv6Loopback()))(
+  it.runIf(Ruby.Socket.ipAddressList().some((addrinfo) => addrinfo.isIpv6Loopback()))(
     "accepts on every loopback address for localhost",
     async () => {
-      const server = await Node.start(async () => [200, {}, ["ok"]], {
-        Port: 0,
-        Host: "localhost",
-      });
+      const options = { Port: 0, Host: "localhost" };
+      const server = await Node.start(async () => [200, {}, ["ok"]], options);
+      onTestFinished(() => Node.shutdown());
       const { port } = server.address() as { port: number };
-      try {
-        for (const host of ["127.0.0.1", "[::1]"]) {
-          expect(await (await fetch(`http://${host}:${port}/`)).text()).toBe("ok");
-        }
-      } finally {
-        await Node.shutdown();
-      }
-      for (const host of ["127.0.0.1", "[::1]"]) {
-        await expect(fetch(`http://${host}:${port}/`)).rejects.toThrow();
-      }
+      const urls = ["127.0.0.1", "[::1]"].map((host) => `http://${host}:${port}/`);
+      for (const url of urls) expect(await (await fetch(url)).text()).toBe("ok");
+      await Node.shutdown();
+      for (const url of urls) await expect(fetch(url)).rejects.toThrow();
     },
   );
 
   it("looks up loopback addresses only for localhost, and never binds every interface", async () => {
-    const ipAddressList = vi.spyOn(Socket, "ipAddressList").mockReturnValue([]);
-    try {
-      for (const Host of ["127.0.0.1", "localhost"]) {
-        const server = await Node.start(async () => [200, {}, ["ok"]], { Port: 0, Host });
-        expect(["127.0.0.1", "::1"]).toContain((server.address() as { address: string }).address);
-        expect(ipAddressList).toHaveBeenCalledTimes(Host === "localhost" ? 1 : 0);
-        await Node.shutdown();
-      }
-    } finally {
-      ipAddressList.mockRestore();
+    const ipAddressList = vi.spyOn(Ruby.Socket, "ipAddressList").mockReturnValue([]);
+    onTestFinished(() => ipAddressList.mockRestore());
+    for (const Host of ["127.0.0.1", "localhost"]) {
+      const server = await Node.start(async () => [200, {}, ["ok"]], { Port: 0, Host });
+      onTestFinished(() => Node.shutdown());
+      expect(["127.0.0.1", "::1"]).toContain((server.address() as { address: string }).address);
+      expect(ipAddressList).toHaveBeenCalledTimes(Host === "localhost" ? 1 : 0);
+      await Node.shutdown();
     }
   });
 });

@@ -151,6 +151,11 @@ export class Connection {
    * @noRailsEquivalent PERMANENT
    */
   private _whichhost = 0;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private _balancedParams: Record<string, unknown>;
   /** @internal */
   private _ioptsForReset: Record<string, unknown> | null = null;
   declare asyncIsnonblocking: Connection["isnonblocking"];
@@ -475,6 +480,7 @@ export class Connection {
 
   protected constructor(connParams: Record<string, unknown> = {}) {
     this.connParams = connParams;
+    this._balancedParams = connParams;
     this.client = engine!.newClient(connParams);
     engine!.listen(this, this.client);
     if (typeof this.client.on === "function") {
@@ -544,7 +550,7 @@ export class Connection {
   }
 
   host(): string | null {
-    const ch = engine!._connhost(this.connParams)[this._whichhost];
+    const ch = engine!._connhost(this._balancedParams)[this._whichhost];
     if (ch != null && ch.host !== "") return ch.host;
     if (ch != null && ch.hostaddr !== "") return ch.hostaddr;
     return this.client.host ?? null;
@@ -824,11 +830,22 @@ export class Connection {
     this._pollStatus = PG.PGRES_POLLING_WRITING;
     this._whichhost = 0;
     const nhosts = engine!._connhost(this.connParams).length;
-    let sslTries = engine!._sslTries(this.connParams, 0);
+    if (this.connParams.loadBalanceHosts === "random" && nhosts > 1) {
+      this._balancedParams = engine!._loadBalance(this.connParams);
+      this._swapClient(engine!.newClient(this._balancedParams));
+    } else {
+      this._balancedParams = this.connParams;
+    }
+    const connParams = this._balancedParams;
+    const isStandbyPreferred = connParams.targetSessionAttrs === "prefer-standby";
+    let targetServerType = isStandbyPreferred
+      ? "standby"
+      : String(connParams.targetSessionAttrs ?? "any");
+    let sslTries = engine!._sslTries(connParams, 0);
     let attempt = 0;
     let failures = "";
     const connect = (): void => {
-      const { client, connParams } = this;
+      const { client } = this;
       this._errorMessage =
         failures + engine!._hostIdentityInfo(client, connParams, this._whichhost);
       const poll = async (): Promise<void> => {
@@ -837,6 +854,7 @@ export class Connection {
           connParams,
           this._whichhost,
           sslTries[attempt],
+          targetServerType,
         );
         if (this._connecting !== connecting) return;
         if (failure === null) {
@@ -852,8 +870,16 @@ export class Connection {
         this._errorMessage = failures;
         if (isRetried) {
           client.connection?.stream?.destroy();
-        } else if (failure.isNextHostTried && this._whichhost + 1 < nhosts) {
-          this._whichhost += 1;
+        } else if (
+          failure.isNextHostTried &&
+          (this._whichhost + 1 < nhosts || (isStandbyPreferred && targetServerType === "standby"))
+        ) {
+          if (this._whichhost + 1 < nhosts) {
+            this._whichhost += 1;
+          } else {
+            targetServerType = "any";
+            this._whichhost = 0;
+          }
           sslTries = engine!._sslTries(connParams, this._whichhost);
           attempt = 0;
         } else {
@@ -889,7 +915,9 @@ export class Connection {
       for (const listener of client.rawListeners(event)) {
         conn.on(event as "error", listener as () => void);
       }
+      client.removeAllListeners(event as "error");
     }
+    client.on?.("error", () => {});
     engine!.listen(this, conn);
     this.client = conn;
   }
@@ -944,7 +972,9 @@ export class Connection {
       this.client as unknown as { connection?: { stream?: { remoteAddress?: string } } }
     ).connection?.stream;
     return (
-      stream?.remoteAddress ?? engine!._connhost(this.connParams)[this._whichhost]?.hostaddr ?? null
+      stream?.remoteAddress ??
+      engine!._connhost(this._balancedParams)[this._whichhost]?.hostaddr ??
+      null
     );
   }
 
@@ -1791,6 +1821,7 @@ const COMPILED_DEFAULTS: Record<string, string> = {
   sslcompression: "0",
   sslcertmode: "allow",
   sslsni: "1",
+  sslMinProtocolVersion: "TLSv1.2",
   gssencmode: "disable",
   krbsrvname: "postgres",
   gssdelegation: "0",

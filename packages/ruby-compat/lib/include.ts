@@ -1220,7 +1220,8 @@ export function rbModAppendFeaturesBelow(
       !isIn(superclasses, name, half, next)
     ) {
       links.push(next as AnyFunction);
-      next = table[seatOf(table, next as AnyFunction)!]?.value;
+      const seat = seatOf(table, next as AnyFunction);
+      next = seat && table[seat]?.value;
     }
     return links;
   };
@@ -1261,7 +1262,7 @@ export function rbModAppendFeaturesBelow(
           delete (proto as Record<symbol, unknown>)[slot];
         }
       }
-      appended[half] = chain[0] as never;
+      Object.assign(appended, { [half]: chain[0] });
     }
     Object.defineProperty(proto, name, appended);
   }

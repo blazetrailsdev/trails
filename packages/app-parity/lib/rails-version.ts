@@ -13,7 +13,8 @@ export interface RailsVersion {
 
 export const APPLICATION = "config/application.rb";
 
-export const FRAMEWORK_DEFAULTS = /(^|\/)config\/initializers\/new_framework_defaults_[^/]*\.rb$/;
+export const FRAMEWORK_DEFAULTS =
+  /(^|\/)config\/initializers\/new_framework_defaults(_[^/]*)?\.rb$/;
 
 export async function readRails(
   { rubyRoot, levels }: Pick<App, "rubyRoot" | "levels">,
@@ -44,7 +45,7 @@ export async function railsLines(
   { rubyRoot }: Pick<App, "rubyRoot">,
   { app, ported, loadDefaults }: RailsVersion,
 ): Promise<string[]> {
-  const files = await globFiles(rubyRoot, "config/initializers/new_framework_defaults_*.rb");
+  const files = await globFiles(rubyRoot, "config/initializers/new_framework_defaults{,_*}.rb");
   const rest = files.length > 0 ? [`  unfinished Rails upgrade: ${files.join(", ")}`] : [];
   const trails = `and trails ports ${ported.split(".").slice(0, 2).join(".")}`;
   const gap = app === null ? 0 : compareMinor(app, ported);

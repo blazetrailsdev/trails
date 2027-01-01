@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { main } from "../lib/app-compare.js";
 import { resolveApp, type App } from "../lib/load-config.js";
 import type { Report } from "../lib/report.js";
-import { CORE_ERRORS, ERRNOS, STDLIB_ERRORS, scaffold } from "../lib/scaffold.js";
+import { CORE_ERRORS, ERRNOS, STDLIB_CLASSES, STDLIB_ERRORS, scaffold } from "../lib/scaffold.js";
 
 const ROOT = path.join(import.meta.dirname, "../../..");
 const WRITEBOOK = path.join(ROOT, "vendor/writebook/v1.2.9");
@@ -478,6 +478,190 @@ puts ARGV.select { |name| (error = Object.const_get(name, false) rescue next) <=
       encoding: "utf8",
     });
     expect(ported.stdout.trim().split("\n").sort()).toEqual(names.sort());
+  });
+
+  it.runIf(isBuilt)("imports the standard library classes that ruby-compat ports", async () => {
+    const names = Object.keys(STDLIB_CLASSES);
+    const classes = names.flatMap((name) => {
+      const own = `My${name.replaceAll("::", "")}`;
+      return [
+        `class ${own} < ${name}; end`,
+        `class ${own}Now < ::${name}; def initialize(a) = super(a); end`,
+      ];
+    });
+    await write({ "rails/lib/all.rb": classes.join("\n") });
+    await scaffold(await appFor(), []);
+    expect(await read("lib/all.ts")).not.toContain("TODO");
+    const cwd = await link();
+    const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
+    expect(tsc).toMatchObject({ status: 0, stdout: "" });
+    const script = `const all = await import("./lib/all.ts");
+for (const [name, [written, module]] of Object.entries(${JSON.stringify(STDLIB_CLASSES)})) {
+  const port = written.split(".").reduce((space, own) => space[own], await import(module));
+  const mine = all["My" + name.replaceAll("::", "")];
+  if (!port || Object.getPrototypeOf(mine) !== port) throw new Error(name);
+}`;
+    const node = spawnSync("node", ["--input-type=module", "-e", script], {
+      cwd,
+      encoding: "utf8",
+    });
+    expect(node).toMatchObject({ status: 0, stderr: "" });
+  });
+
+  it.runIf(isBuilt)("writes the mixins and the new action of any class", async () => {
+    await write({
+      "rails/lib/make_book.rb": `class MakeBook
+  include Interactor
+  include Singleton
+  include Comparable, Helpful
+  extend Helpful
+  include Rails.application.routes.url_helpers
+  include Helpful if ENV["A"]
+  class << self
+    include Helpful
+    include Helpful unless defined?(Gone)
+  end
+  def new = 1
+  def call = 1
+  def self.later = include(Gone)
+  Pair = Data.define(:a) do
+    include Comparable
+  end
+  String.class_eval { include Gone }
+end
+class Plain
+  include Helpful
+end`,
+      "rails/lib/helpful.rb": "module Helpful; def help = 1; end",
+      "rails/app/controllers/books_controller.rb":
+        "class BooksController < ActionController::Base; include Helpful; def initialize = super; def new = 1; end",
+    });
+    const app = await appFor();
+    await scaffold(app, []);
+    const book = await read("lib/make-book.ts");
+    expect(book.match(/TODO.*/g)).toEqual([
+      "TODO lib/make_book.rb:2: Interactor has no known port",
+      "TODO lib/make_book.rb:6: include Rails.application.routes.url_helpers",
+      "TODO lib/make_book.rb:7: include Helpful",
+      "TODO lib/make_book.rb:10: include Helpful",
+    ]);
+    expect(book).toContain(`  static {
+    include(this, Interactor);
+    include(this, Singleton);
+    include(this, Helpful);
+    include(this, Comparable);
+    extend(this, Helpful);
+    // TODO lib/make_book.rb:6: include Rails.application.routes.url_helpers
+    // TODO lib/make_book.rb:7: include Helpful
+    extend(this, Helpful);
+    // TODO lib/make_book.rb:10: include Helpful
+  }`);
+    expect(book).toContain("  new(): never {");
+    expect(book).toContain("export class Plain {\n  static {\n    include(this, Helpful);\n  }\n}");
+    const controller = await read("app/controllers/books-controller.ts");
+    expect(controller).toMatch(/constructor\(\) \{[^}]*\}\n\n {2}new\(\): never/);
+    await write({
+      "port/app/controllers/new-controller.ts": controller.replace(/ {2}constructor[^}]*\}\n/, ""),
+    });
+    const cwd = await link();
+    const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
+    expect(tsc).toMatchObject({ status: 0, stdout: "" });
+    const script = `const { BooksController } = await import("./app/controllers/new-controller.ts");
+if (typeof new BooksController().new !== "function") throw new Error("new");`;
+    const node = spawnSync("node", ["--input-type=module", "-e", script], {
+      cwd,
+      encoding: "utf8",
+    });
+    expect(node).toMatchObject({ status: 0, stderr: "" });
+    const result = await report(app);
+    for (const surface of ["action", "method"]) expect(open(result, surface)).toEqual([]);
+  });
+
+  it.runIf(isBuilt)("writes an aasm block that scores and typechecks", async () => {
+    await write({
+      "rails/app/models/application_record.rb":
+        "class ApplicationRecord < ActiveRecord::Base; primary_abstract_class; end",
+      "rails/app/models/job.rb": `class Job < ApplicationRecord
+  include AASM
+  aasm column: :aasm_state, timestamps: true do
+    state :sleeping, initial: true, before_enter: :warm_up!
+    state :running, :cleaning
+    after_all_transitions :log_change, -> { 1 }
+    event :run, after_commit: :notify_somebody do
+      before { log }
+      transitions from: :sleeping, to: :running, guard: :capacity?
+      transitions from: [:cleaning, :running], to: :sleeping, unless: -> { busy? } do
+        success :done!
+      end
+    end
+    FOO.each { |x| state x }
+  end
+  aasm(:move, namespace: :leg) do
+    state :walking, initial: true
+    event(:hold) { transitions to: :walking }
+  end
+  after_save :done!
+  with_options(if: :open?) { before_save :warm_up! }
+end`,
+      "rails/app/models/concerns/stateful.rb": `module Stateful
+  extend ActiveSupport::Concern
+  included do
+    include AASM
+    aasm { state :open, initial: true }
+  end
+end`,
+    });
+    const app = await appFor();
+    await scaffold(app, []);
+    const thrown = (line: number) =>
+      `(): never => { throw new NotImplementedError("app/models/job.rb:${line}"); }`;
+    expect(await read("app/models/job.ts")).toContain(`    include(this, AASM);
+    this.aasm({ column: "aasm_state", timestamps: true }, (aasm) => {
+      aasm.state("sleeping", { initial: true, beforeEnter: "warmUpBang" });
+      aasm.state("running", "cleaning");
+      aasm.afterAllTransitions("logChange", ${thrown(6)});
+      aasm.event("run", { afterCommit: "notifySomebody" }, (event) => {
+        event.before(${thrown(8)});
+        event.transitions({ from: "sleeping", to: "running", guard: "isCapacity" });
+        event.transitions({ from: ["cleaning", "running"], to: "sleeping", unless: ${thrown(10)} }, (transition) => {
+          transition.success("doneBang");
+        });
+      });
+      // TODO app/models/job.rb:14: FOO.each { |x| state x }
+    });
+    this.aasm("move", { namespace: "leg" }, (aasm) => {
+      aasm.state("walking", { initial: true });
+      aasm.event("hold", (event) => {
+        event.transitions({ to: "walking" });
+      });
+    });
+    this.afterSave(":doneBang");
+    this.beforeSave(":warmUpBang", { if: ":isOpen" });
+`);
+    const cwd = await link();
+    const dependencies = { "@blazetrails/aasm": "*", "@blazetrails/activerecord": "*" };
+    await write({ "port/package.json": JSON.stringify({ type: "module", dependencies }) });
+    const bin = path.join(ROOT, "packages/activerecord-cli/bin/trails-tsc.js");
+    const tsc = spawnSync("node", [bin, "-p", cwd], { cwd: ROOT, encoding: "utf8" });
+    expect(tsc).toMatchObject({ status: 0, stdout: "", stderr: "" });
+    const result = await report(app);
+    expect(open(result, "models")).toEqual(["Job aasm state { }"]);
+    const { models } = result.levels;
+    const names = models!.items.map((i) => i.name).filter((n) => / aasm /.test(n));
+    expect(names.sort()).toEqual([
+      ...[
+        "Job aasm event move.hold",
+        "Job aasm event run",
+        "Job aasm state cleaning",
+        "Job aasm state move.walking",
+      ],
+      ...[
+        "Job aasm state running",
+        "Job aasm state sleeping",
+        "Job aasm state { }",
+        "Stateful aasm state open",
+      ],
+    ]);
   });
 
   it.runIf(isBuilt)("writes overrides with other keywords that typecheck", async () => {

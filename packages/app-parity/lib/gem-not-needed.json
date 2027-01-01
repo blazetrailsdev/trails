@@ -1,4 +1,11 @@
 {
+  "analytics-ruby": { "use": "@segment/analytics-node", "reason": "Segment's own SDK for Node" },
+  "awesome_print": { "reason": "console printing; the Node REPL prints objects in color" },
+  "aws-sdk-*": {
+    "use": "@aws-sdk/client-*",
+    "reason": "AWS's own SDK for Node, one client package per service; no resource classes such as Aws::S3::Bucket"
+  },
+  "aws-sdk-rails": null,
   "base64": { "use": "@blazetrails/ruby-compat", "reason": "Ruby standard library" },
   "benchmark": { "use": "@blazetrails/ruby-compat", "reason": "Ruby standard library" },
   "better_errors": { "reason": "development tooling for Ruby processes" },
@@ -13,51 +20,146 @@
   "bundler-audit": { "use": "pnpm audit", "reason": "dependency audit" },
   "byebug": { "use": "node inspect", "reason": "debugger" },
   "capybara": { "use": "playwright", "reason": "browser driver for system tests" },
+  "colorize": { "use": "chalk", "reason": "npm equivalent" },
+  "css_parser": {
+    "use": "postcss",
+    "reason": "npm equivalent; no merging of rule sets by specificity"
+  },
   "cssbundling-rails": { "use": "@blazetrails/vite-trails", "reason": "Vite bundles CSS" },
+  "csv": { "use": "csv", "reason": "npm equivalent; no CSV::Table" },
   "dartsass-rails": { "use": "sass", "reason": "Vite compiles Sass with the npm package" },
+  "datadog": {
+    "use": "dd-trace",
+    "reason": "Datadog's own tracer for Node; no instrumentation of trails"
+  },
   "debug": { "use": "node inspect", "reason": "debugger" },
+  "dogstatsd-ruby": { "use": "hot-shots", "reason": "npm equivalent" },
   "dotenv-rails": {
     "use": "@blazetrails/dotenv",
     "reason": "the dotenv port holds its Rails half"
   },
   "faker": { "use": "@faker-js/faker", "reason": "test and seed data" },
+  "faraday": {
+    "use": "undici",
+    "reason": "HTTP client; interceptors in place of middleware, and no adapters"
+  },
+  "faraday-*": {
+    "use": "undici",
+    "reason": "HTTP client; interceptors for retries, redirects, decompression and caching"
+  },
+  "faraday_middleware": {
+    "use": "undici",
+    "reason": "HTTP client; interceptors for redirects, and no JSON or OAuth middleware"
+  },
+  "flamegraph": { "use": "node --cpu-prof", "reason": "profiler for Ruby processes" },
   "front_matter_parser": { "use": "gray-matter", "reason": "npm equivalent" },
+  "gitlab": { "use": "@gitbeaker/rest", "reason": "npm equivalent; no command-line shell" },
+  "good_migrations": {
+    "reason": "stops Ruby autoloading in migrations; an ES module imports what it names"
+  },
+  "googleauth": {
+    "use": "google-auth-library",
+    "reason": "Google's own library for Node; no Rack web-flow handlers"
+  },
   "guard": { "use": "vitest", "reason": "runs tests when a file changes" },
+  "http-cookie": {
+    "use": "tough-cookie",
+    "reason": "npm equivalent; no Mozilla cookies.txt or SQLite store"
+  },
+  "httparty": {
+    "use": "undici",
+    "reason": "HTTP client; no class-level DSL, and only JSON is parsed"
+  },
+  "i18n-tasks": { "reason": "development tooling for Ruby source" },
   "importmap-rails": { "use": "@blazetrails/vite-trails", "reason": "Vite serves JavaScript" },
   "jsbundling-rails": { "use": "@blazetrails/vite-trails", "reason": "Vite bundles JavaScript" },
   "json": { "use": "@blazetrails/ruby-compat", "reason": "Ruby standard library" },
   "kamal": { "reason": "deploy tooling that runs outside the app" },
+  "launchdarkly-server-sdk": {
+    "use": "@launchdarkly/node-server-sdk",
+    "reason": "LaunchDarkly's own SDK for Node"
+  },
   "logger": { "use": "@blazetrails/ruby-compat", "reason": "standard library; no log rotation" },
+  "memory_profiler": { "use": "node --heap-prof", "reason": "profiler for Ruby processes" },
   "minitest": { "use": "vitest", "reason": "test framework" },
   "mocha": { "use": "vitest", "reason": "test doubles" },
+  "mock_redis": { "reason": "test double of a Redis server; tests of a port need a real one" },
   "net-http": {
     "use": "@blazetrails/ruby-compat",
     "reason": "standard library; no Net::HTTP.post or post_form, and no put, patch or delete"
   },
+  "octokit": { "use": "octokit", "reason": "GitHub's own SDK for Node" },
+  "opentelemetry-*": {
+    "use": "@opentelemetry/sdk-node",
+    "reason": "OpenTelemetry's own SDK for Node; its instrumentation covers npm packages"
+  },
+  "opentelemetry-instrumentation-action_*": null,
+  "opentelemetry-instrumentation-active_*": null,
+  "opentelemetry-instrumentation-all": null,
+  "opentelemetry-instrumentation-rails": null,
   "ostruct": { "reason": "Ruby standard library; a JS object is open already" },
+  "parallel_tests": { "use": "vitest", "reason": "runs test files in parallel" },
+  "pg_query": {
+    "use": "libpg-query",
+    "reason": "the same PostgreSQL parser; pgsql-deparser writes SQL, and no list of tables or filter columns"
+  },
+  "phone": { "use": "libphonenumber-js", "reason": "npm equivalent" },
   "pp": { "use": "@blazetrails/ruby-compat", "reason": "standard library; no Kernel#pp" },
+  "premailer-rails": {
+    "use": "juice",
+    "reason": "inlines CSS; an Action Mailer interceptor has to call it, and no plain-text part is made"
+  },
+  "pronto*": { "use": "eslint", "reason": "runs the linters of Ruby source on a diff" },
   "propshaft": { "use": "@blazetrails/vite-trails", "reason": "Vite serves assets" },
   "pry": { "use": "node inspect", "reason": "debugger" },
   "pry-*": { "use": "node inspect", "reason": "debugger" },
   "puma": { "use": "@blazetrails/rackup", "reason": "web server" },
+  "rack-mini-profiler": { "reason": "development tooling for Ruby processes" },
   "rake-compiler-dock": { "reason": "builds the native extensions of Ruby gems" },
   "rb_sys": { "reason": "builds the Rust extensions of Ruby gems" },
   "rbi": { "reason": "TypeScript has native types" },
   "rbs": { "reason": "TypeScript has native types" },
+  "rbtrace": { "use": "node inspect", "reason": "tracer for Ruby processes" },
   "redcarpet": { "use": "marked", "reason": "npm equivalent" },
   "resque": { "use": "@blazetrails/solid-queue", "reason": "Active Job backend" },
   "resque-pool": { "use": "@blazetrails/solid-queue", "reason": "Active Job backend workers" },
+  "rest-client": {
+    "use": "undici",
+    "reason": "HTTP client; no RestClient::Resource, and a failed status does not raise"
+  },
+  "rexml": {
+    "use": "@blazetrails/nokogiri",
+    "reason": "XML parser with another API; no REXML::Document"
+  },
   "rouge": { "use": "highlight.js", "reason": "npm equivalent" },
   "rspec": { "use": "vitest", "reason": "test framework" },
   "rspec-*": { "use": "vitest", "reason": "test framework" },
+  "rspec_junit_formatter": { "use": "vitest", "reason": "has a JUnit reporter" },
   "rubocop": { "use": "eslint", "reason": "linter for Ruby source" },
   "rubocop-*": { "use": "eslint", "reason": "linter for Ruby source" },
   "rubocop-rails-omakase": { "use": "eslint", "reason": "linter for Ruby source" },
+  "ruby-saml": {
+    "use": "@blazetrails/omniauth-saml",
+    "reason": "the OmniAuth SAML port holds ruby-saml"
+  },
   "securerandom": { "use": "@blazetrails/ruby-compat", "reason": "Ruby standard library" },
   "selenium-webdriver": { "use": "playwright", "reason": "browser driver for system tests" },
+  "semantic": { "use": "semver", "reason": "npm equivalent" },
   "sentry-rails": { "use": "@sentry/node", "reason": "Sentry's own SDK for Node" },
   "sentry-ruby": { "use": "@sentry/node", "reason": "Sentry's own SDK for Node" },
+  "sentry-sidekiq": {
+    "use": "@sentry/node",
+    "reason": "Sentry's own SDK for Node; no instrumentation of a job backend"
+  },
+  "shoulda-matchers": {
+    "use": "vitest",
+    "reason": "test matchers; none for associations or validations"
+  },
   "simplecov": { "use": "@vitest/coverage-v8", "reason": "test coverage" },
+  "slack-notifier": {
+    "use": "@slack/webhook",
+    "reason": "Slack's own client; no HTML or Markdown to Slack formatter"
+  },
   "sorbet": { "reason": "TypeScript has native types" },
   "sorbet-runtime": { "reason": "TypeScript has native types" },
   "sorbet-static": { "reason": "TypeScript has native types" },
@@ -66,13 +168,17 @@
   "spring": { "reason": "preloads Ruby processes" },
   "sprockets": { "use": "@blazetrails/vite-trails", "reason": "Vite serves assets" },
   "sprockets-rails": { "use": "@blazetrails/vite-trails", "reason": "Vite serves assets" },
+  "stackprof": { "use": "node --cpu-prof", "reason": "profiler for Ruby processes" },
   "tailwindcss-rails": { "use": "@tailwindcss/vite", "reason": "Tailwind's own Vite plugin" },
   "tapioca": { "reason": "TypeScript has native types" },
+  "test-prof": { "use": "vitest", "reason": "profiles Ruby tests; no before_all or let_it_be" },
   "thruster": { "reason": "HTTP proxy that runs in front of any server" },
   "timecop": { "use": "vitest", "reason": "fake timers for tests" },
   "tsort": { "use": "@blazetrails/ruby-compat", "reason": "Ruby standard library" },
+  "twilio-ruby": { "use": "twilio", "reason": "Twilio's own SDK for Node" },
   "tzinfo-data": { "use": "@blazetrails/tzinfo", "reason": "time zone data for Windows" },
   "uri": { "use": "@blazetrails/ruby-compat", "reason": "Ruby standard library" },
+  "warning": { "reason": "filters the warnings of the Ruby interpreter" },
   "web-console": { "reason": "development tooling for Ruby processes" },
   "webmock": { "use": "msw", "reason": "HTTP stubs for tests" },
   "websocket-driver": { "use": "websocket-driver", "reason": "Action Cable uses the npm package" },

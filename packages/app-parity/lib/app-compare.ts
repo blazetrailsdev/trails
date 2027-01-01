@@ -5,7 +5,7 @@ import { declaredNames, type Filter, type TsFilters } from "./controllers.js";
 import { exportedName, rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
 import { DATABASE_YML, isSchemaFile, mergeDatabases, migrationsDatabase } from "./databases.js";
 import type { DatabaseRow, Databases } from "./databases.js";
-import { compareGems, gemItems, readGemOwners, reportGems } from "./deps.js";
+import { compareGems, gemItems, parseLockfile, readGemOwners, reportGems } from "./deps.js";
 import { ExtractCache, filterMacros } from "./extract-cache.js";
 import { scoreLocalGems } from "./gem-compare.js";
 import { appInflector, type InflectionCall } from "./inflections.js";
@@ -53,6 +53,13 @@ type Floors = { [S in Surface]?: number };
 
 const TEST_CALL = /^\s*(it|test)(\.\w+)*(\([^)]*\))?\(/;
 
+export interface RubyMixin {
+  macro: "include" | "extend";
+  names: string[];
+  line: number;
+  source?: string;
+}
+
 export interface RubyOwner {
   class: boolean;
   abstract: "primary" | boolean;
@@ -64,6 +71,7 @@ export interface RubyOwner {
   fields?: RubyField[];
   values?: { name: string; line: number; value: RubyLiteral }[];
   isExtended?: boolean;
+  mixins?: RubyMixin[];
 }
 
 export type RubyLiteral =
@@ -111,7 +119,20 @@ export interface RubyMacro {
   block?: boolean;
   joined?: boolean;
   hook?: boolean;
+  statements?: MachineStatement[];
+  constant?: string;
 }
+
+export type MachineStatement =
+  | { call: null; source: string; line: number; statements: MachineStatement[] }
+  | {
+      call: string;
+      args: unknown[];
+      options: Record<string, unknown>;
+      line: number;
+      block: boolean;
+      statements?: MachineStatement[];
+    };
 
 export interface RubyFile {
   methods: RubyMethod[];
@@ -656,8 +677,10 @@ export async function readCalls(
   const structs = await sorbetStructs(rubyRoot, levels, cache);
   const calls = await extractCalls<CallFile>("calls", byFile, cache, structs);
   const gemOf = await readGemOwners(rubyRoot, levels);
+  const lockfile = await readIfExists(File.join(rubyRoot, "Gemfile.lock"));
+  const gems = new Set(parseLockfile(lockfile ?? "").gems.keys());
   const unread = structures.flatMap(unreadTables);
-  return [calls, { columns, unread, routes, gemOf, ...inflections }];
+  return [calls, { columns, unread, routes, gemOf, gems, ...inflections }];
 }
 
 export async function runRuby(ruby: string, script: string, args: string[], stdinData = "") {

@@ -39,7 +39,7 @@ class GemConstants {
   readonly #autoloaded = new Set<string>();
 
   constructor(
-    sources: Sources,
+    private readonly sources: Sources,
     private readonly unported: readonly string[],
     rails: RailsManifest["entities"],
     files: Readonly<Record<string, CallFile>>,
@@ -78,7 +78,10 @@ class GemConstants {
     const gems = [...(this.#owners.get(fqn) ?? []), ...(unread === undefined ? [] : [unread])];
     if (gems.length === 0) return undefined;
     const isUnported = (gem: string): boolean => this.unported.includes(gem);
-    if (gems.every(isUnported)) return gems;
+    if (gems.every(isUnported)) {
+      const named = Object.keys(this.sources).filter((gem) => isNamedFor(fqn, gem));
+      return gems.length > 1 && named.length > 0 ? named.filter(isUnported) : gems;
+    }
     return gems.filter((gem) => isUnported(gem) && isNamedFor(fqn, gem));
   }
 
@@ -90,22 +93,27 @@ class GemConstants {
       const fqn = [...nesting.slice(0, i), ...path].join("::");
       const gems = this.#defining(fqn);
       if (gems) return gems;
-      if (fqn === known) return [];
+      if (fqn === known && !this.resolver.isFromGem(fqn)) return [];
     }
     for (let n = path.length - 1; n > 0; n--) {
       const prefix = path.slice(0, n).join("::");
       const gems = this.#defining(prefix);
       if (gems) return gems;
-      if (this.resolver.constant(prefix, "") !== undefined) return [];
+      const found = this.resolver.constant(prefix, "");
+      if (found !== undefined && !this.resolver.isFromGem(found)) return [];
     }
     return [];
   }
 
-  call(file: string, index: number, { name, core, bare, receiver }: CallFile["calls"][number]) {
+  call(file: string, index: number, { name, core, bare, receiver, on }: CallFile["calls"][number]) {
     if (core || (bare && !/\.(rb|rake)$/.test(file))) return [];
-    const { found, label } = this.resolver.resolve(file, index);
-    if (found) return [];
+    const { type, found, label } = this.resolver.resolve(file, index);
+    if (found) return found.gem && this.unported.includes(found.gem) ? [found.gem] : [];
     if (receiver === null) return this.#callers.get(name) ?? [];
+    const kind = this.resolver.recordKind(type);
+    if (kind === "record" || (kind === "relation" && !on.includes("Enumerable"))) {
+      return this.#callers.get(name) ?? [];
+    }
     if (!/(^|\.)config$/.test(label)) return [];
     return this.#callers.get(`config.${name.replace(/=$/, "")}`) ?? [];
   }
@@ -138,14 +146,14 @@ async function readSources(
 
 async function readSites(
   app: App,
-  { entities }: RailsManifest,
+  { entities, gemEntities }: RailsManifest,
   sources: Sources,
   names: readonly string[],
   { cache, rubyFiles }: Awaited<ReturnType<typeof readApp>>,
 ): Promise<Map<string, UnportedGem["sites"]>> {
   const [files, known] = await readCalls(app, cache, rubyFiles);
   await cache.save();
-  const resolver = new Resolver(entities, files, known);
+  const resolver = new Resolver(entities, files, known, gemEntities);
   const constants = new GemConstants(sources, names, entities, files, resolver);
   const sites = new Map<string, UnportedGem["sites"]>(names.map((gem) => [gem, {}]));
   for (const [file, { calls, constants: references }] of Object.entries(files)) {

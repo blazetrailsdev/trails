@@ -65,6 +65,18 @@ describe("Node.run with workers", () => {
     await exited;
   }, 30_000);
 
+  it("gives the worker the threads the config file sets", async () => {
+    const { child, port, exited } = await boot({ THREADS: "1" });
+
+    const bodies = await Promise.all(
+      Array.from({ length: 20 }, async () => (await fetch(`http://127.0.0.1:${port}/`)).text()),
+    );
+    expect(bodies).toEqual(Array(20).fill("met"));
+
+    child.kill("SIGTERM");
+    await exited;
+  }, 30_000);
+
   it("removes rackup's pid file when the exec'd master stops", async () => {
     const pidfile = join(mkdtempSync(join(tmpdir(), "rackup-pid-")), "server.pid");
     const { child, exited } = await boot({ PIDFILE: pidfile });

@@ -19,7 +19,9 @@ import {
 import { Queue } from "@blazetrails/ruby-compat/queue";
 import { RbConfig } from "@blazetrails/ruby-compat/rb-config";
 import { Socket, TCPSocket } from "@blazetrails/ruby-compat/socket";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { b } from "@blazetrails/ruby-compat/string/b";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Thread, rbFSleep } from "@blazetrails/ruby-compat/thread";
 import type {
@@ -63,6 +65,12 @@ export interface Options {
   /** @noRailsEquivalent PERMANENT */
   persistentTimeout?: number;
   /** @noRailsEquivalent PERMANENT */
+  Threads?: string;
+  /** @noRailsEquivalent PERMANENT */
+  minThreads?: number;
+  /** @noRailsEquivalent PERMANENT */
+  maxThreads?: number;
+  /** @noRailsEquivalent PERMANENT */
   config?: string;
   /** @noRailsEquivalent PERMANENT */
   configFiles?: string | string[];
@@ -75,10 +83,13 @@ export interface Options {
 }
 
 /** @noRailsEquivalent PERMANENT */
-const unhijacked = new Set<HttpSocket>();
+const unhijacked = new Map<HttpSocket, Thread | null>();
 
 /** @noRailsEquivalent PERMANENT */
-const hijackedSockets = new WeakSet<HttpSocket>();
+const hijackedSockets = new WeakMap<HttpSocket, Thread | null>();
+
+/** @noRailsEquivalent PERMANENT */
+const threadPools = new WeakMap<HttpServer, _ThreadPool>();
 
 /** @noRailsEquivalent PERMANENT */
 let halting = false;
@@ -89,6 +100,43 @@ let stopping: Promise<unknown> | null = null;
 /** @noRailsEquivalent PERMANENT */
 const listeners = new WeakMap<HttpServer, HttpServer[]>();
 
+/** @noRailsEquivalent PERMANENT */
+class _Automaton {
+  readonly #pool: _ThreadPool;
+  readonly #timeout: number;
+  readonly #threadName: string;
+  readonly #message: "trim";
+  #running = false;
+  #thread: Thread<Promise<void>> | null = null;
+
+  /** @noRailsEquivalent PERMANENT */
+  constructor(pool: _ThreadPool, timeout: number, threadName: string, message: "trim") {
+    this.#pool = pool;
+    this.#timeout = timeout;
+    this.#threadName = threadName;
+    this.#message = message;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  start(): void {
+    this.#running = true;
+    this.#thread = new Thread(async () => {
+      Thread.current().holdsProcess = false;
+      Thread.current().name = this.#threadName;
+      while (this.#running) {
+        this.#pool[this.#message]();
+        await rbFSleep(this.#timeout);
+      }
+    });
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  stop(): void {
+    this.#running = false;
+    this.#thread!.wakeup();
+  }
+}
+
 /** @perf 7us — PERMANENT */
 class _ThreadPool {
   /** @noRailsEquivalent PERMANENT */
@@ -96,14 +144,18 @@ class _ThreadPool {
   /** @noRailsEquivalent PERMANENT */
   waiting = 0;
   /** @noRailsEquivalent PERMANENT */
+  trimRequested = 0;
+  /** @noRailsEquivalent PERMANENT */
   min: number;
   /** @noRailsEquivalent PERMANENT */
   max: number;
   /** @noRailsEquivalent PERMANENT */
   checkIn: (() => void) | null = null;
-  readonly #todo = new Queue<() => Promise<void>>();
+  readonly #todo = new Queue<(() => Promise<void>) | null>();
   readonly #name: string;
-  readonly #processors: Thread<Promise<void>>[] = [];
+  #processors: Thread<Promise<void>>[] = [];
+  #autoTrim: _Automaton | null = null;
+  #shutdown = false;
 
   /** @noRailsEquivalent PERMANENT */
   constructor(name: string, options: { minThreads: number; maxThreads: number }) {
@@ -116,44 +168,99 @@ class _ThreadPool {
   /** @inventedArm for — PERMANENT */
   #spawnThread(): void {
     this.spawned += 1;
-    const processor = new Thread(
-      this,
-      this.spawned,
-      async (_pool: _ThreadPool, spawned: number) => {
-        Thread.current().name = `${this.#name} tp ${String(spawned).padStart(3, "0")}`;
-        const todo = this.#todo;
-        while (true) {
+    new Thread(this, this.spawned, async (_pool: _ThreadPool, spawned: number) => {
+      Thread.current().name = `${this.#name} tp ${String(spawned).padStart(3, "0")}`;
+      const processor = Thread.current() as Thread<Promise<void>>;
+      this.#processors.push(processor);
+      const todo = this.#todo;
+      while (true) {
+        let work: (() => Promise<void>) | null = null;
+        while (work == null) {
+          if (!todo.isEmpty()) {
+            work = todo.pop(true);
+            continue;
+          }
+          if (this.trimRequested > 0) {
+            this.trimRequested -= 1;
+            this.spawned -= 1;
+            this.#processors = this.#processors.filter((t) => t !== processor);
+            return;
+          }
           this.waiting += 1;
-          let work: (() => Promise<void>) | null;
           try {
             work = await todo.pop();
           } finally {
             this.waiting -= 1;
           }
-          if (work == null) return;
-          try {
-            await work();
-          } finally {
-            const thread = Thread.current();
-            for (const key of thread.keys()) thread.set(key, null);
-          }
-          try {
-            this.checkIn?.();
-          } catch (error) {
-            stderr.write(
-              `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
-            );
-          }
         }
-      },
-    );
-    this.#processors.push(processor);
+        try {
+          await work();
+        } finally {
+          const thread = Thread.current();
+          for (const key of thread.keys()) thread.set(key, null);
+        }
+        if (!processor.isAlive()) {
+          this.reap();
+          return;
+        }
+        try {
+          this.checkIn?.();
+        } catch (error) {
+          stderr.write(
+            `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+          );
+        }
+      }
+    });
   }
 
   push(work: () => Promise<void>): this {
+    if (this.#shutdown) throw new RuntimeError("Unable to add work while shutting down");
     this.#todo.push(work);
     if (this.waiting < this.#todo.length && this.spawned < this.max) this.#spawnThread();
     return this;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  trim(force = false): void {
+    const free = this.waiting - this.#todo.length;
+    if ((force || free > 0) && this.spawned - this.trimRequested > this.min) {
+      this.trimRequested += 1;
+      if (this.waiting > 0) this.#todo.push(null);
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  reap(): void {
+    const deadProcessors = this.#processors.filter((t) => !t.isAlive());
+    this.#processors = this.#processors.filter((t) => t.isAlive());
+    this.spawned -= deadProcessors.length;
+    deadProcessors.forEach(() => this.spawnThreadIfNeeded());
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  spawnThreadIfNeeded(): void {
+    if (this.waiting < this.#todo.length && this.spawned < this.max) this.#spawnThread();
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  autoTrim(timeout: number = DEFAULTS.autoTrimTime): void {
+    this.#autoTrim = new _Automaton(this, timeout, `${this.#name} tp trim`, "trim");
+    this.#autoTrim.start();
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE rack-node-force-shutdown-after-and-reap */
+  async shutdown(): Promise<void> {
+    this.#shutdown = true;
+    this.trimRequested = this.spawned;
+    this.#todo.close();
+    this.#autoTrim?.stop();
+    while (this.#processors.length > 0) {
+      await this.#processors[0].join();
+      this.reap();
+    }
+    this.spawned = 0;
+    this.#processors = [];
   }
 }
 
@@ -166,17 +273,33 @@ export class Node {
   readonly app: RackApp | RackMiddleware;
 
   /** @noRailsEquivalent PERMANENT */
-  readonly threadPool = new _ThreadPool("trails", { minThreads: 0, maxThreads: 5 });
+  readonly threadPool: _ThreadPool;
 
   /** @noRailsEquivalent PERMANENT */
-  constructor(app: RackApp | RackMiddleware) {
+  constructor(
+    app: RackApp | RackMiddleware,
+    options: { minThreads?: number; maxThreads?: number } = {},
+  ) {
     this.app = app;
+    this.threadPool = new _ThreadPool("trails", {
+      minThreads: options.minThreads ?? DEFAULTS.minThreads,
+      maxThreads: options.maxThreads ?? DEFAULTS.maxThreads,
+    });
   }
 
   /** @perf 7us — PERMANENT */
-  private _process(work: () => Promise<void>): Promise<void> {
+  private _process(socket: HttpSocket | null, work: () => Promise<void>): Promise<void> {
     return new Promise<void>((resolve, reject) => {
-      this.threadPool.push(() => work().then(resolve, reject));
+      this.threadPool.push(() => {
+        const thread = Thread.current();
+        return work()
+          .then(resolve, (error) => (thread.isAlive() ? reject(error) : resolve()))
+          .finally(() => {
+            if (socket === null) return;
+            if (hijackedSockets.has(socket)) hijackedSockets.set(socket, null);
+            if (unhijacked.has(socket)) unhijacked.set(socket, null);
+          });
+      });
     });
   }
 
@@ -190,23 +313,33 @@ export class Node {
     const closed = new Promise<void>((resolve) => server.on("close", resolve));
     await block?.(server);
     await closed;
+    await Node.#stopped;
     await stopping;
   }
 
   /** @noRailsEquivalent PERMANENT */
   static async start(app: RackApp | RackMiddleware, options: Options = {}): Promise<HttpServer> {
-    let persistentTimeout = options.persistentTimeout;
+    let { persistentTimeout, minThreads, maxThreads } = options;
     let launcher: Launcher | null = null;
     const connections = new Set<HttpSocket>();
     const halt = (): Promise<void> => {
       halting = true;
-      for (const socket of connections) if (hijackedSockets.has(socket)) socket.destroy();
+      for (const socket of connections) {
+        if (!hijackedSockets.has(socket)) continue;
+        socket.destroy();
+        hijackedSockets.get(socket)?.kill();
+      }
       return Node.shutdown();
     };
     if (Cluster.workerIndex() === null) {
       const configFiles = await DSL.configFiles(options);
       const dsl = new DSL();
       for (const f of configFiles) await dsl.loadFrom(f);
+      if (options.Threads != null) {
+        const [min, max] = stringSplit(options.Threads, ":", 2);
+        dsl.threads(min, max ?? null);
+        ({ minThreads, maxThreads } = dsl.options);
+      }
       if ((dsl.options.workers ?? 0) > 0) {
         const { config, Port, Host, pid } = options;
         exec(
@@ -214,7 +347,7 @@ export class Node {
             RACKUP_CLUSTER: JSON.stringify({
               configFiles,
               pid,
-              rackup: { config, Port, Host, persistentTimeout },
+              rackup: { config, Port, Host, persistentTimeout, minThreads, maxThreads },
             }),
           },
           RbConfig.ruby(),
@@ -223,6 +356,8 @@ export class Node {
         );
       }
       persistentTimeout ??= dsl.options.persistentTimeout;
+      minThreads ??= dsl.options.minThreads;
+      maxThreads ??= dsl.options.maxThreads;
 
       const events = new Events();
       launcher = {
@@ -231,25 +366,31 @@ export class Node {
         logWriter: new LogWriter(),
         restart: async () => {
           await events.fireBeforeRestart();
-          stopping = halt().then(() => {
-            const argv = options.restartCmd?.split(/\s+/) ?? [
-              RbConfig.ruby(),
-              ...rbExecArgv(),
-              rbProgname(),
-              ...ARGV,
-            ];
-            exec(...(argv as [string, ...string[]]));
-          });
-          await stopping;
+          await (stopping = halt());
+          const argv = options.restartCmd?.split(/\s+/) ?? [
+            RbConfig.ruby(),
+            ...rbExecArgv(),
+            rbProgname(),
+            ...ARGV,
+          ];
+          exec(...(argv as [string, ...string[]]));
         },
       };
       const plugins = new PluginLoader();
       for (const name of dsl.options.plugins ?? []) await plugins.create(name);
       await plugins.fireStarts(launcher);
     }
-    const handler = new Node(app);
+    const handler = new Node(app, { minThreads, maxThreads });
     const http = await getHttpAsync();
+    const outstanding = new WeakMap<HttpSocket, number>();
     const server = http.createServer((req, res) => {
+      const socket = req.socket as HttpSocket;
+      outstanding.set(socket, (outstanding.get(socket) ?? 0) + 1);
+      res.on("close", () => {
+        const count = outstanding.get(socket)! - 1;
+        outstanding.set(socket, count);
+        if (count === 0 && !server.listening) socket.destroySoon();
+      });
       handler.service(req, res).catch((error: unknown) => {
         stderr.write(
           `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
@@ -280,9 +421,13 @@ export class Node {
       });
     });
     Node.server = server;
+    threadPools.set(server, handler.threadPool);
     halting = false;
     stopping = null;
+    let isStopping = false;
     const stop = (): void => {
+      if (isStopping) return;
+      isStopping = true;
       stopping = halt()
         .then(() => launcher?.events.fireAfterStopped())
         .then(
@@ -329,6 +474,7 @@ export class Node {
       server.once("error", reject);
       server.listen(tcpPort, address0, () => {
         server.off("error", reject);
+        if (handler.threadPool.min !== handler.threadPool.max) handler.threadPool.autoTrim();
         const address = server.address();
         const port = typeof address === "object" && address !== null ? address.port : options.Port;
         stdout.write(`* Listening on http://${host}:${port}\n`);
@@ -367,35 +513,58 @@ export class Node {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  static async shutdown(): Promise<void> {
-    const server = Node.server;
-    if (!server) return;
-    Node.server = null;
-    for (const socket of unhijacked) socket.destroy();
-    unhijacked.clear();
-    await Promise.all(
-      [server, ...(listeners.get(server) ?? [])].map(
-        (io) =>
-          new Promise<void>((resolve, reject) => {
-            io.close((error) => (error ? reject(error) : resolve()));
-          }),
-      ),
-    );
+  static validOptions(): Record<string, string> {
+    return {
+      "Host=HOST": "Hostname to listen on (default: localhost)",
+      "Port=PORT": "Port to listen on (default: 8080)",
+      "Threads=MIN:MAX": `min:max threads to use (default ${DEFAULTS.minThreads}:${DEFAULTS.maxThreads})`,
+    };
   }
 
   /** @noRailsEquivalent PERMANENT */
+  static async shutdown(): Promise<void> {
+    const server = Node.server;
+    if (!server) return Node.#stopped;
+    Node.server = null;
+    return (Node.#stopped = (async () => {
+      for (const [socket, thread] of unhijacked) {
+        socket.destroy();
+        thread?.kill();
+      }
+      unhijacked.clear();
+      threadPools.get(server)?.reap();
+      await Promise.all(
+        [server, ...(listeners.get(server) ?? [])].map(
+          (io) =>
+            new Promise<void>((resolve, reject) => {
+              io.close((error) => (error ? reject(error) : resolve()));
+            }),
+        ),
+      );
+      await new Thread(async () => threadPools.get(server)?.shutdown()).value();
+    })());
+  }
+
+  static #stopped: Promise<void> = Promise.resolve();
+
+  /** @noRailsEquivalent PERMANENT */
   service(req: HttpRequest, res: HttpResponse): Promise<void> {
-    return this._process(async (): Promise<void> => {
+    return this._process(res.socket ?? null, async (): Promise<void> => {
       const input = await readBody(req);
       if (input === null) return;
       const env = await this.requestEnv(req, new StringIO(input));
       const socket = res.socket;
+      const thread = Thread.current();
       let hijacked = false;
       let io: TCPSocket | undefined;
       const release = (): TCPSocket => {
         hijacked = true;
-        hijackedSockets.add(socket!);
-        if (halting) socket!.destroy();
+        hijackedSockets.set(socket!, thread);
+        if (halting) {
+          socket!.destroy();
+          thread.kill();
+          this.threadPool.reap();
+        }
         return (io ??= new TCPSocket(socket!));
       };
       env[RACK_IS_HIJACK] = socket != null;
@@ -454,7 +623,7 @@ export class Node {
           await (closing ?? closeBody(body));
         }
       } catch (error) {
-        if (!hijacked) throw error;
+        if (!hijacked || !thread.isAlive()) throw error;
         stderr.write(
           `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
         );
@@ -464,23 +633,29 @@ export class Node {
 
   /** @noRailsEquivalent PERMANENT */
   upgrade(req: HttpRequest, socket: HttpSocket, head: Uint8Array): Promise<void> {
-    return this._process(async (): Promise<void> => {
+    const discard = (): void => {
+      socket.destroy();
+    };
+    socket.on("error", discard);
+    return this._process(socket, async (): Promise<void> => {
+      if (socket.destroyed) return;
       let hijacked = false;
       let started = false;
+      const thread = Thread.current();
       let io: TCPSocket | undefined;
-      const discard = (): void => {
-        socket.destroy();
-      };
       const release = (): void => {
         hijacked = true;
-        hijackedSockets.add(socket);
-        if (halting) socket.destroy();
+        hijackedSockets.set(socket, thread);
         unhijacked.delete(socket);
+        if (halting) {
+          socket.destroy();
+          thread.kill();
+          this.threadPool.reap();
+        }
         socket.removeListener("error", discard);
         io ??= new TCPSocket(socket);
       };
-      socket.on("error", discard);
-      unhijacked.add(socket);
+      unhijacked.set(socket, thread);
       socket.on("close", () => {
         unhijacked.delete(socket);
       });
@@ -497,13 +672,20 @@ export class Node {
             const onData = (chunk: Uint8Array): void => {
               parsed.push(chunk);
             };
+            const onClose = (): void => {
+              req.removeListener("data", onData);
+              reject(new EOFError("end of file reached"));
+            };
             req.on("data", onData);
+            socket.on("close", onClose);
             req.once("end", () => {
               req.removeListener("data", onData);
+              socket.removeListener("close", onClose);
               resolve();
             });
             req.once("error", (error) => {
               req.removeListener("data", onData);
+              socket.removeListener("close", onClose);
               reject(error);
             });
           });
@@ -567,18 +749,20 @@ export class Node {
             const str = rbObjAsString(chunk);
             socket.write(typeof str !== "string" || str.isWellFormed() ? str : b(str));
           }
-          socket.end();
+          socket.destroySoon();
         } finally {
           await closeBody(body);
         }
       } catch (error) {
+        if (!thread.isAlive()) return;
         stderr.write(
           `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
         );
         if (hijacked) return;
         if (socket.writableEnded) return;
-        if (started) socket.destroy();
-        else socket.end(responseHead(500, { "content-length": "0" }));
+        if (started) return void socket.destroy();
+        socket.write(responseHead(500, { "content-length": "0" }));
+        socket.destroySoon();
       }
     });
   }

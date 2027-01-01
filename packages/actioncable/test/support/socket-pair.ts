@@ -34,6 +34,10 @@ class PairedSocket implements HttpSocket {
     this.end();
   }
 
+  destroySoon(): void {
+    queueMicrotask(() => this.destroy());
+  }
+
   unshift(): void {}
   pause(): void {}
   resume(): void {}

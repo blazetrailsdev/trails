@@ -48,6 +48,104 @@ describe("Node.run without workers", () => {
     30_000,
   );
 
+  it("finishes the running request however often it is told to stop", async () => {
+    const { child, port, exited, output } = await boot();
+    try {
+      const slow = fetch(`http://127.0.0.1:${port}/slow`).then(
+        (res) => res.text(),
+        (error: unknown) => String(error),
+      );
+      await expect.poll(output).toContain("slow");
+      child.kill("SIGTERM");
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      child.kill("SIGTERM");
+      expect(await slow).toBe("finished");
+      expect(await exited).toBe(0);
+      expect(output().split("after_stopped")).toHaveLength(2);
+    } finally {
+      child.kill("SIGKILL");
+    }
+  }, 10_000);
+
+  it("answers a request queued behind hijacked ones that fill the pool", async () => {
+    const { child, port, exited } = await boot();
+    try {
+      for (let i = 0; i < 5; i++) {
+        const socket = connect(port, "127.0.0.1").on("error", () => {});
+        socket.write("GET /partial HTTP/1.1\r\nHost: x\r\n\r\n");
+        await once(socket, "data");
+      }
+      const slow = fetch(`http://127.0.0.1:${port}/slow`).then(
+        (res) => res.text(),
+        (error: unknown) => String(error),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      child.kill("SIGTERM");
+      expect(await slow).toBe("finished");
+      expect(await exited).toBe(0);
+    } finally {
+      child.kill("SIGKILL");
+    }
+  }, 10_000);
+
+  it("answers every pipelined request, then closes on a client that does not", async () => {
+    const { child, port, exited, output } = await boot();
+    const socket = connect({ port, host: "127.0.0.1", allowHalfOpen: true });
+    try {
+      let received = "";
+      socket.on("error", () => {});
+      socket.on("data", (chunk: Buffer) => (received += chunk.toString()));
+      socket.write("GET /slow HTTP/1.1\r\nHost: x\r\n\r\n".repeat(2));
+      await expect.poll(() => output().split("slow").length).toBe(3);
+      child.kill("SIGTERM");
+      expect(await exited).toBe(0);
+      expect(received.split("finished")).toHaveLength(3);
+    } finally {
+      socket.destroy();
+      child.kill("SIGKILL");
+    }
+  }, 10_000);
+
+  it("closes a queued upgrade it answers without a hijack", async () => {
+    const { child, port, exited } = await boot();
+    const upgrade = connect({ port, host: "127.0.0.1", allowHalfOpen: true });
+    try {
+      for (let i = 0; i < 5; i++) {
+        const socket = connect(port, "127.0.0.1").on("error", () => {});
+        socket.write("GET /partial HTTP/1.1\r\nHost: x\r\n\r\n");
+        await once(socket, "data");
+      }
+      let received = "";
+      upgrade.on("error", () => {});
+      upgrade.on("data", (chunk: Buffer) => (received += chunk.toString()));
+      upgrade.write(
+        "GET /plain HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: probe\r\n\r\n",
+      );
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      child.kill("SIGTERM");
+      expect(await exited).toBe(0);
+      expect(received).toContain("plain");
+    } finally {
+      upgrade.destroy();
+      child.kill("SIGKILL");
+    }
+  }, 10_000);
+
+  it("abandons a request that hijacks after shutdown starts", async () => {
+    const { child, port, exited, output } = await boot();
+    try {
+      connect(port, "127.0.0.1")
+        .on("error", () => {})
+        .write("GET /late HTTP/1.1\r\nHost: x\r\n\r\n");
+      await expect.poll(output).toContain("late");
+      child.kill("SIGTERM");
+      expect(await exited).toBe(0);
+      expect(output()).toContain("after_stopped");
+    } finally {
+      child.kill("SIGKILL");
+    }
+  }, 10_000);
+
   it("restarts with hijacked sockets open", async () => {
     const { child, port, listening } = await boot();
     try {

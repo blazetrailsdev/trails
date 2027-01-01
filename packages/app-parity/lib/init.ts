@@ -12,21 +12,24 @@ export interface AppLayout {
   notes: string[];
 }
 
-const NESTED = (["models", "controllers", "views", "jobs", "tests"] as const).flatMap((level) =>
-  LEVEL_TABLE[level].paths.map((glob) => ({ level, glob })),
+const NESTED = (["models", "controllers", "routes", "views", "jobs", "tests"] as const).flatMap(
+  (level) => LEVEL_TABLE[level].paths.map((glob) => ({ level, glob })),
 );
+
+const LAYOUT_GLOB =
+  "{app/**/*,{engines,packs}/*/{{app,lib,test,spec}/**/*,config/{routes.rb,routes/**/*}}}";
 
 const JOBS = /^app\/(workers|sidekiq)\//;
 
 async function detectPaths(rubyRoot: string): Promise<{ paths: Paths; other: string[] }> {
-  const files = await globFiles(rubyRoot, "{app,{engines,packs}/*/{app,lib,test,spec}}/**/*");
+  const files = await globFiles(rubyRoot, LAYOUT_GLOB);
   const added: Partial<Record<Level, Set<string>>> = {};
   const other = new Set<string>();
   const nested = files.flatMap((f) => /^(?:engines|packs)\/[^/]+\/(?=app\/)/.exec(f)?.[0] ?? []);
   const roots = new Set(nested);
   for (const file of files) {
     const [, root = "", own] = /^((?:engines|packs)\/[^/]+\/)?(.+)$/.exec(file)!;
-    if (root !== "" && !roots.has(root)) continue;
+    if (root !== "" && !roots.has(root) && !own.startsWith("config/")) continue;
     const add = (level: Level, glob: string) =>
       (added[level] ??= new Set()).add(root.replace(/[^/]+\/$/, "*/") + glob);
     const claim = NESTED.find(({ glob }) => isPathMatch(glob, own));
@@ -52,7 +55,8 @@ export async function detectLayout(rubyRoot: string): Promise<AppLayout> {
   const { paths, other } = await detectPaths(rubyRoot);
   const surfaces: SurfaceAlias[] = [];
   const notes: string[] = [];
-  if ((await isDir("app")) || (await isDir("lib")) || paths.other) surfaces.push("api");
+  if ((await isDir("app")) || (await isDir("lib")) || paths.other || paths.routes)
+    surfaces.push("api");
   if ((await isDir("app/models")) || paths.models) surfaces.push("models");
   if ((await isDir("test")) || (await isDir("spec")) || paths.tests) surfaces.push("tests");
   const isDump = (await isFile("db/schema.rb")) || (await isFile("db/structure.sql"));

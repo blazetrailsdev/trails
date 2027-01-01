@@ -1,6 +1,7 @@
 import { LEVELS, disabledFor, isPathMatch, levelOf, type Level } from "./levels.js";
 import type { GemOwner, GemOwners } from "./deps.js";
 import type { App } from "./load-config.js";
+import { isChained, isFactory, rspecMethod } from "./rspec-methods.js";
 import { NAMES_SHOWN, SITES_SHOWN, listed } from "./report.js";
 import { UNINFLECTED, type Inflector } from "./schema.js";
 
@@ -15,10 +16,21 @@ export interface RailsEntity {
   included: Record<string, RailsMethod>;
 }
 
+export interface GemEntity {
+  superclass?: string;
+  includes: string[];
+  extends: string[];
+  instance: string[];
+  class: string[];
+  included: string[];
+  scopes: string[];
+}
+
 export interface RailsManifest {
   version: string;
   entities: Record<string, RailsEntity>;
   gems?: Record<string, GemScore>;
+  gemEntities?: Record<string, Record<string, GemEntity>>;
 }
 
 export interface GemScore {
@@ -57,6 +69,7 @@ interface Call {
   core: boolean;
   bare: boolean;
   on: string[];
+  within?: string;
 }
 
 type Return = Pick<Call, "owner" | "name"> & { side: Side; receiver: Receiver };
@@ -66,6 +79,8 @@ export interface CallFile {
   calls: Call[];
   returns: Return[];
   globals?: string[];
+  lets?: string[];
+  specTypes?: (string | null)[];
   constants: { name: string; line: number; owner: string }[];
 }
 
@@ -79,6 +94,7 @@ export interface Names extends Inflections {
   unread?: readonly string[];
   routes: readonly string[];
   gemOf?: GemOwners;
+  gems?: ReadonlySet<string>;
 }
 
 export interface Use {
@@ -111,12 +127,23 @@ type Type = { name: string; side: Side; model?: string };
 type Found = {
   api?: string;
   method?: RailsMethod;
+  gem?: string;
   isScope?: boolean;
   association?: Association;
   returns?: () => Type | null;
 };
 type Received = { type: Type | null; label: string };
 type Resolved = Received & { found: Found | null; returned: Type | null; chain: string };
+
+type GemMethods = Omit<GemEntity, "instance" | "class" | "included" | "scopes"> &
+  Record<"instance" | "class" | "included" | "scopes", Record<string, string>>;
+
+const RSPEC = "RSpec::Matchers";
+const MACHINE_KEYS =
+  /^(before|after)(_commit|_transaction|_success)?$|^(ensure|error|guard|on_transition|success)$/;
+const DSLS: Readonly<Record<string, readonly string[]>> = {
+  aasm: ["AASM::Base", "AASM::Core::Event", "AASM::Core::Transition"],
+};
 
 const RELATION = "ActiveRecord::Relation";
 const COLLECTION = "ActiveRecord::Associations::CollectionProxy";
@@ -166,6 +193,17 @@ const RECORD_RETURNS =
 const RELATION_RETURNS = /^(all|unscoped|load|load_async|reload)$/;
 
 const TEST_DIR = /^(?:.*\bengines\/[^/]+\/)?(?:(?!(?:app|lib)\/)[^/]+\/)*?(?:test|spec)\//;
+
+const SPEC_HOSTS: readonly (readonly [type: string, directories: RegExp, host: string])[] = [
+  ["request", /spec\/(requests|integration|api)\//, "ActionDispatch::IntegrationTest"],
+  ["controller", /spec\/controllers\//, "ActionController::TestCase"],
+  ["mailer", /spec\/mailers\//, "ActionMailer::TestCase"],
+  ["job", /spec\/jobs\//, "ActiveJob::TestCase"],
+  ["channel", /spec\/channels\//, "ActionCable::Channel::TestCase"],
+  ["helper", /spec\/helpers\//, "ActionView::TestCase"],
+  ["view", /spec\/views\//, "ActionView::TestCase"],
+  ["system", /spec\/system\//, "ActionDispatch::SystemTestCase"],
+];
 
 const HOSTS: readonly (readonly [glob: string, ...hosts: string[]])[] = [
   ["*.rake", RAKE],
@@ -229,12 +267,15 @@ export class Resolver {
   readonly #identifiers = new Set<string>();
   readonly #routes = new Set<string>();
   readonly #globals = new Set<string>();
+  readonly #specTypes = new Map<string, readonly (string | null)[]>();
   readonly #returns: Record<string, [file: string, Return]> = {};
   readonly #resolved = new Map<string, Resolved>();
   readonly #constants = new Map<string, string | undefined>();
   readonly #found = new Map<string, Found | null>();
   readonly #models: Record<string, string[]> = {};
   readonly #columnsOf = new Map<string, ReadonlySet<string> | undefined>();
+  readonly #hostsOf = new Map<string, string[]>();
+  readonly #gems: Record<string, GemMethods> = {};
 
   constructor(
     private readonly rails: RailsManifest["entities"],
@@ -245,10 +286,16 @@ export class Resolver {
       acronyms: [],
       inflector: UNINFLECTED,
     },
+    gemEntities: RailsManifest["gemEntities"] = {},
   ) {
+    for (const [gem, entities] of Object.entries(gemEntities)) {
+      if (names.gems?.has(gem)) this.#addGem(gem, entities);
+    }
     const { singularize } = names.inflector;
-    for (const [file, { entities, returns, globals = [] }] of Object.entries(calls)) {
-      for (const name of globals) this.#globals.add(`${globalScope(file)} ${name}`);
+    for (const [file, { entities, returns, globals = [], ...spec }] of Object.entries(calls)) {
+      const named = this.#isSpec(file) ? [...globals, ...(spec.lets ?? [])] : globals;
+      this.#specTypes.set(file, spec.specTypes ?? []);
+      for (const name of named) this.#globals.add(`${globalScope(file)} ${name}`);
       if (/(^|\/)app\/helpers\//.test(file)) this.#helpers.push(...Object.keys(entities));
       for (const [name, entity] of Object.entries(entities)) {
         if (!own(this.#files, name)) (this.#models[(this.#files[name] = file)] ??= []).push(name);
@@ -279,13 +326,44 @@ export class Resolver {
     }
   }
 
+  isFromGem(fqn: string): boolean {
+    return !own(this.#app, fqn) && !own(this.rails, fqn) && own(this.#gems, fqn) !== undefined;
+  }
+
+  isCovered(gem: string): boolean {
+    return this.names.gemOf?.(gem.replaceAll(/[-_]/g, ""))?.isCovered ?? true;
+  }
+
+  #addGem(gem: string, entities: Readonly<Record<string, GemEntity>>): void {
+    for (const [fqn, entity] of Object.entries(entities)) {
+      const known = (this.#gems[fqn] ??= {
+        ...{ includes: [], extends: [], instance: {}, class: {}, included: {}, scopes: {} },
+      });
+      known.superclass ??= entity.superclass;
+      known.includes.push(...entity.includes);
+      known.extends.push(...entity.extends);
+      for (const table of ["instance", "class", "included", "scopes"] as const) {
+        for (const name of entity[table]) {
+          if (!Object.hasOwn(known[table], name)) known[table][name] = gem;
+        }
+      }
+    }
+  }
+
   gemOf({ owner, receiver }: Call): GemOwner | undefined {
     if (receiver === null || !("const" in receiver)) return undefined;
     const { const: name } = receiver;
     const [root] = name.replace(/^::/, "").split("::");
     const known = [name, root].map((constant) => this.constant(constant, owner));
     if (known.some((fqn) => fqn !== undefined && own(this.#app, fqn))) return undefined;
-    return this.names.gemOf?.(name, known[1] !== undefined);
+    const isKnown = known[1] !== undefined && !this.isFromGem(known[1]);
+    return this.names.gemOf?.(name, isKnown);
+  }
+
+  recordKind(type: Type | null): "record" | "relation" | null {
+    if (type === null) return null;
+    if (isRelation(type)) return "relation";
+    return this.#isA(type.name, "ActiveRecord::Base") ? "record" : null;
   }
 
   modelsOf(file: string): string[] {
@@ -322,7 +400,7 @@ export class Resolver {
     const path = name.replace(/^::/, "");
     for (let i = nesting.length; i >= 0; i--) {
       const fqn = [...nesting.slice(0, i), path].join("::");
-      if (own(this.#app, fqn) || own(this.rails, fqn)) return fqn;
+      if (own(this.#app, fqn) || own(this.rails, fqn) || own(this.#gems, fqn)) return fqn;
     }
     return undefined;
   }
@@ -342,9 +420,13 @@ export class Resolver {
     if (fqn === "ActionCable::Channel::Base" && this.#identifiers.has(name)) return {};
     const method = own(side === "mixin" ? rails?.included : rails?.[side], name);
     if (method) return { api: `${fqn}${side === "instance" ? "#" : "."}${name}`, method };
+    const gems = own(this.#gems, fqn);
+    const gem = own(side === "mixin" ? gems?.included : gems?.[side], name);
+    if (gem) return { gem, isScope: side !== "instance" && own(gems!.scopes, name) !== undefined };
     if (side === "instance" && this.#isColumn(fqn, name)) return {};
-    const includes = [...(app?.includes ?? []), ...(rails?.includes ?? [])].reverse();
-    const extended = [...(app?.extends ?? []), ...(rails?.extends ?? [])].reverse();
+    const mixins = (key: "includes" | "extends"): string[] =>
+      [gems, app, rails].flatMap((entity) => entity?.[key] ?? []).reverse();
+    const [includes, extended] = [mixins("includes"), mixins("extends")];
     if (side === "instance") extended.length = 0;
     if (side === "mixin") extended.unshift(`::${fqn}::ClassMethods`);
     for (const [i, mixin] of [...extended, ...includes].entries()) {
@@ -381,7 +463,9 @@ export class Resolver {
   }
 
   #parent(fqn: string): string | undefined {
-    const superclass = own(this.#app, fqn)?.superclass ?? own(this.rails, fqn)?.superclass;
+    const superclass = [this.#app, this.rails, this.#gems]
+      .map((table) => own<{ superclass?: string | null }>(table, fqn)?.superclass)
+      .find((found) => found != null);
     if (superclass == null) return undefined;
     return this.constant(superclass, fqn.split("::").slice(0, -1).join("::"));
   }
@@ -431,7 +515,7 @@ export class Resolver {
 
   #valueOf(owner: string, side: Side, name: string): Type | null {
     const [file, value] = this.#returns[`${owner} ${side} ${name}`] ?? [];
-    return file === undefined ? null : this.#receiver(file, owner, value!.receiver).type;
+    return file === undefined ? null : this.#receiver(file, owner, value.receiver).type;
   }
 
   #receiver(file: string, owner: string, receiver: Receiver): Received {
@@ -488,6 +572,9 @@ export class Resolver {
       const current = this.#lookup(fqn, "instance", name);
       if (current) return current;
     }
+    if (fqn === RSPEC && isChained(name)) {
+      return { gem: "rspec-expectations", returns: () => ({ name: RSPEC, side: "instance" }) };
+    }
     if (fqn === LOGGER && LOG_CALL.test(name)) return {};
     if (fqn === ENV && name.endsWith("?")) return this.#lookup(fqn, side, name) ?? {};
     for (const type of [fqn, ...hosts]) {
@@ -510,12 +597,59 @@ export class Resolver {
   }
 
   #hosts(file: string): string[] {
+    if (!this.#hostsOf.has(file)) this.#hostsOf.set(file, this.#hostsIn(file));
+    return this.#hostsOf.get(file)!;
+  }
+
+  #hostsIn(file: string): string[] {
     const known = HOSTS.find(([glob]) => isPathMatch(`**/${glob}`, file))?.slice(1);
     const hosts = known ?? (TEST_DIR.test(file) ? ["ActiveSupport::TestCase"] : []);
+    if (known === undefined && this.#isSpec(file)) {
+      const types = this.#specTypes.get(file) ?? [];
+      const isUntyped = types.length === 0 || types.includes(null);
+      const typed = SPEC_HOSTS.filter(
+        ([type, directories]) => types.includes(type) || (isUntyped && directories.test(file)),
+      );
+      hosts.unshift(...typed.map(([, , host]) => host));
+    }
     return hosts.includes(VIEW) ? [...this.#helpers, ...hosts] : hosts;
   }
 
-  onSelf(file: string, { owner, side, name }: Call): [Type, Found] | null {
+  #isSpec(file: string): boolean {
+    return this.names.gems?.has("rspec-core") === true && TEST_DIR.test(file);
+  }
+
+  #inDsl(dsl: string, name: string): [Type, Found] | null {
+    const owners = (DSLS[dsl] ?? []).filter((fqn) => own(this.#gems, fqn));
+    for (const fqn of owners) {
+      const type: Type = { name: fqn, side: "instance" };
+      const found = this.find(type, name);
+      if (found?.gem) return [type, found];
+    }
+    if (owners.length === 0 || !MACHINE_KEYS.test(name)) return null;
+    return [{ name: owners[0], side: "instance" }, { gem: dsl }];
+  }
+
+  #inSpec(owner: string, name: string): [Type, Found] | null {
+    const type: Type = { name: owner, side: "instance" };
+    const method = rspecMethod(name);
+    if (method) {
+      const returns = () =>
+        method.isChainable ? ({ name: RSPEC, side: "instance" } as const) : null;
+      return [type, { gem: method.gem, returns }];
+    }
+    const hasFactories = this.names.gems?.has("factory_bot") === true;
+    return hasFactories && isFactory(name) ? [type, { gem: "factory_bot" }] : null;
+  }
+
+  onSelf(file: string, call: Call): [Type, Found] | null {
+    const { owner, side, name, within } = call;
+    const inDsl = within === undefined ? null : this.#inDsl(within, name);
+    if (inDsl) return inDsl;
+    const isSpec = this.#isSpec(file);
+    const isGlobal = this.#globals.has(`${globalScope(file)} ${name}`);
+    const known: [Type, Found] = [{ name: owner, side: "instance" }, {}];
+    if (isSpec && isGlobal) return known;
     const sides: Side[] = side === "block" ? ["class", "instance"] : [side];
     for (const fqn of owner === "" ? ["", ...this.#hosts(file)] : [owner]) {
       for (const as of sides) {
@@ -523,9 +657,8 @@ export class Resolver {
         if (found) return [{ name: fqn, side: as }, found];
       }
     }
-    if (this.#globals.has(`${globalScope(file)} ${name}`))
-      return [{ name: owner, side: "instance" }, {}];
-    return null;
+    if (isGlobal) return known;
+    return isSpec ? this.#inSpec(owner, name) : null;
   }
 
   returned(type: Type | null, name: string, found: Found | null): Type | null {
@@ -577,9 +710,14 @@ function readLevel(files: [string, CallFile][], resolver: Resolver): LevelUses {
         const [at, status] = found.method;
         uses.calls++;
         if (status !== "ported") record(status, found.api!, site, at);
+      } else if (found?.gem) {
+        const isCovered = resolver.isCovered(found.gem);
+        const used = call.receiver === null ? name : `${label}.${name}`;
+        record(isCovered ? "coveredGems" : "unportedGems", used, site, found.gem);
       } else if (!found && !core && !(type && on.includes(nativeOf(type)))) {
         const gem = resolver.gemOf(call);
-        const kind = type === null ? "unresolved" : "undefined";
+        const isUnknown = type === null || resolver.isFromGem(type.name);
+        const kind = isUnknown ? "unresolved" : "undefined";
         if (gem === undefined) record(kind, `${label}.${name}`, site);
         else
           record(gem.isCovered ? "coveredGems" : "unportedGems", `${label}.${name}`, site, gem.gem);
@@ -597,7 +735,7 @@ export function readReadiness(
   files: Readonly<Record<string, CallFile>>,
   names?: Names,
 ): Readiness {
-  const resolver = new Resolver(rails.entities, files, names);
+  const resolver = new Resolver(rails.entities, files, names, rails.gemEntities);
   const readiness: Readiness = { rails: rails.version, levels: {} };
   if (names?.unread?.length) readiness.unread = names.unread;
   for (const level of LEVELS) {

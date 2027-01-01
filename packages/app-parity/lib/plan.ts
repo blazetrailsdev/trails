@@ -122,7 +122,7 @@ export async function readPlan(app: App, read?: Awaited<ReturnType<typeof readAp
   const { cache, rubyFiles } = read ?? (await readApp(app));
   const [calls, names] = await readCalls(app, cache, rubyFiles);
   await cache.save();
-  const resolver = new Resolver(rails.entities, calls, names);
+  const resolver = new Resolver(rails.entities, calls, names, rails.gemEntities);
   const files = Object.keys(calls).filter(
     (file) => levelOf(file, app.levels) === "models" && !isLeftOut(file, app.levels),
   );
