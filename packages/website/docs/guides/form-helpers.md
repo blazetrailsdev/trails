@@ -256,14 +256,12 @@ file's `read()` and parse them as usual.
 The object `formWith` yields is a `FormBuilder` from `@blazetrails/actionview`.
 Subclass it to add or change helpers, and pass the subclass as `builder`:
 
-<!-- typecheck:skip -->
-
 ```ts
-import { FormBuilder } from "@blazetrails/actionview";
+import { FormBuilder, safeJoin, type TextFieldOptions } from "@blazetrails/actionview";
 
 export class LabellingFormBuilder extends FormBuilder {
-  textField(attribute: string, options: Record<string, unknown> = {}) {
-    return this.label(attribute).concat(super.textField(attribute, options));
+  textField(attribute: string, options: TextFieldOptions = {}) {
+    return safeJoin([this.label(attribute), super.textField(attribute, options)]);
   }
 }
 ```
@@ -272,10 +270,6 @@ export class LabellingFormBuilder extends FormBuilder {
 <%= await formWith({ model: this.person, builder: LabellingFormBuilder }, async (form) => { %> <%=
 form.textField("firstName") %> <% }) %>
 ```
-
-The builder is skipped by the typecheck because `FormBuilder` generates its
-field helpers at class definition, so TypeScript sees them as properties
-rather than methods.
 
 ## Form Input Naming Conventions and `params` Hash
 

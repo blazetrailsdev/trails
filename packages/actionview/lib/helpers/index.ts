@@ -20,6 +20,7 @@ export {
   buildTagValues,
   TagBuilder,
 } from "./tag-helper.js";
+export type { HtmlAttributes } from "./tag-helper.js";
 
 export {
   escapeJavascript,

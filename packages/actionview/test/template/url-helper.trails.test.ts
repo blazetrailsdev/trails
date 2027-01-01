@@ -21,7 +21,7 @@ const renderTse = async (string: string): Promise<string> => {
 describe("UrlHelperTest", () => {
   it("button to with a template block", async () => {
     const out = await renderTse(
-      `<%= await buttonTo("http://www.example.com", { authenticity_token: false }, null, () => { %><span>Hello</span><% }) %>`,
+      `<%= await buttonTo("http://www.example.com", { authenticityToken: false }, null, () => { %><span>Hello</span><% }) %>`,
     );
     expect(out).toBe(
       '<form class="button_to" method="post" action="http://www.example.com"><button type="submit"><span>Hello</span></button></form>',

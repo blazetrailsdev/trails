@@ -24,6 +24,7 @@ import {
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { block as rbBlock, Hash, fetch, hashDelete, slice } from "@blazetrails/ruby-compat/hash";
 import { rbFSend, rbInspect, rbObjRespondTo, rbObjAsString } from "@blazetrails/ruby-compat/object";
+import type { Range } from "@blazetrails/ruby-compat/range";
 import {
   classModule,
   include,
@@ -68,6 +69,7 @@ import { NumberField } from "./tags/number-field.js";
 import { RangeField } from "./tags/range-field.js";
 import { SearchField } from "./tags/search-field.js";
 import { TextField } from "./tags/text-field.js";
+import type { HtmlAttributes } from "./tag-helper.js";
 import { UrlHelper } from "./url-helper.js";
 
 const __FILE__ = import.meta.url;
@@ -86,6 +88,53 @@ export interface FormHelperHost extends FormTagHelperHost, CaptureHelperHost {
   defaultFormBuilder: unknown;
   polymorphicPath?(record: unknown, options: Record<string, unknown>): string;
 }
+
+export type FieldOptions = {
+  object?: unknown;
+  skipDefaultIds?: boolean | null;
+  allowMethodNamesOutsideObject?: boolean | null;
+  index?: unknown;
+  namespace?: unknown;
+} & HtmlAttributes;
+
+export type LabelOptions = FieldOptions;
+
+export type TextFieldOptions = FieldOptions & {
+  placeholder?: unknown;
+};
+
+export type SearchFieldOptions = TextFieldOptions & {
+  autosave?: unknown;
+  results?: unknown;
+  onsearch?: unknown;
+  incremental?: unknown;
+};
+
+export type FileFieldOptions = TextFieldOptions & {
+  includeHidden?: boolean | null;
+  directUpload?: boolean | null;
+};
+
+export type CheckboxOptions = FieldOptions & {
+  includeHidden?: boolean | null;
+  form?: unknown;
+};
+
+export type NumberFieldOptions = TextFieldOptions & {
+  in?: Range | false | null;
+  within?: Range | false | null;
+  min?: unknown;
+  max?: unknown;
+};
+
+export type DateFieldOptions = TextFieldOptions & {
+  min?: unknown;
+  max?: unknown;
+};
+
+export type DatetimeFieldOptions = DateFieldOptions & {
+  includeSeconds?: boolean | null;
+};
 
 interface FormWithOptions {
   model?: unknown;
@@ -279,7 +328,7 @@ export function label(
   objectName: unknown,
   method: unknown,
   contentOrOptions: unknown = null,
-  options: Record<string, unknown> | null = null,
+  options: LabelOptions | null = null,
   block?: (builder: LabelBuilder) => unknown,
 ): unknown {
   return new Label(objectName, method, this, contentOrOptions, options).render(block);
@@ -289,7 +338,7 @@ export function textField(
   this: FormHelperHost,
   objectName: unknown,
   method: unknown,
-  options: Record<string, unknown> = {},
+  options: TextFieldOptions = {},
 ): unknown {
   return new TextField(objectName, method, this, options).render();
 }
@@ -298,7 +347,7 @@ export function passwordField(
   this: FormHelperHost,
   objectName: unknown,
   method: unknown,
-  options: Record<string, unknown> = {},
+  options: TextFieldOptions = {},
 ): unknown {
   return new PasswordField(objectName, method, this, options).render();
 }
@@ -307,7 +356,7 @@ export function hiddenField(
   this: FormHelperHost,
   objectName: unknown,
   method: unknown,
-  options: Record<string, unknown> = {},
+  options: TextFieldOptions = {},
 ): unknown {
   return new HiddenField(objectName, method, this, options).render();
 }
@@ -316,7 +365,7 @@ export function fileField(
   this: FormHelperHost,
   objectName: unknown,
   method: unknown,
-  options: Record<string, unknown> = {},
+  options: FileFieldOptions = {},
 ): unknown {
   options = Object.assign({ includeHidden: multipleFileFieldIncludeHidden }, options);
 
@@ -332,7 +381,7 @@ export function textarea(
   this: FormHelperHost,
   objectName: unknown,
   method: unknown,
-  options: Record<string, unknown> = {},
+  options: TextFieldOptions = {},
 ): unknown {
   return new TextArea(objectName, method, this, options).render();
 }
@@ -342,7 +391,7 @@ export function checkbox(
   this: FormHelperHost,
   objectName: unknown,
   method: unknown,
-  options: Record<string, unknown> = {},
+  options: CheckboxOptions = {},
   checkedValue: unknown = "1",
   uncheckedValue: unknown = "0",
 ): unknown {
@@ -355,7 +404,7 @@ export function radioButton(
   objectName: unknown,
   method: unknown,
   tagValue: unknown,
-  options: Record<string, unknown> = {},
+  options: FieldOptions = {},
 ): unknown {
   return new RadioButton(objectName, method, this, tagValue, options).render();
 }
@@ -364,7 +413,7 @@ export function colorField(
   this: FormHelperHost,
   objectName: unknown,
   method: unknown,
-  options: Record<string, unknown> = {},
+  options: TextFieldOptions = {},
 ): unknown {
   return new ColorField(objectName, method, this, options).render();
 }
@@ -373,7 +422,7 @@ export function searchField(
   this: FormHelperHost,
   objectName: unknown,
   method: unknown,
-  options: Record<string, unknown> = {},
+  options: SearchFieldOptions = {},
 ): unknown {
   return new SearchField(objectName, method, this, options).render();
 }
@@ -382,7 +431,7 @@ export function telephoneField(
   this: FormHelperHost,
   objectName: unknown,
   method: unknown,
-  options: Record<string, unknown> = {},
+  options: TextFieldOptions = {},
 ): unknown {
   return new TelField(objectName, method, this, options).render();
 }
@@ -392,7 +441,7 @@ export function dateField(
   this: FormHelperHost,
   objectName: unknown,
   method: unknown,
-  options: Record<string, unknown> = {},
+  options: DateFieldOptions = {},
 ): unknown {
   return new DateField(objectName, method, this, options).render();
 }
@@ -401,7 +450,7 @@ export function timeField(
   this: FormHelperHost,
   objectName: unknown,
   method: unknown,
-  options: Record<string, unknown> = {},
+  options: DatetimeFieldOptions = {},
 ): unknown {
   return new TimeField(objectName, method, this, options).render();
 }
@@ -410,7 +459,7 @@ export function datetimeField(
   this: FormHelperHost,
   objectName: unknown,
   method: unknown,
-  options: Record<string, unknown> = {},
+  options: DatetimeFieldOptions = {},
 ): unknown {
   return new DatetimeLocalField(objectName, method, this, options).render();
 }
@@ -420,7 +469,7 @@ export function monthField(
   this: FormHelperHost,
   objectName: unknown,
   method: unknown,
-  options: Record<string, unknown> = {},
+  options: DateFieldOptions = {},
 ): unknown {
   return new MonthField(objectName, method, this, options).render();
 }
@@ -429,7 +478,7 @@ export function weekField(
   this: FormHelperHost,
   objectName: unknown,
   method: unknown,
-  options: Record<string, unknown> = {},
+  options: DateFieldOptions = {},
 ): unknown {
   return new WeekField(objectName, method, this, options).render();
 }
@@ -438,7 +487,7 @@ export function urlField(
   this: FormHelperHost,
   objectName: unknown,
   method: unknown,
-  options: Record<string, unknown> = {},
+  options: TextFieldOptions = {},
 ): unknown {
   return new UrlField(objectName, method, this, options).render();
 }
@@ -447,7 +496,7 @@ export function emailField(
   this: FormHelperHost,
   objectName: unknown,
   method: unknown,
-  options: Record<string, unknown> = {},
+  options: TextFieldOptions = {},
 ): unknown {
   return new EmailField(objectName, method, this, options).render();
 }
@@ -456,7 +505,7 @@ export function numberField(
   this: FormHelperHost,
   objectName: unknown,
   method: unknown,
-  options: Record<string, unknown> = {},
+  options: NumberFieldOptions = {},
 ): unknown {
   return new NumberField(objectName, method, this, options).render();
 }
@@ -465,7 +514,7 @@ export function rangeField(
   this: FormHelperHost,
   objectName: unknown,
   method: unknown,
-  options: Record<string, unknown> = {},
+  options: NumberFieldOptions = {},
 ): unknown {
   return new RangeField(objectName, method, this, options).render();
 }
@@ -548,33 +597,59 @@ export function defaultFormBuilderClass(this: FormHelperHost): typeof FormBuilde
   return (typeof builder === "string" ? constantize(builder) : builder) as typeof FormBuilder;
 }
 
-type FieldHelper = (method: unknown, options?: Record<string, unknown>) => unknown;
-
 interface SubmitModel {
   isPersisted(): boolean;
   modelName: { human(): string; i18nKey: string };
 }
 
+export interface FormBuilder {
+  /** @returnsUnknown PERMANENT */
+  textField(method: unknown, options?: TextFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  passwordField(method: unknown, options?: TextFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  textarea(method: unknown, options?: TextFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  textArea(method: unknown, options?: TextFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  colorField(method: unknown, options?: TextFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  searchField(method: unknown, options?: SearchFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  telephoneField(method: unknown, options?: TextFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  phoneField(method: unknown, options?: TextFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  dateField(method: unknown, options?: DateFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  timeField(method: unknown, options?: DatetimeFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  datetimeField(method: unknown, options?: DatetimeFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  datetimeLocalField(method: unknown, options?: DatetimeFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  monthField(method: unknown, options?: DateFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  weekField(method: unknown, options?: DateFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  urlField(method: unknown, options?: TextFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  emailField(method: unknown, options?: TextFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  numberField(method: unknown, options?: NumberFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  rangeField(method: unknown, options?: NumberFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  checkBox(
+    method: unknown,
+    options?: CheckboxOptions,
+    checkedValue?: unknown,
+    uncheckedValue?: unknown,
+  ): unknown;
+}
+
 export class FormBuilder {
   declare static fieldHelpers: string[];
-  declare textField: FieldHelper;
-  declare passwordField: FieldHelper;
-  declare textarea: FieldHelper;
-  declare textArea: FieldHelper;
-  declare colorField: FieldHelper;
-  declare searchField: FieldHelper;
-  declare telephoneField: FieldHelper;
-  declare phoneField: FieldHelper;
-  declare dateField: FieldHelper;
-  declare timeField: FieldHelper;
-  declare datetimeField: FieldHelper;
-  declare datetimeLocalField: FieldHelper;
-  declare monthField: FieldHelper;
-  declare weekField: FieldHelper;
-  declare urlField: FieldHelper;
-  declare emailField: FieldHelper;
-  declare numberField: FieldHelper;
-  declare rangeField: FieldHelper;
 
   static {
     classAttribute.call(this, "fieldHelpers", {
@@ -840,7 +915,7 @@ export class FormBuilder {
   label(
     method: unknown,
     text: unknown = null,
-    options: Record<string, unknown> = {},
+    options: LabelOptions = {},
     block?: (builder: LabelBuilder) => unknown,
   ): unknown {
     return this._template.label(
@@ -854,7 +929,7 @@ export class FormBuilder {
 
   checkbox(
     method: unknown,
-    options: Record<string, unknown> = {},
+    options: CheckboxOptions = {},
     checkedValue: unknown = "1",
     uncheckedValue: unknown = "0",
   ): unknown {
@@ -867,13 +942,12 @@ export class FormBuilder {
     );
   }
 
-  declare checkBox: FormBuilder["checkbox"];
   static {
     this.prototype.checkBox = this.prototype.checkbox;
     rbClearMethodCache();
   }
 
-  radioButton(method: unknown, tagValue: unknown, options: Record<string, unknown> = {}): unknown {
+  radioButton(method: unknown, tagValue: unknown, options: FieldOptions = {}): unknown {
     return this._template.radioButton(
       this.objectName,
       method,
@@ -882,12 +956,12 @@ export class FormBuilder {
     );
   }
 
-  hiddenField(method: unknown, options: Record<string, unknown> = {}): unknown {
+  hiddenField(method: unknown, options: TextFieldOptions = {}): unknown {
     if (method === "id") this._emittedHiddenId = true;
     return this._template.hiddenField(this.objectName, method, this.objectifyOptions(options));
   }
 
-  fileField(method: unknown, options: Record<string, unknown> = {}): unknown {
+  fileField(method: unknown, options: FileFieldOptions = {}): unknown {
     this.multipart = true;
     return this._template.fileField(this.objectName, method, this.objectifyOptions(options));
   }
