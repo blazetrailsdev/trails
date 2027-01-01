@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { leaseMysqlAdapter, Mysql2Adapter, MYSQL_TEST_URL } from "./test-helper.js";
+import { leaseMysqlAdapter, Mysql2Adapter, MYSQL_TEST_CONFIG } from "./test-helper.js";
 import {
   NoDatabaseError,
   DatabaseConnectionError,
@@ -74,7 +74,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
     afterEach(() => vi.restoreAllMocks());
 
     it("maps ER_BAD_DB_ERROR (1049) to NoDatabaseError", async () => {
-      const a = new Mysql2Adapter({ uri: "mysql://root@localhost/no_such_db" });
+      const a = new Mysql2Adapter({ host: "localhost", username: "root", database: "no_such_db" });
       stubCreateConnection(makeDriverError(1049));
       try {
         await expect(a.execute("SELECT 1")).rejects.toBeInstanceOf(NoDatabaseError);
@@ -84,7 +84,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
     });
 
     it("maps ER_ACCESS_DENIED_ERROR (1045) to DatabaseConnectionError", async () => {
-      const a = new Mysql2Adapter({ host: "localhost", user: "baduser", database: "test" });
+      const a = new Mysql2Adapter({ host: "localhost", username: "baduser", database: "test" });
       stubCreateConnection(makeDriverError(1045));
       try {
         const err = (await a.execute("SELECT 1").catch((e: Error) => e)) as Error;
@@ -95,8 +95,13 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
       }
     });
 
-    it("maps ER_ACCESS_DENIED_ERROR via URI to DatabaseConnectionError with parsed username", async () => {
-      const a = new Mysql2Adapter({ uri: "mysql://myuser:pw@localhost/test" });
+    it("maps ER_ACCESS_DENIED_ERROR to DatabaseConnectionError with the username key", async () => {
+      const a = new Mysql2Adapter({
+        host: "localhost",
+        username: "myuser",
+        password: "pw",
+        database: "test",
+      });
       stubCreateConnection(makeDriverError(1045));
       try {
         const err = (await a.execute("SELECT 1").catch((e: Error) => e)) as Error;
@@ -108,7 +113,11 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
     });
 
     it("maps ER_CONN_HOST_ERROR (2003) to DatabaseConnectionError with hostname", async () => {
-      const a = new Mysql2Adapter({ uri: "mysql://root@myhost.example.com/test" });
+      const a = new Mysql2Adapter({
+        host: "myhost.example.com",
+        username: "root",
+        database: "test",
+      });
       stubCreateConnection(makeDriverError(2003));
       try {
         const err = (await a.execute("SELECT 1").catch((e: Error) => e)) as Error;
@@ -120,7 +129,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
     });
 
     it("maps unknown errno to ConnectionNotEstablished", async () => {
-      const a = new Mysql2Adapter({ uri: MYSQL_TEST_URL });
+      const a = new Mysql2Adapter({ ...MYSQL_TEST_CONFIG });
       stubCreateConnection(makeDriverError(9999, "something went wrong"));
       try {
         await expect(a.execute("SELECT 1")).rejects.toBeInstanceOf(ConnectionNotEstablished);

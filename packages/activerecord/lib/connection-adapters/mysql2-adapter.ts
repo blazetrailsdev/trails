@@ -51,21 +51,17 @@ export class Mysql2Adapter extends AbstractMysqlAdapter implements DatabaseAdapt
       return await Mysql2.Client.new(config);
     } catch (err) {
       if (!(err instanceof Mysql2.Error)) throw err;
-      switch ((err as { errno?: number }).errno) {
+      switch (err.errorNumber) {
         case Mysql2Adapter.ER_BAD_DB_ERROR:
-          throw NoDatabaseError.dbError(config.database ?? "unknown");
+          throw NoDatabaseError.dbError(config.database);
         case Mysql2Adapter.ER_DBACCESS_DENIED_ERROR:
         case Mysql2Adapter.ER_ACCESS_DENIED_ERROR:
-          throw DatabaseConnectionError.usernameError(
-            config.username ?? config.user ?? parseUriField(config, "username") ?? "unknown",
-          );
+          throw DatabaseConnectionError.usernameError(config.username);
         case Mysql2Adapter.ER_CONN_HOST_ERROR:
         case Mysql2Adapter.ER_UNKNOWN_HOST_ERROR:
-          throw DatabaseConnectionError.hostnameError(
-            config.host ?? parseUriField(config, "hostname") ?? "unknown",
-          );
+          throw DatabaseConnectionError.hostnameError(config.host);
         default:
-          throw new ConnectionNotEstablished((err as Error).message, { cause: err });
+          throw new ConnectionNotEstablished(err.message, { cause: err });
       }
     }
   }
@@ -290,21 +286,6 @@ export class Mysql2Adapter extends AbstractMysqlAdapter implements DatabaseAdapt
   /** @internal */
   affectedRows(rawResult: Mysql2Result | null): number | null {
     return mysql2AffectedRows.call(this, rawResult);
-  }
-}
-
-/** @internal */
-function parseUriField(
-  config: MysqlAdapterOptions,
-  field: "username" | "hostname",
-): string | undefined {
-  const uri = config.uri;
-  if (!uri) return undefined;
-  try {
-    const val = new URL(uri)[field];
-    return val || undefined;
-  } catch {
-    return undefined;
   }
 }
 

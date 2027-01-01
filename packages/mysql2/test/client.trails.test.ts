@@ -108,25 +108,20 @@ describe("Mysql2::Client error boundary", () => {
   it("raises TimeoutError and ConnectionError for the driver's timeout and connection codes", async () => {
     const timeout = Object.assign(new Error("t"), { code: "PROTOCOL_SEQUENCE_TIMEOUT" });
     const lost = Object.assign(new Error("l"), { code: "PROTOCOL_CONNECTION_LOST" });
-    const client = await clientOn({
-      query: vi
-        .fn()
-        .mockRejectedValueOnce(timeout)
-        .mockRejectedValueOnce(lost)
-        .mockRejectedValueOnce(timeout),
-    });
-    client.readTimeout = 5;
-    const t = await client.query("").catch((e: unknown) => e);
+    const timedOut = await clientOn({ query: () => Promise.reject(timeout) });
+    timedOut.readTimeout = 5;
+    const t = await timedOut.query("").catch((e: unknown) => e);
     expect(t).toBeInstanceOf(Mysql2.Error.TimeoutError);
     expect((t as InstanceType<typeof Mysql2.Error>).errorNumber).toBeNull();
-    const l = await client.query("").catch((e: unknown) => e);
+    const dropped = await clientOn({ query: () => Promise.reject(lost) });
+    const l = await dropped.query("").catch((e: unknown) => e);
     expect(l).toBeInstanceOf(Mysql2.Error.ConnectionError);
     expect((l as InstanceType<typeof Mysql2.Error>).errorNumber).toBe(2013);
     expect((t as Error).message).toBe(
       "Timeout waiting for a response from the last query. (waited 5 seconds)",
     );
-    client.readTimeout = null;
-    expect(await client.query("").catch((e: unknown) => e)).toBeInstanceOf(
+    const untimed = await clientOn({ query: () => Promise.reject(timeout) });
+    expect(await untimed.query("").catch((e: unknown) => e)).toBeInstanceOf(
       Mysql2.Error.ConnectionError,
     );
   });
@@ -447,6 +442,23 @@ describe("Mysql2::Client#initialize", () => {
     expect(config).not.toHaveProperty("readTimeout");
   });
 
+  it("keeps an option the gem's connect does not take out of the driver's configuration", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const client = await newClient({
+        migrationsPaths: "db/animals_migrate",
+        schemaDump: "animals_schema.ts",
+      });
+      expect(error).not.toHaveBeenCalled();
+      expect(client.queryOptions).toMatchObject({
+        migrationsPaths: "db/animals_migrate",
+        schemaDump: "animals_schema.ts",
+      });
+    } finally {
+      error.mockRestore();
+    }
+  });
+
   it("connects over TCP when a host other than localhost is given with a socket", async () => {
     const config = await driverConfig({ host: "db", socket: "/tmp/s" });
     expect(config).not.toHaveProperty("socketPath");
@@ -511,9 +523,27 @@ describe("Mysql2::Client#initialize option writers", () => {
     expect((await configFor({})).config.charset).toBe("utf8");
     expect((await configFor({ sslMode: "required", sslcipher: "AES" })).config.ssl).toEqual({
       rejectUnauthorized: false,
+      verifyIdentity: false,
       ciphers: "AES",
     });
-    expect((await configFor({ sslverify: true })).config.ssl).toEqual({ rejectUnauthorized: true });
+  });
+
+  it("checks the server's name for :sslverify and VERIFY_IDENTITY, and only its chain for VERIFY_CA", async () => {
+    const find = vi.spyOn(Mysql2.Client.prototype, "findDefaultCaPath").mockReturnValue(undefined);
+    try {
+      for (const opts of [{ sslverify: true }, { sslMode: "verify_identity" }]) {
+        expect((await configFor(opts)).config.ssl).toEqual({
+          rejectUnauthorized: true,
+          verifyIdentity: true,
+        });
+      }
+      expect((await configFor({ sslMode: "verify_ca" })).config.ssl).toEqual({
+        rejectUnauthorized: true,
+        verifyIdentity: false,
+      });
+    } finally {
+      find.mockRestore();
+    }
   });
 
   it("parses ssl_mode with or without the SSL_MODE_ prefix", async () => {
@@ -726,7 +756,9 @@ describe("Mysql2::Client#initialize option writers", () => {
     const plugins = (await configFor({})).config.authPlugins as Record<string, () => () => never>;
     expect(() => plugins.mysql_clear_password()()).toThrow(Mysql2.Error);
     expect(() => plugins.mysql_clear_password()()).toThrow("plugin not enabled");
-    expect((await configFor({ enableCleartextPlugin: true })).config.authPlugins).toBeUndefined();
+    const { config } = await configFor({ enableCleartextPlugin: true });
+    expect(config.authPlugins).toBeUndefined();
+    expect(config.enableCleartextPlugin).toBe(true);
   });
 
   it("tries TLS for :ssl_mode PREFERRED and retries in plaintext when the server has none", async () => {
@@ -878,5 +910,20 @@ describe("Mysql2::Client after a server-side drop", () => {
     await dropFromServer(client);
     await client.close();
     await expect(client.prepare("SELECT 1")).rejects.toThrow("MySQL client is not connected");
+  });
+
+  it("raises 'not connected' from query after close, even with :reconnect", async () => {
+    for (const options of [{}, { reconnect: true }]) {
+      const client = await open(options);
+      await client.close();
+      await expect(client.query("SELECT 1")).rejects.toThrow("MySQL client is not connected");
+    }
+  });
+
+  it("raises 'not connected' from a second query once a drop has been seen", async () => {
+    const client = await open();
+    await dropFromServer(client);
+    await expect(client.query("SELECT 1")).rejects.toBeInstanceOf(Mysql2.Error.ConnectionError);
+    await expect(client.query("SELECT 1")).rejects.toThrow("MySQL client is not connected");
   });
 });

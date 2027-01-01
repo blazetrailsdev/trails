@@ -1,6 +1,6 @@
 import { describe, it, beforeEach, afterEach, expect } from "vitest";
 import { assertNothingRaised } from "@blazetrails/activesupport/testing/assertions";
-import { leaseMysqlAdapter, Mysql2Adapter, MYSQL_TEST_URL } from "./test-helper.js";
+import { leaseMysqlAdapter, Mysql2Adapter, MYSQL_TEST_CONFIG } from "./test-helper.js";
 import { Base } from "../../../../lib/base.js";
 import { Post } from "../../../models/post.js";
 import { fixtures } from "../../../support/use-fixtures.js";
@@ -109,7 +109,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
 describe.runIf(currentAdapter("Mysql2Adapter"))("MySQLAnsiQuotesTest", () => {
   let ansi: Mysql2Adapter | undefined;
   beforeEach(() => {
-    ansi = new Mysql2Adapter({ uri: MYSQL_TEST_URL, variables: { sql_mode: "ANSI_QUOTES" } });
+    ansi = new Mysql2Adapter({ ...MYSQL_TEST_CONFIG, variables: { sql_mode: "ANSI_QUOTES" } });
   });
   afterEach(async () => {
     await ansi?.disconnectBang();

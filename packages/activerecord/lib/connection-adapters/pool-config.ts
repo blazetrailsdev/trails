@@ -134,7 +134,6 @@ export interface MysqlAdapterOptions extends TrailsAdapterOptions {
   username?: string;
   password?: string;
   database?: string;
-  uri?: string;
   pass?: string;
   hostname?: string;
   dbname?: string;
