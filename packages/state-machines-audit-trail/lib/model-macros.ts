@@ -7,17 +7,11 @@ import {
 
 const CONSTANT = Symbol.for("@blazetrails/constant");
 
-interface AuditedModel extends MacroModel {
-  readonly baseClass: string;
-}
-
 type Block = () => readonly { readonly name: string; readonly args: readonly unknown[] }[];
 type Options = Readonly<Record<string | symbol, unknown>>;
 
-const associationName = (className: string): string => camelize(tableize(className), false);
-
 /** @noRailsEquivalent PERMANENT */
-export function stateMachine(args: readonly unknown[], model: AuditedModel) {
+export function stateMachine(args: readonly unknown[], model: MacroModel) {
   const call = model.partialCalls[model.calls.indexOf(args)];
   const block = call.find((arg): arg is Block => typeof arg === "function");
   const { name } = readCall(call);
@@ -39,10 +33,10 @@ export function stateMachine(args: readonly unknown[], model: AuditedModel) {
       const className = (transitionClass as Options)[CONSTANT];
       if (typeof className !== "string") continue;
       const type = `import("@blazetrails/activerecord").AssociationProxy<${className}>`;
-      members.push({ name: associationName(className), type });
+      members.push({ name: camelize(tableize(className), false), type });
     } else if (machine && !machine.isUnread) {
       const className = `${model.baseClass}${camelize(machine.attribute ?? machine.name)}Transition`;
-      associations.push({ kind: "hasMany", name: associationName(className), className });
+      associations.push({ kind: "hasMany", name: camelize(tableize(className), false), className });
     }
   }
   return { members, associations };

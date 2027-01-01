@@ -17,6 +17,7 @@ interface MacroClass {
 export interface MacroModel extends MacroClass {
   readonly className: string;
   readonly superName?: string;
+  readonly baseClass: string;
   readonly calls: readonly Args[];
   readonly superclasses: readonly MacroClass[];
 }

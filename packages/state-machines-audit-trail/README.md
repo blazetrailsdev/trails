@@ -18,6 +18,8 @@ import { extend } from "@blazetrails/ruby-compat/include";
 import { MacroMethods } from "@blazetrails/state-machines";
 import "@blazetrails/state-machines-audit-trail";
 
+export class SubscriptionStateTransition extends Base {}
+
 export class Subscription extends Base {
   static {
     extend(this, MacroMethods).stateMachine("state", { initial: "trial" }, (machine) => {

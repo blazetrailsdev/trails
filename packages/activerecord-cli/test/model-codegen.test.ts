@@ -634,6 +634,22 @@ export class Review extends Base {
     expect(out).not.toContain("hasAndBelongsToMany");
   });
 
+  it("infers a join table that has only one of its foreign keys", () => {
+    const tables = [
+      table("books"),
+      table("tags"),
+      table("books_tags", {
+        primaryKey: null,
+        columns: columns("book_id", "tag_id"),
+        foreignKeys: [fk("books_tags", "books", "book_id")],
+      }),
+    ];
+    expect(generateModels(tables)).toContain("// SKIPPED books_tags: no primary key\n");
+    const out = generateModels(tables, { infer: true });
+    expect(out).toContain('this.hasAndBelongsToMany("tags"); // inferred from the column name\n');
+    expect(out).toContain('this.hasAndBelongsToMany("books"); // inferred from the column name\n');
+  });
+
   it("names an inferred polymorphic belongsTo apart from the table's columns", () => {
     const comments = table("comments", {
       columns: [
