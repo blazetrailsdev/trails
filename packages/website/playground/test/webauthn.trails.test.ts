@@ -3,6 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { installCrypto } from "@blazetrails/browser-runtime/crypto.ts";
 import { ed25519PublicKey, verifyEd25519 } from "@blazetrails/browser-runtime/ed25519.ts";
 import { cryptoAdapterConfig } from "@blazetrails/ruby-compat/crypto-adapter";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { RelyingParty, SignatureVerificationError } from "@blazetrails/webauthn";
 import { FakeClient } from "@blazetrails/webauthn/fake-client.js";
 
@@ -66,6 +68,23 @@ describe("WebAuthn under the browser's crypto adapter", () => {
   });
 });
 
+describe("PKey#verify under the browser's crypto adapter", () => {
+  it("says that Ed448 is not supported, and does not call a good signature a wrong one", () => {
+    const { publicKey, privateKey } = generateKeyPairSync("ed448");
+    const data = new TextEncoder().encode("challenge");
+    const signature = sign(null, data, privateKey);
+    const key = OpenSSL.PKey.read(publicKey.export({ type: "spki", format: "pem" }) as string);
+    const before = cryptoAdapterConfig.adapter;
+    expect(key.verify(null, signature, data)).toBe(true);
+    installCrypto();
+    try {
+      expect(() => key.verify(null, signature, data)).toThrow(NotImplementedError);
+    } finally {
+      cryptoAdapterConfig.adapter = before;
+    }
+  });
+});
+
 describe("verifyEd25519", () => {
   const { publicKey, privateKey } = generateKeyPairSync("ed25519");
   const der = publicKey.export({ type: "spki", format: "der" });
@@ -98,6 +117,26 @@ describe("verifyEd25519", () => {
     for (let i = 0; i < 32; i++) signature[32 + i] = Number((scalar >> BigInt(8 * i)) & 255n);
     expect(agree(data, signature)).toBe(false);
     expect(agree(data, signature.subarray(0, 63))).toBe(false);
+  });
+
+  it("refuses a key whose encoding RFC 8032 does not allow, and not one of small order", () => {
+    const point = (y: bigint, sign = 0n) =>
+      Uint8Array.from({ length: 32 }, (_, i) =>
+        Number(((y | (sign << 255n)) >> BigInt(8 * i)) & 255n),
+      );
+    const p = 2n ** 255n - 19n;
+    const signature = new Uint8Array(64);
+    signature[0] = 1;
+    const accepted = (publicKey: Uint8Array) =>
+      Array.from({ length: 64 }, (_, i) => Uint8Array.of(i)).filter((data) =>
+        verifyEd25519(publicKey, data, signature),
+      ).length;
+
+    expect(accepted(point(1n))).toBe(64);
+    expect(accepted(point(p + 1n))).toBe(0);
+    expect(accepted(point(1n, 1n))).toBe(0);
+    expect(accepted(point(2n))).toBe(0);
+    expect(accepted(key)).toBe(0);
   });
 
   it("reads no key that is not Ed25519", () => {

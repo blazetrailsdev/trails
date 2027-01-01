@@ -3,6 +3,15 @@ import { FakeClient } from "@blazetrails/webauthn/fake-client.js";
 const PACKAGES = /\/packages\/(devise-webauthn|webauthn|cbor|(tpm|android)-key-attestation)\//;
 const CODE = /\b(Devise::Webauthn|WebAuthn::|COSE::|CBOR::|TPM::|AndroidKeyAttestation)/;
 const CHECK_MS = 500;
+const ROUTES = [
+  ["GET", "/passkeys/new"],
+  ["POST", "/passkey_authentication_options"],
+  ["POST", "/passkey_registration_options"],
+  ["GET", "/two_factor_authentication/new"],
+  ["GET", "/second_factor_webauthn_credentials/new"],
+  ["POST", "/security_key_authentication_options"],
+  ["POST", "/security_key_registration_options"],
+];
 
 /** Throws if one of `urls`, which `app` requested, holds a WebAuthn package. */
 export async function requestsNoWebauthn(app, urls, dist) {
@@ -59,6 +68,36 @@ export async function smokeDeviseWebauthn({ context, page, app, engine, evaluate
     if (ms > CHECK_MS) throw new Error(`an ${algorithm} sign-in took ${ms}ms, over ${CHECK_MS}`);
     console.log(`the tab verifies an ${algorithm} sign-in in ${ms.toFixed(1)}ms`);
   }
+
+  const drawn = await evaluate(
+    `(async () => {
+      const { Trails } = ${imported("trailties")};
+      const { Devise } = ${imported("devise")};
+      const { constSet } = ${imported("ruby-compat/include")};
+      const { constGet } = ${imported("ruby-compat/variable")};
+      const { TopLevel } = ${imported("ruby-compat/object")};
+      constSet(TopLevel, "SmokeAccount", class SmokeAccount {
+        static devise() {}
+        static get deviseModules() {
+          return ["passkeyAuthenticatable", "webauthnTwoFactorAuthenticatable"];
+        }
+      });
+      const routes = new (Trails.application.routes().constructor)();
+      routes.draw(function () { this.deviseFor("smoke_accounts"); });
+      const drawn = [];
+      for (const [verb, path] of ${JSON.stringify(ROUTES)}) {
+        const { controller, action } = routes.recognizePath("/smoke_accounts" + path, { method: verb });
+        const name = controller.split("/")[1].replace(/(^|[_-])(.)/g, (_, _sep, c) => c.toUpperCase());
+        const found = await constGet(await constGet(TopLevel, "Devise"), name + "Controller");
+        if (action in found.prototype) drawn.push(path);
+      }
+      delete Devise.mappings.smoke_account;
+      return drawn;
+    })()`,
+  );
+  const undrawn = ROUTES.filter(([, path]) => !drawn.includes(path));
+  if (undrawn.length) throw new Error(`the gem does not answer ${undrawn.join(", ")}`);
+  console.log("devise-webauthn's routes are drawn, and each leads to a controller that autoloads");
 
   const ceremony = async (view, where) => {
     const body = view.locator("body");

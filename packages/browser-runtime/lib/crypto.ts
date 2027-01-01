@@ -11,6 +11,7 @@ import {
   type CryptoAdapter,
   type HashAdapter,
 } from "@blazetrails/ruby-compat/crypto-adapter";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import type { Bytes } from "@blazetrails/ruby-compat/fs-adapter";
 
 const HASHES = { md5, sha1, sha256, sha384, sha512 } as const;
@@ -183,7 +184,7 @@ export function installCrypto(): void {
     },
     verify(algorithm, data, publicKeyDer, signature) {
       const key = algorithm === null ? ed25519PublicKey(publicKeyDer) : null;
-      if (!key) throw new Error("The browser verifies only Ed25519 signatures");
+      if (!key) throw new NotImplementedError("the browser verifies only Ed25519 signatures");
       return verifyEd25519(key, data, signature);
     },
     opensslVersion: () => "3.0.0",
