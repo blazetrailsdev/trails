@@ -42,7 +42,8 @@ function topLevel(named: readonly string[]): string | undefined {
   );
 }
 
-function computeType(
+/** @noRailsEquivalent PERMANENT */
+export function computeType(
   modelRegistry: ReadonlySet<string>,
   fileName: string,
   typeName: string,

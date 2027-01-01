@@ -1,7 +1,8 @@
 import { Fiber } from "./fiber.js";
 import { rbDeclareIvar, rbObjIvarSet } from "./object.js";
 import { Formatter } from "./logger/formatter.js";
-import { LogDevice } from "./logger/log-device.js";
+import { LogDevice, ProgName } from "./logger/log-device.js";
+import { Period } from "./logger/period.js";
 import { Severity } from "./logger/severity.js";
 
 type CallableFormatter = {
@@ -51,6 +52,10 @@ export class Logger {
   static readonly Formatter = Formatter;
   /** @noRailsEquivalent PERMANENT */
   static readonly LogDevice = LogDevice;
+  /** @noRailsEquivalent PERMANENT */
+  static readonly Period = Period;
+  /** @noRailsEquivalent PERMANENT */
+  static readonly ProgName = ProgName;
 
   private _progname: string | null = null;
   protected _formatter: LoggerFormatter | null = null;

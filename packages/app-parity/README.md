@@ -184,6 +184,10 @@ pnpm trails-parity scaffold
   that the superclass's constructor sets, such as `params` of `ActionCable::Channel::Base`, hides a getter of that
   name: redeclare the field (`override readonly params = …`) or pass the value to `super(…)` instead. This is read
   from the types of the packages installed in the port, so install them before you run `scaffold`.
+- A method that overrides a method of a class trails ports keeps its Ruby parameters too. Ruby does not check them
+  against the superclass and TypeScript does, so where it refuses them they are written with the type `any`, and none is
+  required: `detailedMessage({ highlight = false }: any = {})`. Where that is refused as well, such as an override of a type
+  predicate, the method is under a `// @ts-expect-error` line.
 - A macro that a concern calls on the block parameter of `included do |base|`, or on the parameter of
   `def self.included(base)`, is one of its macros.
 - A concern is written with `extend(Taggable, Concern)`, and includes its own dependencies after it

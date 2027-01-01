@@ -309,8 +309,9 @@ ar models:dump --out app/models/         # one file per table, associations from
 Without `--out` it prints one module with every model. When there is a Rails app to
 port, use `trails-parity scaffold` instead: its models declare more than a schema can.
 `ar models:dump` also takes `--force`, `--only`, `--ignore`, `--strip-prefix`,
-`--strip-suffix` and `--inflections`. A table with no primary key is skipped
-with a comment.
+`--strip-suffix`, `--inflections` and `--infer`, which adds the associations that only
+column names show. A join table gives `hasAndBelongsToMany`, and any other table with no
+primary key is skipped with a comment.
 Against the root quickstart's app `ar models:dump` printed (excerpt):
 
 <!-- typecheck:setup
@@ -319,7 +320,7 @@ import { Base } from "@blazetrails/activerecord";
 
 ```ts
 // 4 models, 2 associations from 1 foreign key.
-// SKIPPED posts_tags: no primary key (likely a view)
+// SKIPPED posts_tags: no primary key
 
 export class Comment extends Base {
   static {

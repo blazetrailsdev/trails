@@ -37,6 +37,7 @@ export interface AssociationCall {
   kind: AssociationKind;
   name: string;
   options: RecordLiteral;
+  inScope?: boolean;
 }
 
 export interface SecurePasswordCall {
@@ -160,6 +161,7 @@ const ARRAY_MUTATORS = new Set([
 
 export interface ClassInfo {
   name: string;
+  fileName: string;
   classDecl: ts.ClassDeclaration;
   openBracePos: number;
   calls: RuntimeCall[];
@@ -188,6 +190,7 @@ export interface ClassInfo {
 export interface WalkOptions {
   isModelClass: (cls: ts.ClassDeclaration) => boolean;
   inheritedDeclarations?: ReadonlyMap<string, InheritedDeclarations>;
+  macroAssociations?: ReadonlyMap<string, readonly AssociationCall[]>;
   link?: Link;
 }
 
@@ -370,11 +373,12 @@ function resolveLexicalClassInfo(
 function buildClassInfo(
   cls: ts.ClassDeclaration,
   sourceFile: ts.SourceFile,
-  { inheritedDeclarations, link }: WalkOptions,
+  { inheritedDeclarations, macroAssociations, link }: WalkOptions,
 ): ClassInfo {
   const included = link && readIncludedCalls(cls, link);
   const info: ClassInfo = {
     name: cls.name!.text,
+    fileName: sourceFile.fileName,
     classDecl: cls,
     openBracePos: findOpenBrace(sourceFile.text, cls),
     calls: [],
@@ -414,7 +418,8 @@ function buildClassInfo(
       }
     }
   }
-  if (!info.skip) info.calls.push(...info.includedCalls);
+  if (!info.skip)
+    info.calls.push(...info.includedCalls, ...(macroAssociations?.get(info.name) ?? []));
   for (const call of info.calls)
     if (call.kind === "serialize") info.serializedColumns.add(call.name);
 

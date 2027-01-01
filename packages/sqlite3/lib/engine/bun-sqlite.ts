@@ -11,6 +11,7 @@ import type {
 } from "../database.js";
 import type { EngineStatement } from "../statement.js";
 import type { SqliteBindValue } from "../driver.js";
+import { changeCounter } from "./change-counter.js";
 import { closedStatement, statementTail } from "./statement-tail.js";
 import { drive, withBusyHandler } from "./busy-handler.js";
 import { bindParameterTokens } from "./bind-parameter-index.js";
@@ -216,8 +217,11 @@ function prepareStatement(raw: BunDatabase, sql: string, finalize: () => void): 
 export const engine: SyncEngineOpenV2 = Object.assign((file: string, mode: number) => {
   const raw = open(file, mode);
   let handler: BusyHandler | null = null;
-  let changesStmt: BunStatement | null = null;
-  let totalChangesStmt: BunStatement | null = null;
+  const counter = (sql: string) =>
+    changeCounter(errors, () => {
+      const stmt = raw.query(sql);
+      return () => Number(stmt.values()[0][0]);
+    });
   let zombie = false;
   let closed = false;
   let liveStatements = 0;
@@ -237,14 +241,8 @@ export const engine: SyncEngineOpenV2 = Object.assign((file: string, mode: numbe
       if (liveStatements === 0) closeRaw();
       else zombie = true;
     },
-    changes: () => {
-      changesStmt ??= raw.query("SELECT changes()");
-      return Number(changesStmt.values()[0][0]);
-    },
-    totalChanges: () => {
-      totalChangesStmt ??= raw.query("SELECT total_changes()");
-      return Number(totalChangesStmt.values()[0][0]);
-    },
+    changes: counter("SELECT changes()"),
+    totalChanges: counter("SELECT total_changes()"),
     disableQuirkMode: () => {},
     loadExtensionInternal: (file) => raw.loadExtension(file),
     enableLoadExtension: () => {},

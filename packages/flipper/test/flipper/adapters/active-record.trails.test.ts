@@ -1,10 +1,16 @@
 import { Base } from "@blazetrails/activerecord";
 import { assertQueriesCount } from "@blazetrails/activerecord/testing/query-assertions";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Actor } from "../../../lib/actor.js";
+import type { GatesHash } from "../../../lib/adapter.js";
 import { ActiveRecord } from "../../../lib/adapters/active-record.js";
 import { Flipper } from "../../../lib/flipper.js";
 import { captureOutput } from "../../support/spec-helpers.js";
 
+const FIXTURES = File.expandPath("../../fixtures/ruby-written", import.meta.dirname);
 const importedConfiguration = Flipper.configuration;
 
 async function createTables(prefix = "", valueType = "text"): Promise<void> {
@@ -170,5 +176,49 @@ describe("ActiveRecord", () => {
     expect(output).toMatch(
       /flipper_gates.*\. You likely need to run `trails g flipper:active-record` and\/or `trails db:migrate`\.\n$/s,
     );
+  });
+
+  it("answers as the gem does for a database the gem wrote", async () => {
+    const expected = JSON.parse(await File.read(`${FIXTURES}/expected.json`)) as {
+      sync_version: string;
+      gates: Record<string, GatesHash>;
+      enabled: Record<string, boolean[]>;
+    };
+    const directory = Dir.mktmpdir("flipper");
+    const database = File.join(directory, "active-record.sqlite3");
+    try {
+      FileUtils.cp(`${FIXTURES}/active-record.sqlite3`, database);
+      await Base.establishConnection({ adapter: "sqlite3", database });
+      Flipper.register("admins", (actor) => (actor as Actor).flipperProperties.admin === true);
+      const actors = [
+        new Flipper.Actor("User;1", { admin: true, plan: "pro" }),
+        new Flipper.Actor("Üser;日本", { plan: "basic", age: 21 }),
+        new Flipper.Actor("Admin::User;3", {}),
+      ];
+      const adapter = new ActiveRecord();
+      const flipper = Flipper.new(adapter);
+
+      expect(String(await adapter.syncVersion())).toBe(expected.sync_version);
+      const gates: Record<string, GatesHash> = {};
+      for (const [key, values] of Object.entries(await adapter.getAll())) {
+        gates[key] = Object.fromEntries(
+          Object.entries(values).map(([gate, value]) => [
+            gate,
+            value instanceof Set ? [...value].sort() : value,
+          ]),
+        );
+      }
+      expect(gates).toEqual(expected.gates);
+
+      const enabled: Record<string, boolean[]> = {};
+      for (const feature of await flipper.features()) {
+        enabled[feature.key] = [await feature.isEnabled()];
+        for (const actor of actors) enabled[feature.key].push(await feature.isEnabled(actor));
+      }
+      expect(enabled).toEqual(expected.enabled);
+    } finally {
+      await Base.removeConnection();
+      FileUtils.rmRf(directory);
+    }
   });
 });

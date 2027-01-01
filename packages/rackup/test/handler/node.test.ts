@@ -5,7 +5,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { HttpRequest, HttpResponse, StringIO } from "@blazetrails/ruby-compat";
-import { b, stderr, stdout, TCPSocket, Thread } from "@blazetrails/ruby-compat";
+import { b, stderr, stdout, strNew, TCPSocket, Thread } from "@blazetrails/ruby-compat";
 import type { RackApp, RackBody, RackEnv, RackMiddleware } from "@blazetrails/rack";
 import { Files, Lint, RACK_HIJACK, RACK_INPUT, RACK_IS_HIJACK } from "@blazetrails/rack";
 import { Node } from "../../lib/handler/node.js";
@@ -672,6 +672,69 @@ describe("Rack::Handler::Node", () => {
       expect(response.headers.get("content-length")).toBe("9");
       expect(response.headers.get("transfer-encoding")).toBeNull();
       expect(await response.text()).toBe("caf\u00e9 \u2713");
+    });
+  });
+
+  describe("a binary String body", () => {
+    const octets = Uint8Array.from([0x1f, 0x8b, 0x08, 0x00, 0xff, 0xc3, 0xa9, 0x80]);
+    const chunk = strNew(octets);
+
+    it("is sent as its own bytes from an Array, with their content-length", async () => {
+      await serving(
+        async () => [200, {}, [chunk, "ok"]],
+        async (url) => {
+          const response = await fetch(url);
+
+          expect(response.headers.get("content-length")).toBe("10");
+          expect(Buffer.from(await response.arrayBuffer())).toEqual(
+            Buffer.concat([octets, Buffer.from("ok")]),
+          );
+        },
+      );
+    });
+
+    const hijack = (method: "write" | "writeNonblock") => ({
+      "rack.hijack": (stream: TCPSocket) => {
+        stream[method](chunk);
+        stream.closeWrite();
+      },
+    });
+    const streamed = (async function* () {
+      yield chunk;
+    })();
+
+    it.each([
+      ["from a streamed body", {}, streamed],
+      ["by a hijacked stream's write", hijack("write"), []],
+      ["by a hijacked stream's writeNonblock", hijack("writeNonblock"), []],
+    ])("is sent as its own bytes %s", async (_, headers, body) => {
+      await serving(
+        async () => [200, headers, body],
+        async (url) =>
+          expect(Buffer.from(await (await fetch(url)).arrayBuffer())).toEqual(Buffer.from(octets)),
+      );
+    });
+
+    it("is sent as its own bytes in answer to an upgrade", async () => {
+      await serving(
+        async () => [404, {}, [chunk]],
+        async (url) => {
+          const { hostname, port } = new URL(url);
+          const received = await new Promise<Buffer>((resolve, reject) => {
+            const parts: Buffer[] = [];
+            const socket = connect(Number(port), hostname, () =>
+              socket.write(
+                "GET /cable HTTP/1.1\r\nhost: x\r\nconnection: Upgrade\r\nupgrade: websocket\r\n\r\n",
+              ),
+            );
+            socket.on("data", (part: Buffer) => parts.push(part));
+            socket.on("end", () => resolve(Buffer.concat(parts)));
+            socket.on("error", reject);
+          });
+
+          expect(received.subarray(-octets.length)).toEqual(Buffer.from(octets));
+        },
+      );
     });
   });
 

@@ -41,10 +41,7 @@ function render(value: unknown): string {
   if (Object.hasOwn(value, "$code")) return String(value.$code).replace(/\d$/, "$&n");
   if (Array.isArray(value.$range)) {
     const [from, to, isExclusive] = rangeOf(value.$range);
-    const bounds = [from, to].map(render);
-    const isBig = bounds.some((bound) => /^-?\d+n$/.test(bound));
-    const [begin, end] = bounds.map((bound) => (isBig ? bound.replace(/^-?\d+$/, "$&n") : bound));
-    return `new Range(${begin}, ${end}${isExclusive ? ", true" : ""})`;
+    return `new Range(${render(from)}, ${render(to)}${isExclusive ? ", true" : ""})`;
   }
   if (Array.isArray(value.$bytes)) return `new Uint8Array(${render(value.$bytes)})`;
   if (Object.hasOwn(value, "$lambda")) return `() => ${render(value.$lambda)}`;

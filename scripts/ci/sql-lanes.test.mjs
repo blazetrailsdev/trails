@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   CLI_TESTS,
+  FLIPPER_TESTS,
   SUITES,
   WEB_STACK,
   WEB_TESTS,
@@ -21,7 +22,7 @@ const DOWNSTREAM = SUITES.filter(
 )
   .sort()
   .map((s) => `packages/${s}`)
-  .concat(CLI_TESTS)
+  .concat(CLI_TESTS, FLIPPER_TESTS)
   .sort()
   .join(" ");
 
@@ -135,6 +136,11 @@ describe("sqlLanes on the workspace graph", () => {
     expect(lanes("packages/activerecord-cli/lib/model-codegen.ts").ar_scope.split(" ")).toEqual(
       expect.arrayContaining(CLI_TESTS),
     );
+  });
+
+  it("runs flipper's database tests, and no other, for a change to flipper", () => {
+    expect(matching("packages/flipper/test", /\bARCONN\b/)).toEqual(FLIPPER_TESTS);
+    expect(lanes("packages/flipper/lib/dsl.ts").ar_scope.split(" ")).toEqual(FLIPPER_TESTS);
   });
 
   it("keeps activerecord's own source to type imports of the web stack", () => {

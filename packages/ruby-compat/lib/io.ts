@@ -16,6 +16,7 @@ import { format } from "./kernel-format.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { Process, rbExecargNew, rbLastStatusSet } from "./process.js";
 import type { StringIO } from "./string-io.js";
+import { Thread } from "./thread.js";
 import { rbGetPath, type PathLike } from "./get-path.js";
 
 /** The `rb_exec_recursive` guard `io_puts_ary` (`vendor/ruby/v3.3.11/io.c:8880`) is called through. */
@@ -2176,20 +2177,7 @@ export class PipeIO extends IO {
     if (timeout !== null && timeout < 0)
       throw new ArgumentError("time interval must not be negative");
     if (this._pipe.length > 0 || this._pipe.writerClosed) return this;
-    const ready = await new Promise<boolean>((resolve) => {
-      const wake = (): void => {
-        if (timer !== null) clearTimeout(timer);
-        resolve(true);
-      };
-      const timer =
-        timeout === null
-          ? null
-          : setTimeout(() => {
-              this._pipe.waiting.splice(this._pipe.waiting.indexOf(wake), 1);
-              resolve(false);
-            }, timeout * 1000);
-      this._pipe.waiting.push(wake);
-    });
+    const ready = await this._wait(timeout);
     if (this._closed) throw new IOError("closed stream");
     return ready ? this : null;
   }
@@ -2216,7 +2204,7 @@ export class PipeIO extends IO {
       if (take === -1 && this._pipe.writerClosed) take = buffered.length;
       if (take === 0) return null;
       if (take > 0) return new TextDecoder().decode(this._shift(take));
-      await new Promise<void>((resolve) => this._pipe.waiting.push(resolve));
+      await this._wait();
     }
   }
 
@@ -2231,7 +2219,7 @@ export class PipeIO extends IO {
   override async readAsync(length?: number | null): Promise<string | Uint8Array | null> {
     this._checkReadable();
     while (!this._pipe.writerClosed && (length == null || this._pipe.length < length)) {
-      await new Promise<void>((resolve) => this._pipe.waiting.push(resolve));
+      await this._wait();
       this._checkReadable();
     }
     return this.read(length ?? null);
@@ -2304,6 +2292,29 @@ export class PipeIO extends IO {
     }
     for (const wake of this._pipe.waiting.splice(0)) wake();
     return null;
+  }
+
+  private _wait(timeout: number | null = null): Promise<boolean> {
+    return Thread.blockingRegion<boolean>((resume) => {
+      const forget = (): void => {
+        if (timer !== null) clearTimeout(timer);
+        const at = this._pipe.waiting.indexOf(wake);
+        if (at >= 0) this._pipe.waiting.splice(at, 1);
+      };
+      const wake = (): void => {
+        forget();
+        resume(true);
+      };
+      const timer =
+        timeout === null
+          ? null
+          : setTimeout(() => {
+              forget();
+              resume(false);
+            }, timeout * 1000);
+      this._pipe.waiting.push(wake);
+      return forget;
+    });
   }
 
   private _checkReadable(): void {

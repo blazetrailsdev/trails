@@ -110,6 +110,38 @@ const FILES: Record<string, string> = {
     "const k = { async m(n: 'a' | 'b'): Promise<string> { try { switch (n) { case 'a': return 'a'; case 'b': return 'b' } } catch { return 'c' } finally { g() } } };",
     "function h(n: 'a' | 'b'): string { try { switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { g() } } void [f, w, s, k, h] %>",
   ].join("\n"),
+  "app/views/tags/finally-assigned.html.tse": [
+    "<% const later = async (n: number) => n; let open = true; const times = (n: number, block: (i: number) => unknown): string => { block(n); return '' }; const done = (): void => {};",
+    "const g = () => { times(1, (i) => { %><%= later(i) %><% }) }; g();",
+    "class K { async m(n: 'a' | 'b'): Promise<string> { try { done(); switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { open = false; done() } } async k(n: 'a' | 'b'): Promise<string> { try { done(); switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { const q = later(1); done() } } }",
+    "async function a(n: 'a' | 'b'): Promise<string> { try { done(); switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { open = false; done() } }",
+    "async function b(n: 'a' | 'b'): Promise<string> { try { done(); switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { const q = later(1); done() } } void [a, b, K] %>",
+  ].join("\n"),
+  "app/views/tags/finally-blocks.html.tse": [
+    "<% const later = async (n: number) => n; let open = true; const times = (n: number, block: (i: number) => unknown): string => { block(n); return '' }; const done = (): void => {};",
+    "const g = () => { times(1, (i) => { %><%= later(i) %><% }) }; g();",
+    "class K { async m(n: 'a' | 'b'): Promise<string> { try { done(); switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { await times(1, (i) => { %>x<%= later(i) %><% }); done() } } }",
+    "async function a(n: 'a' | 'b'): Promise<string> { try { done(); switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { times(1, (i) => { %>x<%= later(i) %><% }); done() } }",
+    "async function b(n: 'a' | 'b'): Promise<string> { try { done(); switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { const q = times(1, (i) => { %>x<%= later(i) %><% }); done() } }",
+    "async function c(n: 'a' | 'b'): Promise<string> { try { done(); switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { %><%= times(1, (i) => { %>x<%= later(i) %><% }) %><% open = false; done() } }",
+    "async function d(n: 'a' | 'b'): Promise<string> { try { done(); switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { [1].forEach((i) => { %>x<%= later(i) %><% }); done() } }",
+    "async function e(n: 'a' | 'b'): Promise<string> { try { done(); switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { %><%= later(1) %><% done() } } void [a, b, c, d, e, K] %>",
+  ].join("\n"),
+  "app/views/tags/finally-blocks-alone.html.tse": [
+    "<% const later = async (n: number) => n; let open = true; const times = (n: number, block: (i: number) => unknown): string => { block(n); return '' }; const done = (): void => {};",
+    "class K { async m(n: 'a' | 'b'): Promise<string> { try { done(); switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { await times(1, (i) => { %>x<%= later(i) %><% }); done() } } }",
+    "async function a(n: 'a' | 'b'): Promise<string> { try { done(); switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { times(1, (i) => { %>x<%= later(i) %><% }); done() } }",
+    "async function b(n: 'a' | 'b'): Promise<string> { try { done(); switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { const q = times(1, (i) => { %>x<%= later(i) %><% }); done() } }",
+    "async function c(n: 'a' | 'b'): Promise<string> { try { done(); switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { %><%= times(1, (i) => { %>x<%= later(i) %><% }) %><% open = false; done() } }",
+    "async function d(n: 'a' | 'b'): Promise<string> { try { done(); switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { [1].forEach((i) => { %>x<%= later(i) %><% }); done() } }",
+    "async function e(n: 'a' | 'b'): Promise<string> { try { done(); switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { %><%= later(1) %><% done() } } void [a, b, c, d, e, K] %>",
+  ].join("\n"),
+  "app/views/tags/finally-no-return.html.tse": [
+    "<% const later = async (n: number) => n; let open = true; const times = (n: number, block: (i: number) => unknown): string => { block(n); return '' }; const done = (): void => {};",
+    "const g = () => { times(1, (i) => { %><%= later(i) %><% }) }; g();",
+    "class K { async m(n: 'a' | 'b' | 'c'): Promise<string> { try { done(); switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { times(1, (i) => { %>x<%= later(i) %><% }); done() } } }",
+    "async function a(n: 'a' | 'b' | 'c'): Promise<string> { try { done(); switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { open = false; done() } } void [a, K] %>",
+  ].join("\n"),
   "app/views/tags/no-return.html.tse": [
     "<% const later = async (n: number) => n; const times = (n: number, block: (i: number) => unknown): void => { block(n) }; const done = (): void => {};",
     "const g = () => { times(1, (i) => { %><%= later(i) %><% }) }; g();",
@@ -214,11 +246,24 @@ describe("buildViews typing against actionview", () => {
     expect(reported("finally")).toEqual([]);
   });
 
+  it("reads an assignment in an author's own finally as plain TypeScript does", () => {
+    expect(reported("finally-assigned")).toEqual([]);
+  });
+
+  it("reads a block helper's call in an author's own finally as a plain call", () => {
+    expect(reported("finally-blocks")).toEqual([]);
+    expect(reported("finally-blocks-alone")).toEqual([]);
+  });
+
   it("reports a function that lacks a final return in an author's own try/finally", () => {
     const message = "Function lacks ending return statement and return type does not include";
     expect(reported("no-return")).toEqual([
       `no-return: ${message} 'undefined'.`,
       `no-return: ${message} 'undefined'.`,
+    ]);
+    expect(reported("finally-no-return")).toEqual([
+      `finally-no-return: ${message} 'undefined'.`,
+      `finally-no-return: ${message} 'undefined'.`,
     ]);
   });
 

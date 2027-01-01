@@ -39,8 +39,49 @@ export type Notification = pg.Notification;
 
 type QueryConfig = string | Record<string, unknown> | null;
 
-export function newClient(connParams: Record<string, unknown>, whichhost = 0): Client {
-  return new pg.Client(_clientConfig(connParams, whichhost)) as Client;
+export function newClient(
+  connParams: Record<string, unknown>,
+  whichhost = 0,
+  useSsl = _sslTries(connParams, whichhost)[0],
+): Client {
+  return new pg.Client(_clientConfig(connParams, whichhost, useSsl)) as Client;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function _sslTries(connParams: Record<string, unknown>, whichhost: number): boolean[] {
+  const { sslmode } = connParams;
+  const { host, hostaddr } = _connhost(connParams)[whichhost];
+  if (sslmode === "disable" || (hostaddr === "" && host.startsWith("/"))) return [false];
+  if (sslmode == null ? connParams.requiressl != null : sslmode !== "prefer" && sslmode !== "allow")
+    return [true];
+  return sslmode === "allow" ? [false, true] : [true, false];
+}
+
+/** @noRailsEquivalent PERMANENT */
+export async function _connect(
+  client: Client,
+  useSsl: boolean,
+): Promise<{ error: unknown; isSslRetried: boolean; isSslRefused: boolean } | null> {
+  const { connection } = client;
+  let reply: Uint8Array | null = null;
+  let secured = false;
+  let authenticated = false;
+  connection?.stream?.once?.("data", (chunk: Uint8Array) => (reply = chunk));
+  connection?.once?.("sslconnect", () =>
+    connection.stream.once("secureConnect", () => (secured = true)),
+  );
+  connection?.once?.("authenticationOk", () => (authenticated = true));
+  try {
+    await client.connect();
+    return null;
+  } catch (error) {
+    const isHandshake = useSsl && reply !== null && !secured;
+    return {
+      error,
+      isSslRetried: isHandshake || (error instanceof pg.DatabaseError && !authenticated),
+      isSslRefused: isHandshake && Buffer.from(reply!).toString() === "N",
+    };
+  }
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -210,7 +251,11 @@ function result(raw: pg.QueryResult | pg.QueryResult[]): Result {
 }
 
 /** @noRailsEquivalent PERMANENT */
-export function _clientConfig(connParams: Record<string, unknown>, whichhost = 0): pg.ClientConfig {
+export function _clientConfig(
+  connParams: Record<string, unknown>,
+  whichhost = 0,
+  useSsl = _sslTries(connParams, whichhost)[0],
+): pg.ClientConfig {
   const ch = _connhost(connParams)[whichhost];
   const seconds = (value: unknown): number | undefined =>
     value == null ? undefined : Number(value) * 1000;
@@ -220,17 +265,15 @@ export function _clientConfig(connParams: Record<string, unknown>, whichhost = 0
       ? { servername: ch.host }
       : {};
   let ssl: pg.ClientConfig["ssl"];
-  if (sslmode === "disable") ssl = false;
-  else if (sslmode === "require" || (sslmode == null && connParams.requiressl != null)) {
-    ssl = { rejectUnauthorized: false, ...sni };
-  } else if (sslmode === "verify-ca") ssl = { checkServerIdentity: () => undefined, ...sni };
+  if (!useSsl) ssl = false;
+  else if (sslmode === "verify-ca") ssl = { checkServerIdentity: () => undefined, ...sni };
   else if (sslmode === "verify-full") {
     ssl = {
       checkServerIdentity: (_host: string, cert: PeerCertificate) =>
         checkServerIdentity(ch.host, cert),
       ...sni,
     };
-  }
+  } else ssl = { rejectUnauthorized: false, ...sni };
   return {
     user: connParams.user as string | undefined,
     database: connParams.dbname as string | undefined,

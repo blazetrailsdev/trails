@@ -1,4 +1,5 @@
 (^|/)packages/actionpack/test/fixtures/(public|公共)/.*\.(gz|br)$
+(^|/)packages/flipper/test/fixtures/ruby-written/active-record\.sqlite3$
 (^|/)packages/rack/test/multipart/
 (^|/)packages/rack/test/cgi/test\.gz$
 (^|/)packages/marcel/test/fixtures/

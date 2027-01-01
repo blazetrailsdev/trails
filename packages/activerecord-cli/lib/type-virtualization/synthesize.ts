@@ -16,6 +16,7 @@ import {
   type AliasAttributeCall,
   SCOPE_RELATION,
 } from "./walker.js";
+import type { ConstantTableRows } from "./constant-table.js";
 import type { InheritedDeclarations, SkippingAncestor } from "./inherited-declarations.js";
 import {
   membersOf,
@@ -51,6 +52,7 @@ export interface SynthesizeOptions {
   mergeAttributeInterface?: boolean;
   timeZoneAwareAttributes?: boolean;
   modelMacros?: ModelMacros;
+  constantTable?: ConstantTableRows;
 }
 
 export interface SynthesizedDeclares {
@@ -132,7 +134,7 @@ export function synthesizeDeclares(
       .filter((call) => call.kind === "macro")
       .map((call) => [
         call as RuntimeCall,
-        membersOf(call, info, superclasses, opts.modelMacros, opts.superName),
+        membersOf(call, info, superclasses, opts.modelMacros, opts.superName, opts.constantTable),
       ]),
   );
   const rendered = info.calls.map((call) => ({

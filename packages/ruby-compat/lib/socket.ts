@@ -15,6 +15,7 @@ import { rbInspect, rbObjAsString, rbObjClassname } from "./object.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { getProcessAdapter } from "./process-adapter.js";
 import { IPAddr } from "./ipaddr.js";
+import { b } from "./string/b.js";
 import { Thread } from "./thread.js";
 import { TypeError } from "./type-error.js";
 
@@ -173,7 +174,13 @@ export class BasicSocket extends IO {
       !this._readClosed &&
       (length == null || this._rbufLength < length)
     ) {
-      await new Promise<void>((resolve) => this._waiting.push(resolve));
+      await Thread.blockingRegion<void>((resume) => {
+        this._waiting.push(resume);
+        return () => {
+          const at = this._waiting.indexOf(resume);
+          if (at >= 0) this._waiting.splice(at, 1);
+        };
+      });
     }
     if (this._closed || this._readClosed) throw new IOError("closed stream");
     if (length == null || this._rbufLength < length) this._checkRead();
@@ -350,7 +357,7 @@ export class BasicSocket extends IO {
    */
   override write(string: string | Uint8Array): number {
     if (this._closed || this._writeClosed) throw new IOError("closed stream");
-    const buffer = typeof string === "string" ? new TextEncoder().encode(string) : string;
+    const buffer = typeof string === "string" ? b(string) : string;
     if (buffer.length === 0) return 0;
     this._checkWrite();
     this._socket.write(buffer);
@@ -389,7 +396,7 @@ export class BasicSocket extends IO {
       this._checkWrite();
       throw new Errno.EPIPE();
     }
-    const bytes = typeof str === "string" ? new TextEncoder().encode(str) : str;
+    const bytes = typeof str === "string" ? b(str) : str;
     if (bytes.length === 0) return 0;
     const room = this._socket.writableHighWaterMark - this._socket.writableLength;
     if (room <= 0) {

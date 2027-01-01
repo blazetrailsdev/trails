@@ -48,6 +48,7 @@ export interface VirtualizeOptions extends WalkOptions {
   timeZoneAwareAttributes?: boolean;
   tableNamePrefixes?: Readonly<Record<string, string>>;
   modelMacros?: import("./model-macros.js").ModelMacros;
+  constantTable?: import("./constant-table.js").ConstantTableRows;
 }
 
 export interface ModelTable {
@@ -235,6 +236,7 @@ export function virtualize(
       superNameOf,
       superName: directSuperName(info.classDecl),
       modelMacros: options.modelMacros,
+      constantTable: options.constantTable,
     });
     const { classLines, interfaceLines, macros } = synthesized;
     for (const name of macros.imports) macroPackages.add(name);

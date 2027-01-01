@@ -15,9 +15,13 @@ function run(app: string, args: string[]) {
   });
   let output = "";
   child.stdout.on("data", (data) => (output += data));
-  child.stderr.on("data", (data) => (output += data));
+  let errors = "";
+  child.stderr.on("data", (data) => {
+    output += data;
+    errors += data;
+  });
   const exited = new Promise<number | null>((resolve) => child.on("close", resolve));
-  return { child, exited, output: () => output };
+  return { child, exited, output: () => output, errors: () => errors };
 }
 
 describe("SolidQueue::InstallGeneratorTest", () => {
@@ -187,4 +191,54 @@ SolidQueue.onWorkerStart(() => console.log("worker started"));
       fs.writeFileSync(environment, source);
     }
   }, 60_000);
+
+  describe("with a connection open", () => {
+    let server: net.Server;
+    let environment: string;
+    let source: string;
+
+    beforeAll(async () => {
+      server = net.createServer().listen(0, "127.0.0.1");
+      await new Promise((resolve) => server.once("listening", resolve));
+      environment = path.join(app, "config/environment.ts");
+      source = fs.readFileSync(environment, "utf8");
+      fs.appendFileSync(
+        environment,
+        `const { connect } = await import("node:net");
+await new Promise((resolve) => connect(${(server.address() as AddressInfo).port}, "127.0.0.1", resolve));
+`,
+      );
+      fs.writeFileSync(
+        path.join(app, "config/invalid.yml"),
+        "test:\n  broken:\n    class: NoSuchJob\n    schedule: nonsense\n",
+      );
+    });
+
+    afterAll(() => {
+      server.close();
+      fs.writeFileSync(environment, source);
+    });
+
+    it.each([
+      ["check --skip-recurring", 0, /Solid Queue configuration is valid\./, /^$/],
+      ["help", 0, /Commands:/, /^$/],
+      ["check --recurring_schedule_file config/invalid.yml", 1, /^/, /^Solid Queue .* is invalid/],
+    ])(
+      "bin/jobs %s exits %i, printing no stack trace",
+      async (args, code, printed, errors) => {
+        const jobs = run(app, ["bin/jobs", ...args.split(" ")]);
+        const status = await Promise.race([
+          jobs.exited,
+          new Promise((resolve) => setTimeout(resolve, 20_000, "still running")),
+        ]);
+        jobs.child.kill("SIGKILL");
+
+        expect(status, jobs.output()).toBe(code);
+        expect(jobs.output()).toMatch(printed);
+        expect(jobs.errors()).toMatch(errors);
+        expect(jobs.errors()).not.toMatch(/SystemExit|^\s+at /m);
+      },
+      60_000,
+    );
+  });
 });

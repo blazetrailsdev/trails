@@ -1,5 +1,6 @@
 import { IOError } from "./io-error.js";
 import { syncBuiltinLoader } from "./fs-adapter.js";
+import { Thread } from "./thread.js";
 
 export interface HttpRequest {
   method?: string | undefined;
@@ -233,17 +234,21 @@ function _nodeWait(
   timeout: number | null,
 ): Promise<boolean> {
   if (ready()) return Promise.resolve(true);
-  return new Promise((resolve) => {
+  return Thread.blockingRegion((resume) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const done = (v: boolean) => {
+    const forget = () => {
       clearTimeout(timer);
       for (const e of events) sock.removeListener(e, wake);
-      resolve(v);
+    };
+    const done = (v: boolean) => {
+      forget();
+      resume(v);
     };
     const wake = () => done(true);
     for (const e of events) sock.on(e, wake);
     const expire = () => (timer = setTimeout(() => done(ready()), 0));
     if (timeout != null) timer = setTimeout(expire, timeout * 1000);
+    return forget;
   });
 }
 
@@ -434,11 +439,11 @@ function _nodeStartTls(
   return { io, secure };
 }
 
-function _nodeConnectSocket(
+async function _nodeConnectSocket(
   net: Pick<NodeNet, "connect">,
   options: HttpConnectSocketOptions,
 ): Promise<NodeSocket> {
-  return new Promise<NodeSocket>((resolve, reject) => {
+  const connected = await Thread.blockingRegion<NodeSocket | { raised: unknown }>((resume) => {
     const io = net.connect({
       ...(options.path != null
         ? { path: options.path }
@@ -450,27 +455,33 @@ function _nodeConnectSocket(
     if (options.timeout != null) {
       const expired = () => {
         io.destroy();
-        reject(
-          Object.assign(new Error("Connection timed out - user specified timeout"), {
+        resume({
+          raised: Object.assign(new Error("Connection timed out - user specified timeout"), {
             code: "ETIMEDOUT",
           }),
-        );
+        });
       };
       const expire = () => (timer = setTimeout(expired, 0));
       timer = setTimeout(expire, options.timeout * 1000);
     }
-    const onError = (e?: Error): void => {
+    const onError = (raised?: unknown): void => {
       clearTimeout(timer);
-      if ((io.errored as { code?: unknown } | null | undefined)?.code === "ECONNRESET") resolve(io);
-      else reject(e!);
+      const { code } = (io.errored ?? {}) as { code?: unknown };
+      resume(code === "ECONNRESET" ? io : { raised });
     };
-    io.once("error", onError);
+    io.on("error", onError);
     io.once("connect", () => {
       clearTimeout(timer);
       io.removeListener("error", onError);
-      resolve(io);
+      resume(io);
     });
+    return () => {
+      clearTimeout(timer);
+      io.destroy();
+    };
   });
+  if ("raised" in connected) throw connected.raised;
+  return connected;
 }
 
 async function _nodeConnect(

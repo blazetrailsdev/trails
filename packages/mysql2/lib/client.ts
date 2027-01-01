@@ -17,6 +17,7 @@ import {
   rbObjAsString,
 } from "@blazetrails/ruby-compat/object";
 import { rbProgname } from "@blazetrails/ruby-compat/process-adapter";
+import { Resolv } from "@blazetrails/ruby-compat/resolv";
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import { TypeError as RbTypeError } from "@blazetrails/ruby-compat/type-error";
 import { Date as RubyDate, DateTime, Time } from "@blazetrails/date";
@@ -85,6 +86,8 @@ type ClientHandshake = {
   sendCredentials(...args: unknown[]): unknown;
 };
 
+type CoreConnection = { _command: ClientHandshake; stream: { _host?: string } };
+
 type Handshake = { _handshakePacket?: { serverVersion?: string } };
 
 const CR_CONNECTION_ERROR = 2002;
@@ -92,6 +95,8 @@ const CR_CONN_HOST_ERROR = 2003;
 const CR_UNKNOWN_HOST = 2005;
 const CR_SERVER_GONE_ERROR = 2006;
 const CR_SERVER_LOST = 2013;
+const CR_SSL_CONNECTION_ERROR = 2026;
+const CR_AUTH_PLUGIN_ERR = 2061;
 
 const CLIENT_ERRORS: Record<number, string> = {
   [CR_CONNECTION_ERROR]: "Can't connect to local server through socket '%-.100s' (%d)",
@@ -197,6 +202,33 @@ function connectionLost(protocol: Protocol | undefined): boolean {
     protocol?._protocolError != null ||
     protocol?.stream?.destroyed === true
   );
+}
+
+const CLIENT_AUTH_ERRORS: Record<string, string> = {
+  caching_sha2_password: "Authentication requires secure connection.",
+  sha256_password: "Authentication requires SSL encryption",
+};
+
+/** @noRailsEquivalent PERMANENT */
+function clientSideError(e: Error, code: unknown): [number, string] | null {
+  switch (code) {
+    case "PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED": {
+      const plugin = /authentication using (\w+)/.exec(e.message)?.[1] ?? "caching_sha2_password";
+      return [
+        CR_AUTH_PLUGIN_ERR,
+        `Authentication plugin '${plugin}' reported error: ${CLIENT_AUTH_ERRORS[plugin]}`,
+      ];
+    }
+    case "HANDSHAKE_NO_SSL_SUPPORT":
+      return [
+        CR_SSL_CONNECTION_ERROR,
+        "SSL connection error: SSL is required but the server doesn't support it",
+      ];
+    case "HANDSHAKE_SSL_ERROR":
+      return [CR_SSL_CONNECTION_ERROR, `SSL connection error: ${e.message.slice(0, 100)}`];
+    default:
+      return null;
+  }
 }
 
 const CR_ERRNOS: Record<string, number> = {
@@ -940,6 +972,7 @@ export class Client {
     if (this.connectTimeout != null) config.connectTimeout = this.connectTimeout * 1000;
     if (this.charsetName != null) config.charset = this.charsetName;
     if (this.secureAuth != null) config.insecureAuth = !this.secureAuth;
+    const sslMode = this.sslMode ?? Client.SSL_MODE_PREFERRED;
     let sslDefaults: unknown;
     if (this.defaultFile != null) {
       const group = this.defaultGroup;
@@ -948,7 +981,7 @@ export class Client {
         ...(group != null ? [group] : []),
       ]);
       ({ ssl: sslDefaults, ...defaults } = defaults);
-      if (this.sslMode === Client.SSL_MODE_DISABLED) sslDefaults = undefined;
+      if (sslMode === Client.SSL_MODE_DISABLED) sslDefaults = undefined;
       for (const [key, value] of Object.entries(defaults)) {
         if (Object.hasOwn(args, key)) config[key] ??= value;
         else config[key] = value;
@@ -972,19 +1005,17 @@ export class Client {
     config.infileStreamFactory = mysql2SetLocalInfile();
     if (this.localInfile === true) flags |= CLIENT_FLAGS.LOCAL_FILES;
     if (this.localInfile === false) flags &= ~CLIENT_FLAGS.LOCAL_FILES;
+    const isSocket = config.socketPath != null && sslMode <= Client.SSL_MODE_PREFERRED;
     if (
-      this.ssl !== undefined ||
-      sslDefaults !== undefined ||
-      (this.sslMode != null &&
-        this.sslMode !== Client.SSL_MODE_DISABLED &&
-        this.sslMode !== Client.SSL_MODE_PREFERRED)
+      !isSocket &&
+      (this.ssl !== undefined || sslDefaults !== undefined || sslMode > Client.SSL_MODE_PREFERRED)
     ) {
       const { key, cert, ca, cipher } = { ...this.ssl, ...(sslDefaults as typeof this.ssl) };
       const verifyIdentity =
         (flags & CLIENT_FLAGS.SSL_VERIFY_SERVER_CERT) !== 0 ||
-        this.sslMode === Client.SSL_MODE_VERIFY_IDENTITY;
+        sslMode === Client.SSL_MODE_VERIFY_IDENTITY;
       const ssl: Options = {
-        rejectUnauthorized: verifyIdentity || this.sslMode === Client.SSL_MODE_VERIFY_CA,
+        rejectUnauthorized: verifyIdentity || sslMode === Client.SSL_MODE_VERIFY_CA,
         verifyIdentity,
       };
       if (key != null) ssl.key = await File.readAsync(key);
@@ -1002,23 +1033,32 @@ export class Client {
     if (this.localInfile === false) (config.flags as string[]).push("-LOCAL_FILES");
 
     if (
+      !isSocket &&
       this.ssl === undefined &&
       sslDefaults === undefined &&
-      this.sslMode === Client.SSL_MODE_PREFERRED
+      sslMode === Client.SSL_MODE_PREFERRED
     ) {
       config.ssl = { rejectUnauthorized: false };
     }
     const defaultAuth = this.defaultAuth;
     const createConnection = async () => {
-      if (defaultAuth == null) return mysql.createConnection(config as mysql.ConnectionOptions);
+      const isAddressVerified =
+        (config.ssl as Options | undefined)?.verifyIdentity === true &&
+        [Resolv.IPv4.Regex, Resolv.IPv6.Regex].some((regex) => regex.test(String(config.host)));
+      if (defaultAuth == null && !isAddressVerified) {
+        return mysql.createConnection(config as mysql.ConnectionOptions);
+      }
       return new Promise<mysql.Connection>((resolve, reject) => {
         const core = mysqlCore.createConnection(config as mysql.ConnectionOptions);
-        const handshake = (core as unknown as { _command: ClientHandshake })._command;
-        const sendCredentials = handshake.sendCredentials;
-        handshake.sendCredentials = function (this: ClientHandshake, ...args: unknown[]) {
-          this.handshake.authPluginName = defaultAuth;
-          return sendCredentials.apply(this, args);
-        };
+        const { _command: handshake, stream } = core as unknown as CoreConnection;
+        if (isAddressVerified) stream._host = String(config.host);
+        if (defaultAuth != null) {
+          const sendCredentials = handshake.sendCredentials;
+          handshake.sendCredentials = function (this: ClientHandshake, ...args: unknown[]) {
+            this.handshake.authPluginName = defaultAuth;
+            return sendCredentials.apply(this, args);
+          };
+        }
         const onError = (e: unknown) => {
           core.off("connect", onConnect);
           reject(e);
@@ -1033,7 +1073,7 @@ export class Client {
     };
     const connection = (await createConnection()
       .catch((e: unknown) => {
-        if (this.sslMode !== Client.SSL_MODE_PREFERRED) throw e;
+        if (sslMode !== Client.SSL_MODE_PREFERRED) throw e;
         if ((e as { code?: unknown }).code !== "HANDSHAKE_NO_SSL_SUPPORT") throw e;
         delete config.ssl;
         return createConnection();
@@ -1460,7 +1500,9 @@ export class Client {
     }
     let errorNumber: number | undefined;
     let message = e.message;
-    if (typeof errno === "number" && errno > 0) {
+    const clientError = clientSideError(e, code);
+    if (clientError !== null) [errorNumber, message] = clientError;
+    else if (typeof errno === "number" && errno > 0) {
       errorNumber = errno;
     } else if (typeof code === "string" && Object.hasOwn(CR_ERRNOS, code)) {
       errorNumber = CR_ERRNOS[code];
@@ -1479,7 +1521,7 @@ export class Client {
       errorNumber === CR_CONNECTION_ERROR
         ? (config?.socketPath ?? address)
         : (hostname ?? address ?? config?.host);
-    if (errorNumber !== errno) {
+    if (clientError === null && errorNumber !== errno) {
       message = CLIENT_ERRORS[errorNumber]
         .replace("%-.100s", String(target ?? "localhost").slice(0, 100))
         .replace("%d", String(typeof errno === "number" ? Math.abs(errno) : 0));

@@ -41,6 +41,27 @@ describe("stdlibMixinRows", () => {
     expect(isStdlibMixinGap(errors)).toBe(true);
   });
 
+  it.each([
+    { mixedIn: "Enumerable", gap: false },
+    { mixedIn: "AsyncEnumerable", gap: false },
+    { mixedIn: "Lookup", gap: true },
+  ])("reads $mixedIn mixed in where Ruby includes Enumerable: gap $gap", ({ mixedIn, gap }) => {
+    const ts = manifest({
+      Errors: { ...entity("Errors", "errors.ts", ["each", "add"]), extends: [mixedIn] },
+    });
+    const [errors] = stdlibMixinRows(ruby, ts).filter((r) => r.mixin === "Enumerable");
+    expect(errors).toMatchObject({ tsClass: "Errors", mixesIn: !gap });
+    expect(isStdlibMixinGap(errors)).toBe(gap);
+  });
+
+  it("does not take AsyncEnumerable for Comparable", () => {
+    const ts = manifest({
+      Version: { ...entity("Version", "version.ts", ["compareTo"]), extends: ["AsyncEnumerable"] },
+    });
+    const [version] = stdlibMixinRows(ruby, ts).filter((r) => r.mixin === "Comparable");
+    expect(isStdlibMixinGap(version)).toBe(true);
+  });
+
   it("does not list a class assigning ruby-compat's Comparable operators", () => {
     const ts = manifest({
       Version: entity("Version", "version.ts", ["compareTo", "lessThan", "isBetween"]),

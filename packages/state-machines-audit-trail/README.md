@@ -18,6 +18,8 @@ import { extend } from "@blazetrails/ruby-compat/include";
 import { MacroMethods } from "@blazetrails/state-machines";
 import "@blazetrails/state-machines-audit-trail";
 
+export class SubscriptionStateTransition extends Base {}
+
 export class Subscription extends Base {
   static {
     extend(this, MacroMethods).stateMachine("state", { initial: "trial" }, (machine) => {
@@ -49,6 +51,16 @@ cannot be written, the save raises `RecordNotAudited` and the transition is undo
 - `initial`: `false` skips the row for the initial state.
 - `if`: a method or function. A row is written only when it answers true.
 - `as`: the name of a polymorphic association on the transition model.
+
+## Types
+
+`trails-tsc` types the association that `auditTrail` adds, here `subscriptionStateTransitions`,
+in an app whose `package.json` lists this package, `@blazetrails/state-machines` and
+`@blazetrails/state-machines-activerecord`. A `class` is read when it is the name of a model that
+the file declares or imports by name. Declare the association by hand when `class` is anything
+else, such as a default or renamed import, or when you give an `ownerClass`. An association that
+the model or its superclass declares is left as it is. A machine that a concern's `included` hook
+declares is typed on the model too, unless two models of the app share the name of its `class`.
 
 ## What is async
 

@@ -89,6 +89,7 @@
   },
   "devDependencies": {
     "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/activemodel": "workspace:*",
     "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/activesupport": "workspace:*",
     "@blazetrails/arel": "workspace:*",

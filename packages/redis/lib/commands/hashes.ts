@@ -37,8 +37,9 @@ export const Hashes = {
   },
 
   hset(this: CommandHost, key: Key, ...attrs: unknown[]): Promise<number> {
-    if (attrs.length === 1 && rbObjIsKindOf(attrs[0], Hash))
-      attrs = Object.entries(attrs[0] as object).flat();
+    if (attrs.length === 1 && (attrs[0] instanceof Map || rbObjIsKindOf(attrs[0], Hash)))
+      attrs =
+        attrs[0] instanceof Map ? [...attrs[0]].flat() : Object.entries(attrs[0] as object).flat();
     if (attrs.length === 0) return Promise.resolve(0);
 
     return this.sendCommand(["hset", key, ...attrs]);
@@ -52,8 +53,12 @@ export const Hashes = {
     return this.sendCommand(["hmset", key, ...attrs]);
   },
 
-  mappedHmset(this: HashesHost, key: Key, hash: Record<string, unknown>): Promise<string> {
-    return this.hmset(key, Object.entries(hash).flat());
+  mappedHmset(
+    this: HashesHost,
+    key: Key,
+    hash: Record<string, unknown> | Map<unknown, unknown>,
+  ): Promise<string> {
+    return this.hmset(key, (hash instanceof Map ? [...hash] : Object.entries(hash)).flat());
   },
 
   hget(this: CommandHost, key: Key, field: unknown): Promise<string | null> {
@@ -161,8 +166,9 @@ export const Hashes = {
       throw new ArgumentError("ex, px, exat, pxat, and keepttl are mutually exclusive");
     }
 
-    if (attrs.length === 1 && rbObjIsKindOf(attrs[0], Hash))
-      attrs = Object.entries(attrs[0] as object).flat();
+    if (attrs.length === 1 && (attrs[0] instanceof Map || rbObjIsKindOf(attrs[0], Hash)))
+      attrs =
+        attrs[0] instanceof Map ? [...attrs[0]].flat() : Object.entries(attrs[0] as object).flat();
     attrs = attrs.flat(1);
 
     const args: unknown[] = ["hsetex", key];

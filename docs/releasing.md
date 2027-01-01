@@ -127,9 +127,14 @@ After the publish, three jobs run in this order:
    other package that exports a `.ts` file fails. The check also fails if the
    app holds a `@blazetrails` package at another version, or an install step of
    `trails new` aborted, which as in Rails does not change its exit status
-   (`generated-app-check.sh`). A failed check leaves
-   `latest` where it was; the next release whose check passes moves it, or an
-   owner runs `npm dist-tag add <pkg>@<version> latest` for each package.
+   (`generated-app-check.sh`). It first waits up to 15 minutes for npm to
+   serve every package's metadata and tarball (`await-published.sh`). A failed
+   check leaves `latest` where it was and skips the two jobs below. If the
+   cause was npm and not the packages, `gh run rerun <run-id> --failed` runs
+   the check and those two jobs again, within the 7 days the tarballs artifact
+   is kept; nothing is published twice. Otherwise the next release whose check
+   passes moves `latest`, or an owner runs
+   `npm dist-tag add <pkg>@<version> latest` for each package.
 2. **Point latest at the alpha** runs `npm dist-tag add <pkg>@<version> latest`
    for every package, only if the Registry check passed. It moves `latest` only
    to the version `alpha` names, so rerunning an older tag cannot move it back.

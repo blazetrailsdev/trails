@@ -85,6 +85,22 @@ describe("assertCalledWith", () => {
     ).toThrow(MockExpectationError);
   });
 
+  it("matches an async callback with itself, as Proc#==", async () => {
+    const object = { foo: (..._args: unknown[]) => "original" };
+    const callback = async () => {};
+    await assertCalledWith(object, "foo", [callback], { callback }, async () => {
+      object.foo(callback, { callback });
+    });
+    assertCalledWith(object, "foo", [callback], { callback }, () => {
+      object.foo(callback, { callback });
+    });
+    await expect(
+      assertCalledWith(object, "foo", [callback], {}, async () => {
+        object.foo(async () => {});
+      }),
+    ).rejects.toThrow(MockExpectationError);
+  });
+
   it("verifies after an async block settles", async () => {
     const object = { foo: (_x: number) => "original" };
     await expect(
