@@ -3,7 +3,6 @@ import type { PermittedAttributes } from "@blazetrails/activemodel";
 import type { PluckColumn, PluckedRow } from "../relation/calculations.js";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { extend, rbClearMethodCache } from "@blazetrails/ruby-compat/include";
-import type { HasManyThroughAssociation } from "./has-many-through-association.js";
 import type { Base } from "../base.js";
 import { Relation } from "../relation.js";
 import { QueryMethods } from "../relation/query-methods.js";
@@ -237,25 +236,9 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
   }
 
   push(...records: T[]): Promise<Thenless<this> | false> {
-    if (this.reflection.options.through) {
-      return this._pushThrough(records).then(() => stripThenable(this));
-    }
-
     return Promise.resolve(this._association.concat(...records)).then((concatResult) =>
       concatResult ? stripThenable(this) : false,
     );
-  }
-
-  private async _pushThrough(records: T[], throughScope?: unknown): Promise<void> {
-    const assoc = this._association as HasManyThroughAssociation;
-    const previousThroughScope = assoc._throughScope;
-    if (throughScope != null) assoc._throughScope = throughScope;
-    try {
-      await assoc.concat(...records);
-    } finally {
-      assoc._throughScope = previousThroughScope;
-    }
-    this.resetScope();
   }
 
   async concat(...records: T[]): Promise<Thenless<this> | false> {

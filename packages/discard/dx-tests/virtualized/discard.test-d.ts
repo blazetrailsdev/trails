@@ -30,6 +30,7 @@ export class Author extends Base {
 
 export class Comment extends Base {
   declare static discardColumn: "removed_at";
+  declare discardColumn: "removed_at";
   declare static afterDiscard: (method: ":touch") => void;
 
   static {
@@ -67,6 +68,9 @@ describe("Discard::Model", () => {
     expectTypeOf(post.isDiscarded()).toEqualTypeOf<boolean>();
     expectTypeOf(post.isUndiscarded()).toEqualTypeOf<boolean>();
     expectTypeOf(post.isKept()).toEqualTypeOf<boolean>();
+    expectTypeOf(post.discardColumn).toEqualTypeOf<string>();
+    post.discardColumn = "removed_at";
+    expectTypeOf(post.isDiscardColumn()).toEqualTypeOf<boolean>();
     // @ts-expect-error Ruby raises NoMethodError: undefined method 'discard' for an Author
     void new Author().discard();
   });
@@ -81,6 +85,7 @@ describe("Discard::Model", () => {
     expectTypeOf(Post.undiscardAll()).toEqualTypeOf<Promise<Post[]>>();
     expectTypeOf(Post.undiscardAllBang()).toEqualTypeOf<Promise<Post[]>>();
     expectTypeOf(Post.discardColumn).toEqualTypeOf<string>();
+    expectTypeOf(Post.isDiscardColumn()).toEqualTypeOf<boolean>();
     // @ts-expect-error Ruby raises NoMethodError: undefined method 'kept' for class Author
     void Author.kept();
   });
@@ -109,6 +114,8 @@ describe("Discard::Model", () => {
 
   it("leaves a member the model declares to the model", () => {
     expectTypeOf(Comment.discardColumn).toEqualTypeOf<"removed_at">();
+    expectTypeOf(new Comment().discardColumn).toEqualTypeOf<"removed_at">();
+    expectTypeOf(new Comment().isDiscardColumn()).toEqualTypeOf<boolean>();
     expectTypeOf(Comment.afterDiscard).toEqualTypeOf<(method: ":touch") => void>();
     expectTypeOf(new Comment().isKept()).toEqualTypeOf<true>();
     expectTypeOf(new Comment().discard()).toEqualTypeOf<Promise<boolean>>();

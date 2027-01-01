@@ -21,11 +21,14 @@ interface MacroModel {
 
 /** @noRailsEquivalent PERMANENT */
 export function include(args: readonly unknown[], { calls, partialCalls }: MacroModel) {
-  const [module] = partialCalls[calls.indexOf(args)] as [{ [CONSTANT]: string }];
-  if (!MODEL.test(module[CONSTANT])) return {};
+  const [module] = partialCalls[calls.indexOf(args)];
+  if (!MODEL.test(Object(module)[CONSTANT])) return {};
   return {
     interfaces: [{ from: DISCARD, name: "Model", included: true }],
     members: [
+      { name: "discardColumn", type: "string" },
+      { name: "isDiscardColumn", type: "() => boolean" },
+      { name: "isDiscardColumn", type: "() => boolean", static: true },
       ...CLASS_METHODS.map((name) => ({
         name,
         type: "<T>(this: { prototype: T }) => Promise<T[]>",

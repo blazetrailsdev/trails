@@ -4,6 +4,7 @@ import type {} from "@blazetrails/vitest-matchers";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { describe, expect, it } from "vitest";
 import { Discard } from "../../lib/discard.js";
+import { include as includeMacro } from "../../lib/model-macros.js";
 import { abortCallback, DiscardRecord } from "../support/discard-record.js";
 import { useTransactions, withModel } from "../support/with-model.js";
 
@@ -20,6 +21,13 @@ describe("Discard", () => {
     expect(error.message).toBe("Discard::RecordNotDiscarded");
     expect(error.record).toBeNull();
   });
+
+  it.each([[], [null], [undefined], ["Discard::Model"]])(
+    "types nothing for an include of something else than its model",
+    (...args: unknown[]) => {
+      expect(includeMacro(args, { calls: [args], partialCalls: [args] })).toEqual({});
+    },
+  );
 });
 
 describe("Discard::Model", () => {

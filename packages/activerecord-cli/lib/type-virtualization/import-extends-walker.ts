@@ -388,7 +388,12 @@ export function collectImportedBaseDescendants(
     const target = parentOf(from.getSourceFile().fileName, [lastName(from)!], specifier);
     return target?.endsWith(`#${STAR}`) ? exportsIn(target.slice(0, -2)) : [];
   };
-  const link = Object.assign(findLinked, { sources, declares, exported });
+  const sourceOf = (specifier: ast.Node): ast.SourceFile | undefined => {
+    const { text } = specifier as ast.StringLiteral;
+    const target = parentOf(specifier.getSourceFile().fileName, [STAR], text);
+    return sources.find(({ fileName }) => `${fileName}#${STAR}` === target)?.sourceFile;
+  };
+  const link = Object.assign(findLinked, { sources, declares, exported, sourceOf });
   const usesSkipList = sources.some(({ text }) => text.includes(SKIP_LIST));
   const writers = usesSkipList ? sources.filter(({ text }) => WRITES_SKIP_LIST.test(text)) : [];
   const skipListWrites = ast.withTypeScript(typescript, () => {

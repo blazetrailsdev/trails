@@ -84,15 +84,82 @@ function linkedModule(module: ts.Expression, link: Link): Linked | undefined {
   return isImported(name) ? link(name) : { sourceFile: name.getSourceFile(), name: name.text };
 }
 
-function packageModule(module: ts.Expression): string | undefined {
-  const names: string[] = [];
+const PACKAGE = /^(@[\w-][\w.-]*\/)?[\w-]/;
+
+function packageModules(
+  module: ts.Expression,
+  link: Link,
+  members: readonly string[] = [],
+  seen = new Set<string>(),
+): string[] {
+  const names = [...members];
   let node = unwrapped(module);
   for (; ts.isPropertyAccessExpression(node); node = unwrapped(node.expression))
     names.unshift(node.name.text);
-  if (!ts.isIdentifier(node) || isShadowed(node)) return undefined;
-  const [specifier = "", exported] = importsOf(node.getSourceFile()).get(node.text) ?? [];
-  if (!/^(@[\w-][\w.-]*\/)?[\w-]/.test(specifier)) return undefined;
-  return `${specifier}#${[exported, ...names].filter((name) => name !== undefined).join(".")}`;
+  if (!ts.isIdentifier(node) || isShadowed(node)) return [];
+  return declaredModules(node.getSourceFile(), [node.text, ...names], link, seen);
+}
+
+function declaredModules(
+  sourceFile: ts.SourceFile,
+  [name, ...members]: readonly string[],
+  link: Link,
+  seen: Set<string>,
+): string[] {
+  const [specifier, exported] = importsOf(sourceFile).get(name) ?? [];
+  const imported = sourceFile.statements
+    .filter(ts.isImportDeclaration)
+    .find(({ moduleSpecifier }) => (moduleSpecifier as ts.StringLiteral).text === specifier);
+  if (imported) {
+    const names = exported === undefined ? members : [exported, ...members];
+    return exportedModules(imported.moduleSpecifier, names, link, seen);
+  }
+  return declarationsOf({ sourceFile, name })
+    .filter(ts.isVariableStatement)
+    .filter(({ declarationList }) => declarationList.getText().startsWith("const"))
+    .flatMap(({ declarationList }) => declarationList.declarations)
+    .filter((declared) => declared.name.getText() === name && declared.initializer)
+    .flatMap(({ initializer }) => packageModules(initializer!, link, members, seen));
+}
+
+function exportedModules(
+  specifier: ts.Expression,
+  names: readonly string[],
+  link: Link,
+  seen: Set<string>,
+): string[] {
+  const { text } = specifier as ts.StringLiteral;
+  const packaged = PACKAGE.test(text) ? [`${text}#${names.join(".")}`] : [];
+  const sourceFile = link.sourceOf(specifier);
+  const key = `${sourceFile?.fileName}#${names.join(".")}`;
+  const [name, ...members] = names;
+  if (!sourceFile || name === undefined || seen.has(key)) return packaged;
+  seen.add(key);
+  const stars: ts.Expression[] = [];
+  for (const statement of sourceFile.statements) {
+    if (ts.isExportAssignment(statement) && name === "default")
+      return [...packaged, ...packageModules(statement.expression, link, members, seen)];
+    if (!ts.isExportDeclaration(statement)) continue;
+    const { exportClause, moduleSpecifier } = statement;
+    const { elements } = (exportClause ?? {}) as Partial<ts.NamedExports>;
+    const { name: spaced } = (exportClause ?? {}) as Partial<ts.NamespaceExport>;
+    if (!exportClause) stars.push(moduleSpecifier!);
+    else if (spaced?.text === name)
+      return [...packaged, ...exportedModules(moduleSpecifier!, members, link, seen)];
+    else {
+      const element = elements?.find((element) => element.name.text === name);
+      if (!element) continue;
+      const exported = [(element.propertyName ?? element.name).text, ...members];
+      const found = moduleSpecifier
+        ? exportedModules(moduleSpecifier, exported, link, seen)
+        : declaredModules(sourceFile, exported, link, seen);
+      return [...packaged, ...found];
+    }
+  }
+  if (exportedName(sourceFile, name) === name)
+    return [...packaged, ...declaredModules(sourceFile, names, link, seen)];
+  const starred = name === "default" ? [] : stars;
+  return [...packaged, ...starred.flatMap((from) => exportedModules(from, names, link, seen))];
 }
 
 function expressionsOf(body: ts.Node | undefined): ts.Expression[] {
@@ -493,8 +560,8 @@ export function readIncludedCalls(
         include(module, from?.at ?? at, isKnown);
       });
   const include = (module: ts.Expression, at: number, isCertain: boolean): void => {
-    const constant = packageModule(module);
-    if (constant !== undefined && !seen.has(constant)) {
+    for (const constant of packageModules(module, link)) {
+      if (seen.has(constant)) continue;
       const call = readIncludeCall(constant);
       calls.push(call);
       calledAt.set(call, at);

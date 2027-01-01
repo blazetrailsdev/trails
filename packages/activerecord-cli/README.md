@@ -412,7 +412,7 @@ A macro named `include` is called for each module of a package that a model incl
 its static block, after the class or through a concern of the app. Its one argument is the
 module, which `partialCalls` has as the name of the package and the module's name in it, such as
 `"@blazetrails/discard#Discard.Model"`, under `Symbol.for("@blazetrails/constant")`. A module that
-the app re-exports from a file of its own is not found.
+the app re-exports from a file of its own, or holds in a `const`, is found as well.
 
 Strings, numbers, booleans, `null`, `undefined`, arrays and options objects are read
 from the source. Anything else, such as a variable, arrives as the symbol

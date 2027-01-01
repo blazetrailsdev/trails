@@ -700,7 +700,10 @@ export const audited = (args, { calls, partialCalls }) => {
   return CONSTANT in Object(className)
     ? { associations: [{ kind: "hasMany", name: "audits", className }] }
     : {};
-};\n`,
+};
+export const include = ([], { partialCalls: [[module]] }) => ({
+  members: [{ name: module[CONSTANT], type: "string" }],
+});\n`,
       );
       const activerecord = path.join(app, "node_modules/@blazetrails/activerecord");
       const exported = { name: "@blazetrails/activerecord", types: "dist/index.d.ts" };
@@ -857,6 +860,18 @@ export const audited = (args, { calls, partialCalls }) => {
       edit(entry, files.get(entry)!.replace("Inner as Entry", "Inner as Item"));
       expect(host.getScriptVersion(barreled)).not.toBe(named);
       expect(typed(barreled)).toContain('import("./entry.js").Item');
+      const including = path.join(app, "app/models/including.ts");
+      edit(
+        including,
+        `${BASE}import { include } from "@blazetrails/activesupport";\nimport { Own } from "./modules.js";\n${klass("Including", "include(this, Own.Model);")}`,
+      );
+      const modules = path.join(app, "app/models/modules.ts");
+      edit(modules, `export { First as Own } from "own";\n`);
+      const first = host.getScriptVersion(including);
+      expect(typed(including)).toContain('"own#First.Model"');
+      edit(modules, `export { Second as Own } from "own";\n`);
+      expect(host.getScriptVersion(including)).not.toBe(first);
+      expect(typed(including)).toContain('"own#Second.Model"');
     });
 
     test.each([
@@ -935,6 +950,32 @@ export const audited = (args, { calls, partialCalls }) => {
         `include(this, Concern);`,
         `${imports}import { Concern } from "./concern.js";\n`,
       ),
+      "barrel.ts":
+        'import { Own } from "own";\nexport { Own as Mine };\nexport const Held = Own.Model;\n' +
+        'export * as Spaced from "own";\nexport default Own;\n',
+      "starring.ts": 'export * from "own";\nexport const Other = { Model: {} };\n',
+      "chained.ts": 'export * from "./barrel.js";\n',
+      "barreled.ts": model(
+        `include(this, Mine.Model);`,
+        `${imports}import { Mine } from "./chained.js";\n`,
+      ),
+      "held.ts": model(`include(this, Held);`, `${imports}import { Held } from "./barrel.js";\n`),
+      "spaced.ts": model(
+        `include(this, Spaced.Own.Model);`,
+        `${imports}import { Spaced } from "./barrel.js";\n`,
+      ),
+      "defaulted.ts": model(
+        `include(this, Ours.Model);`,
+        `${imports}import Ours from "./barrel.js";\n`,
+      ),
+      "through-star.ts": model(
+        `include(this, Own.Model);`,
+        `${imports}import { Own } from "./starring.js";\n`,
+      ),
+      "replaced.ts": model(
+        `include(this, Other.Model);`,
+        `${imports}import { Other } from "./starring.js";\n`,
+      ),
       "outside.ts":
         model("", `${imports}import { Own } from "own";\n`) + "include(Post, Own.Model);\n",
       "shadowed.ts": model(
@@ -978,6 +1019,9 @@ export const audited = (args, { calls, partialCalls }) => {
     expect(added("starred.ts")).toEqual(["own#Own.Model"]);
     expect(added("concerned.ts")).toEqual(["own#Own.Model"]);
     expect(added("outside.ts")).toEqual(["own#Own.Model"]);
+    for (const file of ["barreled.ts", "held.ts", "defaulted.ts", "through-star.ts", "spaced.ts"])
+      expect(added(file), file).toEqual(["own#Own.Model"]);
+    expect(added("replaced.ts")).toEqual([]);
     expect(added("shadowed.ts")).toEqual([]);
     const heritage = 'Omit<import("@blazetrails/activesupport").Included<__TrailsModel>, ';
     expect(typed("namespaced.ts")).toContain(`interface Post extends ${heritage}`);

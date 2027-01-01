@@ -28,6 +28,7 @@ export interface Link {
   (name: Pick<ts.Identifier, "text">, from?: ts.Node): Linked | undefined;
   sources: readonly { fileName: string; text: string; sourceFile: ts.SourceFile }[];
   exported(module: ts.Node): string[];
+  sourceOf(specifier: ts.Node): ts.SourceFile | undefined;
   declares(source: ts.Expression, name: string, targets: () => ts.Node[]): boolean;
 }
 

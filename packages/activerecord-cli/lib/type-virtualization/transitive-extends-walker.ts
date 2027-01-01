@@ -130,7 +130,14 @@ function linkIn(project: Project, sources: readonly ts.SourceFile[]): Link {
     const module = moduleAt(from);
     return module ? checker.getPropertiesOfType(module).map(({ name }) => name) : [];
   };
-  return Object.assign(link, { sources: sources.map(read), declares, exported });
+  const sourceOf = (specifier: ts.Node): ts.SourceFile | undefined => {
+    const module = checker.getSymbolAtLocation(specifier);
+    const paths = module?.declarations.map(
+      (handle) => handle.resolve(project)?.getSourceFile().fileName,
+    );
+    return sources.find(({ fileName }) => paths?.includes(fileName));
+  };
+  return Object.assign(link, { sources: sources.map(read), declares, exported, sourceOf });
 }
 
 export function collectBaseDescendants(configPath: string, macros?: ModelMacros): WalkerResult {
