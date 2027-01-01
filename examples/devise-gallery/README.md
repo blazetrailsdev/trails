@@ -23,6 +23,14 @@ pnpm build          # bin/trails build: compile the views and type-check the app
 pnpm typecheck      # the same, and type-check providers/
 ```
 
+`app/javascript/entrypoints/application.js` imports the browser script of
+`@blazetrails/devise-webauthn`, and the layout loads it. Vite builds it on the first request in
+development and in tests. For production, run `bin/trails vite:build` before you start the server.
+
+`config/application.ts` imports that package before `@blazetrails/devise-i18n`, whose sign-in page
+then wins. The package's own page has a passkey button, which fails for an account type without
+`passkeyAuthenticatable`.
+
 ## Why there are five account types
 
 One model cannot hold every module, so each page gets its own model and its own sign-in:

@@ -38,6 +38,7 @@ const EXAMPLES: Record<string, [string, Record<string, () => Promise<string>>]> 
     import.meta.glob<string>(
       [
         "../../../../../examples/devise-gallery/{app,config,db,providers,public}/**/*",
+        "!../../../../../examples/devise-gallery/public/vite*/**",
         "../../../../../examples/devise-gallery/{config.ts,tsconfig.json,package.json}",
       ],
       { query: "?raw", import: "default" },

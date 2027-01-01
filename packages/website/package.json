@@ -66,6 +66,7 @@
     "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
     "@blazetrails/turbo": "workspace:*",
+    "@blazetrails/webauthn": "workspace:*",
     "@fontsource-variable/fira-code": "5.3.1",
     "@js-temporal/polyfill": "^0.5.1",
     "path-browserify": "^1.0.1",

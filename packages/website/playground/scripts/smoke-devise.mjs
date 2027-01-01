@@ -1,5 +1,6 @@
 import { DECLARED_ONLY } from "./declared-only.ts";
 import { smokeDevisePlugins } from "./smoke-devise-plugins.mjs";
+import { smokeDeviseWebauthn } from "./smoke-devise-webauthn.mjs";
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00];
 const LETTER = /\/preview\/[^/]+\/tmp\/letter-opener\/\d+_\d+_[0-9a-f]{7}\/rich\.html$/;
@@ -230,6 +231,7 @@ export async function smokeDevise({
         ["devise.invitations.send_instructions", "de"],
         ["devise.password_expired.updated", "ja"],
         ["devise.failure.magic_link_invalid", "es"],
+        ["devise.failure.passkey_not_found", "en"],
         ["errors.messages.too_short.other", "ja"],
       ]) if (I18n.t(key, { locale, default: "" }) === "") missing.push(locale + "." + key);
       for (const name of [
@@ -237,6 +239,7 @@ export async function smokeDevise({
         "InvitationsController",
         "PasswordExpiredController",
         "MagicLinksController",
+        "PasskeysController",
         "Mailer",
         "Passwordless::Mailer",
       ]) {
@@ -249,6 +252,8 @@ export async function smokeDevise({
   );
   if (engines.length) throw new Error(`the gallery is missing ${engines.join(", ")}`);
   console.log("each Devise engine's locales translate, and its controllers and mailers autoload");
+
+  await smokeDeviseWebauthn({ context, page, app, engine, evaluate, imported });
 
   for (const name of DECLARED_ONLY.devise) {
     await visit(`/${name.replace("@blazetrails/omniauth-", "")}-setup`);

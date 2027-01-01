@@ -9,6 +9,7 @@
     <%= yield("head") %>
     <%= faviconLinkTag("/icon.svg", { type: "image/svg+xml" }) %>
     <%= stylesheetLinkTag("/gallery.css") %>
+    <%= await viteJavascriptTag("application") %>
   </head>
 
   <body>

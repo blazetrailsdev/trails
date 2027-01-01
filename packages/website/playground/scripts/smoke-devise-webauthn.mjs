@@ -1,0 +1,122 @@
+import { FakeClient } from "@blazetrails/webauthn/fake-client.js";
+
+const PACKAGES = /\/packages\/(devise-webauthn|webauthn|cbor|(tpm|android)-key-attestation)\//;
+const CODE = /\b(Devise::Webauthn|WebAuthn::|COSE::|CBOR::|TPM::|AndroidKeyAttestation)/;
+const CHECK_MS = 500;
+
+/** Throws if one of `urls`, which `app` requested, holds a WebAuthn package. */
+export async function requestsNoWebauthn(app, urls, dist) {
+  const holds = async (url) => {
+    if (!dist) return PACKAGES.test(url);
+    return /\/assets\/[^?]+\.js$/.test(url) && CODE.test(await (await fetch(url)).text());
+  };
+  const found = await Promise.all([...urls].map(async (url) => ((await holds(url)) ? url : null)));
+  const first = found.find((url) => url !== null);
+  if (first) throw new Error(`${app} requested a WebAuthn package: ${first}`);
+  console.log(`${app} requested no WebAuthn package`);
+}
+
+/**
+ * Verifies a credential and a sign-in with it in the tab, for each algorithm, and checks that the
+ * gem's script runs in the preview and in a new tab. In Chromium, a virtual authenticator then
+ * answers `navigator.credentials` in both.
+ */
+export async function smokeDeviseWebauthn({ context, page, app, engine, evaluate, imported }) {
+  const origin = new URL(page.url()).origin;
+  const verify = (created, got, challenge, algorithm = "ES256") =>
+    evaluate(
+      `(async () => {
+        const { RelyingParty } = ${imported("webauthn")};
+        const party = new RelyingParty({
+          allowedOrigins: [${JSON.stringify(origin)}], name: "Smoke", algorithms: ["${algorithm}"],
+        });
+        const challenge = ${JSON.stringify(challenge)};
+        const created = party.verifyRegistration(${JSON.stringify(created)}, challenge);
+        const stored = { publicKey: created.publicKey(), signCount: 0 };
+        const signIn = async (response) => {
+          const started = performance.now();
+          await party.verifyAuthentication(response, challenge, undefined, () => stored);
+          return performance.now() - started;
+        };
+        const got = ${JSON.stringify(got)};
+        const times = [];
+        for (let i = 0; i < 5; i++) times.push(await signIn(got));
+        const forged = { ...got, response: { ...got.response, signature: got.other } };
+        const refused = await signIn(forged).then(() => "accepted", (e) => e.constructor.name);
+        return { ms: times.sort((a, b) => a - b)[2], refused };
+      })()`,
+    );
+  const challenge = "c21va2UtdGVzdC1jaGFsbGVuZ2U";
+
+  for (const algorithm of ["ES256", "RS256", "EdDSA"]) {
+    const device = new FakeClient(origin);
+    const created = device.create({ challenge, credentialAlgorithm: algorithm });
+    const got = device.get({ challenge });
+    got.other = device.get({ challenge }).response.signature;
+    const { ms, refused } = await verify(created, got, challenge, algorithm);
+    if (refused !== "SignatureVerificationError")
+      throw new Error(`the tab's answer to a wrong ${algorithm} signature was ${refused}`);
+    if (ms > CHECK_MS) throw new Error(`an ${algorithm} sign-in took ${ms}ms, over ${CHECK_MS}`);
+    console.log(`the tab verifies an ${algorithm} sign-in in ${ms.toFixed(1)}ms`);
+  }
+
+  const ceremony = async (view, where) => {
+    const body = view.locator("body");
+    const scripts = await body.evaluate(async () => {
+      await globalThis.customElements.whenDefined("webauthn-create");
+      return [...document.querySelectorAll("script[type=module]")].map(({ src }) => src);
+    });
+    if (!scripts.some((src) => /\/preview\/[^/]+\/vite-playground\/assets\//.test(src)))
+      throw new Error(`${where} loaded webauthn.js from none of ${scripts.join(", ")}`);
+    if (engine !== "chromium") return;
+    const [created, got] = await body.evaluate(async (_, challenge) => {
+      const { PublicKeyCredential, navigator } = globalThis;
+      const creation = PublicKeyCredential.parseCreationOptionsFromJSON({
+        challenge,
+        rp: { name: "Smoke" },
+        user: { id: "c21va2U", name: "smoke", displayName: "Smoke" },
+        pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+      });
+      const created = (await navigator.credentials.create({ publicKey: creation })).toJSON();
+      const request = PublicKeyCredential.parseRequestOptionsFromJSON({
+        challenge,
+        allowCredentials: [{ type: "public-key", id: created.id }],
+      });
+      const get = async () => (await navigator.credentials.get({ publicKey: request })).toJSON();
+      const got = await get();
+      return [created, { ...got, other: (await get()).response.signature }];
+    }, challenge);
+    const { refused } = await verify(created, got, challenge);
+    if (refused !== "SignatureVerificationError")
+      throw new Error(`a wrong signature from ${where} was ${refused}`);
+  };
+  const authenticator = async (target) => {
+    if (engine !== "chromium") return;
+    const cdp = await context.newCDPSession(target);
+    await cdp.send("WebAuthn.enable");
+    await cdp.send("WebAuthn.addVirtualAuthenticator", {
+      options: {
+        protocol: "ctap2",
+        transport: "internal",
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+      },
+    });
+  };
+  await authenticator(page);
+  await ceremony(app, "the preview");
+  const [popout] = await Promise.all([
+    context.waitForEvent("page"),
+    page.locator("#popout").click(),
+  ]);
+  await popout.locator("h1").first().waitFor();
+  await authenticator(popout);
+  await ceremony(popout, "a new tab");
+  await popout.close();
+  console.log(
+    engine === "chromium"
+      ? "webauthn.js and navigator.credentials work in the preview and in a new tab"
+      : "webauthn.js runs in the preview and in a new tab",
+  );
+}

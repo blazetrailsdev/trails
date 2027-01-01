@@ -91,6 +91,8 @@ describe("starterImages", () => {
         if (name === "devise") {
           expect(names).toContain("config/environments/playground.ts");
           expect(names).toContain("public/gallery.css");
+          expect(names).toContain("public/vite-playground/.vite/manifest.json");
+          expect(names.some((n) => /^public\/vite-(dev|test)\//.test(String(n)))).toBe(false);
           const image = new SQLite3.Database(path, { engine, resultsAsHash: true });
           await shiftDates(expoShim(image), new Date(Date.now() + YEAR));
           const [admin] = (await image.execute(

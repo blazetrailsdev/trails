@@ -29,6 +29,28 @@ describe("GalleryTest", () => {
     );
   });
 
+  it("serves the browser script of devise-webauthn on each page", async () => {
+    await t.get("/");
+    const scripts = [...Nokogiri.HTML5.parse(t.response.body).css("script[type=module]")];
+    expect(scripts).toHaveLength(1);
+    const src = scripts[0].get("src")!;
+    expect(src).toMatch(/^\/vite-test\/assets\/application-[\w-]+\.js$/);
+
+    await t.get(src);
+    expect(t.response.status).toBe(200);
+    expect(t.response.headers.get("content-type")).toMatch(/javascript/);
+    expect(t.response.body).toContain("webauthn-create");
+    expect(t.response.body).toContain("webauthn-get");
+  });
+
+  it("offers no passkey on the sign-in pages, whose accounts have none", async () => {
+    for (const path of ["/users/sign-in", "/teammates/sign-in", "/admins/sign-in"]) {
+      await t.get(path);
+      expect(t.response.status, path).toBe(200);
+      expect(t.response.body).not.toContain("<webauthn-get");
+    }
+  });
+
   it("shows the setup code of a plugin that needs a provider", async () => {
     await t.get("/");
     const setups = Plugin.all().filter((plugin) => plugin.setup != null);
