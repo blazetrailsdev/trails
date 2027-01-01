@@ -267,15 +267,15 @@ security question and answer.
 more code a magic link, OmniAuth or an invitation signs in past the second factor, and any password is
 accepted. Ruby does the same. This is the code that fixes it:
 
-| Where                                     | What it does                                                                               |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `isPasswordRequired` on the model         | Puts back the password rules, which `magicLinkAuthenticatable` switches off                |
-| `isSecondFactorEnabled` on the model      | Asks for a code or a key, not both: with codes on, no key is asked for                     |
-| `signInAfterResetPassword: false`         | A password reset does not sign in                                                          |
-| `maximumAttempts: 10`                     | Locks after five bad passwords, since two strategies count each                            |
-| `config/initializers/everything.ts`       | Refuses a sign-in that did not ask for the second factor the account has                   |
-| `endRememberMe`, on the model and the key | Turning on a second factor ends the "Remember me" cookies made before it                   |
-| `config/initializers/devise.ts`           | Leaves Devise's order of strategies, so that a magic link is not counted as a bad password |
+| Where                                     | What it does                                                                                                                                                                            |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `isPasswordRequired` on the model         | Puts back the password rules, which `magicLinkAuthenticatable` switches off                                                                                                             |
+| `isSecondFactorEnabled` on the model      | Asks for a code or a key, not both: with codes on, no key is asked for                                                                                                                  |
+| `signInAfterResetPassword: false`         | A password reset does not sign in                                                                                                                                                       |
+| `maximumAttempts: 10`                     | Locks after five bad passwords, since two strategies count each                                                                                                                         |
+| `config/initializers/everything.ts`       | Refuses a sign-in that did not ask for the second factor the account has, the app's own `signIn` included. It runs before the gems' hooks, one of which ends sessions in other browsers |
+| `endRememberMe`, on the model and the key | Turning on a second factor ends the "Remember me" cookies made before it                                                                                                                |
+| `config/initializers/devise.ts`           | Leaves Devise's order of strategies, so that a magic link is not counted as a bad password                                                                                              |
 
 What each way in does, which `test/integration/everything.test.ts` checks:
 

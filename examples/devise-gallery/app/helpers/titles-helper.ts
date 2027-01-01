@@ -1,6 +1,5 @@
 const CHANGE = ["edit", "update"];
 
-/** The translation that heads each Devise page, by controller. Some have one page to start and one to change. */
 const HEADINGS: Record<string, string | { start: string; change: string }> = {
   sessions: "devise.sessions.new.sign_in",
   registrations: {

@@ -43,10 +43,6 @@ Trails.application.routes().draw(function () {
   });
   this.get("passkeys", { to: "passkeys#show", as: "passkey_user_root" });
 
-  /**
-   * Devise draws OmniAuth's routes under one path, for one model, which is `User`. So this account
-   * type skips them, and has a provider of its own on the same path.
-   */
   this.deviseFor("everythings", {
     skip: "omniauthCallbacks",
     controllers: { unlocks: "everythings/unlocks" },
