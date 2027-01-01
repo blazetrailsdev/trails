@@ -386,7 +386,8 @@ export class Node {
             for await (const chunk of body) {
               if (hijacked) return;
               if (closing) break;
-              if (res.write(_octets(rbObjAsString(chunk))) === false)
+              const str = rbObjAsString(chunk);
+              if (res.write(typeof str === "string" ? b(str) : str) === false)
                 await new Promise<void>((resolve) => (wake = resolve));
               wake = null;
             }
@@ -510,7 +511,8 @@ export class Node {
           socket.write(head);
           for await (const chunk of body) {
             if (hijacked) return;
-            socket.write(_octets(rbObjAsString(chunk)));
+            const str = rbObjAsString(chunk);
+            socket.write(typeof str === "string" ? b(str) : str);
           }
           socket.end();
         } finally {
@@ -622,12 +624,7 @@ function _chunks(ary: unknown): (string | Uint8Array)[] | null {
   for (const chunk of ary) {
     if (typeof chunk !== "string" && !(chunk instanceof Uint8Array)) return null;
   }
-  return ary.map(_octets);
-}
-
-/** @perf 2x — PERMANENT */
-function _octets(chunk: string | Uint8Array): string | Uint8Array {
-  return typeof chunk === "string" && !chunk.isWellFormed() ? b(chunk) : chunk;
+  return ary.map((chunk) => (typeof chunk === "string" ? b(chunk) : chunk));
 }
 
 function sentHeaders(headers: RackResponse[1]): Record<string, string | string[]> {

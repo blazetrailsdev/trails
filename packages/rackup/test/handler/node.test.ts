@@ -278,8 +278,8 @@ describe("Rack::Handler::Node", () => {
     const res = {
       writable: true,
       writeHead() {},
-      write(chunk: unknown) {
-        written.push(chunk);
+      write(chunk: Uint8Array) {
+        written.push(new TextDecoder().decode(chunk));
         return res.writable;
       },
       end() {},
