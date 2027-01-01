@@ -36,7 +36,7 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { SignalException } from "@blazetrails/ruby-compat/signal-exception";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { rbStrRespondTo } from "@blazetrails/ruby-compat/string/method-table";
-import { isStruct, rstructGet } from "@blazetrails/ruby-compat/struct";
+import { Data, isStruct, rstructGet } from "@blazetrails/ruby-compat/struct";
 import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
@@ -1136,6 +1136,15 @@ function isObjInspected(obj: unknown): obj is Record<string, unknown> {
   );
 }
 
+function elements(obj: unknown): unknown[] | null {
+  if (Array.isArray(obj)) return obj;
+  if (obj instanceof Map) return [...obj].flat();
+  if (isPlainHash(obj) && !isModuleObject(obj)) return Object.entries(obj).flat();
+  if (isStruct(obj)) return obj.members().map((_, i) => rstructGet(obj, i));
+  if (obj instanceof Data) return obj.members().map((k) => obj[k]);
+  return null;
+}
+
 /** @noRailsEquivalent PERMANENT */
 export function asyncInspects(
   obj: unknown,
@@ -1146,17 +1155,9 @@ export function asyncInspects(
     found.add(obj);
   } else if (!seen.has(obj)) {
     seen.add(obj);
-    if (Array.isArray(obj) || obj instanceof Set) {
-      for (const element of obj) asyncInspects(element, found, seen);
-    } else if (obj instanceof Map || (isPlainHash(obj) && !isModuleObject(obj))) {
-      for (const pair of obj instanceof Map ? obj : Object.entries(obj)) {
-        for (const element of pair) asyncInspects(element, found, seen);
-      }
-    } else if (isStruct(obj)) {
-      for (const i of obj.members().keys()) asyncInspects(rstructGet(obj, i), found, seen);
-    } else if (isObjInspected(obj)) {
-      for (const name of Object.keys(obj)) asyncInspects(obj[name], found, seen);
-    }
+    const shown =
+      obj instanceof Set ? obj : (elements(obj) ?? (isObjInspected(obj) ? Object.values(obj) : []));
+    for (const element of shown) asyncInspects(element, found, seen);
   }
   return found;
 }
@@ -1169,21 +1170,20 @@ async function awaitInspects(...objs: unknown[]): Promise<Map<unknown, string>> 
 
 const _inspects = new Map<unknown, string>();
 
-function withInspects<T>(
-  objs: unknown[],
-  inspects: Map<unknown, string> | undefined,
+function withMethod<T>(
+  objs: object[],
+  name: string,
+  method: (self: unknown, original: (...args: unknown[]) => unknown, args: unknown[]) => unknown,
   block: () => T,
 ): T {
-  const shown = [...asyncInspects(objs)].filter((obj) => !_inspects.has(obj));
-  const protos = [...new Set(shown.map((obj) => Object.getPrototypeOf(obj) as object))];
-  const originals = protos.map((proto) => Object.getOwnPropertyDescriptor(proto, "inspect"));
+  const protos = [...new Set(objs.map((obj) => Object.getPrototypeOf(obj) as object))];
+  const originals = protos.map((proto) => Object.getOwnPropertyDescriptor(proto, name));
   try {
-    for (const obj of shown) _inspects.set(obj, inspects?.get(obj) ?? rbAnyToS(obj));
     for (const proto of protos) {
-      const { inspect } = proto as { inspect(): unknown };
-      Object.defineProperty(proto, "inspect", {
-        value(this: unknown) {
-          return _inspects.get(this) ?? inspect.call(this);
+      const original = (proto as Record<string, (...args: unknown[]) => unknown>)[name];
+      Object.defineProperty(proto, name, {
+        value(this: unknown, ...args: unknown[]) {
+          return method(this, original, args);
         },
         configurable: true,
       });
@@ -1192,9 +1192,27 @@ function withInspects<T>(
   } finally {
     protos.forEach((proto, i) => {
       const original = originals[i];
-      if (original) Object.defineProperty(proto, "inspect", original);
-      else Reflect.deleteProperty(proto, "inspect");
+      if (original) Object.defineProperty(proto, name, original);
+      else Reflect.deleteProperty(proto, name);
     });
+  }
+}
+
+function withInspects<T>(
+  objs: unknown[],
+  inspects: Map<unknown, string> | undefined,
+  block: () => T,
+): T {
+  const shown = [...asyncInspects(objs)].filter((obj) => !_inspects.has(obj));
+  try {
+    for (const obj of shown) _inspects.set(obj, inspects?.get(obj) ?? rbAnyToS(obj));
+    return withMethod(
+      shown,
+      "inspect",
+      (self, inspect) => _inspects.get(self) ?? inspect.call(self),
+      block,
+    );
+  } finally {
     for (const obj of shown) _inspects.delete(obj);
   }
 }
@@ -1249,13 +1267,39 @@ function isRecords(obj: unknown): obj is AsyncEquals {
   );
 }
 
+function nestedRecords(
+  obj: unknown,
+  found = new Set<AsyncEquals>(),
+  seen = new Set<unknown>(),
+): Set<AsyncEquals> {
+  if (isRecords(obj)) {
+    found.add(obj);
+  } else if (!seen.has(obj)) {
+    seen.add(obj);
+    for (const element of elements(obj) ?? []) nestedRecords(element, found, seen);
+  }
+  return found;
+}
+
 /** @noRailsEquivalent PERMANENT */
 export function equal(
   exp: unknown,
   act: unknown,
 ): boolean | undefined | Promise<boolean | undefined> {
-  if (Array.isArray(exp) && isRecords(act)) return equal(act, exp);
-  return rbEqual(exp, isRecords(exp) && Array.isArray(act) ? [...act] : act);
+  const answers: Promise<unknown>[] = [];
+  const result = withMethod(
+    [...nestedRecords([exp, act])],
+    "equals",
+    (self, equals, [other]) => {
+      const answer = equals.call(self, Array.isArray(other) ? [...(other as unknown[])] : other);
+      if (!(answer instanceof Promise)) return answer;
+      answers.push(answer);
+      return true;
+    },
+    () => rbEqual(exp, act),
+  );
+  if (answers.length === 0) return result;
+  return Promise.all(answers).then((all) => !all.some(isFalsy) && result);
 }
 
 function equalAsync(exp: unknown, act: unknown): unknown {

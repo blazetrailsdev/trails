@@ -31,6 +31,7 @@ import { kDateP, rbEqual } from "./rb-equal.js";
 import { temporalTag, widenPlainDate } from "./temporal-tag.js";
 import { rbErrorArity, rbStrCmp } from "./string/support.js";
 import { Range } from "./range.js";
+import { Thread } from "./thread.js";
 import { TypeError } from "./type-error.js";
 
 /**
@@ -205,7 +206,14 @@ export function cmp(a: unknown, b: unknown): number | null {
   /* `vendor/ruby/v3.3.11/object.c:1665` `rb_obj_cmp` — the inherited `<=>`: `0` for an
      `==` operand and nil otherwise, rather than JS relational coercion, which
      orders `false` before `true` where Ruby answers nil. */
-  return rbEqual(a, b) ? 0 : null;
+  const result: unknown = rbEqual(a, b);
+  /** @inventedArm if — PERMANENT */
+  if (result instanceof Promise) {
+    throw new TypeError("== answered a promise for the receiver of <=>: await its equals", {
+      cause: new Thread(() => result),
+    });
+  }
+  return result ? 0 : null;
 }
 
 /**

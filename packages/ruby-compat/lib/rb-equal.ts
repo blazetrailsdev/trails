@@ -327,7 +327,14 @@ export function rbEqq(pattern: unknown, target: unknown): boolean {
     }
     return rtest(pattern(target));
   }
-  return rbEqual(pattern, target);
+  const result: unknown = rbEqual(pattern, target);
+  /** @inventedArm if — PERMANENT */
+  if (result instanceof Promise) {
+    throw new TypeError("== answered a promise for the receiver of ===: await its equals", {
+      cause: new Thread(() => result),
+    });
+  }
+  return result as boolean;
 }
 
 /**

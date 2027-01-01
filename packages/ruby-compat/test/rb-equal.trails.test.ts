@@ -3,8 +3,11 @@ import { rbEql, rbEqq, rbEqual } from "../lib/rb-equal.js";
 import { Range } from "../lib/range.js";
 import { defineModule, extend, include, rbObjIsKindOf } from "../lib/include.js";
 import { ARRAY_METHOD_TABLE, aryDelete, aryIncludes } from "../lib/array.js";
-import { count, isInclude } from "../lib/enumerable.js";
+import { cmp } from "../lib/comparable.js";
+import { count, grep, isAny, isInclude } from "../lib/enumerable.js";
+import { Lazy } from "../lib/enumerator.js";
 import { Hash } from "../lib/hash.js";
+import { rbFSend } from "../lib/object.js";
 import { stringSuperclass } from "../lib/string/method-table.js";
 import { Data, Struct } from "../lib/struct.js";
 import { TypeError } from "../lib/type-error.js";
@@ -336,6 +339,36 @@ describe("rbEqual over an element whose equals is async", () => {
     const message = "== answered a promise for an Enumerable element";
     expect(() => count([element()], 1)).toThrow(message);
     expect(() => isInclude([element()], 1)).toThrow(message);
+  });
+
+  it("raises from <=> instead of answering 0", () => {
+    expect(() => cmp(element(), 1)).toThrow("== answered a promise for the receiver of <=>");
+  });
+
+  it("raises from a sent != instead of answering false", () => {
+    expect(() => rbFSend(element(), "!=", 1)).toThrow(
+      "== answered a promise for the receiver of !=",
+    );
+  });
+
+  it("raises from Range#== instead of reading an endpoint's promise as true", () => {
+    expect(() => new Range(element(), null).equals(new Range(1, null))).toThrow(
+      "== answered a promise for the begin of a Range",
+    );
+    expect(() => new Range(null, element()).equals(new Range(null, 1))).toThrow(
+      "== answered a promise for the end of a Range",
+    );
+  });
+
+  it("raises from each === walk instead of matching the promise", () => {
+    const message = "== answered a promise for the receiver of ===";
+    const lazy = () => new Lazy<unknown>([1], null, (y, v) => y.yield(v));
+    expect(() => rbEqq(element(), 1)).toThrow(message);
+    expect(() => grep([1], element())).toThrow(message);
+    expect(() => isAny([1], element())).toThrow(message);
+    expect(() => ARRAY_METHOD_TABLE.isAll([1], element())).toThrow(message);
+    expect(() => lazy().grep(element()).toA()).toThrow(message);
+    expect(() => lazy().grepV(element()).toA()).toThrow(message);
   });
 
   it("raises from a Hash value search instead of matching the promise", () => {

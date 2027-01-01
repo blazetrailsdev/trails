@@ -1963,7 +1963,16 @@ function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown
   if (argc === 1) {
     const other = argv[1];
     if (mid === "==") return rbEqual(recv, other);
-    if (mid === "!=") return !rbEqual(recv, other);
+    if (mid === "!=") {
+      const result: unknown = rbEqual(recv, other);
+      /** @inventedArm if — PERMANENT */
+      if (result instanceof Promise) {
+        throw new TypeError("== answered a promise for the receiver of !=: await its equals", {
+          cause: new Thread(() => result),
+        });
+      }
+      return !result;
+    }
     if (mid === "+" && (isNumeric(recv) || typeof recv === "string" || Array.isArray(recv))) {
       return rbPlus(recv, other);
     }
