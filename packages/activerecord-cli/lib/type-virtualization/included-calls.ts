@@ -153,8 +153,12 @@ function exportedModules(
   seen.add(key);
   const stars: ts.Expression[] = [];
   for (const statement of sourceFile.statements) {
-    if (ts.isExportAssignment(statement) && name === "default")
+    if (ts.isExportAssignment(statement) && name === "default") {
+      const assigned = `${sourceFile.fileName}#export default`;
+      if (seen.has(assigned)) return packaged;
+      seen.add(assigned);
       return [...packaged, ...packageModules(statement.expression, link, members, seen)];
+    }
     if (!ts.isExportDeclaration(statement)) continue;
     const { exportClause, moduleSpecifier } = statement;
     const { elements } = (exportClause ?? {}) as Partial<ts.NamedExports>;

@@ -985,6 +985,17 @@ export const include = ([], { partialCalls: [[module]] }) => ({
       "one.ts": 'import { Two } from "./two.js";\nexport const One = Two.Model;\n',
       "two.ts": 'import { One } from "./one.js";\nexport const Two = One.Model;\n',
       "between.ts": model(`include(this, One);`, `${imports}import { One } from "./one.js";\n`),
+      "default-one.ts": 'import Two from "./default-two.js";\nexport default Two.Model;\n',
+      "default-two.ts": 'import One from "./default-one.js";\nexport default One.Model;\n',
+      "default-self.ts": 'import Self from "./default-self.js";\nexport default Self.Model;\n',
+      "between-defaults.ts": model(
+        `include(this, One);`,
+        `${imports}import One from "./default-one.js";\n`,
+      ),
+      "own-default.ts": model(
+        `include(this, Self);`,
+        `${imports}import Self from "./default-self.js";\n`,
+      ),
       "destructured.ts": model(
         `include(this, Model);`,
         `${imports}import { Own } from "own";\nconst { Model } = Own;\n`,
@@ -1056,6 +1067,8 @@ export const include = ([], { partialCalls: [[module]] }) => ({
       "growing.ts",
       "circular.ts",
       "between.ts",
+      "between-defaults.ts",
+      "own-default.ts",
       "rest.ts",
     ])
       expect(added(file), file).toEqual([]);
