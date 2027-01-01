@@ -3,9 +3,17 @@ import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { rbAnyToS, rbModName, rtest } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { Set as RbSet } from "@blazetrails/ruby-compat/set";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import { assert, asyncInspects, equal, muPp, type AsyncRelation } from "./assertions.js";
+import {
+  assert,
+  asyncInspects,
+  equal,
+  muPp,
+  type AsyncAssociation,
+  type AsyncRelation,
+} from "./assertions.js";
 
 /** @noRailsEquivalent PERMANENT */
 export class MockExpectationError extends Error {
@@ -23,51 +31,331 @@ interface MockComparison {
   answer: Thread;
   message: string;
   relations: Set<object>;
+  loads: Loads;
+}
+
+interface RelationLoad {
+  copy: AsyncRelation | null;
+  locked: boolean;
+  rows: Promise<unknown[]>;
+  records: Promise<unknown[]>;
+  inspected: Promise<string>;
+  settle: (() => Promise<unknown>) | null;
+}
+
+type Loads = Map<object, RelationLoad>;
+
+type Predicate = AsyncRelation["whereClause"]["predicates"][number];
+type InnerRelation = NonNullable<Predicate["innerRelations"]>[number];
+type DeferredPluck = Exclude<InnerRelation, AsyncRelation>;
+
+const inFlight = new WeakMap<object, RelationLoad>();
+
+function isDeferredPluck(inner: InnerRelation): inner is DeferredPluck {
+  return "columnNames" in inner;
 }
 
 function isLoadedByPool(relation: AsyncRelation, pool: unknown): boolean {
   return relation.whereClause.predicates.every(({ innerRelations = [] }) =>
     innerRelations.every((inner) => {
-      const innerRelation = "relation" in inner ? inner.relation : inner;
+      const innerRelation = isDeferredPluck(inner) ? inner.relation : inner;
       return innerRelation.model.connectionPool() === pool && isLoadedByPool(innerRelation, pool);
     }),
   );
 }
 
-function isUntouched(relation: AsyncRelation, copy: AsyncRelation): boolean {
-  const values = relation.values();
-  const copied = copy.values();
-  const names = new Set([...Object.keys(values), ...Object.keys(copied)]);
+function isPreloading(relation: AsyncRelation): boolean {
+  return relation.includesValues.length > 0 || relation.preloadValues.length > 0;
+}
+
+function isPreloadedByPool(relation: AsyncRelation, pool: unknown): boolean {
+  const isReadByPool = (scope: AsyncRelation) =>
+    scope.model.connectionPool() === pool &&
+    isLoadedByPool(scope, pool) &&
+    isPreloadedByPool(scope, pool);
+  const isInPool = (model: AsyncRelation["model"], associations: unknown): boolean => {
+    if (Array.isArray(associations)) return associations.every((spec) => isInPool(model, spec));
+    if (typeof associations === "object" && associations !== null) {
+      return Object.entries(associations).every(
+        ([name, nested]) =>
+          isInPool(model, name) && isInPool(model._reflectOnAssociation(name)!.klass, nested),
+      );
+    }
+    const reflection = model._reflectOnAssociation(String(associations));
+    return (
+      reflection !== null &&
+      !reflection.isPolymorphic?.() &&
+      reflection.chain.every(
+        (link) =>
+          isReadByPool(link.klass.scopeForAssociation()) &&
+          (!link.scope ||
+            (link.scope.length === 0 && isReadByPool(link.scopeFor(link.klass.unscoped())))),
+      )
+    );
+  };
+  try {
+    return isInPool(relation.model, [relation.includesValues, relation.preloadValues]);
+  } catch {
+    return false;
+  }
+}
+
+function keyNames({ left }: Predicate): string[] {
+  return "expr" in left! ? left.expr.map(({ name }) => name) : [left!.name];
+}
+
+function isFilterable(relation: AsyncRelation): boolean {
   return (
-    !relation.loaded &&
-    !relation._loadResult &&
-    [...names].every((name) => values[name] === copied[name])
+    !relation.hasLimitOrOffset &&
+    relation.groupValues.length === 0 &&
+    relation.selectValues.length === 0 &&
+    relation.whereClause.predicates.every(
+      ({ constructor, innerRelations = [] }) =>
+        innerRelations.length === 0 ||
+        (constructor.name === "DeferredIdsIn" &&
+          innerRelations.every(
+            (inner) =>
+              isDeferredPluck(inner) &&
+              (isLoadedByPool(inner.relation, inner.relation.model.connectionPool()) ||
+                isFilterable(inner.relation)),
+          )),
+    )
   );
 }
 
-async function loadAtCall(relation: AsyncRelation): Promise<unknown[]> {
-  if (relation._isRecordsSynchronous) return relation.toAry()!;
-  if (relation.loaded) return [...(await relation.records())];
-  const memory: unknown[] = [];
-  const isAssociation = "loadTarget" in relation;
-  let copy: AsyncRelation;
-  if (isAssociation) {
-    if (relation.proxyAssociation!.isViolatesStrictLoading()) return relation.records();
-    memory.push(...relation.target!.filter((record) => !record.isPersisted()));
-    copy = relation.scope!().clone();
-  } else {
-    copy = relation.clone();
+function pluckAtCall(pluck: DeferredPluck): Promise<unknown[]> {
+  const { relation } = pluck;
+  if (isLoadedByPool(relation, relation.model.connectionPool())) {
+    return withLock(relation, () => pluck.ids()).result;
   }
-  const isPreloading = copy.includesValues.length > 0 || copy.preloadValues.length > 0;
-  copy.skipPreloadingBang();
-  const load = () =>
-    !isAssociation && !isPreloading && isUntouched(relation, copy)
-      ? relation.records()
-      : copy.records();
-  const persisted = isLoadedByPool(copy, copy.model.connectionPool())
-    ? withLock(copy, load)
-    : load();
-  return [...((await persisted) as unknown[]), ...memory];
+  const names = pluck.columnNames.flat();
+  const rows = filterAtCall(relation);
+  let ids!: Promise<unknown[]>;
+  const plucked = async () =>
+    ((await rows) as NonNullable<AsyncRelation["target"]>).map((record) => {
+      const values = names.map((name) => record._readAttribute(name));
+      return values.length === 1 ? values[0] : values;
+    });
+  stub(relation as AsyncRelation & { pluck: unknown }, "pluck", plucked, [], () => {
+    ids = pluck.ids();
+  });
+  rows.catch(() => {});
+  return ids;
+}
+
+async function filterAtCall(relation: AsyncRelation): Promise<unknown[]> {
+  const { model, whereClause } = relation;
+  const deferred = whereClause.predicates.filter(({ innerRelations }) => innerRelations?.length);
+  const copy = relation.clone().skipPreloadingBang();
+  const WhereClause = whereClause.constructor as new (
+    predicates: Predicate[],
+  ) => AsyncRelation["whereClause"];
+  copy.whereClause = new WhereClause(
+    whereClause.predicates.filter((predicate) => !deferred.includes(predicate)),
+  );
+  const loads = [
+    withLock(copy, () => copy.execQueries()).result,
+    ...deferred.map(async ({ innerRelations }) =>
+      (await Promise.all(innerRelations!.map((inner) => pluckAtCall(inner as DeferredPluck)))).flat(
+        1,
+      ),
+    ),
+  ];
+  const [records, ...ids] = await Promise.all(loads);
+  return deferred.reduce(
+    (records, predicate, i) => {
+      const names = keyNames(predicate);
+      const types = names.map((name) => model.typeForAttribute(name));
+      const key = (values: unknown[]) => types.map((type, i) => type.cast(values[i]));
+      const keys = new RbSet(
+        ids[i].map((id) => key(names.length === 1 ? [id] : (id as unknown[]))),
+      );
+      return records.filter((record) => {
+        const values = names.map((name) => record._readAttribute(name));
+        return !values.includes(null) && keys.has(key(values));
+      });
+    },
+    records as NonNullable<AsyncRelation["target"]>,
+  );
+}
+
+function queryAtCall(copy: AsyncRelation): { locked: boolean; result: Promise<unknown[]> } {
+  if (isLoadedByPool(copy, copy.model.connectionPool())) {
+    return withLock(copy, () => copy.records());
+  }
+  if (!isFilterable(copy)) return { locked: false, result: copy.records() };
+  const rows = filterAtCall(copy);
+  return { locked: false, result: loadWith(copy, () => rows).then(() => copy.records()) };
+}
+
+function loadWith(relation: AsyncRelation, rows: () => Promise<unknown[]>): Promise<unknown> {
+  let loading!: Promise<unknown>;
+  stub(relation as AsyncRelation & { withConnection: unknown }, "withConnection", rows, [], () => {
+    loading = relation.load();
+  });
+  return loading;
+}
+
+function associationOf(relation: AsyncRelation): AsyncAssociation | null {
+  return "loadTarget" in relation ? relation.proxyAssociation! : null;
+}
+
+function readAtCall(relation: AsyncRelation): RelationLoad {
+  const load = { copy: null, locked: false, settle: null } as RelationLoad;
+  load.records = (async () => {
+    if (relation._isRecordsSynchronous) return relation.toAry()!;
+    if (relation.loaded) return [...(await relation.records())];
+    const association = associationOf(relation);
+    if (association?.isViolatesStrictLoading()) return relation.records();
+    const memory = association ? relation.target! : [];
+    const persisted = memory.filter((record) => record.isPersisted());
+    const built = memory.filter((record) => !record.isPersisted());
+    const copy = (association ? relation.scope!() : relation).clone().skipPreloadingBang();
+    load.copy = copy;
+    const { locked, result } = queryAtCall(copy);
+    load.locked = locked;
+    load.rows = result.then((rows) => [...rows]);
+    const rows = await load.rows;
+    return association ? [...association.mergeTargetLists(rows, persisted), ...built] : [...rows];
+  })();
+  load.inspected = load.records.then((records) => withRecords(relation, records).inspect());
+  load.records.catch(() => {});
+  load.inspected.catch(() => {});
+  return load;
+}
+
+function loadAtCall(relation: AsyncRelation, loads: Loads): Promise<unknown[]> {
+  const association = associationOf(relation);
+  const isUnloaded =
+    !relation._isRecordsSynchronous && !relation.loaded && !association?.isViolatesStrictLoading();
+  const loading = isUnloaded ? loadInFlight(relation, association) : null;
+  const load = (loading && inFlight.get(loading)) ?? loads.get(relation) ?? readAtCall(relation);
+  loads.set(relation, load);
+  if (isUnloaded && !loading) seat(relation, association, load);
+  return load.records;
+}
+
+function loadInFlight(
+  relation: AsyncRelation,
+  association: AsyncAssociation | null,
+): object | null {
+  if (!association) return relation._loadResult;
+  if (inFlight.has(association)) return association;
+  const unloaded = new Error("not loading");
+  let loading: unknown = null;
+  try {
+    stub(
+      association as AsyncAssociation & { findTarget: unknown },
+      "findTarget",
+      () => {
+        throw unloaded;
+      },
+      [],
+      () => {
+        loading = association.loadTarget();
+      },
+    );
+  } catch (error) {
+    if (error !== unloaded) throw error;
+  }
+  return loading as object | null;
+}
+
+function seat(
+  relation: AsyncRelation,
+  association: AsyncAssociation | null,
+  load: RelationLoad,
+): void {
+  const { copy } = load;
+  const preload = async () => {
+    const records = await load.records;
+    await copy!.preloadAssociations(await load.rows);
+    return [...records];
+  };
+  const start = (records: () => Promise<unknown[]>): Promise<unknown> => {
+    let loading!: Promise<unknown>;
+    if (association) {
+      stub(
+        association as AsyncAssociation & { findTarget: unknown },
+        "findTarget",
+        records,
+        [],
+        () => {
+          loading = Promise.resolve(association.loadTarget());
+        },
+      );
+      inFlight.set(loading, load);
+    } else {
+      loading = loadWith(relation, records);
+      if (relation._loadResult) inFlight.set(relation._loadResult, load);
+    }
+    loading.catch(() => {});
+    return loading;
+  };
+
+  if (!copy || !isPreloading(copy)) {
+    const loading = start(async () => [...(await load.records)]);
+    load.settle = () => loading;
+  } else if (load.locked && isPreloadedByPool(copy, copy.model.connectionPool())) {
+    const records = withLock(copy, preload).result;
+    const loading = start(() => records);
+    load.settle = () => loading;
+  } else if (association) {
+    load.settle = deferTarget(relation, association, load, () => start(preload));
+  } else {
+    let loading: Promise<unknown> | undefined;
+    const settle = () => {
+      if (relation._loadResult === deferred) {
+        relation._loadResult = null;
+        loading = start(preload);
+      }
+      return loading ?? Promise.resolve();
+    };
+    const deferred = {
+      then: (...args: Parameters<Promise<unknown>["then"]>) => settle().then(...args),
+    } as Promise<unknown[]>;
+    relation._loadResult = deferred;
+    inFlight.set(deferred, load);
+    load.settle = settle;
+  }
+}
+
+function deferTarget(
+  relation: AsyncRelation,
+  association: AsyncAssociation,
+  load: RelationLoad,
+  start: () => Promise<unknown>,
+): () => Promise<unknown> {
+  let loading: Promise<unknown> | undefined;
+  const hooks: [object, string][] = [
+    [association, "loadTarget"],
+    [association, "reset"],
+    [relation, "reset"],
+  ];
+  const unhook = () => {
+    inFlight.delete(association);
+    for (const [host, name] of hooks) Reflect.deleteProperty(host, name);
+  };
+  const settle = () => {
+    if (inFlight.get(association) === load) {
+      unhook();
+      loading = start();
+    }
+    return loading ?? Promise.resolve();
+  };
+  for (const [host, name] of hooks) {
+    Object.defineProperty(host, name, {
+      configurable: true,
+      value(this: Record<string, () => unknown>) {
+        if (name === "loadTarget") return settle();
+        if (this === host) unhook();
+        else delete this[name];
+        return this[name]();
+      },
+    });
+  }
+  inFlight.set(association, load);
+  return settle;
 }
 
 function withRecords(relation: object, records: unknown[]): AsyncRelation {
@@ -80,7 +368,10 @@ function withRecords(relation: object, records: unknown[]): AsyncRelation {
   }) as AsyncRelation;
 }
 
-function withLock(relation: AsyncRelation, block: () => Promise<unknown[]>): unknown {
+function withLock(
+  relation: AsyncRelation,
+  block: () => Promise<unknown[]>,
+): { locked: boolean; result: Promise<unknown[]> } {
   const pool = relation.model.connectionPool();
   let locked = false;
   let result: unknown;
@@ -93,7 +384,7 @@ function withLock(relation: AsyncRelation, block: () => Promise<unknown[]>): unk
   } catch (error) {
     if (locked) throw error;
   }
-  return locked ? result : block();
+  return { locked, result: (locked ? result : block()) as Promise<unknown[]> };
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -101,7 +392,6 @@ export class Mock {
   #expectedCalls = new Map<string, MockCall[]>();
   #actualCalls = new Map<string, MockCall[]>();
   #comparisons: MockComparison[] = [];
-  #loads = new Map<object, Promise<unknown[]>>();
 
   /** @noRailsEquivalent PERMANENT */
   expect(
@@ -187,10 +477,11 @@ export class Mock {
       );
     }
 
+    const loads: Loads = new Map();
     const zippedArgs = expectedArgs.map((mod, i) => [mod, args[i]] as const);
     let fmt = `mocked method ${muPp(sym)} called with unexpected arguments`;
     let fullyMatched = zippedArgs.every(
-      (pair) => this.#caseEqual(pair, fmt, [args]) || rbEqual(...pair),
+      (pair) => this.#caseEqual(pair, loads, fmt, [args]) || rbEqual(...pair),
     );
 
     if (!fullyMatched) throw new MockExpectationError(`${fmt} ${muPp(args)}`);
@@ -206,7 +497,7 @@ export class Mock {
     );
     fmt = `mocked method ${muPp(sym)} called with unexpected keyword arguments`;
     fullyMatched = zippedKwargs.every(
-      ([, pair]) => this.#caseEqual(pair, fmt, [expectedKwargs, kwargs]) || rbEqual(...pair),
+      ([, pair]) => this.#caseEqual(pair, loads, fmt, [expectedKwargs, kwargs]) || rbEqual(...pair),
     );
 
     if (!fullyMatched) {
@@ -215,9 +506,9 @@ export class Mock {
 
     actualCalls.push({
       retval,
-      args: zippedArgs.map((pair) => (this.#caseEqual(pair) ? pair[0] : pair[1])),
+      args: zippedArgs.map((pair) => (this.#caseEqual(pair, loads) ? pair[0] : pair[1])),
       kwargs: Object.fromEntries(
-        zippedKwargs.map(([k, pair]) => [k, this.#caseEqual(pair) ? pair[0] : pair[1]]),
+        zippedKwargs.map(([k, pair]) => [k, this.#caseEqual(pair, loads) ? pair[0] : pair[1]]),
       ),
     });
     this.#actualCalls.set("call", actualCalls);
@@ -225,21 +516,26 @@ export class Mock {
     return retval;
   }
 
-  #caseEqual(pair: readonly [unknown, unknown], fmt = "", shown: unknown[] = []): boolean {
+  #caseEqual(
+    pair: readonly [unknown, unknown],
+    loads: Loads,
+    fmt = "",
+    shown: unknown[] = [],
+  ): boolean {
     if (pair[0] === pair[1]) return true;
     if (this.#comparisons.some((comparison) => comparison.pair === pair)) return true;
-    const load = (relation: AsyncRelation) => {
-      const loading = loadAtCall(relation);
-      this.#loads.set(relation, loading);
-      return loading;
-    };
-    const answer = caseEqual(...pair, load);
+    const answer = caseEqual(...pair, (relation) => loadAtCall(relation, loads));
     if (answer instanceof Promise) {
+      const relations = asyncInspects(shown);
+      for (const relation of relations as Set<AsyncRelation>) {
+        if (!loads.has(relation)) loads.set(relation, readAtCall(relation));
+      }
       this.#comparisons.push({
         pair,
         answer: new Thread(() => answer),
         message: `${fmt} ${shown.map((obj) => muPp(obj)).join(" vs ")}`,
-        relations: asyncInspects(shown),
+        relations,
+        loads,
       });
     }
     return rtest(answer);
@@ -247,21 +543,21 @@ export class Mock {
 
   /** @noRailsEquivalent PERMANENT */
   async awaitComparisons(): Promise<void> {
-    const loads = this.#loads;
-    this.#loads = new Map();
-    await Promise.allSettled(loads.values());
-    for (const { answer, message, relations } of this.#comparisons.splice(0)) {
+    const loads = new Set(this.#comparisons.flatMap(({ loads }) => [...loads.values()]));
+    await Promise.allSettled([...loads].map(({ records }) => records));
+    const settled = await Promise.allSettled([...loads].map(({ settle }) => settle?.()));
+    for (const { answer, message, relations, loads } of this.#comparisons.splice(0)) {
       if (rtest(await answer.value())) continue;
       let error = message;
       for (const relation of relations) {
-        const records = await loads.get(relation)?.catch(() => null);
-        const inspected = String(
-          await (records ? withRecords(relation, records) : (relation as AsyncRelation)).inspect(),
-        );
+        const inspected =
+          (await loads.get(relation)?.inspected.catch(() => null)) ??
+          String(await (relation as AsyncRelation).inspect());
         error = error.replaceAll(rbAnyToS(relation), () => inspected);
       }
       throw new MockExpectationError(error);
     }
+    for (const result of settled) if (result.status === "rejected") throw result.reason;
   }
 }
 

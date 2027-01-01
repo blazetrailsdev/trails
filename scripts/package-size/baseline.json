@@ -29,12 +29,12 @@
   },
   "activesupport": {
     "tarball": {
-      "value": 495808,
-      "reason": "4,559 of growth was on main already, inside the tolerance (494963 at 99594b8fd8); relation comparisons awaited by assertCalledWith, with their .d.ts and maps, add 845 (trails#12144)"
+      "value": 503320,
+      "reason": "assertCalledWith loads the argument it compares, with its preloads and across two databases, in lib/testing, with .d.ts and maps"
     },
     "unpacked": {
-      "value": 2531451,
-      "reason": "assertCalledWith loads each compared relation at the call and assertIncludes awaits one inside an Array: 9,749 with their .d.ts and maps (trails#12178); drift already on main at c02c001d90 (2541746) is left out of the value"
+      "value": 2572061,
+      "reason": "assertCalledWith loads the argument it compares, with its preloads and across two databases, in lib/testing, with .d.ts and maps"
     },
     "entries": {
       "value": 789,

@@ -1281,8 +1281,36 @@ function refute(test: unknown, msg: string | (() => string) | null = null): true
 
 const E = "";
 
+interface DeferredPluck {
+  relation: AsyncRelation;
+  columnNames: (string | string[])[];
+  ids(): Promise<unknown[]>;
+}
+
 interface DeferredIds {
-  innerRelations?: (AsyncRelation | { relation: AsyncRelation })[];
+  left?: { name: string } | { expr: { name: string }[] };
+  innerRelations?: (AsyncRelation | DeferredPluck)[];
+}
+
+interface RecordLike {
+  isPersisted(): boolean;
+  _readAttribute(name: string): unknown;
+}
+
+interface ReflectionLike {
+  klass: AsyncRelation["model"];
+  chain: ReflectionLike[];
+  scope?: ((...args: unknown[]) => unknown) | null;
+  isPolymorphic?(): boolean;
+  scopeFor(relation: AsyncRelation): AsyncRelation;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export interface AsyncAssociation {
+  isViolatesStrictLoading(): boolean;
+  loadTarget(): unknown;
+  mergeTargetLists(persisted: unknown[], memory: unknown[]): unknown[];
+  reset(): void;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -1294,6 +1322,10 @@ export interface AsyncRelation {
         block: (c: { lock: { synchronize(block: () => unknown): unknown } }) => T,
       ): T;
     };
+    _reflectOnAssociation(name: string): ReflectionLike | null;
+    scopeForAssociation(): AsyncRelation;
+    typeForAttribute(name: string): { cast(value: unknown): unknown };
+    unscoped(): AsyncRelation;
   };
   loaded: boolean;
   /**
@@ -1306,17 +1338,23 @@ export interface AsyncRelation {
    * @noRailsEquivalent PERMANENT
    */
   _isRecordsSynchronous: boolean;
-  values(): Record<string, unknown>;
   includesValues: unknown[];
   preloadValues: unknown[];
+  selectValues: unknown[];
+  groupValues: unknown[];
+  hasLimitOrOffset: boolean;
   whereClause: { predicates: DeferredIds[] };
-  target?: { isPersisted(): boolean }[];
-  proxyAssociation?: { isViolatesStrictLoading(): boolean };
+  target?: RecordLike[];
+  proxyAssociation?: AsyncAssociation;
   scope?(): AsyncRelation;
   clone(): AsyncRelation;
   skipPreloadingBang(): AsyncRelation;
   toAry(): unknown[] | null;
+  load(): Promise<unknown>;
   records(): Promise<unknown[]>;
+  execQueries(): Promise<unknown[]>;
+  preloadAssociations(records: unknown[]): Promise<void>;
+  reset(): unknown;
   inspect(): string | Promise<string>;
 }
 
