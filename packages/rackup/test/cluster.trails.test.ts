@@ -31,7 +31,7 @@ async function until(check: () => boolean): Promise<void> {
 }
 
 function livePids(cluster: Cluster): number[] {
-  return cluster.workers.map((worker) => worker!.pid);
+  return cluster.workers.map((worker) => worker.pid);
 }
 
 describe("Cluster", () => {
@@ -42,15 +42,15 @@ describe("Cluster", () => {
     const cluster = new Cluster(entry, { workers: 2, pidfile });
     const running = cluster.run();
     await until(() => cluster.workers.length === 2);
-    await Promise.all(cluster.workers.map((worker) => worker!.listening));
+    await Promise.all(cluster.workers.map((worker) => worker.listening));
 
     expect(fs.readFileSync(pidfile, "utf8")).toEqual(String(Process.pid));
     const first = livePids(cluster);
     expect(await servingPids(port)).toEqual(new Set(first.map(String)));
 
     Process.kill("KILL", first[0]);
-    await until(() => cluster.workers[0]!.pid !== first[0]);
-    await cluster.workers[0]!.listening;
+    await until(() => cluster.workers[0].pid !== first[0]);
+    await cluster.workers[0].listening;
     expect(livePids(cluster)[1]).toEqual(first[1]);
 
     const beforePhased = livePids(cluster);
@@ -117,7 +117,7 @@ describe("Cluster", () => {
     const cluster = new Cluster(entry, { workers: 1, configFiles: [config] });
     const running = cluster.run();
     await until(() => cluster.workers.length === 1);
-    await cluster.workers[0]!.listening;
+    await cluster.workers[0].listening;
 
     fs.writeFileSync(config, "export default function () { this.workers(2); }\n");
     await cluster.restart();
@@ -134,18 +134,18 @@ describe("Cluster", () => {
     const cluster = new Cluster(entry, { workers: 1, workerCheckInterval: 0.2, workerTimeout: 1 });
     const running = cluster.run();
     await until(() => cluster.workers.length === 1);
-    await cluster.workers[0]!.listening;
-    const hung = cluster.workers[0]!.pid;
+    await cluster.workers[0].listening;
+    const hung = cluster.workers[0].pid;
 
     await rbFSleep(1.5);
-    expect(cluster.workers[0]!.pid).toEqual(hung);
+    expect(cluster.workers[0].pid).toEqual(hung);
 
     await fetch(`http://127.0.0.1:${port}/block`, { signal: AbortSignal.timeout(500) }).catch(
       () => null,
     );
-    await until(() => cluster.workers[0]!.pid !== hung);
-    await cluster.workers[0]!.listening;
-    expect(await servingPids(port, 3)).toEqual(new Set([String(cluster.workers[0]!.pid)]));
+    await until(() => cluster.workers[0].pid !== hung);
+    await cluster.workers[0].listening;
+    expect(await servingPids(port, 3)).toEqual(new Set([String(cluster.workers[0].pid)]));
 
     await cluster.stop();
     await running;
@@ -162,9 +162,9 @@ describe("Cluster", () => {
       });
       const running = cluster.run();
       await until(() => cluster.workers.length === 1);
-      const first = cluster.workers[0]!.pid;
-      await until(() => cluster.workers[0]!.pid !== first);
-      expect(cluster.workers[0]!.pid).not.toEqual(first);
+      const first = cluster.workers[0].pid;
+      await until(() => cluster.workers[0].pid !== first);
+      expect(cluster.workers[0].pid).not.toEqual(first);
       await cluster.stop();
       await running;
     } finally {
@@ -172,15 +172,105 @@ describe("Cluster", () => {
     }
   }, 30000);
 
+  it("replaces a worker that exits before listening", async () => {
+    setEnv("PORT", String(await freePort()));
+    const crashed = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "cluster-")), "crashed");
+    setEnv("CLUSTER_WORKER_CRASHES_ONCE", crashed);
+    let booted = 0;
+    class CountsBoots extends Plugin {
+      override start(launcher: Launcher): void {
+        launcher.events.afterBooted(() => (booted += 1));
+      }
+    }
+    Plugin.create("counts_boots", CountsBoots);
+    try {
+      const cluster = new Cluster(entry, { workers: 1, plugins: ["counts_boots"] });
+      const running = cluster.run();
+      await until(() => cluster.workers.length === 1);
+      const first = cluster.workers[0].pid;
+      await until(() => cluster.workers[0].pid !== first);
+      expect(await cluster.workers[0].listening).toBe(true);
+      await until(() => booted === 1);
+
+      const old = cluster.workers[0].pid;
+      fs.rmSync(crashed);
+      await cluster.phasedRestart();
+      await until(() => cluster.workers[0].pid === old);
+      await rbFSleep(0.1);
+      expect(livePids(cluster)).toEqual([old]);
+
+      await cluster.stop();
+      await running;
+    } finally {
+      setEnv("CLUSTER_WORKER_CRASHES_ONCE", undefined);
+    }
+  }, 30000);
+
+  it("hears and stops the worker a phased restart is still replacing", async () => {
+    setEnv("PORT", String(await freePort()));
+    try {
+      const cluster = new Cluster(entry, { workers: 1, workerCheckInterval: 0.2 });
+      const running = cluster.run();
+      await until(() => cluster.workers.length === 1);
+      const old = cluster.workers[0];
+      await old.listening;
+      setEnv("CLUSTER_WORKER_NEVER_LISTENS", "1");
+      const restarting = cluster.phasedRestart();
+      await until(() => cluster.workers[0] !== old);
+      const checkin = old.lastCheckin;
+      await until(() => old.lastCheckin > checkin);
+
+      await cluster.stop();
+      await running;
+      await restarting;
+      expect(() => Process.kill(0, old.pid)).toThrow();
+    } finally {
+      setEnv("CLUSTER_WORKER_NEVER_LISTENS", undefined);
+    }
+  }, 10000);
+
+  it.each(["phasedRestart", "restart"] as const)(
+    "waits on stop for the request of a worker %s is stopping",
+    async (restart) => {
+      const port = await freePort();
+      const slow = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "cluster-")), "slow");
+      setEnv("PORT", String(port));
+      setEnv("CLUSTER_WORKER_SLOW", slow);
+      try {
+        const cluster = new Cluster(entry, { workers: 1 });
+        const running = cluster.run();
+        await until(() => cluster.workers.length === 1);
+        const old = cluster.workers[0];
+        await old.listening;
+        const response = fetch(`http://127.0.0.1:${port}/slow`).then(
+          (res) => res.text(),
+          (error: unknown) => String(error),
+        );
+        await until(() => fs.existsSync(slow));
+        const restarting = cluster[restart]();
+        await until(() => old.stopping);
+
+        await cluster.stop();
+        await running;
+        expect(old.hasExited).toBe(true);
+        expect(await response).toBe(String(old.pid));
+        await restarting;
+      } finally {
+        setEnv("CLUSTER_WORKER_SLOW", undefined);
+      }
+    },
+    15000,
+  );
+
   it("worker check interval", async () => {
     setEnv("PORT", String(await freePort()));
     const cluster = new Cluster(entry, { workers: 1, workerCheckInterval: 0.2 });
     const running = cluster.run();
     await until(() => cluster.workers.length === 1);
-    await cluster.workers[0]!.listening;
-    const checkin1 = cluster.workers[0]!.lastCheckin;
+    await cluster.workers[0].listening;
+    const checkin1 = cluster.workers[0].lastCheckin;
     await rbFSleep(0.5);
-    const checkin2 = cluster.workers[0]!.lastCheckin;
+    const checkin2 = cluster.workers[0].lastCheckin;
     expect(checkin2).toBeGreaterThan(checkin1);
 
     await cluster.stop();
@@ -241,7 +331,7 @@ describe("Cluster", () => {
     const running = cluster.run();
     await until(() => log.includes("restart"));
     await until(() => cluster.workers.length === 1);
-    await cluster.workers[0]!.listening;
+    await cluster.workers[0].listening;
     expect(log).toEqual(["booted", "restart"]);
 
     await cluster.stop();

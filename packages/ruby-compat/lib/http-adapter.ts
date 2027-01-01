@@ -32,6 +32,7 @@ export interface HttpResponse {
 
 /** @noRailsEquivalent PERMANENT */
 export interface HttpSocket {
+  readonly destroyed?: boolean;
   readonly writableEnded: boolean;
   readonly writableLength: number;
   readonly writableHighWaterMark: number;
@@ -39,6 +40,7 @@ export interface HttpSocket {
   write(chunk: string | Uint8Array): unknown;
   end(chunk?: string | Uint8Array): unknown;
   destroy(): unknown;
+  destroySoon(): void;
   unshift(chunk: Uint8Array): unknown;
   pause(): unknown;
   resume(): unknown;
@@ -65,6 +67,7 @@ export interface HttpSocket {
 export type HttpUpgradeListener = (req: HttpRequest, socket: HttpSocket, head: Uint8Array) => void;
 
 export interface HttpServer {
+  readonly listening: boolean;
   listen(port: number, host: string, listener?: () => void): unknown;
   close(callback?: (error?: Error) => void): unknown;
   closeAllConnections(): void;

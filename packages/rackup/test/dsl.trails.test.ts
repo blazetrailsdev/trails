@@ -21,6 +21,15 @@ describe("DSL", () => {
     expect(new DSL().options.workers).toBe(0);
   });
 
+  it("raises for a thread count Puma refuses", () => {
+    expect(() => new DSL().threads(0, 0)).toThrow(
+      "The maximum number of threads (0) must be greater than 0",
+    );
+    expect(() => new DSL().threads(2, 1)).toThrow(
+      "The minimum (2) number of threads must be less than or equal to the max (1)",
+    );
+  });
+
   it("records the puma.rb.tt calls", () => {
     const dsl = new DSL();
     dsl.threads("3", "3");
