@@ -986,6 +986,8 @@ end
   end
 end
 `,
+      "rails/app/models/book.rb":
+        "class Book < ActiveRecord::Base; def self.table_name=(value); end; end",
       "rails/app/controllers/base_controller.rb": `class BaseController < ActionController::Base
   def status; end
   private
@@ -998,6 +1000,7 @@ end
   def status; end
   def response_body; end
   def index; end
+  private def content_type=(type); end
 end
 `,
     });
@@ -1030,6 +1033,10 @@ end
       "// @ts-expect-error responseBody is an accessor of BaseController",
       "responseBody(): never",
       "index(): never",
+      "setContentType(type: unknown): never",
+    ]);
+    expect(await members("app/models/book.ts")).toEqual([
+      "static setTableName(value: unknown): never",
     ]);
     const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
     expect(tsc).toMatchObject({ status: 0, stdout: "" });

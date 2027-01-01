@@ -707,13 +707,14 @@ class ScaffoldedFile {
     method: RubyMethod,
     name: string,
     info = this.info,
-  ): { isGetter: boolean; refusal?: string; from?: string } {
+  ): { isGetter: boolean; isRefusedWriter?: boolean; refusal?: string; from?: string } {
     const isMethod = { isGetter: false };
     const port = this.portedSuperclass(method.owner, info);
     if (port === undefined || name === "constructor") return isMethod;
     const { base, constant } = port;
     const member = this.inherited.get(overrideKey({ base, isStatic: method.singleton, name }));
     if (!member?.isMethodRefused) return isMethod;
+    if (method.name.endsWith("=")) return { isGetter: false, isRefusedWriter: true };
     const isAction = member.isController && method.action === true && !method.singleton;
     const isCalled = member.isCallable || isAction || (method.params ?? []).length > 0;
     const [above] = this.overridden(method, info);
@@ -848,15 +849,12 @@ class ScaffoldedFile {
       const lead = isConstructor && superCall !== "" ? `${superCall}\n    ` : "";
       const type = isConstructor ? "" : ": never";
       const body = (line: number) => `{\n    ${lead}${this.raise(line)}\n  }${end}`;
-      const { isGetter, refusal, from } = this.formOf(method, name);
+      const { isGetter, isRefusedWriter, refusal, from } = this.formOf(method, name);
       const note = refusal ? `  // @ts-expect-error ${name} is ${refusal} of ${from}\n` : "";
-      if (method.name.endsWith("=") && (isGetter || refusal)) {
-        const setter = candidatesFor(method).find((c) => c.startsWith("set") && !isTaken(c));
-        const written = `${prefix}${setter ?? name}(${this.parameters(method)})${type}`;
-        return { method, text: `${setter ? "" : note}  ${written} ${body(method.line)}` };
-      }
       if (!isGetter) {
-        const signature = `${prefix}${name}(${this.parameters(method)})${type}`;
+        const setter = candidatesFor(method).find((c) => c.startsWith("set") && !isTaken(c));
+        const written = (isRefusedWriter && setter) || name;
+        const signature = `${prefix}${written}(${this.parameters(method)})${type}`;
         return { method, text: `${note}  ${signature} ${body(method.line)}` };
       }
       const getter = `${note}  ${prefix}get ${name}()${type} ${body(method.line)}`;
