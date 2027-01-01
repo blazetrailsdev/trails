@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
-import { getCACertificates, setDefaultCACertificates, TLSSocket } from "node:tls";
+import { fileURLToPath } from "node:url";
+import { TLSSocket } from "node:tls";
 import { describe, expect, it, vi } from "vitest";
 
 describe("PG.connect", () => {
@@ -171,7 +172,10 @@ describe("PG::Connection TLS server name", () => {
   it.each(["require", "verify-full"])(
     "sends the host name, not the resolved address, with sslmode=%s",
     async (sslmode) => {
-      expect(await clientHello({ host: "db.example.test", sslmode })).toContain("db.example.test");
+      const sslrootcert = fileURLToPath(new URL("./support/ssl/server.crt", import.meta.url));
+      expect(await clientHello({ host: "db.example.test", sslmode, sslrootcert })).toContain(
+        "db.example.test",
+      );
     },
   );
 
@@ -206,16 +210,20 @@ describe("PG::Connection certificate name check", () => {
         });
       });
     });
-    const before = getCACertificates("default");
-    setDefaultCACertificates([ssl("server.crt")]);
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     try {
       const { port } = server.address() as AddressInfo;
       await expect(
-        PG.connect({ hostaddr: "127.0.0.1", port, user: "u", dbname: "d", ...options }),
+        PG.connect({
+          hostaddr: "127.0.0.1",
+          port,
+          user: "u",
+          dbname: "d",
+          sslrootcert: fileURLToPath(new URL("./support/ssl/server.crt", import.meta.url)),
+          ...options,
+        }),
       ).rejects.toThrow(PG.ConnectionBad);
     } finally {
-      setDefaultCACertificates(before);
       await new Promise((resolve) => server.close(resolve));
     }
     return startup;
