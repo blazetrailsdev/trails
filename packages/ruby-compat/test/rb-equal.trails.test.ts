@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import { rbEql, rbEqq, rbEqual } from "../lib/rb-equal.js";
 import { Range } from "../lib/range.js";
 import { defineModule, extend, include, rbObjIsKindOf } from "../lib/include.js";
+import { ARRAY_METHOD_TABLE, aryDelete, aryIncludes } from "../lib/array.js";
+import { count, isInclude } from "../lib/enumerable.js";
 import { Hash } from "../lib/hash.js";
 import { stringSuperclass } from "../lib/string/method-table.js";
 import { Data, Struct } from "../lib/struct.js";
@@ -318,5 +320,66 @@ describe("rbEqual over an element whose equals is async", () => {
     expect(() => rbEqual(new D(element()), new D(1))).toThrow(
       "== answered a promise for a Data member",
     );
+  });
+
+  it("raises from an Array search instead of matching the promise", () => {
+    const ary: unknown[] = [element()];
+    const message = "== answered a promise for an Array element";
+    expect(() => aryIncludes(ary, 1)).toThrow(message);
+    expect(() => aryDelete(ary, 1)).toThrow(message);
+    expect(ary).toHaveLength(1);
+    expect(() => ARRAY_METHOD_TABLE.index(ary, 1)).toThrow(message);
+    expect(() => ARRAY_METHOD_TABLE.rindex(ary, 1)).toThrow(message);
+  });
+
+  it("raises from an Enumerable search instead of matching the promise", () => {
+    const message = "== answered a promise for an Enumerable element";
+    expect(() => count([element()], 1)).toThrow(message);
+    expect(() => isInclude([element()], 1)).toThrow(message);
+  });
+
+  it("raises from a Hash value search instead of matching the promise", () => {
+    const hash = new Hash<string, unknown>();
+    hash.set("a", element());
+    const message = "== answered a promise for a Hash value";
+    expect(() => hash.hasValue(1)).toThrow(message);
+    expect(() => hash.key(1)).toThrow(message);
+    hash.set("a", "x");
+    expect(() => hash.rassoc(element())).toThrow(message);
+  });
+
+  it("asks the argument of Hash#rassoc for its ==, not the stored value", () => {
+    const anything = { __proto__: { equals: () => true } };
+    const hash = new Hash<string, unknown>();
+    hash.set("a", "x");
+    expect(hash.rassoc(anything)).toEqual(["a", "x"]);
+    hash.set("a", anything);
+    expect(hash.rassoc("x")).toBeNull();
+  });
+
+  it("walks Array#rindex back from the new end when the array shrinks", () => {
+    const ary: unknown[] = [1, 2, 3, 4, 5];
+    const yielded: unknown[] = [];
+    const block = (e: unknown) => {
+      yielded.push(e);
+      ary.length = 2;
+      return false;
+    };
+    expect(ARRAY_METHOD_TABLE.rindex(ary, block)).toBeNull();
+    expect(yielded).toEqual([5, 2, 1]);
+
+    let compared = 0;
+    const shrinking = {
+      __proto__: {
+        equals: () => {
+          compared++;
+          elements.length = 2;
+          return false;
+        },
+      },
+    };
+    const elements: unknown[] = [shrinking, shrinking, shrinking, shrinking, shrinking];
+    expect(ARRAY_METHOD_TABLE.rindex(elements, 9)).toBeNull();
+    expect(compared).toBe(1);
   });
 });

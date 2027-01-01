@@ -46,6 +46,7 @@ import { Base64 } from "./base64.js";
 import { Range } from "./range.js";
 import { b } from "./string/b.js";
 import { num2long, rbCheckStringType, stringValue } from "./string/support.js";
+import { Thread } from "./thread.js";
 import { TypeError } from "./type-error.js";
 
 /** `toofew` (`vendor/ruby/v3.3.11/pack.c:120`). */
@@ -1281,8 +1282,14 @@ export function aryDelete<T, U = undefined>(ary: T[], item: T, block?: (item: T)
   let i2 = 0;
   for (let i1 = 0; i1 < ary.length; i1++) {
     const e = ary[i1];
-
-    if (rbEqual(e, item)) {
+    const result: unknown = rbEqual(e, item);
+    /** @inventedArm if — PERMANENT */
+    if (result instanceof Promise) {
+      throw new TypeError("== answered a promise for an Array element: await its equals", {
+        cause: new Thread(() => result),
+      });
+    }
+    if (result) {
       v = e;
       continue;
     }
@@ -1787,7 +1794,14 @@ export function uniqBang<T>(ary: T[], block?: (element: T) => unknown): T[] | nu
 export function aryIncludes<T>(ary: readonly T[], item: unknown): boolean {
   for (let i = 0; i < ary.length; i++) {
     const e = ary[i];
-    if (rbEqual(e, item)) {
+    const result: unknown = rbEqual(e, item);
+    /** @inventedArm if — PERMANENT */
+    if (result instanceof Promise) {
+      throw new TypeError("== answered a promise for an Array element: await its equals", {
+        cause: new Thread(() => result),
+      });
+    }
+    if (result) {
       return true;
     }
   }
@@ -1945,15 +1959,46 @@ export const ARRAY_METHOD_TABLE: Record<string, ArrayMethod> = Object.assign(Obj
   index: (self, ...argv: unknown[]) => {
     if (argv.length === 0) return [...self];
     const [val] = argv;
-    const i = self.findIndex((e) => (rbObjIsProc(val) ? rtest(val(e)) : rbEqual(e, val)));
-    return i < 0 ? null : i;
+    if (rbObjIsProc(val)) {
+      for (let i = 0; i < self.length; i++) {
+        if (rtest(val(self[i]))) return i;
+      }
+      return null;
+    }
+    for (let i = 0; i < self.length; i++) {
+      const result: unknown = rbEqual(self[i], val);
+      /** @inventedArm if — PERMANENT */
+      if (result instanceof Promise) {
+        throw new TypeError("== answered a promise for an Array element: await its equals", {
+          cause: new Thread(() => result),
+        });
+      }
+      if (result) return i;
+    }
+    return null;
   },
   /** `rb_ary_rindex` (`vendor/ruby/v3.3.11/array.c:2087`). */
   rindex: (self, ...argv: unknown[]) => {
     if (argv.length === 0) return [...self].reverse();
     const [val] = argv;
+    if (rbObjIsProc(val)) {
+      for (let i = self.length; i--;) {
+        if (rtest(val(self[i]))) return i;
+        const len = self.length;
+        if (i > len) i = len;
+      }
+      return null;
+    }
     for (let i = self.length; i--;) {
-      if (rbObjIsProc(val) ? rtest(val(self[i])) : rbEqual(self[i], val)) return i;
+      const result: unknown = rbEqual(self[i], val);
+      /** @inventedArm if — PERMANENT */
+      if (result instanceof Promise) {
+        throw new TypeError("== answered a promise for an Array element: await its equals", {
+          cause: new Thread(() => result),
+        });
+      }
+      if (result) return i;
+      if (i > self.length) break;
     }
     return null;
   },
