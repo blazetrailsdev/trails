@@ -35,7 +35,7 @@ export interface Parser extends Included<typeof Handlers> {}
 type Endian = "little" | "middle";
 
 type Now = {
-  readonly year: number;
+  readonly year: number | bigint;
   readonly month: number;
   readonly day: number;
 };
