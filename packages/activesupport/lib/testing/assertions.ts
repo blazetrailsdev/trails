@@ -1289,12 +1289,11 @@ interface DeferredPluck {
 
 interface DeferredIds {
   left?: { name: string } | { expr: { name: string }[] };
-  innerRelations?: (AsyncRelation | DeferredPluck)[];
+  innerRelations?: (AsyncRelation | DeferredPluck | { ids(): Promise<unknown[]> })[];
 }
 
 interface RecordLike {
   isPersisted(): boolean;
-  _readAttribute(name: string): unknown;
 }
 
 interface ReflectionLike {
@@ -1305,10 +1304,17 @@ interface ReflectionLike {
   scopeFor(relation: AsyncRelation): AsyncRelation;
 }
 
+interface ResultLike {
+  columns: string[];
+  rows: unknown[][];
+}
+
 interface AssociationLike {
+  target: RecordLike[];
+  isLoaded(): boolean;
   isViolatesStrictLoading(): boolean;
   loadTarget(): unknown;
-  mergeTargetLists(persisted: unknown[], memory: unknown[]): unknown[];
+  mergeTargetLists(persisted: unknown[], memory: RecordLike[]): RecordLike[];
   reset(): void;
 }
 
@@ -1323,7 +1329,11 @@ export interface AsyncRelation {
     };
     _reflectOnAssociation(name: string): ReflectionLike | null;
     scopeForAssociation(): AsyncRelation;
-    typeForAttribute(name: string): { cast(value: unknown): unknown };
+    typeForAttribute(name: string): {
+      cast(value: unknown): unknown;
+      deserialize(value: unknown): unknown;
+    };
+    ensureSchemaLoaded(): Promise<void>;
     unscoped(): AsyncRelation;
   };
   loaded: boolean;
@@ -1342,6 +1352,7 @@ export interface AsyncRelation {
   selectValues: unknown[];
   groupValues: unknown[];
   hasLimitOrOffset: boolean;
+  isEagerLoading: boolean;
   whereClause: { predicates: DeferredIds[] };
   target?: RecordLike[];
   proxyAssociation?: AssociationLike;
@@ -1351,7 +1362,8 @@ export interface AsyncRelation {
   toAry(): unknown[] | null;
   load(): Promise<object>;
   records(): Promise<unknown[]>;
-  execQueries(): Promise<unknown[]>;
+  execMainQuery(): ResultLike | Promise<ResultLike>;
+  _materializeDeferredDistinctPkPredicates(): Promise<void> | void;
   withConnection<T>(block: () => Promise<T>): Promise<T>;
   preloadAssociations(records: unknown[]): Promise<void>;
   inspect(): string | Promise<string>;
