@@ -294,6 +294,18 @@ function ownYieldBodies(code: string, prior: string): Set<number> {
   return bodies;
 }
 
+function isPropertyName(code: string, prior: string, at: number): boolean {
+  const { whole, groups, substitutions } = scanned(code, prior);
+  const head = whole.slice(0, prior.length + at);
+  if (!/[{,;]\s*(?:(?:get|set|async)(?![\w$])\s*)?\*?\s*$/.test(head)) return false;
+  const brace = enclosing(head, groups);
+  const isSubstituted = [...substitutions].some(
+    ([open, close]) => open < at && at < close && prior.length + open > brace,
+  );
+  if (whole[brace] !== "{" || isSubstituted) return false;
+  return isObject(whole, groups, brace) || /^[\w$]+\s*\??\s*:/.test(whole.slice(head.length));
+}
+
 export function awaitFlowReads(
   code: string,
   prior = "",
@@ -322,6 +334,13 @@ export function awaitFlowReads(
     FLOW_READ_RE.lastIndex = i;
     const isRead = functionDepth === null && !(isOwnYield && code.startsWith("yield", i));
     const m = isRead ? FLOW_READ_RE.exec(code) : null;
+    if (m !== null && isPropertyName(code, prior, i)) {
+      const name = m[1] ?? m[0];
+      const isShorthand = /^\s*[,}]/.test(withoutComments(code).slice(i + name.length));
+      out += isShorthand ? `${name}: (await ${name})` : name;
+      i += name.length;
+      continue;
+    }
     if (m !== null && m[1] === undefined) {
       out += "(await yield)";
       i += m[0].length;
@@ -753,6 +772,11 @@ function withoutComments(value: string): string {
   return uncommented(value, comments);
 }
 
+/** @noRailsEquivalent PERMANENT */
+export function withoutTrailingComments(value: string): string {
+  return value.slice(0, withoutComments(value).trimEnd().length);
+}
+
 const STATEMENT_AFTER_BRACE_RE =
   /^\s*(?!(?:else|catch|finally|while|in|instanceof|as|satisfies)(?![\w$]))[\w${]/;
 
@@ -969,7 +993,10 @@ function pieces(nodes: TseNode[]): Piece[] {
     for (const [i, piece] of split.entries()) {
       if (piece.kind !== "code" && piece.kind !== "blockExpr") {
         const isText = piece.kind === "text";
-        const value = isText ? piece.value : piece.value.replace(/\s*;(?=\s*$)/, "");
+        const code = isText ? piece.value : withoutTrailingComments(piece.value);
+        const value = isText
+          ? piece.value
+          : code.replace(/\s*;$/, "") + piece.value.slice(code.length);
         placed.push({ ...piece, value });
         prior = condensed(`${prior}§;`);
         continue;
@@ -2639,6 +2666,7 @@ function startsCast(section: string): boolean {
 
 /** @noRailsEquivalent PERMANENT */
 export function layoutSection(value: string, prior = ""): string | null {
+  if (/^\s*yield/.test(value)) value = withoutTrailingComments(value);
   const m = YIELD_EXPR_RE.exec(value);
   if (m === null || isInGenerator(prior)) return null;
   const trimmed = (section: string): string =>
@@ -2655,7 +2683,7 @@ export function layoutSection(value: string, prior = ""): string | null {
 
 function blockCall(value: string, prior = "§="): string {
   const section = layoutSection(value, prior);
-  if (section === "") return value.includes("(") ? "_()" : value;
+  if (section === "") return withoutComments(value).includes("(") ? "_()" : value;
   return section === null ? sectionCalls(value, prior) : `_(${sectionCalls(section, prior)})`;
 }
 
@@ -2663,7 +2691,11 @@ function sectionCalls(value: string, prior: string): string {
   if (!value.includes("yield")) return value;
   const { mask, whole } = scanned(value, prior);
   return value.replace(/(?<![\w$.])yield(?=\s*\()/g, (word, at: number) =>
-    mask[at] && !isInGenerator(whole.slice(0, prior.length + at)) ? "_" : word,
+    mask[at] &&
+    !isInGenerator(whole.slice(0, prior.length + at)) &&
+    !isPropertyName(value, prior, at)
+      ? "_"
+      : word,
   );
 }
 

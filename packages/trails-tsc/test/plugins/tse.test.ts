@@ -9,6 +9,7 @@ import {
   virtualizeTseWithDeltas,
 } from "../../lib/plugins/tse.js";
 import { compileJs } from "@blazetrails/tse-compiler";
+import { tseLines, tsePosition } from "@blazetrails/tsc-core";
 import * as RubyCompat from "@blazetrails/ruby-compat";
 import { diagnose } from "../../lib/plugins/tse-diagnose.js";
 
@@ -358,6 +359,42 @@ describe("virtualizeTse", () => {
       expect(out).toContain('_ob.append(await (context.yield("a") + context.yield("b")));');
     });
 
+    const expectAppended = (tag: string, value: string): void => {
+      for (const [open, append] of [
+        ["<%=", "append"],
+        ["<%==", "safeExprAppend"],
+      ]) {
+        const out = virtualizeTse(`${open} ${tag}%>`);
+        expect(out).toContain(`_ob.${append}(await (${value}));`);
+        expect(() => transpileTse(out)).not.toThrow();
+      }
+    };
+
+    it("ends a line comment before the append's closing parenthesis", () => {
+      expectAppended("name // c\n", "name // c\n");
+      expectAppended("name; // c\n", "name // c\n");
+      expectAppended('"http://x"\n', '"http://x"');
+      expectAppended("`//${name}`\n", "`//${name}`");
+      expectAppended("yield + nope // c\n", "context.yield() + nope // c\n");
+    });
+
+    it("reads a yield followed only by comments as a bare yield", () => {
+      expectAppended("yield // c\n", "context.yield()");
+      expectAppended("yield; // c\n", "context.yield()");
+      expectAppended("yield /* c */ ", "context.yield()");
+      expectAppended('yield "a" // c\n', 'context.yield("a")');
+      expectAppended('yield ("a") // (c)\n', 'context.yield("a")');
+      expectAppended('yield "http://x" ', 'context.yield("http://x")');
+    });
+
+    it("keeps a property named yield", () => {
+      expectAppended("take({ yield: nope }) ", "take({ yield: nope })");
+      expectAppended("take({ yield: yield }) ", "take({ yield: context.yield() })");
+      expectAppended("take({ yield, nope }) ", "take({ yield: context.yield(), nope })");
+      expectAppended("take({ yield(a) { return a } }) ", "take({ yield(a) { return a } })");
+      expectAppended("a ? yield : b ", "a ? context.yield() : b");
+    });
+
     it("keeps the yield of an author's generator in an output tag", () => {
       const out = virtualizeTse(
         "<% async function* f(n) { %><%= (yield 1) + n %><%= yield 2 %><% } %><%= yield %>",
@@ -561,6 +598,10 @@ describe("virtualizeTse", () => {
       for (const tag of [
         "take(yield, nope)",
         "take(nope, yield)",
+        "take({ yield, nope })",
+        "take({ nope, yield })",
+        "take({ yield: yield, nope })",
+        "take({ yield }, nope)",
         'take(yield("x"), nope)',
         'take(yield ("x"), nope)',
         "take(yield, yield, nope)",
@@ -607,6 +648,40 @@ describe("virtualizeTse", () => {
       expectColumn("<%= yield(e) %>", "e");
       expectColumn("<% async function* f() { %><%= take(yield 1, nope) %><% } %>", "nope");
       expectColumn(`${waits}<% async function* f() { %><%= take(yield 1, nope) %><% } %>`, "nope");
+    });
+
+    it("ends a layout yield's span at the end of its section", () => {
+      for (const [tag, spanned] of [
+        ['yield\n contentFor("x") + nope', '\n contentFor("x") + nope'],
+        ['yield\n nope + yield("b")', '\n nope + yield("b")'],
+        ['yield "a" +\n yield("b")', '"a" +\n yield("b")'],
+        ['yield "a" +\n b +\n f(nope)', '"a" +\n b +\n f(nope)'],
+        ["yield nope", "nope"],
+        ["yield nope // nope\n", "nope"],
+        ["yield // c\n", "yield"],
+        ['yield(\n f("x"))', '\n f("x"))'],
+        ["yield(\n nope\n)", "\n nope\n)"],
+        ['yield\n ("a", nope)', '\n ("a", nope)'],
+      ]) {
+        const source = `<%= ${tag} %>`;
+        const { ts: out, mappings } = virtualizeTseWithDeltas(source, scope);
+        const sf = ts.createSourceFile("t.ts", out, ts.ScriptTarget.ESNext, true);
+        const lines = tseLines(mappings);
+        const offset = (pos: number): number => {
+          const at = tsePosition(lines, sf.getLineAndCharacterOfPosition(pos))!;
+          const before = source.split("\n").slice(0, at.line);
+          return before.reduce((sum, line) => sum + line.length + 1, at.character);
+        };
+        const spans: string[] = [];
+        const visit = (node: ts.Node): void => {
+          if (ts.isCallExpression(node) && node.expression.getText(sf) === "context.yield") {
+            spans.push(source.slice(offset(node.getStart(sf)), offset(node.getEnd())));
+          }
+          ts.forEachChild(node, visit);
+        };
+        visit(sf);
+        expect([tag, spans[0]]).toEqual([tag, spanned]);
+      }
     });
 
     it("maps an output's columns past the waits inserted after an await", () => {

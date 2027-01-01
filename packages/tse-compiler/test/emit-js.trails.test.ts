@@ -1552,6 +1552,61 @@ describe("a layout yield in an output tag", () => {
     );
   });
 
+  const emitted = (src: string) => {
+    const out = code(src);
+    const { diagnostics } = ts.transpileModule(out, { reportDiagnostics: true });
+    expect([src, diagnostics?.map((d) => d.messageText)]).toEqual([src, []]);
+    return /_ob\.\w+\(await \(([\s\S]*)\)\);/.exec(out)![1].trim();
+  };
+
+  it("ends a line comment before the append's closing parenthesis", async () => {
+    for (const [tag, value] of [
+      ["name // c\n", "name // c"],
+      ["name; // c\n", "name // c"],
+      ['"http://x"\n', '"http://x"'],
+      ["`//${name}`\n", "`//${name}`"],
+      ["yield + nope // c\n", "(await yield) + nope // c"],
+    ]) {
+      expect(emitted(`<%= ${tag}%>`)).toBe(value);
+      expect(emitted(`<%== ${tag}%>`)).toBe(value);
+    }
+    expect(await run("<%= name // c\n %>|<%== name // c\n %>", { name: "x" })).toBe("x|x");
+  });
+
+  it("reads a yield followed only by comments as a bare yield", () => {
+    for (const [tag, value] of [
+      ["yield // c\n", "(await yield) // c"],
+      ["yield // (c)\n", "(await yield) // (c)"],
+      ["yield; // c\n", "(await yield) // c"],
+      ["yield /* c */ ", "(await yield) /* c */"],
+      ['yield "a" // c\n', '(await _("a"))'],
+      ['yield ("a") // (c)\n', '(await _("a"))'],
+      ['yield("a") // c\n', '(await _("a"))'],
+      ['yield "http://x" ', '(await _("http://x"))'],
+    ]) {
+      expect(emitted(`<%= ${tag}%>`)).toBe(value);
+    }
+  });
+
+  it("keeps a property named yield", () => {
+    for (const [tag, value] of [
+      ["take({ yield: nope })", "take({ yield: nope })"],
+      ["take({ yield /* c */: yield })", "take({ yield /* c */: (await yield) })"],
+      ["take({ yield, nope })", "take({ yield: (await yield), nope })"],
+      ["take({ nope, yield })", "take({ nope, yield: (await yield) })"],
+      ["take({ yield(a) { return a } })", "take({ yield(a) { return a } })"],
+      ["take(nope as { yield: string })", "take(nope as { yield: string })"],
+      ["take({ a: `${yield}` })", "take({ a: `${(await yield)}` })"],
+      ["take({ a: b ? yield : c })", "take({ a: b ? (await yield) : c })"],
+      ["a ? yield : b", "a ? (await yield) : b"],
+    ]) {
+      expect(emitted(`<%= ${tag} %>`)).toBe(value);
+    }
+    expect(code("<% function f() { %><%= take({ yield(a) { return a } }) %><% } %>")).toContain(
+      "take({ yield(a) { return a } })",
+    );
+  });
+
   it("calls the layout's block for each section in a synchronous function", () => {
     for (const [tag, emitted] of [
       ['yield("a") + yield("b")', '_("a") + _("b")'],
