@@ -337,6 +337,8 @@ describe("virtualizeTse", () => {
         ["[yield as unknown, yield]", "[context.yield() as unknown, context.yield()]"],
         ['yield ("a") + yield("b")', 'context.yield(("a") + context.yield("b"))'],
         ['yield "a" + yield("b")', 'context.yield("a" + context.yield("b"))'],
+        ["yield <Array<string>>nope", "context.yield(<Array<string>>nope)"],
+        ["yield <() => void>nope", "context.yield(<() => void>nope)"],
         [
           "[...(function* () { yield /}/; yield 1 })(), yield]",
           "[...(function* () { yield /}/; yield 1 })(), context.yield()]",
@@ -586,6 +588,12 @@ describe("virtualizeTse", () => {
         "yield(\n  nope\n)",
         "yield\n  nope",
         "yield\n(\n  nope)",
+        "yield\n(nope)",
+        "yield\n  (f(nope))",
+        "yield\n((nope))",
+        'yield\n("a", nope)',
+        'yield\n("a") + nope',
+        "yield <Array<string>>nope",
         "yield(a,\n  nope)",
         "yield(a,\n  yield, nope)",
       ]) {

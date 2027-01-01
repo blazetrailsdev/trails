@@ -179,14 +179,16 @@ function lineMappings(
     return tagMappings(genLine, code, node);
   }
   const base = tagMappings(genLine, code, { ...node, value: source.value });
-  const srcLines = source.value.trim().split("\n");
+  const text = source.value.trim();
+  const opened = text.replace(/^(yield\s*\n\s*)\(/, "$1 ");
+  const srcLines = (section && opened.includes(section) ? opened : text).split("\n");
   const genLines = written.trim().split("\n");
   const first = base.find((m) => m.genLine === genLine);
   const from = section ? srcLines[0].lastIndexOf(section.split("\n")[0]) : 0;
   const to = section ? "context.yield(".length : 0;
   const line = code.split("\n")[0];
-  const opened = line.indexOf(genLines[0], OPENER_RE.exec(line)?.[0].length);
-  const at = opened === -1 ? line.indexOf(genLines[0]) : opened;
+  const found = line.indexOf(genLines[0], OPENER_RE.exec(line)?.[0].length);
+  const at = found === -1 ? line.indexOf(genLines[0]) : found;
   return base.flatMap((m) => {
     const i = m.genLine - genLine;
     if (i === 0 && first !== undefined && at !== -1) {

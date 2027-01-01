@@ -2628,7 +2628,14 @@ function emit(ast: TseAst, options: EmitJsOptions): { code: string; mappings: Li
 const YIELD_EXPR_RE = /^\s*yield(?:(\s*)\(([\s\S]*)\)|(\s[\s\S]*?))?\s*;?\s*$/;
 
 const OPERATOR_RE =
-  /^(?:\s|\/\*[\s\S]*?\*\/|\/\/.*\n)*(?:[+\-/](?=\s)|[*%&|^?>=]|!=|<(?![\w$][\w$\s.,[\]|]*>)|\.(?![\d.])|(?:in|instanceof|as|satisfies)\s+[\w$({["'`])/;
+  /^(?:\s|\/\*[\s\S]*?\*\/|\/\/.*\n)*(?:[+\-/](?=\s)|[*%&|^?>=]|!=|<|\.(?![\d.])|(?:in|instanceof|as|satisfies)\s+[\w$({["'`])/;
+
+function startsCast(section: string): boolean {
+  const { code } = scanned(section);
+  const at = code.search(/\S/);
+  if (!/^<[^\s<=]/.test(code.slice(at))) return false;
+  return typeArgumentsEnd(code, at, /^\s*[\w$§({[!~+-]/) !== null;
+}
 
 /** @noRailsEquivalent PERMANENT */
 export function layoutSection(value: string, prior = ""): string | null {
@@ -2639,11 +2646,11 @@ export function layoutSection(value: string, prior = ""): string | null {
   if (m[2] !== undefined) {
     const open = value.indexOf("(");
     const close = closingParen(value, codeMask(value), open);
-    if (close === value.lastIndexOf(")")) return trimmed(m[1] + m[2]);
+    if (close === value.lastIndexOf(")")) return trimmed(`${m[1]} ${m[2]}`);
     return m[1] === "" ? null : trimmed(m[1] + value.slice(open).replace(/\s*;?\s*$/, ""));
   }
   const section = m[3] ?? "";
-  return OPERATOR_RE.test(section) ? null : trimmed(section);
+  return OPERATOR_RE.test(section) && !startsCast(section) ? null : trimmed(section);
 }
 
 function blockCall(value: string, prior = "§="): string {
