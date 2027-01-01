@@ -2698,6 +2698,9 @@ importers:
       '@blazetrails/actionpack':
         specifier: workspace:*
         version: link:../actionpack
+      '@blazetrails/activemodel':
+        specifier: workspace:*
+        version: link:../activemodel
       '@blazetrails/activerecord':
         specifier: workspace:*
         version: link:../activerecord
