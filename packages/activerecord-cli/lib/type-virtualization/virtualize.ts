@@ -9,6 +9,7 @@ import {
 } from "./walker.js";
 import { defaultTableName, synthesizeDeclares } from "./synthesize.js";
 import { inheritDeclarations, type InheritedDeclarations } from "./inherited-declarations.js";
+import { addAssociations } from "./model-macros.js";
 import { classKey, classKeyFile, classKeyName } from "./transitive-extends-walker.js";
 
 const INCLUDED_ALIAS = "__TrailsIncluded";
@@ -214,6 +215,12 @@ export function virtualize(
   for (const info of classes) {
     if (info.skip) continue;
     if (info.openBracePos < 0) continue;
+    const inheritedDeclarations = options.inheritedDeclarations
+      ? options.inheritedDeclarations.get(classKey(fileName, info.name))
+      : ancestorsOf
+          .get(info)
+          ?.reduceRight<InheritedDeclarations | undefined>(inheritDeclarations, undefined);
+    addAssociations(info, inheritedDeclarations?.superclasses, options.modelMacros);
     const mergeAttributeInterface = canMergeInterface(info.classDecl);
     const synthesized = synthesizeDeclares(info, {
       mergeAttributeInterface,
@@ -227,11 +234,7 @@ export function virtualize(
       composedOfColumns: options.composedOfColumns,
       isKnownTarget: options.isKnownTarget,
       ancestors: ancestorsOf.get(info),
-      inheritedDeclarations: options.inheritedDeclarations
-        ? options.inheritedDeclarations.get(classKey(fileName, info.name))
-        : ancestorsOf
-            .get(info)
-            ?.reduceRight<InheritedDeclarations | undefined>(inheritDeclarations, undefined),
+      inheritedDeclarations,
       superNameOf,
       superName: directSuperName(info.classDecl),
       modelMacros: options.modelMacros,

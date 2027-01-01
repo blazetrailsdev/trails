@@ -2,6 +2,7 @@ import { camelized } from "@blazetrails/ruby-compat/object";
 
 const UNKNOWN = Symbol.for("@blazetrails/unknown-argument");
 const METHOD_CALL = Symbol.for("@blazetrails/method-call");
+const CONSTANT = Symbol.for("@blazetrails/constant");
 
 type Args = readonly unknown[];
 type Block = () => readonly { readonly name: string; readonly args: Args }[];
@@ -73,7 +74,11 @@ export function readCall(call: Args): Call {
   const isBlock = (arg: unknown): arg is Block => typeof arg === "function";
 
   const isOptions = (arg: unknown): arg is Options =>
-    typeof arg === "object" && arg !== null && !Array.isArray(arg) && !(METHOD_CALL in arg);
+    typeof arg === "object" &&
+    arg !== null &&
+    !Array.isArray(arg) &&
+    !(METHOD_CALL in arg) &&
+    !(CONSTANT in arg);
 
   const argsOf = (arg: unknown, callee: string): Args => {
     if (typeof arg !== "object" || arg === null || !(METHOD_CALL in arg)) return [];

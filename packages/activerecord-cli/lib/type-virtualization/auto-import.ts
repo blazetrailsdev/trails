@@ -1,11 +1,17 @@
 import * as ts from "./ts-ast.js";
 import { underscore } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
+import { addAssociations, type ModelMacros } from "./model-macros.js";
 import { walk, type ClassInfo, type WalkOptions } from "./walker.js";
 import type { ConstantTableRows } from "./constant-table.js";
 import { resolveAssociationTarget } from "./resolve-target.js";
 import { isAssociationCall } from "./inherited-declarations.js";
-import { classKeyFile, classKeyName, shortestClassKey } from "./transitive-extends-walker.js";
+import {
+  classKey,
+  classKeyFile,
+  classKeyName,
+  shortestClassKey,
+} from "./transitive-extends-walker.js";
 
 export interface Namespaces {
   constantTable?: ConstantTableRows;
@@ -110,7 +116,7 @@ export function resolveAutoImports(
   originalText: string,
   fileName: string,
   modelRegistry: ReadonlySet<string>,
-  options: WalkOptions,
+  options: WalkOptions & { modelMacros?: ModelMacros },
   defaultModels: ReadonlySet<string> = new Set(),
   associationTargets?: ReadonlyMap<string, string>,
   namespaces: Namespaces = {},
@@ -118,6 +124,10 @@ export function resolveAutoImports(
   using retained = ts.tsParser().createSourceFile(fileName, originalText);
   const sf = retained.sourceFile;
   const classes = walk(sf, options);
+  for (const info of classes) {
+    const inherited = options.inheritedDeclarations?.get(classKey(fileName, info.name));
+    addAssociations(info, inherited?.superclasses, options.modelMacros);
+  }
 
   const neededNames = new Set<string>();
   for (const info of classes) collectTargetNames(info, neededNames, associationTargets);

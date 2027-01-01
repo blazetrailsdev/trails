@@ -13,7 +13,7 @@ import { Owner } from "./owner.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface AuditTrailOptions {
-  class?: unknown;
+  class?: typeof Base | null;
   ownerClass?: typeof Base;
   context?: string | readonly string[];
   initial?: boolean;
@@ -36,8 +36,7 @@ export const TransitionAuditing = {
       throw new RuntimeError(`:class option[${options.class}] must be a class (not a string).`);
     }
 
-    const transitionClass =
-      (options.class as typeof Base | undefined) ?? this.defaultTransitionClass();
+    const transitionClass = options.class ?? this.defaultTransitionClass();
     const auditOwnerClass = options.ownerClass ?? (this.ownerClass as unknown as typeof Base);
 
     this._backend = Backend.createFor(

@@ -22,7 +22,7 @@ import {
 } from "../type-virtualization/url-helpers-included.js";
 import * as ts from "../type-virtualization/ts-ast.js";
 import { walk } from "../type-virtualization/walker.js";
-import type { ModelMacros } from "../type-virtualization/model-macros.js";
+import { addAssociations, type ModelMacros } from "../type-virtualization/model-macros.js";
 import type { SchemaColumnValue } from "../type-virtualization/synthesize.js";
 
 const STATIC_BLOCK_PATTERN = /\bstatic\s*\{/;
@@ -60,9 +60,14 @@ export function associationTargetsOf(
   modelRegistry: ReadonlySet<string>,
   defaultModels?: ReadonlySet<string>,
   root?: string,
+  modelMacros?: ModelMacros,
 ): Map<string, string> {
   using retained = ts.tsParser().createSourceFile(filePath, source);
   const classes = walk(retained.sourceFile, { isModelClass, inheritedDeclarations });
+  for (const info of classes) {
+    const inherited = inheritedDeclarations?.get(classKey(filePath, info.name));
+    addAssociations(info, inherited?.superclasses, modelMacros);
+  }
   if (constantTable === undefined) {
     return selfNamedTargets(classes, filePath, modelRegistry, defaultModels, { root });
   }
@@ -136,12 +141,13 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
         modelRegistry,
         defaultModels,
         root,
+        modelMacros,
       );
       const prependImports = resolveAutoImports(
         source,
         filePath,
         modelRegistry,
-        { isModelClass, inheritedDeclarations },
+        { isModelClass, inheritedDeclarations, modelMacros },
         defaultModels,
         associationTargets,
         { constantTable, root },

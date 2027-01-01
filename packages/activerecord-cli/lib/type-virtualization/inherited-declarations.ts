@@ -55,6 +55,7 @@ export function inheritDeclarations(
         name: info.name,
         calls: info.calls.filter((call) => call.kind === "macro"),
         writtenInterfaces: info.writtenInterfaces,
+        abstract: info.abstract,
       },
     ],
   };

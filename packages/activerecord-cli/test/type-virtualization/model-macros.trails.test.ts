@@ -6,6 +6,7 @@ import ts5 from "typescript-5";
 import { appModelsPlugin, init } from "../../lib/ts-plugin.js";
 import { registeredMacros } from "../../lib/tsc-wrapper/registered-macros.js";
 import {
+  CONSTANT,
   METHOD_CALL,
   modelMacros,
   UNKNOWN,
@@ -146,6 +147,52 @@ describe("a registered class macro", () => {
     expect(seen!.writtenInterfaces).toEqual([
       { name: "Methods", shape: { name: "a", state: UNKNOWN } },
     ]);
+  });
+
+  test("is given the name of a class the file declares or imports", () => {
+    let seen: MacroModel | undefined;
+    const machine: ModelMacro = (_args, given) => {
+      seen = given;
+      return {};
+    };
+    const imports = `import Log, { Audit, Trail as Renamed } from "./audit.js";\n`;
+    generated(model(`this.machine(Post, Log, Audit, Renamed, other);`, imports), { machine });
+    expect(seen!.calls).toEqual([[UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN]]);
+    expect(seen!.partialCalls).toEqual([
+      [{ [CONSTANT]: "Post" }, { [CONSTANT]: "Log" }, { [CONSTANT]: "Audit" }, UNKNOWN, UNKNOWN],
+    ]);
+  });
+
+  test("is given the base class, below the last abstract one", () => {
+    const seen: string[] = [];
+    const machine: ModelMacro = (_args, { baseClass }) => {
+      seen.push(baseClass);
+      return {};
+    };
+    const below = (name: string, superName: string, body = ""): string =>
+      `class ${name} extends ${superName} { static { ${body} this.machine(); } }\n`;
+    const post = model("this.abstractClass = true;");
+    const text =
+      post + below("Draft", "Post") + below("Late", "Draft", "this.abstractClass = true;");
+    generated(text + below("Later", "Late"), { machine });
+    expect([...new Set(seen)]).toEqual(["Draft", "Later"]);
+  });
+
+  test("adds associations, which the model's own take the place of", () => {
+    const audited: ModelMacro = () => ({
+      associations: [{ kind: "hasMany", name: "audits", className: "PostAudit" }],
+    });
+    const plain = generated(model(`this.audited();`), { audited });
+    expect(plain).toContain("declare audits: ");
+    expect(plain).toContain(".AssociationProxy<PostAudit>;");
+    const own = generated(model(`this.audited(); this.hasMany("audits", { className: "Own" });`), {
+      audited,
+    });
+    expect(own).toContain(".AssociationProxy<Own>;");
+    expect(own).not.toContain("PostAudit");
+    expect(
+      generated(model(`this.audited();`, "", "declare audits: 1;\n  "), { audited }),
+    ).not.toContain("PostAudit");
   });
 
   test("leaves out the static member that extend(this, …) types", () => {
@@ -324,6 +371,29 @@ describe("registered packages", () => {
       expect(snapshot.getText(0, snapshot.getLength())).toContain(`declare ${name}: string;`);
     }
     expect(seen.size).toBe(5);
+  });
+
+  test("have the models of their associations imported", () => {
+    const { app } = writeApp();
+    write(
+      path.join(app, "node_modules/own/macros.js"),
+      `export const audited = () => ({
+        associations: [{ kind: "hasMany", name: "audits", className: "PostAudit" }],
+      });\n`,
+    );
+    const base = 'import { Base } from "@blazetrails/activerecord";\n';
+    const post = path.join(app, "app/models/post.ts");
+    const files = new Map([
+      [post, model(`this.audited();`, base)],
+      [
+        path.join(app, "app/models/post-audit.ts"),
+        `${base}export class PostAudit extends Base {}\n`,
+      ],
+    ]);
+    const plugin = appModelsPlugin(ts5, files, undefined, undefined, { root: app });
+    const text = plugin.virtualize(post, files.get(post)!)!.ts;
+    expect(text).toContain('import type { PostAudit } from "./post-audit.js";');
+    expect(text).toContain(".AssociationProxy<PostAudit>;");
   });
 
   test("type a model in the editor", () => {

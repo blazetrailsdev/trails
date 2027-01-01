@@ -11,7 +11,7 @@ export type {
   ScopeCall,
   EnumCall,
 } from "./walker.js";
-export { modelMacros, UNKNOWN } from "./model-macros.js";
+export { CONSTANT, modelMacros, UNKNOWN } from "./model-macros.js";
 export type {
   MacroArgument,
   MacroBlock,

@@ -50,6 +50,14 @@ cannot be written, the save raises `RecordNotAudited` and the transition is undo
 - `if`: a method or function. A row is written only when it answers true.
 - `as`: the name of a polymorphic association on the transition model.
 
+## Types
+
+`trails-tsc` types the association that `auditTrail` adds, here `subscriptionStateTransitions`,
+in an app whose `package.json` lists this package, `@blazetrails/state-machines` and
+`@blazetrails/state-machines-activerecord`. A `class` is read when it is the name of a class that
+the file declares or imports. Declare the association by hand when `class` is anything else, or
+when you give an `ownerClass`.
+
 ## What is async
 
 `machine.auditTrail()` is synchronous: it only sets the machine up. The rows are written by the

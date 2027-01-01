@@ -4,8 +4,10 @@ import {
   isFunctionLiteral,
   isUndefined,
   unwrapped,
+  type AssociationCall,
   type ClassInfo,
 } from "./walker.js";
+import { isAssociationCall } from "./inherited-declarations.js";
 
 /** @noRailsEquivalent PERMANENT */
 export const UNKNOWN: unique symbol = Symbol.for("@blazetrails/unknown-argument");
@@ -24,6 +26,9 @@ export type MacroArgument =
 export const METHOD_CALL: unique symbol = Symbol.for("@blazetrails/method-call");
 
 /** @noRailsEquivalent PERMANENT */
+export const CONSTANT: unique symbol = Symbol.for("@blazetrails/constant");
+
+/** @noRailsEquivalent PERMANENT */
 export type PartialArgument =
   | string
   | number
@@ -33,6 +38,7 @@ export type PartialArgument =
   | typeof UNKNOWN
   | readonly PartialArgument[]
   | { readonly [METHOD_CALL]: { readonly name: string; readonly args: PartialArguments } }
+  | { readonly [CONSTANT]: string }
   | {
       readonly [option: string]: PartialArgument;
       readonly [UNKNOWN]?: readonly (readonly PartialArgument[])[];
@@ -65,6 +71,7 @@ export interface MacroMembers {
   members?: readonly { name: string; type: string; static?: boolean; readonly?: boolean }[];
   scopes?: readonly (string | { name: string; params: readonly string[] })[];
   stringAttributes?: readonly string[];
+  associations?: readonly { kind: AssociationCall["kind"]; name: string; className: string }[];
   imports?: readonly string[];
   unlessDefined?: boolean;
 }
@@ -80,6 +87,7 @@ interface MacroClass {
 export interface MacroModel extends MacroClass {
   readonly className: string;
   readonly superName?: string;
+  readonly baseClass: string;
   readonly calls: readonly MacroArguments[];
   readonly inheritedCalls: readonly MacroArguments[];
   readonly superclasses: readonly MacroClass[];
@@ -101,7 +109,7 @@ export interface MacroCall {
 }
 
 /** @noRailsEquivalent PERMANENT */
-export type CallingClass = Pick<ClassInfo, "name" | "calls" | "writtenInterfaces">;
+export type CallingClass = Pick<ClassInfo, "name" | "calls" | "writtenInterfaces" | "abstract">;
 
 /** @noRailsEquivalent PERMANENT */
 export function modelMacros(modules: Iterable<Readonly<Record<string, unknown>>>): ModelMacros {
@@ -132,10 +140,12 @@ export function membersOf(
     writtenInterfaces: klass.writtenInterfaces,
   });
   const own = callsOf(info);
+  const firstNonAbstract = superclasses.map((klass) => klass.abstract).lastIndexOf(true) + 1;
   const model = {
     ...read(info),
     className: info.name,
     superName,
+    baseClass: (superclasses[firstNonAbstract] ?? info).name,
     calls: own.map((c) => c.args),
     inheritedCalls: superclasses.flatMap(callsOf).map((c) => c.args),
     superclasses: superclasses.map(read),
@@ -148,6 +158,23 @@ export function membersOf(
       const isOther = (m: { name: string; static?: boolean }) => !m.static || m.name !== call.name;
       return { ...added, members: added.members?.filter(isOther) };
     });
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function addAssociations(
+  info: ClassInfo,
+  superclasses: readonly CallingClass[] = [],
+  macros: ModelMacros | undefined,
+): void {
+  if (info.skip) return;
+  const added = info.calls
+    .filter((call) => call.kind === "macro")
+    .flatMap((call) => membersOf(call, info, superclasses, macros))
+    .flatMap(({ associations = [] }) => associations);
+  for (const { kind, name, className } of added) {
+    if (info.calls.some((call) => isAssociationCall(call) && call.name === name)) continue;
+    info.calls.push({ kind, name, options: { className: JSON.stringify(className) } });
+  }
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -208,6 +235,7 @@ function readPartialArgument(expression: ts.Expression): PartialArgument {
     const args = readArguments(node.arguments, readPartialArgument);
     return { [METHOD_CALL]: { name: text, args } };
   }
+  if (ts.isIdentifier(node) && isConstant(node)) return { [CONSTANT]: node.text };
   if (!ts.isObjectLiteralExpression(node)) return readArgument(node);
   const options: Record<string, PartialArgument> = {};
   const unnamed: PartialArgument[][] = [];
@@ -221,6 +249,20 @@ function readPartialArgument(expression: ts.Expression): PartialArgument {
     else unnamed.push(name ? [value] : []);
   }
   return unnamed.length > 0 ? { ...options, [UNKNOWN]: unnamed } : options;
+}
+
+function isConstant(name: ts.Identifier): boolean {
+  return name.getSourceFile().statements.some((statement) => {
+    if (ts.isClassDeclaration(statement)) return statement.name?.text === name.text;
+    if (!ts.isImportDeclaration(statement)) return false;
+    const { name: byDefault, namedBindings } = statement.importClause ?? {};
+    if (byDefault?.text === name.text) return true;
+    return (
+      namedBindings !== undefined &&
+      ts.isNamedImports(namedBindings) &&
+      namedBindings.elements.some((el) => el.name.text === name.text && !el.propertyName)
+    );
+  });
 }
 
 function readArgument(expression: ts.Expression): MacroArgument {

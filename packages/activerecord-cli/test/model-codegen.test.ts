@@ -447,7 +447,7 @@ describe("generateModels", () => {
     ];
     const out = generateModels(tables);
     expect(out).toContain(`// 2 models, 2 associations from 1 of 5 foreign keys.
-// SKIPPED archives: no primary key (likely a view)
+// SKIPPED archives: no primary key
 // NO ASSOCIATION archives.author_id -> authors: archives is skipped
 // NO ASSOCIATION books.archive_id -> archives: archives is skipped
 // NO ASSOCIATION books.publisher_id -> publishers: publishers is not one of the dumped tables
@@ -591,5 +591,58 @@ export class Review extends Base {
     expect(nullable).toContain('this.belongsTo("author", { optional: true });');
     const required = profiles({ columns: [{ name: "author_id", type: "bigint", null: false }] });
     expect(required).toContain('this.belongsTo("author");');
+  });
+
+  const columns = (...names: string[]) =>
+    names.map((name) => ({ name, type: "bigint", null: false }));
+
+  it("names a join table's association for its role where its name is taken", () => {
+    const out = generateModels(
+      [
+        table("authors"),
+        table("books", { foreignKeys: [fk("books", "authors", "author_id")] }),
+        table("authors_books", {
+          primaryKey: null,
+          columns: columns("author_id", "book_id"),
+          foreignKeys: [
+            fk("authors_books", "authors", "author_id"),
+            fk("authors_books", "books", "book_id"),
+          ],
+        }),
+      ],
+      { noHeader: true },
+    );
+    expect(out).toContain('this.hasMany("books");');
+    expect(out).toContain('this.hasAndBelongsToMany("authorBooks", { className: "Book" });');
+    expect(out).toContain('this.hasAndBelongsToMany("authors");');
+  });
+
+  it("skips a join table whose foreign key does not reference the primary key", () => {
+    const out = generateModels([
+      table("authors"),
+      table("books"),
+      table("authors_books", {
+        primaryKey: null,
+        columns: columns("author_id", "book_id"),
+        foreignKeys: [
+          fk("authors_books", "authors", "author_id", "uuid"),
+          fk("authors_books", "books", "book_id"),
+        ],
+      }),
+    ]);
+    expect(out).toContain("// SKIPPED authors_books: no primary key\n");
+    expect(out).not.toContain("hasAndBelongsToMany");
+  });
+
+  it("names an inferred polymorphic belongsTo apart from the table's columns", () => {
+    const comments = table("comments", {
+      columns: [
+        ...columns("id", "subject_id", "subject"),
+        { name: "subject_type", type: "string", null: false },
+      ],
+    });
+    expect(generateModels([comments], { infer: true })).toContain(
+      'this.belongsTo("subjectRecord", { foreignKey: "subject_id", foreignType: "subject_type", polymorphic: true }); // inferred from the column name\n',
+    );
   });
 });

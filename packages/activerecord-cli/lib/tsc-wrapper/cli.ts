@@ -362,6 +362,7 @@ function handlePrintVirtualized(args: string[]): void {
     modelRegistry,
     defaultModels,
     configPath && path.dirname(configPath),
+    modelMacros,
   );
   const { text: virtualized } = virtualize(text, fileName, {
     isModelClass,
