@@ -22,7 +22,7 @@ import {
 } from "./included-calls.js";
 import { readMacroCall, UNKNOWN, type MacroCall, type WrittenInterface } from "./model-macros.js";
 import { AR_BASE, isBaseType } from "./resolve-target.js";
-import type { InheritedStateMachines } from "./state-machines.js";
+import type { InheritedDeclarations } from "./inherited-declarations.js";
 
 export type AssociationKind = "hasMany" | "hasAndBelongsToMany" | "belongsTo" | "hasOne";
 
@@ -187,7 +187,7 @@ export interface ClassInfo {
 
 export interface WalkOptions {
   isModelClass: (cls: ts.ClassDeclaration) => boolean;
-  inheritedStateMachines?: ReadonlyMap<string, InheritedStateMachines>;
+  inheritedDeclarations?: ReadonlyMap<string, InheritedDeclarations>;
   link?: Link;
 }
 
@@ -370,7 +370,7 @@ function resolveLexicalClassInfo(
 function buildClassInfo(
   cls: ts.ClassDeclaration,
   sourceFile: ts.SourceFile,
-  { inheritedStateMachines, link }: WalkOptions,
+  { inheritedDeclarations, link }: WalkOptions,
 ): ClassInfo {
   const included = link && readIncludedCalls(cls, link);
   const info: ClassInfo = {
@@ -394,7 +394,7 @@ function buildClassInfo(
     serializedColumns: new Set(),
     includedCalls:
       included?.calls ??
-      inheritedStateMachines?.get(constantKey(sourceFile, cls.name!.text))?.includedCalls ??
+      inheritedDeclarations?.get(constantKey(sourceFile, cls.name!.text))?.includedCalls ??
       [],
     includedLists: included?.lists ?? [],
   };

@@ -16,7 +16,7 @@ import {
   type AliasAttributeCall,
   SCOPE_RELATION,
 } from "./walker.js";
-import type { InheritedStateMachines, SkippingAncestor } from "./state-machines.js";
+import type { InheritedDeclarations, SkippingAncestor } from "./inherited-declarations.js";
 import {
   membersOf,
   stringAttributes,
@@ -43,7 +43,7 @@ export interface SynthesizeOptions {
   attributesNullable?: boolean;
   associationTargets?: ReadonlyMap<string, string>;
   ancestors?: readonly ClassInfo[];
-  inheritedStateMachines?: InheritedStateMachines;
+  inheritedDeclarations?: InheritedDeclarations;
   superNameOf?: ReadonlyMap<string, string>;
   superName?: string;
   composedOfColumns?: ReadonlyMap<string, ReadonlySet<string>>;
@@ -78,7 +78,7 @@ export function synthesizeDeclares(
   const relationScopeLines: string[] = [];
   const mergeAttributeInterface = opts.mergeAttributeInterface ?? true;
   const enumKeys = enumKeyUnions(info);
-  const superclasses = opts.inheritedStateMachines?.superclasses ?? [];
+  const superclasses = opts.inheritedDeclarations?.superclasses ?? [];
   const stringNames = stringAttributes(info, superclasses, opts.modelMacros);
   const attributeTypes = new Map<string, NonNullable<RenderedLine["attribute"]>>();
   const declaredNames = new Set(info.existingMembers);
@@ -150,7 +150,7 @@ export function synthesizeDeclares(
     ),
   }));
   const writtenStaticNames = new Set([
-    ...(opts.inheritedStateMachines?.writtenStatics ?? []),
+    ...(opts.inheritedDeclarations?.writtenStatics ?? []),
     ...rendered.flatMap(({ call, lines }) =>
       call.kind === "macro" ? [] : lines.filter((l) => l.isStatic).map((l) => l.declaredName),
     ),
@@ -395,10 +395,10 @@ function createTimeZoneConversionAttribute(
   opts: SynthesizeOptions,
 ): boolean | undefined {
   if (!opts.timeZoneAwareAttributes) return opts.timeZoneAwareAttributes;
-  const elsewhere = opts.inheritedStateMachines?.skipTimeZoneConversionForAttributes;
+  const elsewhere = opts.inheritedDeclarations?.skipTimeZoneConversionForAttributes;
   const skipped = skipTimeZoneConversionForAttributes([
     elsewhere ? { name: info.name, skipTimeZoneConversionForAttributes: elsewhere } : info,
-    ...(opts.inheritedStateMachines?.ancestors ?? []),
+    ...(opts.inheritedDeclarations?.ancestors ?? []),
   ]);
   return skipped && !skipped.has(name);
 }
