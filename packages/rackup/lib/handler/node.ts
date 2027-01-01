@@ -226,16 +226,15 @@ class _ThreadPool {
 
   /** @noRailsEquivalent PERMANENT */
   reap(): void {
-    const processors = this.#processors.filter((t) => t.isAlive());
-    this.spawned -= this.#processors.length - processors.length;
-    this.#processors = processors;
-    this.spawnThreadIfNeeded();
+    const deadProcessors = this.#processors.filter((t) => !t.isAlive());
+    this.#processors = this.#processors.filter((t) => t.isAlive());
+    this.spawned -= deadProcessors.length;
+    deadProcessors.forEach(() => this.spawnThreadIfNeeded());
   }
 
   /** @noRailsEquivalent PERMANENT */
   spawnThreadIfNeeded(): void {
-    const backlog = this.#todo.length - this.waiting;
-    for (let n = Math.min(backlog, this.max - this.spawned); n > 0; n--) this.#spawnThread();
+    if (this.waiting < this.#todo.length && this.spawned < this.max) this.#spawnThread();
   }
 
   /** @noRailsEquivalent PERMANENT */
