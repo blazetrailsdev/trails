@@ -441,7 +441,10 @@ export const Broadcastable = {
     return options;
   },
 
-  /** @internal */
+  /**
+   * @inventedArm replace — PERMANENT
+   * @internal
+   */
   broadcastRenderingWithDefaults(this: BroadcastableHost, options: Options): Options {
     const o = options;
     o.locals = reverseMerge(o.locals != null && o.locals !== false ? (o.locals as Options) : {}, {

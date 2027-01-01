@@ -26,7 +26,10 @@ export const TrixConversion = {
     return TrixAttachment.fromAttributes(attributes);
   },
 
-  /** @internal */
+  /**
+   * @inventedArm replace — PERMANENT
+   * @internal
+   */
   trixAttachmentContent(this: TrixConversionHost): unknown {
     const partialPath = Tryable.try(this.attachable, "toTrixContentAttachmentPartialPath");
     if (partialPath != null && partialPath !== false) {

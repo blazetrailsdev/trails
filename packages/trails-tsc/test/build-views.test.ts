@@ -1205,6 +1205,39 @@ describe("runCli", () => {
     expect(locals).not.toContain("undefined");
   });
 
+  it("binds a broadcasting record of a two-word model in camelCase", async () => {
+    const cwd = mkScratch();
+    write(
+      cwd,
+      "app/models/line-item.ts",
+      [
+        "export class LineItem {",
+        '  content = "";',
+        '  toPartialPath(): string { return "line_items/line_item"; }',
+        "  broadcastPrependTo(..._args: unknown[]): void {}",
+        "}",
+      ].join("\n"),
+    );
+    write(
+      cwd,
+      "app/controllers/line-items-controller.ts",
+      [
+        'import { LineItem } from "../models/line-item.js";',
+        "export class LineItemsController {",
+        "  lineItem = new LineItem();",
+        '  create(): void { this.lineItem.broadcastPrependTo("room", { partial: "sidebars/direct" }); }',
+        "}",
+      ].join("\n"),
+    );
+    write(cwd, "app/views/sidebars/_direct.html.tse", "<%= lineItem.content %>");
+    await buildViews({ cwd });
+    const shim = fs.readFileSync(
+      path.join(cwd, ".trails/views/sidebars/_direct.html.tse.ts"),
+      "utf8",
+    );
+    expect(shim).toMatch(/type ObjectLocals = \{ lineItem: [^;]*line-item\.js"\)\.LineItem/);
+  });
+
   it("binds a record a controller broadcasts beside a relation rendered as the same local", async () => {
     const cwd = mkScratch();
     write(

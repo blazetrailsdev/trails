@@ -947,7 +947,7 @@ function bindCheckedTypes(
             : seen;
           const klass = type.getSymbol()?.getName();
           if (klass && checker.getPropertyOfType(type, "toPartialPath")) {
-            bound.set(underscore(klass), baseText(type));
+            bound.set(localVariable({ name: underscore(klass) })!, baseText(type));
           }
         }
       }

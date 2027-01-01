@@ -94,7 +94,10 @@ export class ContentHelper {
     });
   }
 
-  /** @internal */
+  /**
+   * @inventedArm replace — PERMANENT
+   * @internal
+   */
   async renderActionTextAttachment(
     this: ViewHost,
     attachment: Attachment,

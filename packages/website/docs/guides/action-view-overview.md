@@ -205,7 +205,8 @@ Each element's partial also receives `productCounter`, its zero-based index,
 and `productIteration`, an object answering `index`, `size`, `isFirst()` and
 `isLast()`. These local names are the partial (or `as`) name followed by `Counter` and
 `Iteration`. A partial's own name is camelized, so `_line-item.html.tse` reads
-`lineItem`.
+`lineItem`. An `as` name is kept as you write it, so write it in camelCase:
+`as: "line_item"` gives `line_item` and `line_itemCounter`.
 
 ```erb
 <li class="<%= productIteration.isFirst() ? 'first' : '' %>">
