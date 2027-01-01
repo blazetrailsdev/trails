@@ -59,7 +59,8 @@ in an app whose `package.json` lists this package, `@blazetrails/state-machines`
 `@blazetrails/state-machines-activerecord`. A `class` is read when it is the name of a model that
 the file declares or imports by name. Declare the association by hand when `class` is anything
 else, such as a default or renamed import, or when you give an `ownerClass`. An association that
-the model or its superclass declares is left as it is.
+the model or its superclass declares is left as it is. A machine that a concern's `included` hook
+declares is typed on the model too, unless two models of the app share the name of its `class`.
 
 ## What is async
 
