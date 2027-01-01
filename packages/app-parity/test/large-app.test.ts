@@ -53,11 +53,6 @@ async function itemsOf(app: App): Promise<ItemResult[]> {
   return (await compareApp(app, await extractRuby(app))).flatMap((r) => r.items);
 }
 
-const KNOWN_ERRORS: Record<string, string> = {
-  "app/errors/berth-taken.ts TS2416": "scaffold-overrides-an-inherited-property",
-  "app/errors/berth-taken.ts TS2425": "scaffold-overrides-an-inherited-property",
-};
-
 describe.runIf(hasRuby)("a large app", () => {
   it.runIf(isBuilt)(
     "scaffolds the fixture app to files that type-check",
@@ -65,17 +60,17 @@ describe.runIf(hasRuby)("a large app", () => {
       await cp(path.join(FIXTURES, "large/rails"), `${dir}/rails`, { recursive: true });
       const paths = ["app/models/**", "engines/*/app/models/**"];
       const app = await appOf({}, { models: { paths }, other: { paths: ["engines/*/lib/**"] } });
-      expect(await scaffold(app, [])).toBe(0);
-      await mkdir(`${dir}/port/node_modules`);
+      await mkdir(`${dir}/port/node_modules`, { recursive: true });
       await symlink(path.join(ROOT, "packages"), `${dir}/port/node_modules/@blazetrails`);
+      expect(await scaffold(app, [])).toBe(0);
+      const berthTaken = await readFile(`${dir}/port/app/errors/berth-taken.ts`, "utf8");
+      expect(berthTaken).toContain("get message(): never");
       const tsconfig = `{ "extends": "${ROOT}/examples/electron-writebook/tsconfig.json",
       "compilerOptions": { "rootDir": ".", "types": [], "plugins": [] }, "include": ["app", "engines", "lib"] }`;
       await appOf({ "port/package.json": '{ "type": "module" }', "port/tsconfig.json": tsconfig });
       const args = ["exec", "tsc", "--noEmit", "--pretty", "false", "-p", `${dir}/port`];
-      const { stdout } = spawnSync("pnpm", args, { cwd: ROOT, encoding: "utf8" });
-      const found = stdout.matchAll(/^\S*?((?:app|engines|lib)\/\S+)\(\d+,\d+\): error (TS\d+)/gm);
-      const errors = new Set([...found].map(([, file, code]) => `${file} ${code}`));
-      expect([...errors].sort()).toEqual(Object.keys(KNOWN_ERRORS).sort());
+      const tsc = spawnSync("pnpm", args, { cwd: ROOT, encoding: "utf8" });
+      expect(tsc).toMatchObject({ status: 0, stdout: "" });
     },
     60_000,
   );

@@ -114,11 +114,36 @@ function intervalDefault(value: string): string {
 const bytesOf = (hex: string) => (hex.match(/../g) ?? []).map((byte) => parseInt(byte, 16));
 const fromHex = (hex: string): string => String.fromCharCode(...bytesOf(hex));
 
+const RANGES: Record<string, string> = {
+  ...{ int4range: "integer", int8range: "bigint", numrange: "decimal" },
+  ...{ daterange: "date", tsrange: "timestamp", tstzrange: "timestamptz" },
+};
+const RANGE = /^([[(])("(?:[^"\\]|""|\\.)*"|[^,"]*),("(?:[^"\\]|""|\\.)*"|[^,"]*)([\])])$/s;
+const INFINITE = /^(-?)infinity$/i;
+
+function rangeDefault(value: string, subtype: string): unknown {
+  if (["empty", ""].includes(value)) return null;
+  const [, start, from, to, end] = RANGE.exec(value) ?? [];
+  if (start === undefined) return value;
+  const bounds = [from, to].map((quoted, i) => {
+    const [, unquoted] = /^"(.*)"$/s.exec(quoted) ?? [];
+    const bound = unquoted?.replaceAll('""', '"').replaceAll("\\\\", "\\") ?? quoted;
+    return bound || ["-infinity", "infinity"][i];
+  });
+  const [begin, finish] = bounds.map((bound) => {
+    const [, sign] = INFINITE.exec(bound) ?? [];
+    return sign === undefined ? castDefault(bound, subtype, {}) : { $code: `${sign}Infinity` };
+  });
+  if (start === "(" && !INFINITE.test(bounds[0])) return value;
+  return { $range: [begin, finish, end === ")"] };
+}
+
 function castDefault(value: string, type: string, { precision, scale, bare }: Options): unknown {
   if (["float", "date", ...TIMES].includes(type) && /^(-?infinity|NaN)$/i.test(value)) {
     return { $code: value.replace("inf", "Inf") };
   }
   if (TIMES.includes(type)) return timeDefault(value, type);
+  if (Object.hasOwn(RANGES, type)) return rangeDefault(value, RANGES[type]);
   const isWhole = /^(integer|bigint)$/.test(type) || (type === "decimal" && precision && !scale);
   const isNumber = isWhole || type === "float" || type === "decimal";
   if (isNumber && (value.trim() === "" || (isWhole && bare === "false"))) return null;
