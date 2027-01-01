@@ -478,7 +478,9 @@ function valuesIn(
     const passed = isPassed ? passedTo(declaration as ts.ParameterDeclaration, link) : undefined;
     const values = [...(initializer ? [initializer] : []), ...written.map(({ value }) => value)];
     const isOpen = (isPassed && !passed) || written.some((w) => w.taken);
-    const held = [...through([...values, ...types, ...(passed ?? [])]), ...assigned, ...items];
+    const isTyped = instanceClasses(types, link).length > 0;
+    const made = through(values).filter((value) => !isTyped || !isUnread(value, link));
+    const held = [...made, ...through([...types, ...(passed ?? [])]), ...assigned, ...items];
     return isOpen || held.length === 0 ? [...held, declaration] : held;
   };
   const assignedTo = (
@@ -1417,6 +1419,7 @@ function isCollectionType(type: ts.Node | undefined): boolean {
   if (kind === "ParenthesizedType" || kind === "TypeOperator")
     return isCollectionType((type as ts.ParenthesizedTypeNode).type);
   if (ts.isTypeReferenceNode(type)) return isBuiltIn(type.typeName, COLLECTION_TYPE);
+  if (ts.isNewExpression(type)) return isBuiltIn(type.expression, COLLECTION, LIST);
   return kind === "ArrayType" || kind === "TupleType";
 }
 
@@ -1442,22 +1445,63 @@ function itemOf(held: ts.Node, link: Link): ts.Node[] {
   return isRead ? [] : [item ?? held.typeName];
 }
 
-function isCollectionHeld(node: ts.Node, link: Link): boolean {
+function itemType(type: ts.Node | undefined): ts.Node | undefined {
+  if (!isCollectionType(type)) return undefined;
+  const { types, elementType, typeArguments } = type as Partial<ts.UnionTypeNode> &
+    Partial<ts.ArrayTypeNode> &
+    Partial<ts.TypeReferenceNode>;
+  const inner = types?.find(isCollectionType) ?? (type as Partial<ts.ParenthesizedTypeNode>).type;
+  return inner ? itemType(inner) : (elementType ?? typeArguments?.at(-1));
+}
+
+function memberType(type: ts.Node | undefined, key: string | undefined): ts.Node | undefined {
+  const name = type && ts.isTypeReferenceNode(type) ? type.typeName : undefined;
+  const shape = name && ts.isIdentifier(name) ? bindingOf(name)?.parent : type;
+  if (!shape || !/^(TypeLiteral|Interface)/.test(ts.SyntaxKind[shape.kind])) return undefined;
+  const member = (shape as ts.TypeLiteralNode).members.find((own) => lastName(own) === key);
+  return (member as Partial<ts.PropertyDeclaration> | undefined)?.type;
+}
+
+function typeHeld(node: ts.Node, link: Link, seen = new Set<ts.Node>()): ts.Node | undefined {
+  if (seen.has(node)) return undefined;
+  seen.add(node);
+  const held = (from: ts.Node): ts.Node | undefined => typeHeld(from, link, seen);
   if (isWrapped(node)) {
     const { type } = node as Partial<ts.AsExpression>;
-    return isCollectionType(type) || isCollectionHeld(node.expression, link);
+    return type && !/^(any|unknown)$/.test(type.getText()) ? type : held(node.expression);
   }
   const name = ts.isIdentifier(node) ? bindingOf(node) : undefined;
-  if (name) return isCollectionType((name.parent as Partial<ts.VariableDeclaration>).type);
-  if (!isAccess(node)) return false;
+  if (name) {
+    const { type, initializer, parent } = name.parent as Partial<ts.VariableDeclaration>;
+    if (type || initializer) return type ?? held(initializer!);
+    const loop = parent?.parent as Partial<ts.ForOfStatement> | undefined;
+    const isLooped = loop?.kind === ts.SyntaxKind.ForOfStatement;
+    return isLooped ? itemType(held(loop.expression!)) : undefined;
+  }
+  if (ts.isNewExpression(node))
+    return isBuiltIn(node.expression, COLLECTION, LIST) ? node : undefined;
+  if (ts.isCallExpression(node)) {
+    const callee = unwrapped(node.expression);
+    if (!isAccess(callee)) return undefined;
+    const called = accessName(callee) ?? "";
+    if (TAKES_ITEM.test(called)) return itemType(held(callee.expression));
+    return KEEPS_ITEMS.test(called) ? held(callee.expression) : undefined;
+  }
+  if (!isAccess(node)) return undefined;
   const key = accessName(node);
+  const holder = held(node.expression);
+  const taken = /^\d*$/.test(key ?? "") ? itemType(holder) : memberType(holder, key);
+  if (taken) return taken;
   const members = instanceClasses(valuesOf(link)(node.expression), link).flatMap((cls) => {
     const all = [...ancestorsOf(cls, link)];
     const own: ts.Node[] = nearest(all, key, false);
     return own.length > 0 ? own : all.flatMap((c) => propertiesIn(c, key));
   });
-  const types = members.map((member) => (member as Partial<ts.PropertyDeclaration>).type);
-  return types.length > 0 && types.every(isCollectionType);
+  const types = members.map((member) => {
+    const { type, initializer } = member as Partial<ts.PropertyDeclaration>;
+    return type ?? (initializer && held(initializer));
+  });
+  return types.every(isCollectionType) ? types[0] : undefined;
 }
 
 function isUnreadCall({ expression }: Called, link: Link): boolean {
@@ -1468,7 +1512,7 @@ function isUnreadCall({ expression }: Called, link: Link): boolean {
   const values = valuesOf(link)(callee);
   if (values.some((value) => isFunction(value) || isClass(value) || isSelf(value))) return false;
   const isNamed = isAccess(callee) && /^\D/.test(accessName(callee) ?? "");
-  if (isNamed && isCollectionHeld(callee.expression, link)) return false;
+  if (isNamed && isCollectionType(typeHeld(callee.expression, link))) return false;
   const holder = isAccess(callee) ? valuesOf(link)(callee.expression) : values;
   return holder.some((value) => !(isNamed && isCollection(value)) && isUnread(value, link));
 }

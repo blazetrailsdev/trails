@@ -1234,6 +1234,27 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
         "an array made from a list",
         `class K { model(k: any) { k.x = []; } }\nconst w = Array.from([1]) as any[];\nw.push(new K(), Post);`,
       ],
+      [
+        "a Map in a Map",
+        `class K { model(k: any) { k.x = []; } }\nconst w: Map<string, Map<any, any>> = new Map();\nw.get("a")!.set(new K(), Post);`,
+      ],
+      [
+        "a Map in a made Map",
+        `class K { model(k: any) { k.x = []; } }\nconst w = new Map<string, Map<any, any>>();\nw.get("a")!.set(new K(), Post);`,
+      ],
+      [
+        "an Array in a list field",
+        `class K { model(k: any) { k.x = []; } }\nclass R { w: Array<any>[] = []; go() { this.w[0].push(new K(), Post); } }\nnew R().go();`,
+      ],
+      [
+        "a Map in an object type",
+        `class K { model(k: any) { k.x = []; } }\nconst o: { w: Map<any, any> } = { w: new Map() };\no.w.set(new K(), Post);`,
+      ],
+      [
+        "a Map in an interface",
+        `class K { model(k: any) { k.x = []; } }\ninterface O { w: Map<any, any> }\nconst o: O = { w: new Map() };\no.w.set(new K(), Post);`,
+      ],
+      ["a typed local of an unread call", "const s: Logs = make();\ns.f(Post);"],
       ["a model beside an instance that reads", `app.fill(new Logs(), Post);`],
       ["a static field a third file reads", `Fills.add(Post.x);`, `Fills.get().join();`],
     ])("%s in a linked file that only reads changes no column", (_, write, third = "") => {
