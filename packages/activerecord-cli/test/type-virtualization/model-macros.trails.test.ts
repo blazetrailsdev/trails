@@ -852,7 +852,9 @@ export const audited = (args, { calls, partialCalls }) => {
         appModelsPlugin(ts5, files, undefined, caches, { root: app });
         return caches.declaringClasses!.get(top);
       };
-      expect(read() === read()).toBe(isKept);
+      const first = read();
+      expect(first).toBeDefined();
+      expect(read() === first).toBe(isKept);
     });
 
     test.each(["a program", "the editor"])("add nothing for a local variable, in %s", (where) => {
