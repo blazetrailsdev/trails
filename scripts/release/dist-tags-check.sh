@@ -2,7 +2,8 @@
 set -euo pipefail
 
 VERSION=${1:?usage: dist-tags-check.sh <version>}
-TRAILS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+TRAILS=${TRAILS:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}
+WAIT=${WAIT:-600}
 
 case "$VERSION" in
   0.1.0-alpha0.* | 0.1.0-alpha1) tags="alpha latest" ;;
@@ -17,14 +18,12 @@ astray() {
       [ "$at" = "$1" ] || echo "{} $tag is ${at:-unset}"
     done' _ "$VERSION" "$tags"
 }
-for _ in $(seq 1 30); do
-  strays=$(astray)
-  [ -z "$strays" ] && break
+while strays=$(astray) && [ -n "$strays" ]; do
+  if [ "$SECONDS" -ge "$WAIT" ]; then
+    echo "dist-tags that are not $VERSION (docs/releasing.md, \"Dist-tags\"):" >&2
+    echo "$strays" >&2
+    exit 1
+  fi
   sleep 10
 done
-if [ -n "$strays" ]; then
-  echo "dist-tags that are not $VERSION (docs/releasing.md, \"Dist-tags\"):" >&2
-  echo "$strays" >&2
-  exit 1
-fi
 echo "dist-tags-check $VERSION: $tags ok"

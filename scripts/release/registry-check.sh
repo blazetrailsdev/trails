@@ -18,16 +18,7 @@ fail() {
 public_packages() {
   jq -r 'select(.private != true) | .name' "$TRAILS"/packages/*/package.json
 }
-unresolved() {
-  public_packages |
-    xargs -P 16 -I{} sh -c 'npm view "{}@$1" version >/dev/null 2>&1 || echo "{}"' _ "$VERSION"
-}
-for _ in $(seq 1 30); do
-  missing=$(unresolved)
-  [ -z "$missing" ] && break
-  sleep 10
-done
-[ -z "$missing" ] || fail "not on the registry: $(echo $missing)"
+"$TRAILS/scripts/release/await-published.sh" "$VERSION" || fail "not on the registry"
 
 block=$(awk '
   /<!-- #region npm-new -->/ { on = 1; next }

@@ -87,6 +87,68 @@ printf '{"version":"%s"}\\n200' "$answer"
   });
 });
 
+describe("the checks that wait for npm", () => {
+  const NPM = `#!/bin/bash
+case "$3" in
+  dist.tarball) [ "$METADATA" = missing ] || echo "https://registry.npmjs.org/$2.tgz" ;;
+  dist-tags.alpha) echo 1.0.0-alpha2 ;;
+esac
+`;
+  const CURL = `#!/bin/bash
+echo "$*" >> "$LOG"
+[ "$TARBALL" = late ] && [ "$(wc -l < "$LOG")" -gt 1 ] && exit 0
+[ -z "$TARBALL" ]
+`;
+  const check = (script: string, version: string, env: Record<string, string> = {}) =>
+    inTmp(
+      {
+        "bin/npm": NPM,
+        "bin/curl": CURL,
+        "bin/sleep": "#!/bin/bash\n",
+        "packages/a/package.json": JSON.stringify({ name: "@x/a" }),
+        "packages/b/package.json": JSON.stringify({ name: "@x/b", private: true }),
+      },
+      (dir) =>
+        release(script, [version], {
+          PATH: `${path.join(dir, "bin")}:${process.env.PATH}`,
+          LOG: path.join(dir, "log"),
+          TRAILS: dir,
+          WAIT: "0",
+          METADATA: "",
+          TARBALL: "",
+          ...env,
+        }),
+    );
+
+  it("await-published.sh passes once metadata and tarball are served", async () => {
+    expect(await check("await-published.sh", "1.0.0")).toMatchObject({ code: 0, stderr: "" });
+  });
+
+  it("await-published.sh waits for a tarball that is served after its metadata", async () => {
+    const env = { TARBALL: "late", WAIT: "60" };
+    expect(await check("await-published.sh", "1.0.0", env)).toMatchObject({ code: 0 });
+  });
+
+  it.each([
+    ["metadata", { METADATA: "missing" }],
+    ["tarball", { TARBALL: "missing" }],
+  ])("await-published.sh names a package whose %s is never served", async (what, env) => {
+    const { code, stderr } = await check("await-published.sh", "1.0.0", env);
+    expect(code).toBe(1);
+    expect(stderr).toBe(`npm does not serve 1.0.0 of:\n@x/a (${what})\n`);
+  });
+
+  it("dist-tags-check.sh passes when the tag names the version", async () => {
+    expect(await check("dist-tags-check.sh", "1.0.0-alpha2")).toMatchObject({ code: 0 });
+  });
+
+  it("dist-tags-check.sh names a stray tag when its time is up", async () => {
+    const { code, stderr } = await check("dist-tags-check.sh", "1.0.0-alpha3");
+    expect(code).toBe(1);
+    expect(stderr).toContain("@x/a alpha is 1.0.0-alpha2");
+  });
+});
+
 describe("rc-version.sh", () => {
   it.each([
     ["0.1.0-alpha0.19", "0.1.0-RC.alpha0.19.g8b4c841"],

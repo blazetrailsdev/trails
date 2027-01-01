@@ -266,8 +266,8 @@ jobs:
 
   dist-tags:
     name: Dist-tags agree
-    needs: [publish, latest]
-    if: ${{ !cancelled() && needs.publish.result == 'success' && github.ref_type == 'tag' }}
+    needs: [registry, latest]
+    if: ${{ !cancelled() && needs.registry.result == 'success' && github.ref_type == 'tag' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
