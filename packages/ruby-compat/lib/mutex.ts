@@ -46,14 +46,6 @@ function mutexData(self: object): MutexData {
   return data;
 }
 
-async function sleepUntilReleased(predecessor: Promise<void>): Promise<void> {
-  const th = Thread.current();
-  if (th.status === "run") th.status = "sleep";
-  const adapter = getAsyncContext();
-  await (adapter.blocking ? adapter.blocking(predecessor) : predecessor);
-  if (th.status === "sleep") th.status = "run";
-}
-
 /**
  * `vendor/ruby/v3.3.11/thread_sync.c:1650` `rb_cMutex`, Ruby's non-reentrant mutual
  * exclusion primitive.
@@ -123,7 +115,13 @@ export class Mutex {
     const tail = predecessor ? predecessor.then(() => mine) : mine;
     data.chain = tail;
 
-    if (predecessor) await sleepUntilReleased(predecessor);
+    if (predecessor) {
+      const th = Thread.current();
+      if (th.status === "run") th.status = "sleep";
+      const adapter = getAsyncContext();
+      await (adapter.blocking ? adapter.blocking(predecessor) : predecessor);
+      if (th.status === "sleep") th.status = "run";
+    }
 
     data.fiber = Symbol("mutex");
     data.owner = fiber;
@@ -281,7 +279,15 @@ export class Mutex {
     };
 
     if (!predecessor) return locked();
-    return sleepUntilReleased(predecessor).then(locked);
+    const th = Thread.current();
+    if (th.status === "run") th.status = "sleep";
+    const adapter = getAsyncContext();
+    return Promise.resolve(adapter.blocking ? adapter.blocking(predecessor) : predecessor).then(
+      () => {
+        if (th.status === "sleep") th.status = "run";
+        return locked();
+      },
+    );
   }
 }
 
