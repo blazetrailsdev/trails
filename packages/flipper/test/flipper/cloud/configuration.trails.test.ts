@@ -10,6 +10,7 @@ import { DualWrite } from "../../../lib/adapters/dual-write.js";
 import { Instrumented } from "../../../lib/adapters/instrumented.js";
 import { Configuration, type ConfigurationOptions } from "../../../lib/cloud/configuration.js";
 import { SharedMemory } from "../../../lib/cloud/shared-memory.js";
+import { Telemetry } from "../../../lib/cloud/telemetry.js";
 import { DSL } from "../../../lib/dsl.js";
 import { Flipper } from "../../../lib/flipper.js";
 import { captureOutput } from "../../support/spec-helpers.js";
@@ -31,7 +32,9 @@ const response = (version: number, ...keys: string[]): StubbedResponse => ({
 });
 
 describe("Flipper::Cloud::Configuration", () => {
-  afterEach(() => {
+  afterEach(async () => {
+    await Flipper.Poller.reset();
+    await Telemetry.reset();
     vi.restoreAllMocks();
     setEnv("FLIPPER_CLOUD_READ_TIMEOUT", null);
     setEnv("FLIPPER_CLOUD_SYNC_SECRET", null);
