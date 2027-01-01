@@ -1,0 +1,9 @@
+<h2><%= t(".heading") %></h2>
+<p><%= t(".hint") %></p>
+
+<%= await loginWithSecurityKeyFormFor(resourceName(), async (f) => { %>
+  <div class="actions"><%= f.submit(t(".use")) %></div>
+  <%= await render("passkey-users/shared/prompt-messages") %>
+<% }) %>
+
+<p><%= linkTo(t("devise.shared.links.back"), newSessionPath(resourceName())) %></p>

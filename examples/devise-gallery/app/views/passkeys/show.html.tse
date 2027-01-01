@@ -11,6 +11,28 @@
     <code>webauthn</code>, which it is built on, makes the challenges and checks the answers.
   </p>
 
+  <h3>A key as the second step</h3>
+  <p>
+    A second module, <code>webauthnTwoFactorAuthenticatable</code>, asks for a key after the password. A
+    <strong>security key</strong> is for that step only, and need not say who you are. A
+    <strong>passkey</strong> does both: it signs in alone, and answers the second step too.
+  </p>
+  <ul>
+    <li>
+      <strong>Any key turns the second step on, a passkey included.</strong> From then on the password
+      alone does not sign in.
+    </li>
+    <li><strong>Removing the last one turns it off.</strong> The password alone signs in again.</li>
+  </ul>
+
+  <h3>Keys or codes?</h3>
+  <p>
+    The <%= linkTo("two-factor account", twoFactorUserRootPath()) %> asks for a code instead. A code can be
+    phished: a visitor can be tricked into typing it on a fake site. A key cannot, since the browser
+    answers only on the site that the key was added to. But codes come with backup codes, and
+    <code>devise-webauthn</code> has none.
+  </p>
+
   <h3>Before you use it</h3>
   <ul class="warnings">
     <li>
@@ -33,11 +55,23 @@
     </li>
     <li>
       <strong>The gem replaces Devise's password step for every account type</strong>, and its
-      sign-in page too. Keep <code>devise-two-factor</code>'s modules on a model of their own.
+      sign-in page too.
     </li>
     <li>
-      <strong>Keep another way in.</strong> A lost device can take its passkeys with it. Here the
-      password still works.
+      <strong>A lost key locks you out</strong>, if it was the only one: the password alone no longer
+      signs in, and a new password does not help. Ask visitors to add a second key and keep it somewhere
+      else. For one who has lost them all, check who they are, then delete the account's
+      <code>webauthnCredentials</code> in the console.
+    </li>
+    <li>
+      <strong>Only the password asks for a key.</strong> A password reset signs in without one, unless
+      <code>signInAfterResetPassword</code> is false, as this model sets it. So do a magic link,
+      <code>omniauthable</code>, accepting an invitation, and your own call to <code>signIn</code>. This
+      model has none of them.
+    </li>
+    <li>
+      <strong>Failed keys do not lock the account</strong>, even with <code>lockable</code>. Nobody can
+      guess one. The step after the password lasts five minutes.
     </li>
   </ul>
 <% }); %>
@@ -52,13 +86,24 @@
       </li>
       <li>Cancel the browser's prompt once. The page says so, and you can try again.</li>
       <li>Remove the passkey here, sign out, and try it again: it is refused.</li>
+      <li>Add a security key here, sign out, and sign in with the password. It then asks for the key.</li>
+      <li>
+        <%= linkTo("Reset the password", newPasskeyUserPasswordPath()) %>: it does not sign you in.
+      </li>
     </ol>
   <% } else { %>
     <% const passkeys = await account.passkeys.order("id"); %>
-    <% if (passkeys.length === 0) { %>
+    <% const keys = await account.secondFactorWebauthnCredentials.order("id"); %>
+    <% if (passkeys.length + keys.length === 0) { %>
       <p class="status">You have no passkey yet: only your password signs you in.</p>
     <% } else { %>
-      <p class="status">Sign out above, then sign in with a passkey.</p>
+      <p class="status">
+        The second step is <strong>on</strong>: your password also needs a key.
+        <%= passkeys.length === 0 ? "" : "A passkey signs you in alone." %> Sign out above, and try it.
+      </p>
+    <% } %>
+    <% if (passkeys.length > 0) { %>
+      <h3>Passkeys</h3>
       <ul class="passkeys">
         <% for (const passkey of passkeys) { %>
           <li>
@@ -68,7 +113,30 @@
         <% } %>
       </ul>
     <% } %>
+    <% if (keys.length > 0) { %>
+      <h3>Security keys</h3>
+      <ul class="passkeys security-keys">
+        <% for (const key of keys) { %>
+          <% const path = secondFactorWebauthnCredentialPath("passkey_user", key); %>
+          <li>
+            <span><%= key.name %></span>
+            <% if (key.discoverable && key.uv_initialized) { %>
+              <%= buttonTo("Make it a passkey", path, { method: "patch", "aria-label": `Make ${key.name} a passkey` }) %>
+            <% } else { %>
+              <em>Cannot be a passkey</em>
+            <% } %>
+            <%= buttonTo("Remove", path, { method: "delete", "aria-label": `Remove ${key.name}` }) %>
+          </li>
+        <% } %>
+      </ul>
+      <p>
+        A passkey finds your account by itself, and checks that it is you. So a key can become one only if
+        it kept the account on the key, and asked for a PIN or a fingerprint when you added it. The gem asks a
+        security key not to keep it, so most cannot. Remove the key and add it again, as a passkey.
+      </p>
+    <% } %>
     <p><%= linkTo("Add a passkey", newPasskeyPath("passkey_user")) %></p>
+    <p><%= linkTo("Add a security key", newSecondFactorWebauthnCredentialPath("passkey_user")) %></p>
   <% } %>
 
   <h3>Without a fingerprint reader or a security key</h3>
@@ -81,6 +149,7 @@
       "Supports resident keys" and "Supports user verification".
     </li>
     <li>Keep the tools open. The passkeys in it are gone when you close them.</li>
+    <li>For a security key, add another with transport <code>usb</code>.</li>
   </ol>
 
   <h3>The passkey stays on your device</h3>
@@ -103,7 +172,10 @@
     <li><%= linkToSource("app/models/passkey-user.ts") %></li>
     <li><%= linkToSource("app/models/webauthn-credential.ts") %></li>
     <li><%= linkToSource("app/controllers/passkey-users/passkeys-controller.ts") %></li>
+    <li><%= linkToSource("app/controllers/passkey-users/second-factor-webauthn-credentials-controller.ts") %></li>
     <li><%= linkToSource("app/views/passkey-users/passkeys/new.html.tse") %></li>
+    <li><%= linkToSource("app/views/passkey-users/second-factor-webauthn-credentials/new.html.tse") %></li>
+    <li><%= linkToSource("app/views/passkey-users/two-factor-authentications/new.html.tse") %></li>
     <li><%= linkToSource("app/views/passkey-users/sessions/new.html.tse") %></li>
     <li><%= linkToSource("app/javascript/passkey-prompts.js") %></li>
     <li><%= linkToSource("config/initializers/webauthn.ts") %></li>

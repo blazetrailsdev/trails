@@ -1,8 +1,16 @@
 import { ApplicationRecord } from "./application-record.ts";
 
-/** Never add a `devise-two-factor` module here: each gem has its own password step. */
+/** A password reset must not sign in, since only the password step asks for the security key. */
 export class PasskeyUser extends ApplicationRecord {
   static {
-    this.devise("databaseAuthenticatable", "registerable", "validatable", "passkeyAuthenticatable");
+    this.devise(
+      "databaseAuthenticatable",
+      "registerable",
+      "recoverable",
+      "validatable",
+      "passkeyAuthenticatable",
+      "webauthnTwoFactorAuthenticatable",
+      { signInAfterResetPassword: false },
+    );
   }
 }

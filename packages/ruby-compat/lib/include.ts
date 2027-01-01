@@ -28,6 +28,7 @@ import {
   _isReopenablePrepender,
   _writeThroughIncluders,
   displacedSlotFor,
+  filledHalves,
   _cachedThrough,
   _cacheThrough,
   methodCacheSerial,
@@ -1389,8 +1390,6 @@ export function rbModAppendFeatures(klass: AnyClass | object, mod: ModuleObject 
   }
   (mod as { [appended]?: (klass: AnyClass) => void })[appended]?.(klass);
 }
-
-const filledHalves = new WeakMap<object, Map<string, Set<string>>>();
 
 /** @noRailsEquivalent PERMANENT */
 export const shadowsIncluded = Symbol.for("@blazetrails/ruby-compat:shadowsIncluded");

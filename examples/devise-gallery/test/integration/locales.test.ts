@@ -46,7 +46,7 @@ async function tour(locale: string): Promise<Map<string, string[]>> {
     expect(page.nodes(".locales [aria-pressed=true]")[0].get("lang")).toBe(locale);
     const isDevise = page.nodes("main > div")[0].get("lang") === locale;
     const words = page
-      .nodes(isDevise ? WORDS.map((selector) => `main ${selector}`).join() : ".flash")
+      .nodes(isDevise ? ["title", ...WORDS.map((selector) => `main ${selector}`)].join() : ".flash")
       .map((node) => (node.get("value") ?? node.text()!).trim());
     seen.set(step, words);
     for (const { subject, text } of (await allMessages()).slice(messages)) {
@@ -171,6 +171,27 @@ async function tour(locale: string): Promise<Map<string, string[]>> {
     ),
   );
   const device = new FakeClient("http://www.example.com");
+  const keys = "/passkey-users/second_factor_webauthn_credentials";
+  const addKey = async (name: string, rk: boolean) => {
+    await t.post("/passkey-users/security_key_registration_options");
+    const { challenge } = JSON.parse(t.response.body) as { challenge: string };
+    const created = device.create({ challenge, extensions: { credProps: { rk } } });
+    await send("post", keys, { name, publicKeyCredential: JSON.stringify(created) }, name);
+  };
+  await get(`${keys}/new`);
+  await addKey("", false);
+  await addKey("Key", false);
+  const key = (await (await PasskeyUser.findByBang({ email: EMAIL })).webauthnCredentials.first())!;
+  await t.patch(`${keys}/${key.id}`);
+  await see("a key that cannot be a passkey");
+  await signOut("passkey-users");
+  await send("post", "/passkey-users/sign-in", { passkey_user: account }, "second step");
+  await send("post", "/passkey-users/two_factor_authentication", { publicKeyCredential: "{}" });
+  await key.updateBang({ discoverable: true, uv_initialized: true });
+  await key.reload();
+  await PasskeyUser.updateAll({ webauthn_id: null });
+  await key.destroy();
+  await t.post("/passkey-users/sign-in", { params: { passkey_user: account } });
   const addPasskey = async (name: string) => {
     await t.post("/passkey-users/passkey_registration_options");
     const { challenge } = JSON.parse(t.response.body) as { challenge: string };

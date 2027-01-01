@@ -36,9 +36,37 @@ Trails.application.routes().draw(function () {
 
   this.deviseFor("passkey_users", {
     path: "passkey-users",
-    controllers: { passkeys: "passkey_users/passkeys" },
+    controllers: {
+      passkeys: "passkey_users/passkeys",
+      secondFactorWebauthnCredentials: "passkey_users/second_factor_webauthn_credentials",
+    },
   });
   this.get("passkeys", { to: "passkeys#show", as: "passkey_user_root" });
+
+  /**
+   * Devise draws OmniAuth's routes under one path, for one model, which is `User`. So this account
+   * type skips them, and has a provider of its own on the same path.
+   */
+  this.deviseFor("everythings", {
+    skip: "omniauthCallbacks",
+    controllers: { unlocks: "everythings/unlocks" },
+  });
+  if (!Trails.env.isProduction()) {
+    this.deviseScope("everything", () => {
+      const path = "users/auth/everything_developer";
+      const controller = "everythings/omniauth_callbacks";
+      this.match(path, {
+        to: `${controller}#passthru`,
+        as: "everything_everything_developer_omniauth_authorize",
+        via: ["post"],
+      });
+      this.match(`${path}/callback`, {
+        to: `${controller}#everything_developer`,
+        as: "everything_everything_developer_omniauth_callback",
+        via: ["get", "post"],
+      });
+    });
+  }
 
   this.deviseFor("admins");
   this.get("strict-account", { to: "strict_account#show", as: "admin_root" });

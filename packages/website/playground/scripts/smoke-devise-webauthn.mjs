@@ -1,7 +1,8 @@
 import { FakeClient } from "@blazetrails/webauthn/fake-client.js";
 
 const PACKAGES = /\/packages\/(devise-webauthn|webauthn|cbor|(tpm|android)-key-attestation)\//;
-const CODE = /\b(Devise::Webauthn|WebAuthn::|COSE::|CBOR::|TPM::|AndroidKeyAttestation)/;
+const CODE =
+  /\b(Devise::Webauthn|WebAuthn::|COSE::|CBOR::|TPM::|AndroidKeyAttestation|(tpm|android)-key-attestation\/dist)/;
 const CHECK_MS = 500;
 const ROUTES = [
   ["GET", "/passkeys/new"],
@@ -186,10 +187,10 @@ export async function smokeDeviseWebauthn({
       : "webauthn.js runs in the preview and in a new tab",
   );
 
-  await smokePasskeys({ app, device, visit, flash });
+  await smokePasskeys({ page, app, device, visit, flash });
 }
 
-async function smokePasskeys({ app, device, visit, flash }) {
+async function smokePasskeys({ page, app, device, visit, flash }) {
   const email = "ada@example.com";
   const open = async (path, selector) => {
     await visit(path);
@@ -207,6 +208,10 @@ async function smokePasskeys({ app, device, visit, flash }) {
   }
   await form.locator("input[type=submit]").click();
   await app.locator(".status", { hasText: "no passkey yet" }).waitFor();
+  await page.waitForFunction(
+    () => document.title === "Passkeys · Devise gallery · trails playground",
+  );
+  console.log("the tab shows the gallery page's title");
   await app.locator("a", { hasText: "Add a passkey" }).click();
   const add = app.locator("webauthn-create input[type=submit]");
   const prompt = app.locator("[data-passkey-prompt]");
@@ -222,7 +227,8 @@ async function smokePasskeys({ app, device, visit, flash }) {
       const { navigator, PublicKeyCredential } = globalThis;
       return !!(navigator.credentials && PublicKeyCredential?.parseCreationOptionsFromJSON);
     });
-    if (!supported) await prompt.filter({ hasText: "does not support passkeys" }).waitFor();
+    if (!supported)
+      await prompt.filter({ hasText: "does not support passkeys or security keys" }).waitFor();
     if ((await add.isEnabled()) !== supported)
       throw new Error(`the button to add a passkey is wrong for supported = ${supported}`);
     await signOut();
@@ -256,7 +262,32 @@ async function smokePasskeys({ app, device, visit, flash }) {
   await open("/passkey-users/sign-in", "webauthn-get");
   await signIn.click();
   await flash("Your passkey doesn't exist or is not valid.");
+
+  const signInWithPassword = async () => {
+    await open("/passkey-users/sign-in", "form#new_passkey_user");
+    await form.locator("input[name='passkey_user[email]']").fill(email);
+    await form.locator("input[name='passkey_user[password]']").fill("analytical");
+    await form.locator("input[type=submit]").click();
+  };
+  await signInWithPassword();
+  await flash("Signed in successfully");
+  await app.locator("a", { hasText: "Add a security key" }).click();
+  await add.waitFor();
+  await app.locator("input[name=name]").fill("Smoke key");
+  await add.click();
+  await flash("Security Key created successfully.");
+  await app.locator(".security-keys span", { hasText: "Smoke key" }).waitFor();
+  await signOut();
+  await signInWithPassword();
+  await flash("Two-factor authentication is required to sign in.");
+  await signIn.waitFor();
+  if (await app.locator(".account", { hasText: "passkey_user" }).count())
+    throw new Error("the password alone signed in an account with a security key");
+  await signIn.click();
+  await flash("Signed in successfully");
+  await app.locator(".account", { hasText: `passkey_user: ${email}` }).waitFor();
   console.log(
-    "a passkey is added, signs in alone, and is refused once removed; cancelling is safe",
+    "a passkey is added, signs in alone, and is refused once removed; cancelling is safe. " +
+      "A security key is asked for after the password",
   );
 }

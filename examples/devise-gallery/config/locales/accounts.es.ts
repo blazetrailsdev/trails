@@ -14,6 +14,7 @@ export const es = {
       member: { one: "Miembro", other: "Miembros" },
       teammate: { one: "Compañero", other: "Compañeros" },
       admin: { one: "Administrador", other: "Administradores" },
+      everything: { one: "Cuenta con todo", other: "Cuentas con todo" },
       passkey_user: { one: "Usuario con clave de acceso", other: "Usuarios con clave de acceso" },
       two_factor_user: { one: "Usuario con dos factores", other: "Usuarios con dos factores" },
     },
@@ -25,6 +26,10 @@ export const es = {
       },
     },
     failure: {
+      everything: {
+        second_factor_required:
+          "Inicia sesión con tu contraseña y tu segundo factor: esta vía de acceso no lo pide.",
+      },
       teammate: {
         already_authenticated:
           "Ya has iniciado sesión como compañero, y un navegador solo mantiene la sesión de un compañero a la vez. Si has seguido el enlace de una invitación, cierra la sesión más abajo en esta página y vuelve a seguirlo.",
@@ -89,15 +94,28 @@ export const es = {
         or_password: "O usa tu contraseña:",
       },
     },
+    "second-factor-webauthn-credentials": {
+      new: {
+        add: "Añadir una llave de seguridad",
+        name_hint: "Algo que reconozcas, como el lugar donde la guardas.",
+      },
+    },
+    "two-factor-authentications": {
+      new: {
+        heading: "Usa tu llave de seguridad",
+        hint: "Tu contraseña es correcta. Ahora usa la llave de seguridad o la clave de acceso que añadiste a esta cuenta.",
+        use: "Usar la llave",
+      },
+    },
     shared: {
       "prompt-messages": {
         cancelled:
           "No ha pasado nada: se canceló la ventana del navegador o se agotó el tiempo. Puedes volver a intentarlo.",
-        exists: "Este dispositivo ya tiene una clave de acceso para esta cuenta.",
+        exists: "Este dispositivo o esta llave ya está en esta cuenta.",
         failed: "No ha funcionado. Recarga la página y vuelve a intentarlo.",
         insecure:
-          "Las claves de acceso no funcionan en esta dirección. Necesitan HTTPS y un nombre de dominio, o localhost.",
-        unsupported: "Este navegador no admite claves de acceso.",
+          "Las claves de acceso y las llaves de seguridad no funcionan en esta dirección. Necesitan HTTPS y un nombre de dominio, o localhost.",
+        unsupported: "Este navegador no admite claves de acceso ni llaves de seguridad.",
       },
     },
   },

@@ -11,6 +11,11 @@
     This app adds it only outside production.
   </p>
   <p>
+    Devise draws OmniAuth's routes for one model only, which is <code>User</code> here. A second model can
+    be <code>omniauthable</code> if its <code>deviseFor</code> skips them and the app writes out its own, as
+    <%= linkToSource("config/routes.ts") %> does for <code>Everything</code>.
+  </p>
+  <p>
     <code>omniauth-rails-csrf-protection</code> checks the request that starts a sign-in, so another
     site cannot start one for you:
   </p>

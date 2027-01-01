@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { glob, readdir, readFile, writeFile } from "node:fs/promises";
 import { builtinModules } from "node:module";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseAst, type Plugin, type UserConfig } from "vite";
 import {
@@ -361,6 +361,37 @@ function tabMiniMime(): Plugin {
   };
 }
 
+const CERTIFICATES: Record<string, string> = {
+  "tpm-key-attestation/dist/key-attestation.js": "certificates/*/RootCA/*.*",
+  "android-key-attestation/dist/android-key-attestation.js": "google-hardware-attestation-root.pem",
+};
+
+export function tabCertificates(): Plugin {
+  return {
+    name: "tab-certificates",
+    async transform(code, id) {
+      const [file] = id.split("?");
+      const module = Object.keys(CERTIFICATES).find((path) => file.endsWith(`/packages/${path}`));
+      if (!module) return null;
+      if (!code.includes("import.meta.url")) this.error(`${id} no longer reads import.meta.url`);
+      const cwd = dirname(file);
+      const names: string[] = [];
+      for await (const name of glob(CERTIFICATES[module], { cwd })) names.push(name);
+      if (names.length === 0) this.error(`${cwd} holds no ${CERTIFICATES[module]}: run pnpm build`);
+      const seats = names.sort().map(async (name) => {
+        const path = JSON.stringify(`${FRAMEWORK_ROOT}/${dirname(module)}/${name}`);
+        const data = JSON.stringify(await readFile(join(cwd, name), "base64"));
+        return `${SEAT_FRAMEWORK_FILE}(${path}, Uint8Array.from(atob(${data}), (c) => c.charCodeAt(0)));`;
+      });
+      const url = JSON.stringify(`file://${FRAMEWORK_ROOT}/${module}`);
+      return {
+        code: (await Promise.all(seats)).join("") + code.replaceAll("import.meta.url", url),
+        map: null,
+      };
+    },
+  };
+}
+
 function offlinePrecache(unshared: Set<string>): Plugin {
   let outDir = "";
   return {
@@ -438,6 +469,7 @@ export function runtimeConfig(from: string, starters: Record<string, StarterApp>
       runtimeAssets(),
       importMetaPaths(),
       tabMiniMime(),
+      tabCertificates(),
       offlinePrecache(unshared),
     ],
     worker: { format: "es", rolldownOptions: { output: { keepNames: true } } },

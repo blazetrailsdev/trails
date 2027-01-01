@@ -13,6 +13,7 @@ export const fr = {
       member: { one: "Membre", other: "Membres" },
       teammate: { one: "Coéquipier", other: "Coéquipiers" },
       admin: { one: "Administrateur", other: "Administrateurs" },
+      everything: { one: "Compte complet", other: "Comptes complets" },
       passkey_user: { one: "Utilisateur à clé d'accès", other: "Utilisateurs à clé d'accès" },
       two_factor_user: {
         one: "Utilisateur à deux facteurs",
@@ -25,6 +26,10 @@ export const fr = {
       member: { signed_up: "Bienvenue ! Un lien de connexion a été envoyé à votre adresse email." },
     },
     failure: {
+      everything: {
+        second_factor_required:
+          "Connectez-vous avec votre mot de passe et votre second facteur : cet accès ne le demande pas.",
+      },
       teammate: {
         already_authenticated:
           "Vous êtes déjà connecté en tant que coéquipier, et un navigateur ne garde qu'un coéquipier connecté à la fois. Si vous avez suivi le lien d'une invitation, déconnectez-vous ci-dessous, puis suivez-le à nouveau.",
@@ -82,15 +87,29 @@ export const fr = {
         or_password: "Ou utilisez votre mot de passe :",
       },
     },
+    "second-factor-webauthn-credentials": {
+      new: {
+        add: "Ajouter une clé de sécurité",
+        name_hint: "Un nom que vous reconnaîtrez, comme l'endroit où vous la gardez.",
+      },
+    },
+    "two-factor-authentications": {
+      new: {
+        heading: "Utilisez votre clé de sécurité",
+        hint: "Votre mot de passe est correct. Utilisez maintenant la clé de sécurité ou la clé d'accès ajoutée à ce compte.",
+        use: "Utiliser la clé",
+      },
+    },
     shared: {
       "prompt-messages": {
         cancelled:
           "Rien ne s'est passé : la fenêtre du navigateur a été annulée, ou le délai a expiré. Vous pouvez réessayer.",
-        exists: "Cet appareil a déjà une clé d'accès pour ce compte.",
+        exists: "Cet appareil ou cette clé est déjà sur ce compte.",
         failed: "Cela n'a pas fonctionné. Rechargez la page et réessayez.",
         insecure:
-          "Les clés d'accès ne fonctionnent pas à cette adresse. Il leur faut HTTPS et un nom de domaine, ou localhost.",
-        unsupported: "Ce navigateur ne prend pas en charge les clés d'accès.",
+          "Les clés d'accès et les clés de sécurité ne fonctionnent pas à cette adresse. Il leur faut HTTPS et un nom de domaine, ou localhost.",
+        unsupported:
+          "Ce navigateur ne prend pas en charge les clés d'accès ni les clés de sécurité.",
       },
     },
   },

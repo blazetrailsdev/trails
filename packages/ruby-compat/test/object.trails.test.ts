@@ -1130,6 +1130,52 @@ describe("rbModAttrReader / rbModAttrWriter / rbModMethodDefined", () => {
     expect(sub.written).toBe("x");
     expect(sub.title).toBeNull();
   });
+
+  it("outranks a module's reader, whichever is added first, and keeps the module's writer", () => {
+    class Titled {
+      static readonly [classModule] = true;
+      declare written: unknown;
+      get title(): unknown {
+        return "module";
+      }
+      set title(value: unknown) {
+        this.written = value;
+      }
+    }
+    class Later {
+      static readonly [classModule] = true;
+      get title(): unknown {
+        return "later";
+      }
+    }
+    class Rewriter {
+      static readonly [classModule] = true;
+      declare rewritten: unknown;
+      set title(value: unknown) {
+        this.rewritten = value;
+      }
+    }
+    class Book {
+      declare _title: unknown;
+      declare title: unknown;
+      declare written: unknown;
+      declare rewritten: unknown;
+    }
+    include(Book, Titled);
+    rbModAttrReader(Book, "title");
+    include(Book, Later);
+
+    const book = new Book();
+    book._title = "class";
+    expect(book.title).toBe("class");
+    book.title = "x";
+    expect(book.written).toBe("x");
+
+    include(Book, Rewriter);
+    book.title = "y";
+    expect(book.rewritten).toBe("y");
+    expect(book.title).toBe("class");
+  });
 });
 
 describe("rbObjIsKindOf", () => {

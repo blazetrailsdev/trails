@@ -43,6 +43,8 @@ export const STEPS = [
   ["activestorage", "build:templates"],
   ["mail", "build:values"],
   ["mini-mime", "build:db"],
+  ["tpm-key-attestation", "build:certificates"],
+  ["android-key-attestation", "build:certificates"],
   ["omniauth-saml", "build:schemas"],
 ];
 
@@ -202,6 +204,14 @@ export const IO = {
     outputs: ["dist/values/unicode_tables.dat"],
   },
   "mini-mime build:db": { inputs: ["lib/db"], outputs: ["dist/db"] },
+  "tpm-key-attestation build:certificates": {
+    inputs: ["lib/certificates"],
+    outputs: ["dist/certificates"],
+  },
+  "android-key-attestation build:certificates": {
+    inputs: ["lib/google-hardware-attestation-root.pem"],
+    outputs: ["dist/google-hardware-attestation-root.pem"],
+  },
   "omniauth-saml build:schemas": {
     inputs: ["lib/ruby-saml/schemas"],
     outputs: ["dist/ruby-saml/schemas"],

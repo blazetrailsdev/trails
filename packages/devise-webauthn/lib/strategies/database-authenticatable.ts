@@ -5,7 +5,7 @@ import { Authenticatable } from "@blazetrails/devise/strategies/authenticatable.
 import type { Mapping } from "@blazetrails/devise/mapping.js";
 import { Response } from "@blazetrails/rack";
 import { constSet, include } from "@blazetrails/ruby-compat/include";
-import { rbFSend, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbModRemoveMethod, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 import { Trails } from "@blazetrails/trailties";
 import { Strategies } from "@blazetrails/warden";
 import { Devise } from "../namespaces.js";
@@ -136,6 +136,10 @@ export class DatabaseAuthenticatable extends Authenticatable {
   }
 }
 
+const replaced = Devise.Strategies.DatabaseAuthenticatable!;
+rbModRemoveMethod(replaced, "authenticateBang");
+Object.setPrototypeOf(replaced, DatabaseAuthenticatable);
+Object.setPrototypeOf(replaced.prototype, DatabaseAuthenticatable.prototype as object);
 constSet(Devise.Strategies, "DatabaseAuthenticatable", DatabaseAuthenticatable);
 
 Strategies.add("databaseAuthenticatable", DatabaseAuthenticatable);

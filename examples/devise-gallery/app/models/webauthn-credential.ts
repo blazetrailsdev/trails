@@ -1,9 +1,11 @@
 import { ApplicationRecord } from "./application-record.ts";
 
-/** The public half of a passkey, as `devise:webauthn:install` writes it. */
+/** The public half of a passkey or a security key, for the account types that have them. */
 export class WebauthnCredential extends ApplicationRecord {
   static {
-    this.belongsTo("passkey_user");
+    this.belongsTo("passkey_user", { optional: true });
+    this.belongsTo("everything", { optional: true });
+    this.validates("passkey_user", { presence: true, if: ":isWithoutEverything" });
     this.validates("external_id", "public_key", "name", "sign_count", { presence: true });
     this.validates("external_id", { uniqueness: true });
 
@@ -12,5 +14,16 @@ export class WebauthnCredential extends ApplicationRecord {
     this.scope("passkey", function () {
       return this.firstFactor();
     });
+
+    this.afterCreate(":endRememberMe");
+  }
+
+  isWithoutEverything(): boolean {
+    return this.everything_id == null;
+  }
+
+  /** A key turns the second step on, so cookies made without one must stop working. */
+  async endRememberMe(): Promise<void> {
+    await (await this.everything)?.forgetMeBang();
   }
 }
