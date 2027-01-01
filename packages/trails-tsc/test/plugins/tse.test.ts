@@ -8,6 +8,7 @@ import {
   virtualizeTse,
   virtualizeTseWithDeltas,
 } from "../../lib/plugins/tse.js";
+import { compileJs } from "@blazetrails/tse-compiler";
 import * as RubyCompat from "@blazetrails/ruby-compat";
 import { diagnose } from "../../lib/plugins/tse-diagnose.js";
 
@@ -499,6 +500,14 @@ describe("virtualizeTse", () => {
           ["<% async function f(n: any) { %><%= (await n).x + await nope %><% } %>", "nope"],
           ["<% async function f(n: any) { %><%== await n + nope %><% } %>", "nope"],
           ["<% async function f(n: any) { %><%= await n + z %><% } %>", "z"],
+          ["<% async function f() { %><%= await(take(nope)) %><% } %>", "nope"],
+          ["<% async function f() { %><%= await\ttake(nope) %><% } %>", "nope"],
+          ["<% async function f() { %><%= await/* c */take(nope) %><% } %>", "nope"],
+          ["<% async function f() { %><%= await /* c */ take(await(nope)) %><% } %>", "nope"],
+          ["<% async function f() { %><%= await\n take(nope) %><% } %>", "nope"],
+          ["<%= await(T(1, () => { %>x<% }, nope)) %>", "nope"],
+          ["<%= await(T(nope, () => { %>x<% })) %>", "nope"],
+          ["<% async function f() { await(take(nope)) %>x<% } %>", "nope"],
           ["<% async function f(n: any) { %><%= (await n, t) %><% } %>", "t"],
           ["<% async function f(n: any) { %><%= t %><% } %>", "t"],
           [
@@ -550,8 +559,12 @@ describe("virtualizeTse free-name lookup", () => {
         /^ {2}let (\w+) = __lookup\(("\w+"(?:, true)?)\)/gmu,
       ),
     ].map((m) => `${m[1]}:${m[2]}`);
-  const run = async (source: string, view: object = {}): Promise<string> => {
-    const { outputText } = transpileTse(virtualizeTse(source, scope));
+  const run = async (
+    source: string,
+    view: object = {},
+    compiled = virtualizeTse(source, scope),
+  ): Promise<string> => {
+    const { outputText } = transpileTse(compiled);
     const exports: { default?: (...a: unknown[]) => Promise<unknown> } = {};
     const modules: Record<string, unknown> = {
       "@blazetrails/actionview": { TopLevel: {} },
@@ -607,6 +620,44 @@ describe("virtualizeTse free-name lookup", () => {
       ],
     ]) {
       expect([body, await run(`${helpers}${sync}<% ${body}`)]).toEqual([body, out]);
+    }
+  });
+
+  it("keeps an undefined answer where it waits for a block or a value", async () => {
+    const helpers =
+      "<% const later = async (n) => n; const U = (n, block) => { for (let i = 0; i < n; i++) block(i) }; const A = async (n, block) => { for (let i = 0; i < n; i++) await block(i) }; %>";
+    const sync = "<% const g = () => { U(1, () => { %><%= later(1) %><% }) }; %>";
+    const imports =
+      'import { block as _tseBlock, getAsyncContext as _tseContext } from "@blazetrails/ruby-compat";\n';
+    for (const first of [helpers, `${helpers}${sync}`]) {
+      for (const [body, out] of [
+        ["<%= U(1, (i) => { %>x<%= later(i) %><% }) %>", "x0undefined"],
+        ["<%= A(1, (i) => { %>x<%= later(i) %><% }) %>", "x0undefined"],
+        [
+          "<% async function f() { const q = U(1, (i) => { %>x<%= later(i) %><% }); return typeof q } %><%= await f() %>",
+          "x0undefined",
+        ],
+        [
+          "<% async function f() { const q = A(1, (i) => { %>x<%= later(i) %><% }); return typeof q } %><%= await f() %>",
+          "x0undefined",
+        ],
+        [
+          "<% async function f() { %><%= U(1, (i) => { %>x<%= later(i) %><% }) %><% } %><% await f() %>",
+          "x0undefined",
+        ],
+        [
+          "<% async function f() { %><%= undefined %><%= [][0] %><% } %><% await f() %>",
+          "undefinedundefined",
+        ],
+        ["<% async function f() { %><%= null %>|<%= 0 %><% } %><% await f() %>", "null|0"],
+      ]) {
+        const source = `${first}${body}`;
+        expect([body, await run(source)]).toEqual([body, out]);
+        expect([
+          body,
+          await run(source, {}, `${imports}${compileJs(source, { async: true }).code}`),
+        ]).toEqual([body, out]);
+      }
     }
   });
 

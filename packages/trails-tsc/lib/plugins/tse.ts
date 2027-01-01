@@ -81,6 +81,8 @@ function emitNodes(nodes: TseAst["nodes"], escapeIgnore = false): EmittedLine[] 
 
 const LONGEST_FIRST = [...INSERTIONS].sort((a, b) => b.length - a.length);
 
+const AWAIT_RE = /^await(?![\w$])\s*/;
+
 function insertionRuns(source: string, emitted: string): [srcCol: number, genCol: number][] {
   const verbatim = source.trim() === "" ? -1 : emitted.indexOf(source.trim());
   if (verbatim > 0) {
@@ -94,17 +96,20 @@ function insertionRuns(source: string, emitted: string): [srcCol: number, genCol
   let i = 0;
   let inRun = false;
   for (let j = 0; j < emitted.length;) {
+    const awaited = AWAIT_RE.exec(source.slice(i))?.[0];
+    const keeps = awaited !== undefined && AWAIT_RE.test(emitted.slice(j));
     const inserted = LONGEST_FIRST.find(
-      (word) => emitted.startsWith(word, j) && !source.startsWith(word, i),
+      (word) =>
+        emitted.startsWith(word, j) && !source.startsWith(word, i) && !(keeps && word === "await "),
     );
     if (inserted !== undefined) {
       inRun = false;
       j += inserted.length;
       continue;
     }
-    if (source.startsWith("await ", i) && !emitted.startsWith("await ", j)) {
+    if (awaited !== undefined && !keeps) {
       inRun = false;
-      i += "await ".length;
+      i += awaited.length;
       continue;
     }
     if (emitted[j] !== source[i] && i < source.length && emitted.includes(source[i], j)) {

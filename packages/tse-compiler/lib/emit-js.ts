@@ -370,7 +370,7 @@ const SETTLE_CALL = "_tseU().o--, _tseU().w = _tseAll(_tseU().t, _tseC.size, _ts
 const CALL_RUNTIME = [
   'const _tseI = (value = Object()) => typeof value?.then === "function";',
   "const _tseIdle = (wait = Object()) => Object(wait === null ? [0] : []);",
-  "const _tseWait = (value = Object()) => Object(_tseI(value) ? [] : [[value]]);",
+  "const _tseWait = Object(function () { return _tseI(arguments[0]) ? [] : [[arguments[0]]]; });",
   "const _tseCell = () => { const cell = Object({ o: 0 }); return () => cell; };",
   "const _tseAll = (owner = Object(), size = 0, runs = Object()) => Object(_tseI(owner) || size === 0 ? [null] : [globalThis.Promise.all(runs)])[0];",
 ].join(" ");
