@@ -1,8 +1,17 @@
+import type { RackApp } from "@blazetrails/rack";
+import { Cookie } from "@blazetrails/rack-session";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { stderr, stdout } from "@blazetrails/ruby-compat/process-adapter";
 import type { Adapter } from "../../lib/adapter.js";
 import type { DSL } from "../../lib/dsl.js";
 import { Flipper } from "../../lib/flipper.js";
+import { UI, type UIOptions } from "../../lib/ui.js";
+
+export function buildApp(flipper: DSL, options: UIOptions = {}): RackApp {
+  return UI.app(flipper, options, (builder) => {
+    builder.use(Cookie, { secret: "test".repeat(16) });
+  });
+}
 
 export function buildFlipper(adapter: Adapter = buildMemoryAdapter()): DSL {
   return Flipper.new(adapter);

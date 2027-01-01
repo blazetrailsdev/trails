@@ -155,6 +155,23 @@ own. So a Ruby app and a trails app must not share a cache prefix: give each its
 borrowed connection. Borrowing is async here, so the port reads it from the `Redis`
 class directly.
 
+## The UI's version check is off by default (`version_check_enabled`)
+
+Upstream defaults it to `true`: the page asks flippercloud.io for the latest version of
+the Ruby gem, which says nothing about this package. Here it is `false`, a deliberate
+difference. The `Content-Security-Policy` header is upstream's either way.
+
+## UI assets are byte-for-byte copies (`lib/ui/public`)
+
+The layout sends the integrity hashes in `lib/ui/sources.json`, so a reformatted file
+would not load in a browser. Prettier, ESLint and git's line-ending conversion skip
+the directory.
+
+## A decorated feature's `compareTo` is async (`Decorators::Feature#<=>`)
+
+It compares states, and reading a state is async. So the class does not include
+`Comparable`, and a caller reads the states before it sorts.
+
 ## The HTTP client names its own host (`client-language`)
 
 Upstream sends `client-language: ruby`, the Ruby version and `RUBY_ENGINE`. The port
