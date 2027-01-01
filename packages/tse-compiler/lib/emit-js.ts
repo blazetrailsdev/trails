@@ -354,23 +354,31 @@ export function awaitFlowReads(
 }
 
 /** @noRailsEquivalent PERMANENT */
-export type Awaits = boolean | "thenable" | "scoped";
+export type Awaits = boolean | "thenable" | "scoped" | "settled";
 
 /** @noRailsEquivalent PERMANENT */
 export const AWAITED_VALUE = "_tseV";
 
+const TYPED_VALUE = "_tseU().v";
+
 const IS_THENABLE = `typeof ${AWAITED_VALUE}?.then === "function"`;
 
-const SETTLE_CALL = `_tseO--, _tseW = typeof _tseT?.then === "function" || _tseC.size === 0 ? null : globalThis.Promise.all(_tseC), _tseC.clear()`;
+const ENTER_CALL = "_tseU().o++, void globalThis.Promise.allSettled(_tseC), _tseC.clear()";
+
+const SETTLE_CALL = "_tseU().o--, _tseU().w = _tseAll(_tseU().t, _tseC.size, _tseC), _tseC.clear()";
+
+const CALL_RUNTIME = [
+  'const _tseI = (value = Object()) => typeof value?.then === "function";',
+  "const _tseIdle = (wait = Object()) => Object(wait === null ? [0] : []);",
+  "const _tseWait = Object(function () { return _tseI(arguments[0]) ? [] : [[arguments[0]]]; });",
+  "const _tseCell = () => { const cell = Object({ o: 0 }); return () => cell; };",
+  "const _tseAll = (owner = Object(), size = 0, runs = Object()) => Object(_tseI(owner) || size === 0 ? [null] : [globalThis.Promise.all(runs)])[0];",
+].join(" ");
 
 const PENDING_RUNTIME = [
   "let _tseL = Object([]), _tseN = 0, _tseSeat = 0, _tseK = globalThis.Object.seal;",
   `let _tseStore = ${CONTEXT}().create(); const _tseShared = ${CONTEXT}().snapshot?.() !== undefined;`,
   "if (_tseShared) _tseStore = Object({ getStore: () => _tseSeat, run: (scope = 0, block = Object()) => { const outer = _tseSeat; _tseSeat = scope; try { return block(); } finally { _tseSeat = outer; } } });",
-  'const _tseI = (value = Object()) => typeof value?.then === "function";',
-  "const _tseIdle = (wait = Object()) => Object(wait === null ? [0] : []);",
-  "const _tseWait = (value = Object()) => Object(_tseI(value) ? [] : [[value]]);",
-  "const _tseCell = () => { const cell = Object({}); return () => cell; };",
   "const _tseM = () => ++_tseN;",
   "const _tseScope = () => Object(_tseStore.getStore() ?? 0).valueOf();",
   "const _tseRun = (scope = 0, block = Object()) => Object(_tseStore).run(scope, block);",
@@ -399,20 +407,37 @@ const OPEN_ENTER = "_tseEnter(_tseH)(";
 
 const OPEN_LEAVE = " _tseLeave(_tseH)(";
 
-const CLOSE_LEAVE = "/*_tse*/)";
+const CLOSE_LEAVE = "/*_tseL*/)";
 
 const CLOSE_SUSPENDED = "/*_tse*/))";
 
 const suspended = (value: string): string => `${OPEN_ENTER}await${OPEN_LEAVE}${value}))`;
 
-const WAIT_FOR_ALL = "} finally { while ((_tseW = _tseX(-1)) !== null) await _tseW; }";
+const WAIT_FOR_ALL = "} finally { while ((_tseU().w = _tseX(-1)) !== null) await _tseU().w; }";
 
-const waited = (args: string): string =>
-  `_tseQ().w = _tseX(${args}), [_tseQ().w = ${suspended("_tseQ().w")}] = _tseIdle(_tseQ().w)`;
+const awaiting = (value: string): string => `await ${value}`;
 
-const AWAIT_SETTLED = `[[_tseQ().t] = [${suspended("_tseQ().t")}]] = _tseWait(_tseQ().t)`;
+const settledWait = (wait: string, suspend = suspended): string =>
+  `[${wait} = ${suspend(wait)}] = _tseIdle(${wait})`;
+
+const settledValue = (value: string, suspend = suspended): string =>
+  `[[${value}] = [${suspend(value)}]] = _tseWait(${value})`;
+
+const waited = (args: string): string => `_tseQ().w = _tseX(${args}), ${settledWait("_tseQ().w")}`;
+
+const AWAIT_SETTLED = settledValue("_tseQ().t");
 
 const WAIT_PENDING = `${waited("_tseS")};`;
+
+const DECLARE_FUNCTION = ` let ${AWAITED_VALUE} = Object(); const _tseC = new globalThis.Set(), _tseU = _tseCell(); const _tseS = _tseBegin(), _tseH = _tseOpen(_tseS), _tseQ = _tseCell();`;
+
+const LEAVE_FUNCTION = `${OPEN_ENTER}0); ${WAIT_PENDING} _tseLeave(_tseH)(0);`;
+
+/** @noRailsEquivalent PERMANENT */
+export const FINALLY_MARK = "_tseFinally";
+
+/** @noRailsEquivalent PERMANENT */
+export const CATCH_MARK = "_tseCatch";
 
 const CLOSE_TRACKED =
   "} catch (_tseE) { _tseJ.error = { v: _tseE }; throw _tseE; } finally { _tseJ.done = true; } }, ";
@@ -431,19 +456,19 @@ export const INSERTIONS: readonly string[] = [
   `${BLOCK_MARK}(`,
   "await ",
   "async ",
-  " const _tseC = new globalThis.Set(); let _tseO = 0, _tseT = Object(), _tseW = Object();",
-  "({ v: await ({ o: (_tseO++, void globalThis.Promise.allSettled(_tseC), _tseC.clear()), v: _tseT = ",
-  `, w: (${SETTLE_CALL}) }).v, w: await _tseW }).v`,
-  "(_tseO++, void globalThis.Promise.allSettled(_tseC), _tseC.clear(), _tseT = ",
-  `, ${SETTLE_CALL}, typeof _tseT?.then === "function" ? _tseT = await _tseT : _tseW !== null && await _tseW, _tseT)`,
+  " const _tseC = new globalThis.Set(), _tseU = _tseCell();",
+  `({ v: await ({ o: (${ENTER_CALL}), v: _tseU().t = `,
+  `, w: (${SETTLE_CALL}) }).v, w: await _tseU().w }).v`,
+  `(${ENTER_CALL}, _tseU().t = `,
+  `, ${SETTLE_CALL}, ${settledWait("_tseU().w", awaiting)}, ${settledValue("_tseU().t", awaiting)}, _tseU().t)`,
   `const _tseJ = Object({}); return _tseTrack(_tseJ, async () => { let ${AWAITED_VALUE} = Object();`,
-  `${CLOSE_TRACKED}() => _tseO > 0 && _tseC); `,
+  `${CLOSE_TRACKED}() => _tseU().o > 0 && _tseC); `,
   "_tseKeep(_tseJ)({ v: (",
   "/*_tse*/) })",
   "; ",
   " const _tseS = _tseScope(), _tseH = 0, _tseQ = _tseCell();",
-  `, w: (${SETTLE_CALL}, _tseW = _tseX(_tseS, _tseT, _tseW)) }).v, w: (${suspended("_tseW")}, ${waited("_tseS")}) }).v`,
-  `, ${SETTLE_CALL}, ${waited("_tseS, _tseT, _tseW")}, _tseI(_tseT) && (_tseT = ${suspended("_tseT")}, ${waited("_tseS")}), _tseT)`,
+  `, w: (${SETTLE_CALL}, _tseU().w = _tseX(_tseS, _tseU().t, _tseU().w)) }).v, w: (${suspended("_tseU().w")}, ${waited("_tseS")}) }).v`,
+  `, ${SETTLE_CALL}, ${waited("_tseS, _tseU().t, _tseU().w")}, ${settledValue("_tseU().t")}, ${waited("_tseS")}, _tseU().t)`,
   "globalThis.Object.seal({ v: _tseQ().t = ",
   `, w: (${waited("_tseS, _tseQ().t")}) }).v`,
   "_tseK({ k: _tseM(), v: ",
@@ -456,11 +481,11 @@ export const INSERTIONS: readonly string[] = [
   `, ${waited("_tseS, _tseQ().t")}, _tseQ().t)`,
   "_tseQ().t = (_tseQ(), ",
   `/*_tse*/), ${waited("_tseS, _tseQ().t")}, ${AWAIT_SETTLED}, ${waited("_tseS")}`,
-  `, ${waited("_tseS, _tseQ().t")}, ${AWAIT_SETTLED}, ${waited("_tseS")}, _tseQ().t)`,
+  `/*_tse*/), ${waited("_tseS, _tseQ().t")}, ${AWAIT_SETTLED}, ${waited("_tseS")}, _tseQ().t)`,
   ` const _tseP = _tseStore.run(_tseM(), async () => { let ${AWAITED_VALUE} = Object(); _tseN++; try {`,
   `const _tseJ = Object({ start: _tseM() }); return _tseTrack(_tseJ, async () => { let ${AWAITED_VALUE} = Object();`,
-  ` let ${AWAITED_VALUE} = Object(); const _tseC = new globalThis.Set(); let _tseO = 0, _tseT = Object(), _tseW = Object(); const _tseS = _tseBegin(), _tseH = _tseOpen(_tseS), _tseQ = _tseCell(); try { `,
-  ` } finally { ${OPEN_ENTER}0); ${WAIT_PENDING} _tseLeave(_tseH)(0); } `,
+  `${DECLARE_FUNCTION} try { `,
+  ` } finally { ${LEAVE_FUNCTION} } `,
   `/*_tse*/), ${waited("_tseS, _tseQ().t")}`,
   ` ${OPEN_ENTER}0); `,
   `, _tseG = Object((${waited("_tseS")}))`,
@@ -468,13 +493,17 @@ export const INSERTIONS: readonly string[] = [
   `, w: await _tseLeave(_tseH)(0) }).v`,
   `, ${OPEN_ENTER}0)`,
   `, ${suspended("0")}`,
-  `, ${IS_THENABLE} && ${suspended(AWAITED_VALUE)}`,
+  `, ${settledValue(AWAITED_VALUE)}`,
   "(_tseYield(_tseH).cause = ",
   `({ v: (_tseYield(_tseH).cause = `,
   `/*_tse*/)), w: ${suspended("0")} }).v`,
   ` _tseLeave(_tseH)(undefined`,
-  ` ${OPEN_ENTER}await${OPEN_LEAVE}(`,
-  "/*_tse*/)))",
+  ` ${OPEN_ENTER}await${OPEN_LEAVE}(/*_tseR*/`,
+  "/*_tseR*/)))",
+  `${DECLARE_FUNCTION} { void "${FINALLY_MARK}"; ${LEAVE_FUNCTION} } `,
+  `, ${settledValue(TYPED_VALUE, awaiting)}`,
+  "(_tseQ().t = (_tseQ(), ",
+  `${TYPED_VALUE} = `,
   CLOSE_LEAVE,
   CLOSE_SUSPENDED,
   OPEN_ENTER,
@@ -529,6 +558,10 @@ const [
   EMPTY_LEAVE,
   OPEN_AWAITED_RETURN,
   CLOSE_AWAITED_RETURN,
+  OPEN_TYPED_FUNCTION,
+  AWAIT_TYPED_VALUE,
+  OPEN_OUTPUT,
+  ASSIGN_TYPED_VALUE,
 ] = INSERTIONS.slice(8);
 const CLOSE_SYNC_CALLS = INSERTIONS.slice(-2 * SITES.length, -SITES.length);
 const CLOSE_SYNC_BLOCKS = INSERTIONS.slice(-SITES.length);
@@ -536,7 +569,11 @@ const WAIT_BEFORE_TEXT = `${WAIT_EXPRESSION.slice(2)}, `;
 const CLOSE_BODY =
   "} catch (_tseE) { _tseF++; throw _tseE; } finally { _tseN--; } })(); _tseB.add(_tseP); return _tseP; ";
 const CLOSE_SCOPED_BODY = CLOSE_BODY.replace("})();", "});");
-const AWAIT_SCOPED_CALL = `; if (_tseI(_tseR)) _tseR = ${suspended("_tseR")}; else if (_tseN + _tseF > 0) ${suspended("globalThis.Promise.all(_tseB)")}; } catch (_tseE) { void globalThis.Promise.allSettled(_tseB); throw _tseE; }`;
+const awaitBlocks = (answer: string, suspend = suspended): string =>
+  `; _tseU().w = _tseAll(${answer}, _tseN + _tseF, _tseB), ${settledWait("_tseU().w", suspend)}, ${settledValue(answer, suspend)};`;
+const SILENCE_BLOCKS = "void globalThis.Promise.allSettled(_tseB);";
+const AWAIT_SCOPED_CALL = `${awaitBlocks("_tseR")} } catch (_tseE) { ${SILENCE_BLOCKS} throw _tseE; }`;
+const OPEN_TYPED_CALL = `{ let _tseB: any, _tseN: any, _tseF: any; Object(() => { _tseB = new globalThis.Set(); _tseN = 0; _tseF = 0; })(); { void "${CATCH_MARK}"; ${SILENCE_BLOCKS} } _tseU().r = `;
 const AWAIT_CALL = `; if (typeof _tseR?.then === "function") _tseR = await _tseR; else if (_tseN + _tseF > 0) await globalThis.Promise.all(_tseB); } catch (_tseE) { void globalThis.Promise.allSettled(_tseB); throw _tseE; }`;
 
 /** @noRailsEquivalent PERMANENT */
@@ -550,6 +587,9 @@ function awaitedParens(awaits: Awaits): [open: string, close: string] {
   if (awaits === false) return ["", ""];
   if (awaits === true) return ["await (", ")"];
   if (awaits === "scoped") return [`${OPEN_VALUE}(`, `), ${AWAIT_SETTLED}, _tseQ().t)`];
+  if (awaits === "settled") {
+    return [`(${ASSIGN_TYPED_VALUE}(`, `)${AWAIT_TYPED_VALUE}, ${TYPED_VALUE})`];
+  }
   return [`(${ASSIGN_VALUE}(`, `), ${IS_THENABLE} ? await ${AWAITED_VALUE} : ${AWAITED_VALUE})`];
 }
 
@@ -691,12 +731,16 @@ function forEachOpen(value: string, index: number, awaits: Awaits, declare: stri
   return `{ let ${seed}, ${pending} = 0; ${ASSIGN_VALUE}${value.trimStart()} ${queue} = (async (_tseP = ${queue}) => { ${DECLARE_VALUE}${declare} if (${pending}++ > 0) await _tseP; try {`;
 }
 
-function forEachClose(value: string, index: number, awaits: Awaits): string {
+function forEachClose(value: string, index: number, awaits: Awaits, declare: string): string {
   const queue = `_tseQ${index}`;
   const pending = `_tseN${index}`;
   const call = withoutComments(value).trim().replace(/\s*;$/, "").slice(1);
+  const settle =
+    declare === ""
+      ? `${AWAIT_VALUE}; if (${pending} > 0) await ${queue}`
+      : `, ${settledValue(AWAITED_VALUE, awaiting)}; _tseU().w = _tseAll(null, ${pending}, [${queue}]), ${settledWait("_tseU().w", awaiting)}`;
   return awaits === "thenable"
-    ? `} catch (_tseE) { ${pending}++; throw _tseE; } finally { ${pending}--; } })().then(() => {}); }${call}${AWAIT_VALUE}; if (${pending} > 0) await ${queue}; }`
+    ? `} catch (_tseE) { ${pending}++; throw _tseE; } finally { ${pending}--; } })().then(() => {}); }${call}${settle}; }`
     : `})().then(() => {}); }${call}; await ${queue}; }`;
 }
 
@@ -1691,18 +1735,21 @@ export function* emitSteps(
   nodes: TseNode[],
   bufvar: string,
   async: boolean | undefined,
+  typed = false,
 ): Generator<EmitStep> {
   const split = pieces(nodes);
   const steps = [...stepsOf(split, bufvar, async, "", false)];
   const uses = (...opens: string[]): boolean =>
     steps.some(({ node }) => opens.some((open) => node.value.includes(open)));
   const waits = uses(OPEN_SYNC_CALL);
-  if (!waits && !uses(OPEN_AWAITED_CALL, OPEN_THENABLE_CALL)) return yield* steps;
+  const hasFunction = steps.some(({ node }) => node.value.endsWith(` ${DECLARE_VALUE}`));
+  const calls = uses(OPEN_AWAITED_CALL, OPEN_THENABLE_CALL);
+  if (!waits && !calls && !(typed && hasFunction)) return yield* steps;
   const declare = waits ? `${DECLARE_CALLS}${DECLARE_MARK}` : DECLARE_CALLS;
   const track = uses(OPEN_BLOCK) ? `${trackRuntime(waits)} ` : "";
   const value = waits
-    ? `${PENDING_RUNTIME} ${track}${declare.trimStart()} try {`
-    : `${track}${declare.trimStart()}`;
+    ? `${CALL_RUNTIME} ${PENDING_RUNTIME} ${track}${declare.trimStart()} try {`
+    : `${CALL_RUNTIME} ${track}${declare.trimStart()}`;
   yield { node: { kind: "code", value, srcLine: 0 }, bufRef: "_ob", awaits: false };
   const scoped = waits ? markedReturns(split).map(scopedPiece) : split;
   const returns = new Set<string>();
@@ -1710,12 +1757,39 @@ export function* emitSteps(
   for (const step of stepsOf(scoped, bufvar, async, declare, waits)) {
     const source = (step.source as Piece | undefined)?.written ?? step.source;
     const node = { ...step.node, value: answered(step.node.value, returns) };
-    yield waits ? suspend({ ...step, node, source }) : { ...step, node, source };
+    const emitted = waits ? suspend({ ...step, node, source }) : { ...step, node, source };
+    yield typed ? typedStep(emitted, waits) : emitted;
   }
   if (!waits) return;
   const last = { kind: "code", value: `\n${WAIT_FOR_ALL}`, srcLine: steps.at(-1)!.node.srcLine };
   yield { node: last as TseNode, bufRef: "_ob", awaits: false };
 }
+
+function typedStep(step: EmitStep, waits: boolean): EmitStep {
+  const { node, prefix, suffix, result, awaits } = step;
+  if (node.kind === "text") return step;
+  let value = node.value
+    .replaceAll(OPEN_SCOPED_FUNCTION, OPEN_TYPED_FUNCTION)
+    .replaceAll(CLOSE_SCOPED_FUNCTION, "")
+    .replaceAll(AWAIT_VALUE, AWAIT_TYPED_VALUE)
+    .replace(ASSIGNED_VALUE_RE, TYPED_VALUE);
+  if (value.startsWith(OPEN_OUTPUT)) {
+    value = `${OPEN_OUTPUT}${value.slice(OPEN_OUTPUT.length).trimStart()}`;
+  }
+  return {
+    ...step,
+    node: { ...node, value },
+    prefix: prefix?.replace(OPEN_CALL, OPEN_TYPED_CALL),
+    suffix: suffix?.replace(
+      waits ? AWAIT_SCOPED_CALL : AWAIT_CALL,
+      awaitBlocks("_tseU().r", waits ? suspended : awaiting),
+    ),
+    result: result && "_tseU().r",
+    awaits: awaits === "thenable" && node.kind !== "code" ? "settled" : awaits,
+  };
+}
+
+const ASSIGNED_VALUE_RE = /(?<!\blet )\b_tseV\b/g;
 
 function answered(value: string, returns: Set<string>): string {
   return value
@@ -2261,7 +2335,7 @@ function* stepsOf(
     if (closesForEach) {
       if (brackets.length > 0) bracketed(original, node.prior);
       forEachs.pop();
-      return { ...node, value: forEachClose(node.value, forEachs.length, forEach.awaits) };
+      return { ...node, value: forEachClose(node.value, forEachs.length, forEach.awaits, declare) };
     }
     if (awaits === false) {
       node = {
@@ -2454,7 +2528,7 @@ function* stepsOf(
         yield { ...codeStep(node, awaits, index), bufRef: bufvar };
       }
     } else if (waits && awaits !== false && isWaitedValue(node)) {
-      const value = `${OPEN_VALUE}(${node.value})${CLOSE_OUTPUT}`;
+      const value = `${OPEN_OUTPUT}${node.value}${CLOSE_OUTPUT}`;
       yield { node: { ...node, value }, source: node, bufRef, awaits };
     } else {
       const before =
