@@ -50,7 +50,7 @@ export class User extends ApplicationRecord {
 }
 ```
 
-The [strict account](../../examples/devise-gallery#the-strict-account) of the Devise gallery has all
+The [strict account](https://github.com/blazetrailsdev/trails/tree/main/examples/devise-gallery#the-strict-account) of the Devise gallery has all
 seven.
 
 ## OmniAuth and expired passwords

@@ -117,7 +117,7 @@ Manager.prependAfterSetUser(
 
 Add the words as `devise.failure.second_factor_required`. Prepending matters: the hook then runs before
 the one of `sessionLimitable`, which ends the user's other sessions. `warden.logout` also ends every
-"Remember me" of the user. The [Devise gallery](../../examples/devise-gallery) has a longer version,
+"Remember me" of the user. The [Devise gallery](https://github.com/blazetrailsdev/trails/tree/main/examples/devise-gallery) has a longer version,
 which covers every way in and leaves "Remember me" alone.
 
 ### Leave the code strategies where Devise puts them
