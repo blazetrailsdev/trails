@@ -1539,6 +1539,75 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
       expect(readers(beside("", alias, own), "post", HAPPENED)).toEqual(["string", "string"]);
     });
 
+    describe("over a superclass's attribute without a column", () => {
+      const NICK = `this.attribute("nick", "string");`;
+      test.each([
+        ["aliasAttribute", `this.aliasAttribute("handle", "nick");`, "handle", "string"],
+        ["enum", `this.enum("nick", { a: 0 });`, "nick", `"a"`],
+        [
+          "an alias of an enum",
+          `this.enum("nick", { a: 0 }); this.aliasAttribute("handle", "nick");`,
+          "handle",
+          `"a"`,
+        ],
+        [
+          "an alias of serialize",
+          `this.serialize("nick"); this.aliasAttribute("handle", "nick");`,
+          "handle",
+          "unknown",
+        ],
+      ])("types the class's own %s", (_, own, name, expected) => {
+        const reader = new RegExp(`get ${name}\\(\\): (.*);`);
+        const body = (include: string) => `\n  static { ${include} ${own} }\n`;
+        for (const app of [
+          beside(NICK, "include(this, Acc);", body("include(this, Acc);")),
+          beside(NICK, "include(this, Acc);", body("")),
+          beside("", NICK, body("")),
+        ])
+          expect(readers(app, "post", reader)).toEqual([expected, expected]);
+      });
+
+      test.each([
+        ["serialize", NICK, `this.serialize("nick");`],
+        [
+          "an enum of another type",
+          `this.attribute("nick", "integer");`,
+          `this.enum("nick", { a: 0 });`,
+        ],
+        ["an inherited alias", NICK + `this.aliasAttribute("handle", "nick");`, ""],
+      ])("keeps the superclass's reader for %s", (_, parent, own) => {
+        const app = beside("", parent, `\n  static { ${own} }\n`);
+        expect(readers(app, "post", /get (nick|handle)\(\):/)).toEqual([undefined, undefined]);
+      });
+
+      test("types an alias of an alias that a superclass has", () => {
+        const parent = NICK + `this.aliasAttribute("handle", "nick");`;
+        const app = beside("", parent, `\n  static { this.aliasAttribute("tag", "handle"); }\n`);
+        expect(readers(app, "post", /get tag\(\): (.*);/)).toEqual(["string", "string"]);
+      });
+    });
+
+    test("leaves a superclass's alias to a member that a superclass writes", () => {
+      const alias = `this.aliasAttribute("happened", "sent_at");`;
+      const HAPPENED = /get (happened)\(\):/;
+      const none = [undefined, undefined];
+      const app = beside("", alias, "");
+      const record = app["app/models/application-record.ts"];
+      app["app/models/application-record.ts"] = record.replace(
+        " static {",
+        ` get happened(): string { return ""; } static {`,
+      );
+      expect(readers(app, "post", HAPPENED)).toEqual(none);
+      app["app/models/application-record.ts"] = record;
+      app["app/models/post.ts"] = app["app/models/post.ts"]
+        .replace(
+          "export class Post extends",
+          "class Mid extends ApplicationRecord { declare happened: string; }\nexport class Post extends",
+        )
+        .replace("class Post extends ApplicationRecord", "class Post extends Mid");
+      expect(readers(app, "post", HAPPENED)).toEqual(none);
+    });
+
     const attribute = (type: string) => `this.attribute("sent_at", "${type}");`;
     const SERIALIZE = `this.serialize("sent_at");`;
     const ENUM = `this.enum("sent_at", { a: 0 });`;

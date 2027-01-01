@@ -21,6 +21,7 @@ export interface InheritedDeclarations {
   writtenStatics?: readonly string[];
   reflections?: readonly Reflection[];
   columnCalls?: readonly ColumnCall[];
+  writtenMembers?: readonly string[];
   ancestors?: readonly SkippingAncestor[];
   skipTimeZoneConversionForAttributes?: SkippedAttributes;
   includedCalls?: readonly RuntimeCall[];
@@ -81,6 +82,7 @@ export function inheritDeclarations(
       ...(inherited?.ancestors ?? []),
     ],
     columnCalls: applyColumnCalls(inherited?.columnCalls, info.calls),
+    writtenMembers: [...(inherited?.writtenMembers ?? []), ...info.existingMembers],
     writtenStatics: [
       ...(inherited?.writtenStatics ?? []),
       ...info.existingStaticMembers,
@@ -223,6 +225,7 @@ export function inheritedDeclarations(
     const own = ownOf(superKey) ?? none;
     const chain = {
       superclasses: [...(above.superclasses ?? []), ...registered(own)],
+      writtenMembers: [...(above.writtenMembers ?? []), ...(own.writtenMembers ?? [])],
       writtenStatics: [...(above.writtenStatics ?? []), ...(own.writtenStatics ?? [])],
       reflections: [...(own.reflections ?? []), ...(above.reflections ?? [])],
       columnCalls: applyColumnCalls(above.columnCalls, own.columnCalls),
@@ -255,7 +258,7 @@ export function inheritedDeclarations(
     const above = {
       reflections,
       ancestors,
-      ...(columnCalls.length > 0 && { columnCalls }),
+      ...(columnCalls.length > 0 && { columnCalls, writtenMembers: chain.writtenMembers }),
       ...(hasMacros && {
         superclasses: chain.superclasses,
         declaring: registered(declaredBy(key)),

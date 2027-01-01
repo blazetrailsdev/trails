@@ -92,8 +92,7 @@ export function synthesizeDeclares(
   const attributeTypes = new Map<string, NonNullable<RenderedLine["attribute"]>>();
   const declaredNames = new Set(info.existingMembers);
   const declaredStaticNames = new Set(info.existingStaticMembers);
-  const emit = (l: RenderedLine): void => {
-    (l.isStatic ? declaredStaticNames : declaredNames).add(l.declaredName);
+  const decorated = (l: RenderedLine): RenderedLine => {
     if (l.attribute?.attributeMethods && serialized.has(l.declaredName)) {
       l = attributeLine(l.attribute.memberName, "unknown", l.declaredName);
     }
@@ -106,6 +105,11 @@ export function synthesizeDeclares(
       const { memberName } = l.attribute!;
       l = attributeLine(memberName, "string | null", l.declaredName, "string | number | null");
     }
+    return l;
+  };
+  const emit = (rendered: RenderedLine): void => {
+    const l = decorated(rendered);
+    (l.isStatic ? declaredStaticNames : declaredNames).add(l.declaredName);
     if (l.attribute) attributeTypes.set(l.declaredName, l.attribute);
     if (mergeAttributeInterface && l.attribute) {
       interfaceLines.push(
@@ -218,6 +222,18 @@ export function synthesizeDeclares(
     if (mergeAttributeInterface) interfaceLines.push(`${INDENT}${names}`);
     else out.push(`${INDENT}declare ${names}`);
   }
+  const writtenMembers = new Set(opts.inheritedDeclarations?.writtenMembers);
+  for (const call of columnCalls) {
+    if (call.kind !== "attribute" || attributeTypes.has(call.name)) continue;
+    if (info.existingMembers.has(call.name)) continue;
+    const timeZoneAware = createTimeZoneConversionAttribute(call.name, info, opts);
+    for (const l of renderAttribute(call, opts.attributesNullable ?? false, timeZoneAware)) {
+      const isEnum = info.calls.some((c) => c.kind === "enum" && c.attr === call.name);
+      const isNarrowed = isEnum && /^string( \| null)?$/.test(l.attribute?.readerType ?? "");
+      if (isNarrowed && !writtenMembers.has(call.name)) emit(l);
+      else attributeTypes.set(call.name, decorated(l).attribute!);
+    }
+  }
   const pendingAliases = columnCalls.filter((c) => c.kind === "aliasAttribute");
   for (let progressed = true; progressed;) {
     progressed = false;
@@ -227,7 +243,7 @@ export function synthesizeDeclares(
       const readerType = target?.readerType ?? info.existingMemberTypes.get(call.target);
       if (!readerType) continue;
       const memberName = renderDeclaredMemberName(call.name);
-      emit({
+      const alias = {
         ...attributeLine(memberName, readerType, call.name),
         attribute: {
           memberName,
@@ -235,7 +251,10 @@ export function synthesizeDeclares(
           writerType: target?.writerType,
           attributeMethods: true,
         },
-      });
+      };
+      const isOwn = (info.calls as readonly RuntimeCall[]).includes(call);
+      if (isOwn || (declaredNames.has(call.target) && !writtenMembers.has(call.name))) emit(alias);
+      else attributeTypes.set(call.name, alias.attribute);
       synthesizedInstanceNames.add(call.name);
       progressed = true;
     }

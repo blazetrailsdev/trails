@@ -14,6 +14,20 @@ class Account extends Base {
 
 class Admin extends Account {}
 
+class Nicknamed extends Base {
+  static {
+    this.abstractClass = true;
+    this.attribute("nick", "string");
+  }
+}
+
+class Player extends Nicknamed {
+  static {
+    this.enum("nick", { ace: 0, king: 1 });
+    this.aliasAttribute("handle", "nick");
+  }
+}
+
 class Session extends Base {
   static {
     this.hasSecureToken();
@@ -78,6 +92,14 @@ describe("hasSecurePassword", () => {
     expectTypeOf(Account.findByPasswordResetTokenBang("t")).resolves.toEqualTypeOf<Account>();
     expectTypeOf(Admin.findByPasswordResetToken("t")).resolves.toEqualTypeOf<Admin | null>();
     expectTypeOf(Admin.findByPasswordResetTokenBang("t")).resolves.toEqualTypeOf<Admin>();
+  });
+
+  it("types an enum and an alias over a superclass's attribute", () => {
+    const player = new Player();
+    expectTypeOf(player.nick).toEqualTypeOf<"ace" | "king">();
+    expectTypeOf(player.handle).toEqualTypeOf<"ace" | "king">();
+    expectTypeOf(player).toExtend<Nicknamed>();
+    expectTypeOf(new Nicknamed().nick).toEqualTypeOf<string>();
   });
 
   it("names the members from the attribute", () => {
