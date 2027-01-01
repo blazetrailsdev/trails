@@ -155,11 +155,11 @@ then falls back to `development`.
 
 ### Tooling
 
-| Command                | Description                                                                                                                                                                                                                                               |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ar typecheck`         | Type-check models via `trails-tsc`                                                                                                                                                                                                                        |
-| `ar models:dump`       | Emit one model class per table in `db/schema.ts`, with `belongsTo` / `hasOne` / `hasMany` / `hasAndBelongsToMany` from foreign keys. `--schema`, `--out`, `--force`, `--only`, `--ignore`, `--strip-prefix`, `--strip-suffix`, `--inflections`, `--infer` |
-| `ar generate:manifest` | Regenerate `.trails/models/index.ts` (also listed under Scaffolding)                                                                                                                                                                                      |
+| Command                | Description                                                                                                                                                                                                                                                     |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ar typecheck`         | Type-check models via `trails-tsc`                                                                                                                                                                                                                              |
+| `ar models:dump`       | Emit one model class per table in `db/schema.ts`, with `belongsTo` / `hasOne` / `hasMany` / `hasAndBelongsToMany` from foreign keys and column names. `--schema`, `--out`, `--force`, `--only`, `--ignore`, `--strip-prefix`, `--strip-suffix`, `--inflections` |
+| `ar generate:manifest` | Regenerate `.trails/models/index.ts` (also listed under Scaffolding)                                                                                                                                                                                            |
 
 Pass `--help` to any command for its full option set.
 
@@ -205,14 +205,21 @@ A table with no primary key whose only columns are two foreign keys is a join ta
 It gives no model, but `hasAndBelongsToMany` on the two models it joins, with `joinTable`
 when its name is not the one Rails derives. Any other table with no primary key is skipped.
 
-`--infer` also writes the associations that only column names show. Each line it adds ends
-in `// inferred from the column name`, so that you can check it:
+It also writes the associations that only column names show. These are guesses, so check
+them; the header counts them apart from those of foreign keys:
 
+- A column `author_id` with no foreign key gives `belongsTo("author")`, and the
+  `hasMany` or `hasOne` of the other side, when there is an `authors` table and the
+  column has the type of its primary key. A default `id` is an `integer`
+  in a schema that says `define<SQLite3Adapter>`, as `ar db:schema:dump` writes it in
+  `db/schema.ts` for SQLite, and a `bigint` in any other. A `db/schema.js` names no
+  adapter, so its default `id` is a `bigint` on SQLite too.
 - A join table whose `_id` columns name a table, with no foreign key, gives
-  `hasAndBelongsToMany` too.
+  `hasAndBelongsToMany` too, when the types match in the same way.
 - A pair `subject_type` and `subject_id` gives
   `belongsTo("subject", { polymorphic: true })`. Write the `hasMany(…, { as: "subject" })`
-  of the other side by hand.
+  of the other side by hand. Its `subject_id` gives nothing else, even when there is
+  a `subjects` table.
 
 `--out models.ts` writes that one module. `--out app/models/`, a directory (one
 that exists, or a path that ends in `/`), writes one file per model at the path

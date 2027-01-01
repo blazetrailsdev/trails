@@ -13,7 +13,7 @@ export const associations: Readonly<Record<string, Expected>> = {
       'hasAndBelongsToMany("mentors", { associationForeignKey: "mentor_id", className: "Author", foreignKey: "student_id", joinTable: "mentorships" })',
       'hasAndBelongsToMany("students", { associationForeignKey: "student_id", className: "Author", foreignKey: "mentor_id", joinTable: "mentorships" })',
     ],
-    inferred: ['hasAndBelongsToMany("tags")'],
+    inferred: ['hasMany("comments")', 'hasAndBelongsToMany("tags")'],
   },
   AuthorProfile: { declared: ['belongsTo("author")'] },
   Book: {
@@ -27,10 +27,12 @@ export const associations: Readonly<Record<string, Expected>> = {
   Comment: {
     declared: [],
     inferred: [
+      'belongsTo("author")',
       'belongsTo("reviewer", { optional: true, polymorphic: true })',
       'belongsTo("subject", { polymorphic: true })',
     ],
   },
+  Subject: { declared: [] },
   Tag: {
     declared: ['hasAndBelongsToMany("books")'],
     inferred: ['hasAndBelongsToMany("authors")'],

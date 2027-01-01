@@ -48,6 +48,13 @@ await Schema.get(8).define({ version: 2026_12_31_000001 }, async (ctx) => {
     t.bigint("reviewer_id");
     t.integer("status_type");
     t.bigint("status_id");
+    t.bigint("author_id", { null: false });
+    t.integer("tag_id");
+    t.bigint("thread_id");
+  });
+
+  await ctx.createTable("subjects", { force: "cascade" }, (t) => {
+    t.string("name");
   });
 
   await ctx.createTable("book_views", { id: false, force: "cascade" }, (t) => {

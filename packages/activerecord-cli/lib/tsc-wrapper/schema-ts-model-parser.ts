@@ -8,6 +8,7 @@ import {
   type DumpColumnSchema,
   strLiteral,
   objPropValue,
+  idTypeOf,
   parseCreateTable,
   synthesizePk,
   walkBody,
@@ -18,7 +19,30 @@ function isFalse(node: ts.Expression | undefined): boolean {
 }
 
 /** @internal */
-function primaryKeyFor(opts: ts.ObjectLiteralExpression | undefined): {
+function defaultIdTypeOf(node: ts.Node): string | undefined {
+  if (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.name.text === "define"
+  ) {
+    const adapter = node.typeArguments?.[0];
+    return adapter &&
+      ts.isTypeReferenceNode(adapter) &&
+      ts.isIdentifier(adapter.typeName) &&
+      adapter.typeName.text === "SQLite3Adapter"
+      ? "integer"
+      : "bigint";
+  }
+  return node.forEachChild(defaultIdTypeOf);
+}
+
+const SERIAL_TYPES: Readonly<Record<string, string>> = { serial: "integer", bigserial: "bigint" };
+
+/** @internal */
+function primaryKeyFor(
+  opts: ts.ObjectLiteralExpression | undefined,
+  defaultIdType: string,
+): {
   primaryKey: string | string[] | null;
   idColumn: { name: string; type: string; null: boolean } | null;
 } {
@@ -31,7 +55,9 @@ function primaryKeyFor(opts: ts.ObjectLiteralExpression | undefined): {
   }
   const pk = synthesizePk(opts);
   if (!pk) return { primaryKey: null, idColumn: null };
-  return { primaryKey: pk.name, idColumn: { name: pk.name, type: pk.col.type, null: pk.col.null } };
+  const idType = idTypeOf(opts) ?? defaultIdType;
+  const type = Object.hasOwn(SERIAL_TYPES, idType) ? SERIAL_TYPES[idType] : idType;
+  return { primaryKey: pk.name, idColumn: { name: pk.name, type, null: pk.col.null } };
 }
 
 /** @internal */
@@ -66,8 +92,13 @@ function parseAddForeignKey(call: ts.CallExpression): ForeignKeyDefinition | und
 
   const opts = args.length >= 3 && ts.isObjectLiteralExpression(args[2]) ? args[2] : undefined;
 
-  const column = (opts && strLiteral(objPropValue(opts, "column"))) ?? `${singularize(toTable)}_id`;
-  const primaryKey = (opts && strLiteral(objPropValue(opts, "primaryKey"))) ?? "id";
+  const columnList = (key: string): string | string[] | undefined => {
+    const value = opts && objPropValue(opts, key);
+    if (!value || !ts.isArrayLiteralExpression(value)) return strLiteral(value);
+    return value.elements.map((el) => strLiteral(el)).filter((c) => c !== undefined);
+  };
+  const column = columnList("column") ?? `${singularize(toTable)}_id`;
+  const primaryKey = columnList("primaryKey") ?? "id";
   const synthesizeName = (table: string, col: string): string => {
     const cols = col.split(",").map((c) => c.trim());
     const identifier = `${table}_${cols.join("_and_")}_fk`;
@@ -75,7 +106,7 @@ function parseAddForeignKey(call: ts.CallExpression): ForeignKeyDefinition | und
     return `fk_rails_${hex}`;
   };
   const name =
-    (opts && strLiteral(objPropValue(opts, "name"))) ?? synthesizeName(fromTable, column);
+    (opts && strLiteral(objPropValue(opts, "name"))) ?? synthesizeName(fromTable, String(column));
   const onDelete = opts
     ? (strLiteral(objPropValue(opts, "onDelete")) as ReferentialAction | undefined)
     : undefined;
@@ -165,6 +196,7 @@ function visitTables(
   tables: IntrospectedTable[],
   byTable: Map<string, ForeignKeyDefinition[]>,
   indexesByTable: Map<string, IntrospectedIndex[]>,
+  defaultIdType: string,
 ): void {
   if (
     ts.isCallExpression(node) &&
@@ -174,7 +206,7 @@ function visitTables(
     const parsed = parseCreateTable(node);
     if (parsed) {
       const { name, opts, arrowBody } = parsed;
-      const { primaryKey, idColumn } = primaryKeyFor(opts);
+      const { primaryKey, idColumn } = primaryKeyFor(opts, defaultIdType);
       tables.push({
         name,
         primaryKey,
@@ -184,7 +216,7 @@ function visitTables(
       });
     }
   }
-  node.forEachChild((child) => visitTables(child, tables, byTable, indexesByTable));
+  node.forEachChild((child) => visitTables(child, tables, byTable, indexesByTable, defaultIdType));
 }
 
 export function parseSchemaForModels(source: string, filePath: string): IntrospectedTable[] {
@@ -195,6 +227,7 @@ export function parseSchemaForModels(source: string, filePath: string): Introspe
   const indexesByTable = new Map<string, IntrospectedIndex[]>();
   visitIndexes(sourceFile, indexesByTable);
   const tables: IntrospectedTable[] = [];
-  visitTables(sourceFile, tables, byTable, indexesByTable);
+  const defaultIdType = defaultIdTypeOf(sourceFile) ?? "bigint";
+  visitTables(sourceFile, tables, byTable, indexesByTable, defaultIdType);
   return tables;
 }

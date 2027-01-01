@@ -20,7 +20,6 @@ interface Args {
   noHeader: boolean;
   format: boolean;
   force: boolean;
-  infer: boolean;
 }
 
 function usage(stream: NodeJS.WriteStream): void {
@@ -29,10 +28,8 @@ function usage(stream: NodeJS.WriteStream): void {
       "                     [--ignore t1,t2] [--only t1,t2]\n" +
       "                     [--strip-prefix <str>] [--strip-suffix <str>]\n" +
       "                     [--inflections <path>] [--no-header] [--format]\n" +
-      "                     [--infer]\n" +
       "       ar models:dump --out <directory>/ [--force]\n" +
-      "                     one file per model; a file that exists is skipped without --force\n" +
-      "  --infer            also write the associations that only column names show\n",
+      "                     one file per model; a file that exists is skipped without --force\n",
   );
 }
 
@@ -48,8 +45,7 @@ function parseArgs(argv: readonly string[]): Args | number {
     noHeader: boolean;
     format: boolean;
     force: boolean;
-    infer: boolean;
-  } = { ignore: [], only: [], noHeader: false, format: false, force: false, infer: false };
+  } = { ignore: [], only: [], noHeader: false, format: false, force: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const readValue = (flag: string): string | number => {
@@ -119,8 +115,6 @@ function parseArgs(argv: readonly string[]): Args | number {
       out.format = true;
     } else if (a === "--force") {
       out.force = true;
-    } else if (a === "--infer") {
-      out.infer = true;
     } else if (a === "-h" || a === "--help") {
       usage(process.stdout);
       return 0;
@@ -208,7 +202,6 @@ export async function run(argv: readonly string[]): Promise<number> {
     sourceHint,
     stripPrefix: args.stripPrefix,
     stripSuffix: args.stripSuffix,
-    infer: args.infer,
     noHeader: args.noHeader,
   });
 
@@ -235,7 +228,6 @@ async function writeModelFiles(
   const { models, notes } = generateModelFiles(tables, {
     stripPrefix: args.stripPrefix,
     stripSuffix: args.stripSuffix,
-    infer: args.infer,
   });
   if (File.isExist(directory) && !File.isDirectory(directory)) {
     process.stderr.write(`ar models:dump: --out is not a directory: ${directory}\n`);
