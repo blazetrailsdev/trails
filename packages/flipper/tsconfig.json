@@ -11,6 +11,7 @@
     { "path": "../arel" },
     { "path": "../date" },
     { "path": "../rack" },
+    { "path": "../redis" },
     { "path": "../ruby-compat" },
     { "path": "../thor" },
     { "path": "../trailties" }

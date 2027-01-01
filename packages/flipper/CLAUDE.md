@@ -138,6 +138,23 @@ Bundler's does. The `cloud` command comes with `flipper-cloud-migrate`.
 the adapter awaits `schemaCache.columnsHash` first. That call also raises for a
 missing table, as Ruby's does.
 
+## `PStore` checks its directory on first use (`Adapters::PStore#initialize`)
+
+`PStore.new` is async in ruby-compat, because it looks at the directory and the file.
+A `config.adapter` block needs a synchronous constructor. So the adapter builds its
+store without that look and takes it before the first transaction: the "directory …
+does not exist" error is raised there, not in the constructor.
+
+## `RedisCache` stores trails Marshal data
+
+The cached values are Marshal dumps of trails objects, which Ruby cannot load as its
+own. So a Ruby app and a trails app must not share a cache prefix: give each its own
+`prefix:`. `Adapters::Redis` stores plain hashes and sets, and the two can share it.
+
+`Redis#initialize` reads `sadd_returns_boolean` from the client class in Ruby through a
+borrowed connection. Borrowing is async here, so the port reads it from the `Redis`
+class directly.
+
 ## The HTTP client names its own host (`client-language`)
 
 Upstream sends `client-language: ruby`, the Ruby version and `RUBY_ENGINE`. The port
