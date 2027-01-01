@@ -315,7 +315,9 @@ function mergeAtCall(
     const row = rows.find((row) => rbEqual(row, record));
     if (!row) continue;
     const { attributes: queried } = row;
-    const klass = row.constructor as unknown as { isReadonlyAttribute(name: string): boolean };
+    const klass = row.constructor as typeof row.constructor & {
+      isReadonlyAttribute(name: string): boolean;
+    };
     const { attributes: live } = record;
     const names = Object.keys(queried).filter(
       (name) =>
