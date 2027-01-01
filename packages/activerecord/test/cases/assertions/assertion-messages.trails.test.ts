@@ -13,7 +13,12 @@ import {
   assertSame,
   Minitest,
 } from "@blazetrails/activesupport/testing/assertions";
-import { rbAnyToS } from "@blazetrails/ruby-compat/object";
+import {
+  MockExpectationError,
+  assertCalledWith,
+} from "@blazetrails/activesupport/testing/method-call-assertions";
+import { rbAnyToS, rbInspect } from "@blazetrails/ruby-compat/object";
+import { Struct } from "@blazetrails/ruby-compat/struct";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Author } from "../../models/author.js";
 import { Post } from "../../models/post.js";
@@ -174,6 +179,61 @@ describe("the message of an assertion that fails on a relation in an instance va
   });
 });
 
+describe("the message of an assertion that fails on a relation in a struct", () => {
+  const { self } = fixtures(["posts"]);
+
+  const Holder = Struct.new("posts", "owner");
+
+  class Feed extends Struct.new("posts") {
+    #title = "feed";
+    override inspect(): string {
+      return `#<Feed ${this.#title} ${rbInspect(this.posts)}>`;
+    }
+  }
+
+  it("starts no query and shows no promise when the assertion is synchronous", async () => {
+    const recursive = new Holder([Post.all()], null);
+    recursive.owner = recursive;
+    const frozen = Object.freeze(new Holder(Post.all(), 1));
+    const sql = await self().captureSql({}, async () => {
+      for (const [failing, message] of [
+        [
+          () => assertNil(frozen),
+          /^Expected #<struct posts=#<Post::ActiveRecord_Relation:0x\w+>, owner=1> to be nil\.$/,
+        ],
+        [
+          () => assertNil([recursive]),
+          /^Expected \[#<struct posts=\[#<[\w:]+:0x\w+>\], owner=#<struct #<Class:0x\w+>:\.\.\.>>\] to be nil\.$/,
+        ],
+        [
+          () => assertNil(new Feed(Post.all())),
+          /^Expected #<Feed feed #<Post::ActiveRecord_Relation:0x\w+>> to be nil\.$/,
+        ],
+      ] as [() => void, RegExp][]) {
+        expect(failing).toThrow(message);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(sql).toEqual([]);
+  });
+
+  it("shows the records when the assertion awaits its answer", async () => {
+    const post = (await Post.first())!;
+    const relation = Post.where({ id: post.id });
+    const inspected = `#<ActiveRecord::Relation [${post.inspect()}]>`;
+
+    await expect(
+      assertIncludes(Post.where({ id: -1 }), new Holder(relation, null)),
+    ).rejects.toThrow(
+      `Expected #<ActiveRecord::Relation []> to include #<struct posts=${inspected}, owner=nil>.`,
+    );
+    await expect(assertEqual(new Feed(relation), Post.where({ id: -1 }))).rejects.toThrow(
+      `#<Feed feed ${inspected}>`,
+    );
+    expect(Object.hasOwn(relation, "inspect")).toBe(false);
+  });
+});
+
 describe("an assertion that compares a relation", () => {
   fixtures(["authors", "posts"]);
 
@@ -300,5 +360,88 @@ describe("an assertion that compares a relation", () => {
     await expect(run(assertNoChanges, [], [], { from: relation() })).rejects.toThrow(
       `Expected initial value of ${inspected}, got []`,
     );
+  });
+});
+
+describe("assertCalledWith on a relation", () => {
+  const { self } = fixtures(["authors", "posts"]);
+
+  const object = { foo: (..._args: unknown[]): unknown => "original" };
+
+  it("awaits the comparison of an argument", async () => {
+    const post = (await Post.first())!;
+    const author = (await Author.first())!;
+    const relation = () => Post.where({ id: post.id });
+
+    await assertCalledWith(object, "foo", [relation(), 1], { returns: 2 }, async () => {
+      expect(object.foo([post], 1)).toBe(2);
+    });
+    await assertCalledWith(object, "foo", [[post]], {}, async () => {
+      object.foo(relation());
+    });
+    await assertCalledWith(object, "foo", [author.posts], {}, async () => {
+      object.foo(await author.posts);
+    });
+
+    await expect(
+      assertCalledWith(object, "foo", [relation()], {}, async () => {
+        object.foo([]);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        throw new Error("raised after the call");
+      }),
+    ).rejects.toThrow(
+      new MockExpectationError("mocked method :call called with unexpected arguments [[]]"),
+    );
+    await expect(
+      assertCalledWith(object, "foo", [[]], {}, async () => {
+        object.foo(relation());
+      }),
+    ).rejects.toThrow(
+      `called with unexpected arguments [#<ActiveRecord::Relation [${post.inspect()}]>]`,
+    );
+  });
+
+  it("awaits the comparison of a keyword", async () => {
+    const post = (await Post.first())!;
+    const posts = Post.where({ id: post.id });
+
+    await assertCalledWith(object, "foo", [], { posts }, async () => {
+      object.foo({ posts: [post] });
+    });
+    await expect(
+      assertCalledWith(object, "foo", [], { posts }, async () => {
+        object.foo({ posts: [] });
+      }),
+    ).rejects.toThrow(
+      `called with unexpected keyword arguments {"posts"=>#<ActiveRecord::Relation [${post.inspect()}]>} vs {"posts"=>[]}`,
+    );
+  });
+
+  it("raises where a synchronous block leaves no promise to await", async () => {
+    const posts = Post.all();
+    expect(() =>
+      assertCalledWith(object, "foo", [posts], {}, () => {
+        object.foo([]);
+      }),
+    ).toThrow(TypeError);
+    expect(() =>
+      assertCalledWith(object, "foo", [], { posts }, () => {
+        object.foo({ posts: [] });
+      }),
+    ).toThrow(TypeError);
+    assertCalledWith(object, "foo", [posts], {}, () => {
+      object.foo(Post.all());
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  });
+
+  it("starts no query for the message of a relation that was never passed", async () => {
+    const sql = await self().captureSql({}, async () => {
+      expect(() => assertCalledWith(object, "foo", [Post.all()], {}, () => {})).toThrow(
+        /^Expected call\(#<Post::ActiveRecord_Relation:0x\w+>\) => false/,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(sql).toEqual([]);
   });
 });

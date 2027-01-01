@@ -1,9 +1,10 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
-import { rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
+import { rbModName, rtest } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
-import { assert } from "./assertions.js";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
+import { assert, isRecords, muPp, muPpAsync } from "./assertions.js";
 
 /** @noRailsEquivalent PERMANENT */
 export class MockExpectationError extends Error {
@@ -16,10 +17,17 @@ interface MockCall {
   kwargs: Record<string, unknown>;
 }
 
+interface MockComparison {
+  answers: Promise<PromiseSettledResult<unknown>[]>;
+  unexpected: string;
+  shown: unknown[];
+}
+
 /** @noRailsEquivalent PERMANENT */
 export class Mock {
   #expectedCalls = new Map<string, MockCall[]>();
   #actualCalls = new Map<string, MockCall[]>();
+  #comparisons: MockComparison[] = [];
 
   /** @noRailsEquivalent PERMANENT */
   expect(
@@ -37,17 +45,22 @@ export class Mock {
 
   private __call(name: string, data: MockCall | MockCall[]): string {
     if (Array.isArray(data)) return data.map((d) => this.__call(name, d)).join(", ");
-    let args = rbInspect(data.args).slice(1, -1);
+    let args = muPp(data.args).slice(1, -1);
     const kwargs = data.kwargs;
     if (kwargs && Object.keys(kwargs).length > 0) {
       if (args.length > 0) args += ", ";
-      args += rbInspect(kwargs).slice(1, -1);
+      args += muPp(kwargs).slice(1, -1);
     }
-    return `${name}(${args}) => ${rbInspect(data.retval)}`;
+    return `${name}(${args}) => ${muPp(data.retval)}`;
   }
 
   /** @noRailsEquivalent PERMANENT */
   verify(): true {
+    if (this.#comparisons.length > 0) {
+      throw new TypeError(
+        "== answered a promise for an argument of the mocked method: pass assertCalledWith an async block",
+      );
+    }
     for (const [name, expected] of this.#expectedCalls) {
       const actual = this.#actualCalls.get(name) ?? null;
       if (!actual) throw new MockExpectationError(`Expected ${this.__call(name, expected[0])}`);
@@ -70,7 +83,7 @@ export class Mock {
 
     if (!expectedCall) {
       throw new MockExpectationError(
-        `No more expects available for ${rbInspect(sym)}: ${rbInspect(args)} ${rbInspect(kwargs)}`,
+        `No more expects available for ${muPp(sym)}: ${muPp(args)} ${muPp(kwargs)}`,
       );
     }
 
@@ -89,52 +102,78 @@ export class Mock {
 
     if (expectedArgs.length !== args.length) {
       throw new ArgumentError(
-        `mocked method ${rbInspect(sym)} expects ${expectedArgs.length} arguments, got ${rbInspect(args)}`,
+        `mocked method ${muPp(sym)} expects ${expectedArgs.length} arguments, got ${muPp(args)}`,
       );
     }
 
     if (Object.keys(expectedKwargs).length !== Object.keys(kwargs).length) {
       throw new ArgumentError(
-        `mocked method ${rbInspect(sym)} expects ${Object.keys(expectedKwargs).length} keyword arguments, got ${rbInspect(kwargs)}`,
+        `mocked method ${muPp(sym)} expects ${Object.keys(expectedKwargs).length} keyword arguments, got ${muPp(kwargs)}`,
       );
     }
 
-    const fullyMatched = expectedArgs.every(
-      (mod, i) => caseEqual(mod, args[i]) || rbEqual(mod, args[i]),
+    const matchedArgs = this.#match(
+      expectedArgs,
+      args,
+      `mocked method ${muPp(sym)} called with unexpected arguments`,
+      [args],
     );
-
-    if (!fullyMatched) {
-      throw new MockExpectationError(
-        `mocked method ${rbInspect(sym)} called with unexpected arguments ${rbInspect(args)}`,
-      );
-    }
 
     if (Object.keys(expectedKwargs).sort().join("\0") !== Object.keys(kwargs).sort().join("\0")) {
       throw new MockExpectationError(
-        `mocked method ${rbInspect(sym)} called with unexpected keywords ${rbInspect(Object.keys(expectedKwargs))} vs ${rbInspect(Object.keys(kwargs))}`,
+        `mocked method ${muPp(sym)} called with unexpected keywords ${muPp(Object.keys(expectedKwargs))} vs ${muPp(Object.keys(kwargs))}`,
       );
     }
 
-    const zippedKwargs = Object.entries(expectedKwargs).map(
-      ([ek, ev]) => [ek, ev, kwargs[ek]] as const,
+    const keys = Object.keys(expectedKwargs);
+    const matchedKwargs = this.#match(
+      Object.values(expectedKwargs),
+      keys.map((ek) => kwargs[ek]),
+      `mocked method ${muPp(sym)} called with unexpected keyword arguments`,
+      [expectedKwargs, kwargs],
     );
-
-    const kwargsMatched = zippedKwargs.every(([, ev, av]) => caseEqual(ev, av) || rbEqual(ev, av));
-
-    if (!kwargsMatched) {
-      throw new MockExpectationError(
-        `mocked method ${rbInspect(sym)} called with unexpected keyword arguments ${rbInspect(expectedKwargs)} vs ${rbInspect(kwargs)}`,
-      );
-    }
 
     actualCalls.push({
       retval,
-      args: expectedArgs.map((e, i) => (caseEqual(e, args[i]) ? e : args[i])),
-      kwargs: Object.fromEntries(zippedKwargs.map(([k, e, a]) => [k, caseEqual(e, a) ? e : a])),
+      args: matchedArgs,
+      kwargs: Object.fromEntries(keys.map((k, i) => [k, matchedKwargs[i]])),
     });
     this.#actualCalls.set("call", actualCalls);
 
     return retval;
+  }
+
+  #match(mods: unknown[], actual: unknown[], unexpected: string, shown: unknown[]): unknown[] {
+    const answers: Promise<unknown>[] = [];
+    const matched: unknown[] = [];
+    const fullyMatched = mods.every((mod, i) => {
+      const answer = caseEqual(mod, actual[i]);
+      if (answer instanceof Promise) answers.push(answer);
+      matched.push(rtest(answer) ? mod : actual[i]);
+      return rtest(answer) || rbEqual(mod, actual[i]);
+    });
+
+    if (answers.length > 0) {
+      this.#comparisons.push({ answers: Promise.allSettled(answers), unexpected, shown });
+    }
+
+    if (!fullyMatched) {
+      throw new MockExpectationError(`${unexpected} ${shown.map((obj) => muPp(obj)).join(" vs ")}`);
+    }
+    return matched;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  async awaitComparisons(): Promise<void> {
+    for (const { answers, unexpected, shown } of this.#comparisons.splice(0)) {
+      for (const answer of await answers) {
+        if (answer.status === "rejected") throw answer.reason;
+        if (rtest(answer.value)) continue;
+        const inspected: string[] = [];
+        for (const obj of shown) inspected.push(await muPpAsync(obj));
+        throw new MockExpectationError(`${unexpected} ${inspected.join(" vs ")}`);
+      }
+    }
   }
 }
 
@@ -219,7 +258,9 @@ export function assertCalledWith<T extends object>(
     block,
   );
 
-  if (result) return result.then(() => assertMock(mock));
+  if (result) {
+    return result.finally(() => mock.awaitComparisons()).then(() => assertMock(mock));
+  }
   assertMock(mock);
 }
 
@@ -398,19 +439,17 @@ export function assertMock(mock: Mock): void {
   }
 }
 
-function caseEqual(expected: unknown, actual: unknown): boolean {
+function caseEqual(expected: unknown, actual: unknown): unknown {
   const matcher = expected as { caseEquals?: unknown } | null | undefined;
   if (typeof matcher?.caseEquals === "function") {
-    return (matcher as { caseEquals(value: unknown): boolean }).caseEquals(actual);
+    return (matcher as { caseEquals(value: unknown): unknown }).caseEquals(actual);
   }
   if (expected instanceof RegExp) return typeof actual === "string" && expected.test(actual);
   if (typeof expected === "function") {
-    if (expected.prototype === undefined) {
-      const result: unknown = expected(actual);
-      return result != null && result !== false;
-    }
+    if (expected.prototype === undefined) return expected(actual) as unknown;
     return actual instanceof expected;
   }
+  if (Array.isArray(expected) && isRecords(actual)) return rbEqual(actual, expected);
   return rbEqual(expected, actual);
 }
 

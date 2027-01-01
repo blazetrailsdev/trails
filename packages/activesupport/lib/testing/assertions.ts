@@ -22,7 +22,6 @@ import {
   rbObjClass,
   rbFSend,
   rbObjClassname,
-  rbObjInspect,
   rbObjInstanceVariables,
   rbObjRemoveInstanceVariable,
   rbObjRespondTo,
@@ -37,6 +36,7 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { SignalException } from "@blazetrails/ruby-compat/signal-exception";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { rbStrRespondTo } from "@blazetrails/ruby-compat/string/method-table";
+import { isStruct, rstructGet } from "@blazetrails/ruby-compat/struct";
 import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
@@ -664,15 +664,15 @@ export async function assertNoChanges<T>(
   const inspects = isFalsy(await equal(before, after))
     ? await awaitInspects(before, after)
     : undefined;
-  const inspected = () => [withInspects(before, inspects), withInspects(after, inspects)];
   const richMessage = () => {
-    const [before, after] = inspected();
     const codeString = rbObjRespondTo(expression, "call")
       ? _callableToSourceString(expression)
       : expression;
     let error = `\`${codeString}\` changed.`;
     if (message) error = `${message}.\n${error}`;
-    if (Minitest.VERSION > "6") error = `${error}\n${MinitestAssertions.diff(before, after)}`;
+    if (Minitest.VERSION > "6") {
+      error = `${error}\n${withInspects([before, after], inspects, () => MinitestAssertions.diff(before, after))}`;
+    }
     return error;
   };
 
@@ -1151,6 +1151,8 @@ function asyncInspects(
       for (const pair of obj instanceof Map ? obj : Object.entries(obj)) {
         for (const element of pair) asyncInspects(element, found, seen);
       }
+    } else if (isStruct(obj)) {
+      for (const i of obj.members().keys()) asyncInspects(rstructGet(obj, i), found, seen);
     } else if (isObjInspected(obj)) {
       for (const name of Object.keys(obj)) asyncInspects(obj[name], found, seen);
     }
@@ -1164,60 +1166,30 @@ async function awaitInspects(...objs: unknown[]): Promise<Map<unknown, string>> 
   return inspects;
 }
 
-function withInspects(
-  obj: unknown,
-  inspects = new Map<unknown, string>(),
-  copies = new Map<unknown, unknown>(),
-): unknown {
-  if (isInspectAsync(obj)) {
-    const str = inspects.get(obj) ?? rbAnyToS(obj);
-    return Object.create(Object.getPrototypeOf(obj) as object, {
-      inspect: { value: () => str },
-      _isRecordsSynchronous: { value: true },
-    });
-  }
-  if (copies.has(obj)) return copies.get(obj);
-  if (asyncInspects(obj).size === 0) return obj;
-  const copyOf = (element: unknown) => withInspects(element, inspects, copies);
-  if (Array.isArray(obj)) {
-    const ary: unknown[] = [];
-    copies.set(obj, ary);
-    for (const element of obj) ary.push(copyOf(element));
-    return ary;
-  }
-  if (obj instanceof Set) {
-    const set = Object.setPrototypeOf(new Set(), Object.getPrototypeOf(obj)) as Set<unknown>;
-    copies.set(obj, set);
-    for (const element of obj) Set.prototype.add.call(set, copyOf(element));
-    return set;
-  }
-  if (!(obj instanceof Map) && isObjInspected(obj)) {
-    const copy = Object.create(Object.getPrototypeOf(obj) as object) as object;
-    const inspected = Object.create(copy, {
-      inspect: {
-        value: () =>
-          rbAnyToS(obj).slice(0, -1) + rbObjInspect(copy).slice(rbAnyToS(copy).length - 1),
-      },
-    }) as object;
-    copies.set(obj, inspected);
-    for (const name of Object.keys(obj)) {
-      Object.defineProperty(copy, name, { value: copyOf(obj[name]), enumerable: true });
+function withInspects<T>(
+  objs: unknown[],
+  inspects: Map<unknown, string> | undefined,
+  block: () => T,
+): T {
+  const shadowed = [...asyncInspects(objs)].filter((obj) => !Object.hasOwn(obj, "inspect"));
+  try {
+    for (const obj of shadowed) {
+      const str = inspects?.get(obj) ?? rbAnyToS(obj);
+      Object.defineProperty(obj, "inspect", { value: () => str, configurable: true });
     }
-    return inspected;
+    return block();
+  } finally {
+    for (const obj of shadowed) Reflect.deleteProperty(obj, "inspect");
   }
-  const hash = new Map<unknown, unknown>();
-  copies.set(obj, hash);
-  for (const [key, value] of obj instanceof Map ? obj : Object.entries(obj as object)) {
-    hash.set(copyOf(key), copyOf(value));
-  }
-  return hash;
 }
 
-function muPp(obj: unknown, inspects?: Map<unknown, string>): string {
-  return rbInspect(withInspects(obj, inspects));
+/** @noRailsEquivalent PERMANENT */
+export function muPp(obj: unknown, inspects?: Map<unknown, string>): string {
+  return withInspects([obj], inspects, () => rbInspect(obj));
 }
 
-async function muPpAsync(obj: unknown): Promise<string> {
+/** @noRailsEquivalent PERMANENT */
+export async function muPpAsync(obj: unknown): Promise<string> {
   return muPp(obj, await awaitInspects(obj));
 }
 
@@ -1256,7 +1228,8 @@ function refute(test: unknown, msg: string | (() => string) | null = null): true
 
 const E = "";
 
-function isRecords(obj: unknown): obj is AsyncEquals {
+/** @noRailsEquivalent PERMANENT */
+export function isRecords(obj: unknown): obj is AsyncEquals {
   return (
     typeof (obj as { _isRecordsSynchronous?: boolean } | null)?._isRecordsSynchronous === "boolean"
   );
@@ -1290,7 +1263,7 @@ export function assertEqual(
       const inspects = isFalsy(result) ? await awaitInspects(exp, act) : undefined;
       return assert(
         result,
-        message(msg, E, () => diff(withInspects(exp, inspects), withInspects(act, inspects))),
+        message(msg, E, () => withInspects([exp, act], inspects, () => diff(exp, act))),
       );
     });
   }
