@@ -27,7 +27,6 @@ export interface GenerateModelsOptions {
   sourceHint?: string;
   stripPrefix?: string;
   stripSuffix?: string;
-  infer?: boolean;
   noHeader?: boolean;
 }
 
@@ -148,7 +147,7 @@ function planModels(
   tables: IntrospectedTable[],
   opts: PlanOptions,
 ): { models: GeneratedModel[]; notes: string[] } {
-  const { stripPrefix, stripSuffix, infer = false } = opts;
+  const { stripPrefix, stripSuffix } = opts;
 
   const builtinIgnore = new Set([
     `${Base.tableNamePrefix}${Base.schemaMigrationsTableName}${Base.tableNameSuffix}`,
@@ -249,17 +248,11 @@ function planModels(
     left.inferred || right.inferred;
   const joinTables: Array<{ name: string; left: JoinSide; right: JoinSide }> = [];
   const skipped: IntrospectedTable[] = [];
-  let inferableColumns = 0;
   for (const t of withoutKey) {
     const sides = t.columns.map((column) => joinSide(t, column));
     const [left, right] = sides;
-    const isJoinTable = sides.length === 2 && left && right;
-    if (isJoinTable) inferableColumns += Number(left.inferred) + Number(right.inferred);
-    if (isJoinTable && (infer || !isInferred({ left, right }))) {
-      joinTables.push({ name: t.name, left, right });
-    } else {
-      skipped.push(t);
-    }
+    if (sides.length === 2 && left && right) joinTables.push({ name: t.name, left, right });
+    else skipped.push(t);
   }
   joinTables.sort(
     (a, b) => Number(isInferred(a)) - Number(isInferred(b)) || a.name.localeCompare(b.name),
@@ -402,14 +395,9 @@ function planModels(
       if (!isPolymorphicId(t, column)) {
         const toCls = inferredClass(columnDefinition);
         if (!toCls || (toCls === cls && keyOf(cls) === column)) continue;
-        inferableColumns += 1;
-        if (infer) {
-          inferredBelongsTos.push(planBelongsTo(t, toCls, column, String(keyOf(toCls)), true));
-        }
+        inferredBelongsTos.push(planBelongsTo(t, toCls, column, String(keyOf(toCls)), true));
         continue;
       }
-      inferableColumns += 1;
-      if (!infer) continue;
       const name = freeName(role, `${role}_record`, t, cls);
       const belongsToOpts: AssocOpts = { polymorphic: true };
       if (column !== `${underscore(name)}_id`) {
@@ -441,11 +429,6 @@ function planModels(
   if (inferredCount > 0) {
     notes.push(
       `${inferredCount} more association${inferredCount === 1 ? "" : "s"} inferred from column names.`,
-    );
-  }
-  if (!infer && inferableColumns > 0) {
-    notes.push(
-      `--infer would infer associations from ${inferableColumns} more column${inferableColumns === 1 ? "" : "s"}.`,
     );
   }
   for (const s of skipped) {

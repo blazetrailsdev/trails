@@ -644,8 +644,7 @@ export class Review extends Base {
         foreignKeys: [fk("books_tags", "books", "book_id")],
       }),
     ];
-    expect(generateModels(tables)).toContain("// SKIPPED books_tags: no primary key\n");
-    const out = generateModels(tables, { infer: true });
+    const out = generateModels(tables);
     expect(out).toContain("// 2 models, 0 associations from 0 of 1 foreign key.\n");
     expect(out).toContain('this.hasAndBelongsToMany("tags"); // inferred from the column name\n');
     expect(out).toContain('this.hasAndBelongsToMany("books"); // inferred from the column name\n');
@@ -658,7 +657,7 @@ export class Review extends Base {
         { name: "subject_type", type: "string", null: false },
       ],
     });
-    expect(generateModels([comments], { infer: true })).toContain(
+    expect(generateModels([comments])).toContain(
       'this.belongsTo("subjectRecord", { foreignKey: "subject_id", foreignType: "subject_type", polymorphic: true }); // inferred from the column name\n',
     );
   });
@@ -675,11 +674,7 @@ export class Review extends Base {
         indexes: [{ columns: ["author_id"], unique: true }],
       }),
     ];
-    const declared = generateModels(tables);
-    expect(declared).toContain("// --infer would infer associations from 2 more columns.\n");
-    expect(declared).not.toContain("inferred");
-    const out = generateModels(tables, { infer: true });
-    expect(out).not.toContain("--infer would");
+    const out = generateModels(tables);
     const marked = (line: string) => `    ${line} // inferred from the column name\n`;
     expect(out).toContain('    this.hasMany("books", { foreignKey: "writer_id" });\n');
     expect(out).toContain(marked('this.hasMany("authorBooks", { className: "Book" });'));
@@ -700,6 +695,7 @@ export class Review extends Base {
         foreignKeys: [fk("books", "editions", "edition_id,shop_id", "id,shop_id")],
       }),
     ]);
-    expect(out).toContain("// --infer would infer associations from 1 more column.\n");
+    expect(out).toContain("// 2 more associations inferred from column names.\n");
+    expect(out).toContain('this.belongsTo("shop"); // inferred from the column name\n');
   });
 });

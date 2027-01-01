@@ -447,25 +447,8 @@ describe("ar models:dump", () => {
       };
     }
 
-    it("gives the associations of its foreign keys", async () => {
+    it("gives the associations of its foreign keys, and marks those that only column names show", async () => {
       const { stdout, associations: dumped } = await dump();
-      expect(dumped).toEqual(
-        Object.fromEntries(
-          Object.entries(associations).map(([name, { declared }]) => [
-            name,
-            declared.map((line) => `${line};`),
-          ]),
-        ),
-      );
-      expect(stdout).not.toContain("inferred");
-      expect(stdout).toContain("// --infer would infer associations from 5 more columns.\n");
-      expect([...stdout.matchAll(/^\/\/ SKIPPED (.*)$/gm)].map(([, note]) => note)).toEqual(
-        ["authors_tags", ...skipped].map((name) => `${name}: no primary key`),
-      );
-    });
-
-    it("gives those that only column names show with --infer, each marked", async () => {
-      const { stdout, associations: dumped } = await dump("--infer");
       const sorted = (byModel: Record<string, string[]>) =>
         Object.fromEntries(Object.entries(byModel).map(([name, lines]) => [name, lines.sort()]));
       expect(sorted(dumped)).toEqual(
@@ -487,14 +470,9 @@ describe("ar models:dump", () => {
       );
     });
 
-    it("prints the count with the files of a directory", async () => {
-      const { stdout } = await dump("--out", `${join(tmp, "app", "models")}/`);
-      expect(stdout).toContain("--infer would infer associations from 5 more columns.\n");
-    });
-
     it("gives them in the files of a directory too", async () => {
       const models = join(tmp, "app", "models");
-      await dump("--infer", "--out", `${models}/`);
+      await dump("--out", `${models}/`);
       expect(readFileSync(join(models, "comment.ts"), "utf8")).toContain(
         `this.belongsTo("subject", { polymorphic: true });${INFERRED}\n`,
       );
@@ -514,21 +492,21 @@ describe("ar models:dump", () => {
         await ctx.createTable("books", {}, (t) => { t.${type}("author_id", { null: false }); });
       }
     `);
-    const { stdout } = await runDumpInProcess(["--schema", schemaPath, "--infer"]);
+    const { stdout } = await runDumpInProcess(["--schema", schemaPath]);
     expect(stdout.includes('this.belongsTo("author");')).toBe(inferred);
   });
 
-  describe("with --infer, a schema as its adapter dumps it", () => {
+  describe("a schema as its adapter dumps it", () => {
     async function infer(adapter: string, body: string): Promise<string> {
       const schemaPath = writeSchema(
         `await Schema.get(8.1).define<${adapter}>({ version: 1 }, async (ctx) => {\n${body}\n});\n`,
       );
-      return (await runDumpInProcess(["--schema", schemaPath, "--infer"])).stdout;
+      return (await runDumpInProcess(["--schema", schemaPath])).stdout;
     }
 
     it("reads the default id of a SQLite schema beside the bigint ids of Active Storage", async () => {
       const schemaPath = resolve(REPO_ROOT, "examples/chat/db/schema.ts");
-      const { stdout } = await runDumpInProcess(["--schema", schemaPath, "--infer"]);
+      const { stdout } = await runDumpInProcess(["--schema", schemaPath]);
       const membership = /class Membership [^]*?^\}/m.exec(stdout)![0];
       expect(membership).toContain('this.belongsTo("room"); // inferred');
       expect(membership).toContain('this.belongsTo("user"); // inferred');

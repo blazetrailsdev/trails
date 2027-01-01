@@ -155,11 +155,11 @@ then falls back to `development`.
 
 ### Tooling
 
-| Command                | Description                                                                                                                                                                                                                                               |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ar typecheck`         | Type-check models via `trails-tsc`                                                                                                                                                                                                                        |
-| `ar models:dump`       | Emit one model class per table in `db/schema.ts`, with `belongsTo` / `hasOne` / `hasMany` / `hasAndBelongsToMany` from foreign keys. `--schema`, `--out`, `--force`, `--only`, `--ignore`, `--strip-prefix`, `--strip-suffix`, `--inflections`, `--infer` |
-| `ar generate:manifest` | Regenerate `.trails/models/index.ts` (also listed under Scaffolding)                                                                                                                                                                                      |
+| Command                | Description                                                                                                                                                                                                                                                     |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ar typecheck`         | Type-check models via `trails-tsc`                                                                                                                                                                                                                              |
+| `ar models:dump`       | Emit one model class per table in `db/schema.ts`, with `belongsTo` / `hasOne` / `hasMany` / `hasAndBelongsToMany` from foreign keys and column names. `--schema`, `--out`, `--force`, `--only`, `--ignore`, `--strip-prefix`, `--strip-suffix`, `--inflections` |
+| `ar generate:manifest` | Regenerate `.trails/models/index.ts` (also listed under Scaffolding)                                                                                                                                                                                            |
 
 Pass `--help` to any command for its full option set.
 
@@ -205,7 +205,7 @@ A table with no primary key whose only columns are two foreign keys is a join ta
 It gives no model, but `hasAndBelongsToMany` on the two models it joins, with `joinTable`
 when its name is not the one Rails derives. Any other table with no primary key is skipped.
 
-`--infer` also writes the associations that only column names show. Each line it adds ends
+It also writes the associations that only column names show. Each such line ends
 in `// inferred from the column name`, so that you can check it:
 
 - A column `author_id` with no foreign key gives `belongsTo("author")`, and the
@@ -220,8 +220,6 @@ in `// inferred from the column name`, so that you can check it:
   `belongsTo("subject", { polymorphic: true })`. Write the `hasMany(…, { as: "subject" })`
   of the other side by hand. Its `subject_id` gives nothing else, even when there is
   a `subjects` table.
-
-Without `--infer`, the header says how many columns it would infer from.
 
 `--out models.ts` writes that one module. `--out app/models/`, a directory (one
 that exists, or a path that ends in `/`), writes one file per model at the path
