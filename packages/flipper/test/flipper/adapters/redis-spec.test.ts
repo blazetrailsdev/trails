@@ -23,7 +23,8 @@ describe.runIf(ENV["REDIS_URL"])("Flipper::Adapters::Redis", () => {
   describe("redis instance", () => {
     let client: Redis;
 
-    const addReservedNameToList = () => client.sadd(subject.featuresKey(), "flipper_features");
+    const addReservedNameToList = () =>
+      client.call("SADD", subject.featuresKey(), "flipper_features");
 
     beforeEach(async () => {
       Redis.raiseDeprecations = true;

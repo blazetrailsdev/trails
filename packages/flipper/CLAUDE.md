@@ -138,12 +138,12 @@ Bundler's does. The `cloud` command comes with `flipper-cloud-migrate`.
 the adapter awaits `schemaCache.columnsHash` first. That call also raises for a
 missing table, as Ruby's does.
 
-## `PStore` opens its file on first use (`Adapters::PStore#initialize`)
+## `PStore` checks its directory on first use (`Adapters::PStore#initialize`)
 
-`PStore.new` is async in ruby-compat. So the adapter's constructor stays synchronous,
-as a `config.adapter` block needs, and the first read or write opens the store. The
-"directory … does not exist" error is raised there, not in the constructor, and by every later call: build a new adapter
-once the directory exists.
+`PStore.new` is async in ruby-compat, because it looks at the directory and the file.
+A `config.adapter` block needs a synchronous constructor. So the adapter builds its
+store without that look and takes it before the first transaction: the "directory …
+does not exist" error is raised there, not in the constructor.
 
 ## `RedisCache` stores trails Marshal data
 

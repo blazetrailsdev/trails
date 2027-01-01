@@ -623,6 +623,7 @@ export class Flipper {
   static isDeprecatedRubyVersion = isDeprecatedRubyVersion;
 }
 constSet(TopLevel, "Flipper", Flipper);
+constSet(Flipper, "Adapters", Flipper.Adapters);
 
 Object.setPrototypeOf(
   Flipper,

@@ -18,6 +18,26 @@ import { Flipper } from "../flipper.js";
 import { SyncVersion } from "../sync-version.js";
 import { Typecast } from "../typecast.js";
 
+class Store extends PStoreDatabase {
+  static readonly name = "PStore";
+
+  private opened = false;
+
+  constructor(file: string, threadSafe: boolean) {
+    super(file, threadSafe);
+  }
+
+  override async transaction<T>(
+    ...args:
+      | [block: (pstore: this) => T | Promise<T>]
+      | [readOnly: boolean, block: (pstore: this) => T | Promise<T>]
+  ): Promise<T | null> {
+    if (!this.opened) await PStoreDatabase.new(this.path());
+    this.opened = true;
+    return await super.transaction(...(args as [boolean, (pstore: this) => T | Promise<T>]));
+  }
+}
+
 /* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include`; the class/interface merge surfaces the mixin. */
 export interface PStore extends Adapter {}
 
@@ -31,65 +51,39 @@ export class PStore {
   readonly path: string;
 
   /** @internal */
-  private _threadSafe: boolean;
-  /** @internal */
-  private _store: PStoreDatabase | null;
-  /** @internal */
-  private _opening: Promise<PStoreDatabase> | null;
+  private _store: Store;
   /** @internal */
   private _featuresKey: string;
 
   constructor(path: string = "flipper.pstore", threadSafe: boolean = true) {
     this.path = path;
-    this._threadSafe = threadSafe;
-    this._store = null;
-    this._opening = null;
+    this._store = new Store(path, threadSafe);
     this._featuresKey = "flipper_features";
   }
 
   async features(): Promise<globalThis.Set<string>> {
-    const store = (this._store ??= await (this._opening ??= PStoreDatabase.new(
-      this.path,
-      this._threadSafe,
-    )));
-    return (await store.transaction(() => this.readFeatureKeys()))!;
+    return (await this._store.transaction(() => this.readFeatureKeys()))!;
   }
 
   async syncVersion(): Promise<SyncVersion | null> {
-    const store = (this._store ??= await (this._opening ??= PStoreDatabase.new(
-      this.path,
-      this._threadSafe,
-    )));
-    return await store.transaction(() => SyncVersion.parse(this.read(SyncVersion.KEY)));
+    return await this._store.transaction(() => SyncVersion.parse(this.read(SyncVersion.KEY)));
   }
 
   async setSyncVersion(version: SyncVersion | null): Promise<void> {
-    const store = (this._store ??= await (this._opening ??= PStoreDatabase.new(
-      this.path,
-      this._threadSafe,
-    )));
-    await store.transaction(() => {
+    await this._store.transaction(() => {
       this.write(SyncVersion.KEY, version);
     });
   }
 
   async add(feature: AdapterFeature): Promise<boolean> {
-    const store = (this._store ??= await (this._opening ??= PStoreDatabase.new(
-      this.path,
-      this._threadSafe,
-    )));
-    await store.transaction(() => {
+    await this._store.transaction(() => {
       this.setAdd(this._featuresKey, feature.key);
     });
     return true;
   }
 
   async remove(feature: AdapterFeature): Promise<boolean> {
-    const store = (this._store ??= await (this._opening ??= PStoreDatabase.new(
-      this.path,
-      this._threadSafe,
-    )));
-    await store.transaction(() => {
+    await this._store.transaction(() => {
       this.setDelete(this._featuresKey, feature.key);
       this.clearGates(feature as Feature);
     });
@@ -97,39 +91,24 @@ export class PStore {
   }
 
   async clear(feature: AdapterFeature): Promise<boolean> {
-    const store = (this._store ??= await (this._opening ??= PStoreDatabase.new(
-      this.path,
-      this._threadSafe,
-    )));
-    await store.transaction(() => {
+    await this._store.transaction(() => {
       this.clearGates(feature as Feature);
     });
     return true;
   }
 
   async get(feature: AdapterFeature): Promise<GatesHash> {
-    const store = (this._store ??= await (this._opening ??= PStoreDatabase.new(
-      this.path,
-      this._threadSafe,
-    )));
-    return (await store.transaction(() => this.resultForFeature(feature as Feature)))!;
+    return (await this._store.transaction(() => this.resultForFeature(feature as Feature)))!;
   }
 
   async getMulti(features: readonly AdapterFeature[]): Promise<Record<string, GatesHash>> {
-    const store = (this._store ??= await (this._opening ??= PStoreDatabase.new(
-      this.path,
-      this._threadSafe,
-    )));
-    return (await store.transaction(() => this.readManyFeatures(features as readonly Feature[])))!;
+    return (await this._store.transaction(() =>
+      this.readManyFeatures(features as readonly Feature[]),
+    ))!;
   }
 
-  /** @missingRailsCall order:constructor,map — PERMANENT */
   async getAll(_kwargs: Record<string, unknown> = {}): Promise<Record<string, GatesHash>> {
-    const store = (this._store ??= await (this._opening ??= PStoreDatabase.new(
-      this.path,
-      this._threadSafe,
-    )));
-    return (await store.transaction(() => {
+    return (await this._store.transaction(() => {
       const features = [...this.readFeatureKeys()].map((key) => new Feature(key, this));
       return this.readManyFeatures(features);
     }))!;
@@ -137,11 +116,7 @@ export class PStore {
 
   /** @missingRailsName toJson — PERMANENT */
   async enable(feature: AdapterFeature, gate: AdapterGate, thing: AdapterThing): Promise<boolean> {
-    const store = (this._store ??= await (this._opening ??= PStoreDatabase.new(
-      this.path,
-      this._threadSafe,
-    )));
-    await store.transaction(() => {
+    await this._store.transaction(() => {
       switch (gate.dataType) {
         case "boolean":
           this.clearGates(feature as Feature);
@@ -165,26 +140,22 @@ export class PStore {
   }
 
   async disable(feature: AdapterFeature, gate: AdapterGate, thing: AdapterThing): Promise<boolean> {
-    const store = (this._store ??= await (this._opening ??= PStoreDatabase.new(
-      this.path,
-      this._threadSafe,
-    )));
     switch (gate.dataType) {
       case "boolean":
         await this.clear(feature);
         break;
       case "integer":
-        await store.transaction(() => {
+        await this._store.transaction(() => {
           this.write(this.key(feature, gate), rbObjAsString(thing.value));
         });
         break;
       case "set":
-        await store.transaction(() => {
+        await this._store.transaction(() => {
           this.setDelete(this.key(feature, gate), rbObjAsString(thing.value));
         });
         break;
       case "json":
-        await store.transaction(() => {
+        await this._store.transaction(() => {
           this.delete(this.key(feature, gate));
         });
         break;
@@ -259,17 +230,17 @@ export class PStore {
 
   /** @internal */
   private read(key: string): string | null {
-    return this._store!.get(key) as string | null;
+    return this._store.get(key) as string | null;
   }
 
   /** @internal */
   private write(key: string, value: unknown): void {
-    this._store!.set(key, rbObjAsString(value));
+    this._store.set(key, rbObjAsString(value));
   }
 
   /** @internal */
   private delete(key: string): unknown {
-    return this._store!.delete(key);
+    return this._store.delete(key);
   }
 
   /** @internal */
@@ -286,12 +257,12 @@ export class PStore {
   private setMembers(key: string): Set<string>;
   private setMembers(key: string, block: (members: Set<string>) => unknown): unknown;
   private setMembers(key: string, block?: (members: Set<string>) => unknown): unknown {
-    if (this._store!.get(key) == null) this._store!.set(key, new Set<string>());
+    if (this._store.get(key) == null) this._store.set(key, new Set<string>());
 
     if (block) {
-      return block(this._store!.get(key) as Set<string>);
+      return block(this._store.get(key) as Set<string>);
     } else {
-      return this._store!.get(key);
+      return this._store.get(key);
     }
   }
 }

@@ -35,3 +35,18 @@ it("raises for a missing directory on the first read", async () => {
   const adapter = new PStore(File.join(dir, "missing", "flipper.pstore"));
   await expect(adapter.features()).rejects.toThrow(PStoreDatabase.Error);
 });
+
+it("rejects an unsupported data type before it opens the store", async () => {
+  const adapter = new PStore(File.join(dir, "missing", "flipper.pstore"));
+  const feature = new Flipper.Feature("search", adapter);
+  const gate = Object.create(feature.gate("boolean"), { dataType: { value: "nope" } });
+  await expect(adapter.disable(feature, gate, new Flipper.Types.Boolean(false))).rejects.toThrow(
+    "is not supported by this adapter yet",
+  );
+});
+
+it("inspects with its class name and store before the first read", () => {
+  expect(new PStore(path).inspect()).toMatch(
+    /^#<Flipper::Adapters::PStore:\d+ name=nil, path=".*", store=#<PStore:0x[0-9a-f]+>>$/,
+  );
+});

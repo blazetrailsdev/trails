@@ -2,6 +2,7 @@ import "../constants.redis-cache.generated.js";
 import type { Duration } from "@blazetrails/activesupport";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { Marshal } from "@blazetrails/ruby-compat/marshal";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import type { Adapter } from "../adapter.js";
 import { CacheBase } from "./cache-base.js";
@@ -56,7 +57,7 @@ export class RedisCache extends CacheBase<RedisClient> {
   override async cacheWrite(key: string, value: unknown): Promise<unknown> {
     const payload = Marshal.dump(value, -1, true);
     return await this.withConnection((conn) => {
-      if (this.ttl == null || this.ttl === 0) {
+      if (this.ttl == null || rbEqual(this.ttl, 0)) {
         return conn.set(key, payload);
       } else {
         return conn.setex(key, this.ttl, payload);
