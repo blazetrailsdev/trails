@@ -7,7 +7,7 @@ export interface Override {
   name: string;
 }
 
-export type Setter = "super" | "refusedSuper" | "reflect";
+export type Setter = "super" | "refusedSuper";
 
 export interface InheritedMember {
   isAccessor: boolean;
@@ -115,10 +115,9 @@ export function inheritedMembers(
     const probe = line - Number(isMember);
     refused.set(probe, [...(refused.get(probe) ?? []), code]);
   }
-  const setterOf = ({ override, isReadonly, isAccessor }: (typeof members)[number], i: number) => {
+  const setterOf = (isReadonly: boolean, i: number): Setter | null => {
     const codes = refused.get(6 * i + 4) ?? [];
     if (isReadonly || codes.some((code) => code !== SUPER_FIELD)) return null;
-    if (override.isStatic && !isAccessor) return "reflect";
     return codes.length > 0 ? "refusedSuper" : "super";
   };
   return new Map(
@@ -128,7 +127,7 @@ export function inheritedMembers(
         ...member,
         isMethodRefused: refused.has(6 * i),
         isGetterRefused: refused.has(6 * i + 2),
-        setter: setterOf({ override, isReadonly, ...member }, i),
+        setter: setterOf(isReadonly, i),
       },
     ]),
   );

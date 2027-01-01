@@ -997,6 +997,7 @@ end
 class Cover < ActiveRecord::Base; def id=(value); end; end
 class Spine < Cover; def id = 1; end
 class Edge < Page; def id = 1; end
+class Plate < ActiveRecord::Base; def self.model_name = 1; end
 `,
       "rails/app/mailers/page_mailer.rb":
         "class PageMailer < ActionMailer::Base; def self.delivery_method = :file; end",
@@ -1060,6 +1061,8 @@ end
       ...NOTED_ID,
       "get id(): never",
       "set id(value: any)",
+      "static get modelName(): never",
+      "static set modelName(value: any)",
     ]);
     expect(await members("app/mailers/page-mailer.ts")).toEqual([
       "static get deliveryMethod(): never",
@@ -1092,13 +1095,14 @@ end
     ]);
     const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
     expect(tsc).toMatchObject({ status: 0, stdout: "" });
-    const script = `${BOOT}const { Page } = await import("./app/models/page.ts");
+    const script = `${BOOT}const { Page, Plate } = await import("./app/models/page.ts");
 const { PageMailer } = await import("./app/mailers/page-mailer.ts");
 Page.tableName = "leaves";
 PageMailer.deliveryMethod = "test";
 const writeFromUser = (name, value) => process.stdout.write(name + value + " ");
 Object.create(Page.prototype, { _attributes: { value: { writeFromUser } } }).id = 51;
 process.stdout.write(Page._tableName + " " + PageMailer.__class_attr_deliveryMethod + " ");
+try { Plate.modelName = 1; } catch (e) { process.stdout.write(e.name + " "); }
 try { PageMailer.deliveryMethod; } catch (e) { process.stdout.write(e.message); }`;
     const node = spawnSync("node", ["--input-type=module", "-e", script], {
       cwd,
@@ -1106,7 +1110,7 @@ try { PageMailer.deliveryMethod; } catch (e) { process.stdout.write(e.message); 
     });
     expect(node).toMatchObject({
       stderr: "",
-      stdout: "id51 leaves test app/mailers/page_mailer.rb:1",
+      stdout: "id51 leaves test TypeError app/mailers/page_mailer.rb:1",
     });
     for (const level of Object.values((await report(app)).levels)) {
       expect(level.items.filter((i) => i.status !== "matched")).toEqual([]);

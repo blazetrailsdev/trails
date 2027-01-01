@@ -753,14 +753,9 @@ class ScaffoldedFile {
     };
   }
 
-  private forwarding(method: RubyMethod, name: string, { setter, described }: Form): string {
-    if (setter !== "reflect") {
-      const note = setter === "refusedSuper" ? `    // @ts-expect-error ${described}\n` : "";
-      return `${note}    super.${name} = value;`;
-    }
-    const { superclass, line } = this.info.owners![method.owner];
-    const base = this.constant(superclass!, method.owner, line, true);
-    return `    Reflect.set(${base}, "${name}", value, this);`;
+  private forwarding(name: string, { setter, described }: Form): string {
+    const note = setter === "refusedSuper" ? `    // @ts-expect-error ${described}\n` : "";
+    return `${note}    super.${name} = value;`;
   }
 
   private classNote(owner: string): string {
@@ -899,7 +894,7 @@ class ScaffoldedFile {
       }
       const getter = `${note}  ${prefix}get ${name}()${type} ${body(method.line)}`;
       if (writer === undefined) {
-        const forward = `  ${prefix}set ${name}(value: any) {\n${this.forwarding(method, name, form)}\n  }${end}`;
+        const forward = `  ${prefix}set ${name}(value: any) {\n${this.forwarding(name, form)}\n  }${end}`;
         return { method, text: form.setter ? `${getter}\n\n${forward}` : getter };
       }
       paired.add(writer);
