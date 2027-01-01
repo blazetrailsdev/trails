@@ -3,6 +3,7 @@ import { TopLevel } from "./object.js";
 import { env, getProcessAdapter } from "./process-adapter.js";
 import { ArgumentError } from "./argument-error.js";
 import { Encoding } from "./encoding.js";
+import { Errno } from "./errno.js";
 import { getFs, getPath } from "./fs-adapter.js";
 import type { FsStatResult } from "./fs-adapter.js";
 import { getOs } from "./os-adapter.js";
@@ -10,6 +11,15 @@ import { FMODE_WRITABLE, IO } from "./io.js";
 import { IOError } from "./io-error.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { rbGetPath, type PathLike } from "./get-path.js";
+
+const FLOCK_OPERATIONS: Record<number, "ex" | "exnb" | "sh" | "shnb" | "un"> = {
+  1: "sh",
+  2: "ex",
+  5: "shnb",
+  6: "exnb",
+  8: "un",
+  12: "un",
+};
 
 /** `FMODE_SETENC_BY_BOM` (`vendor/ruby/v3.3.11/include/ruby/io.h:368`). */
 const FMODE_SETENC_BY_BOM = 0x00100000;
@@ -249,10 +259,10 @@ export class File extends IO {
   }
 
   /**
-   * `vendor/ruby/v3.3.11/file.c:7839` — `File::LOCK_SH`. No backend has a
-   * shared lock, so `flock` takes the exclusive one: readers queue for it, and
-   * its lock file needs a writable directory.
+   * `vendor/ruby/v3.3.11/file.c:7839` — `File::LOCK_SH`, the shared-lock
+   * operation `File#flock` takes (`file.c:5192`).
    *
+   * @internal
    * @noRailsEquivalent PERMANENT — Ruby core `File::LOCK_SH`.
    */
   static readonly LOCK_SH = 1;
@@ -261,6 +271,7 @@ export class File extends IO {
    * `vendor/ruby/v3.3.11/file.c:7841` — `File::LOCK_EX`, the exclusive-lock operation
    * `File#flock` takes (`file.c:5198`).
    *
+   * @internal
    * @noRailsEquivalent PERMANENT — Ruby core `File::LOCK_EX`.
    */
   static readonly LOCK_EX = 2;
@@ -269,6 +280,7 @@ export class File extends IO {
    * `vendor/ruby/v3.3.11/file.c:7843` — `File::LOCK_UN`, the release operation
    * `File#flock` takes (`file.c:5204`).
    *
+   * @internal
    * @noRailsEquivalent PERMANENT — Ruby core `File::LOCK_UN`.
    */
   static readonly LOCK_UN = 8;
@@ -277,6 +289,7 @@ export class File extends IO {
    * `vendor/ruby/v3.3.11/file.c:7845` — `File::LOCK_NB`, which makes `File#flock`
    * answer `false` rather than wait (`file.c:5201`).
    *
+   * @internal
    * @noRailsEquivalent PERMANENT — Ruby core `File::LOCK_NB`.
    */
   static readonly LOCK_NB = 4;
@@ -1274,19 +1287,23 @@ export class File extends IO {
 
   /**
    * `vendor/ruby/v3.3.11/file.c:5301` `rb_file_flock`, which answers `0` once the lock
-   * is held. A backend with no advisory locking — node's `fs` exposes no
-   * `flock(2)` — has no `flockSync`, and there the stream is left unlocked,
-   * which is what an unlockable file already behaves like.
+   * is held. Node has no `flock(2)`, so its backend runs `flock`, `perl` or BSD `lockf` on
+   * the descriptor; the lock belongs to the open file, so the kernel frees it when
+   * the file is closed or this process dies. `lockf` spins while it waits and unlocks
+   * only after a command it ran, so it is asked again until it has the lock, and has
+   * no shared lock. A backend with no advisory locking has no `flockSync`, and there
+   * the stream is left unlocked, which is what an unlockable file already behaves
+   * like.
    *
+   * @internal
    * @noRailsEquivalent PERMANENT — Ruby core `File#flock`
    * (`vendor/ruby/v3.3.11/file.c:5301`).
    */
   flock(operation: number): number | false {
-    const locked = getFs().flockSync?.(
-      this.fd,
-      operation === File.LOCK_UN ? "un" : operation & File.LOCK_NB ? "exnb" : "ex",
-    );
-    if (locked === false) return false;
+    if (this.fd < 0) throw new IOError("closed stream");
+    const op = FLOCK_OPERATIONS[operation];
+    if (op == null) throw new Errno.EINVAL(this.pathv ?? "", "rb_file_flock");
+    if (getFs().flockSync?.(this.fd, op) === false) return false;
     return 0;
   }
 
@@ -1294,21 +1311,23 @@ export class File extends IO {
    * {@link File#flock} over the backend's async `flock`, falling back to its
    * `flockSync`.
    *
+   * @internal
    * @noRailsEquivalent PERMANENT — Ruby core `File#flock`
    * (`vendor/ruby/v3.3.11/file.c:5301`).
    */
   async flockAsync(operation: number): Promise<number | false> {
     const fs = getFs();
-    const op = operation === File.LOCK_UN ? "un" : operation & File.LOCK_NB ? "exnb" : "ex";
-    if (fs.flock) {
-      if ((await fs.flock(this.fd, op)) === false) return false;
+    const op = FLOCK_OPERATIONS[operation];
+    if (!fs.flock || this.fd < 0 || op == null) {
+      if (op !== "ex" && op !== "sh") return this.flock(operation);
+      while (this.flock(operation | File.LOCK_NB) === false) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
       return 0;
     }
-    if (op !== "ex") return fs.flockSync?.(this.fd, op) === false ? false : 0;
-    while (fs.flockSync?.(this.fd, "exnb") === false) {
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    }
-    return 0;
+    const locked = await fs.flock(this.fd, op);
+    if (this.fd < 0) throw new IOError("stream closed in another thread");
+    return locked === false ? false : 0;
   }
 
   /**

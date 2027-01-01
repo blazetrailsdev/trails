@@ -4,6 +4,7 @@ import { Range } from "../lib/range.js";
 import { defineModule, extend, include, rbObjIsKindOf } from "../lib/include.js";
 import { Hash } from "../lib/hash.js";
 import { stringSuperclass } from "../lib/string/method-table.js";
+import { Data, Struct } from "../lib/struct.js";
 import { TypeError } from "../lib/type-error.js";
 
 describe("rbEqual over a Hash after a plain-object module", () => {
@@ -308,6 +309,14 @@ describe("rbEqual over an element whose equals is async", () => {
     expect(() => rbEqual([element()], [1])).toThrow("== answered a promise for an Array element");
     expect(() => rbEqual({ a: element() }, { a: 1 })).toThrow(
       "== answered a promise for a Hash value",
+    );
+    const S = Struct.new("a");
+    expect(() => rbEqual(new S(element()), new S(1))).toThrow(
+      "== answered a promise for a Struct member",
+    );
+    const D = Data.define("a");
+    expect(() => rbEqual(new D(element()), new D(1))).toThrow(
+      "== answered a promise for a Data member",
     );
   });
 });

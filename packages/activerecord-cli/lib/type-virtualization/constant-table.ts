@@ -2,7 +2,7 @@ import * as ts from "./ts-ast.js";
 import { camelize, demodulize, singularize } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
 import { stripQuotes } from "./resolve-target.js";
-import { isAssociationCall, type Reflection } from "./state-machines.js";
+import { isAssociationCall, type Reflection } from "./inherited-declarations.js";
 import type { AssociationCall, ClassInfo } from "./walker.js";
 
 /** @noRailsEquivalent PERMANENT */

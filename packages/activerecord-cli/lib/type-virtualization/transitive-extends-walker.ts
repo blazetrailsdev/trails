@@ -16,10 +16,10 @@ import { memo } from "./value-flow.js";
 import { includesOf, skipListFlags } from "./included-calls.js";
 import {
   declaresInherited,
-  inheritedStateMachines,
-  stateMachineClasses,
-  type InheritedStateMachines,
-} from "./state-machines.js";
+  inheritedDeclarations,
+  declaringClasses,
+  type InheritedDeclarations,
+} from "./inherited-declarations.js";
 import {
   readUrlHelpersIncluded,
   ROUTES_AUGMENTATION,
@@ -29,7 +29,7 @@ import type { ModelMacros } from "./model-macros.js";
 import { readConstantTable, type ConstantTableRows } from "./constant-table.js";
 
 export interface WalkerResult {
-  inheritedStateMachines: Map<string, InheritedStateMachines>;
+  inheritedDeclarations: Map<string, InheritedDeclarations>;
   modelRegistry: Set<string>;
   defaultModels: Set<string>;
   modelFiles: Set<string>;
@@ -214,7 +214,7 @@ export function collectBaseDescendants(configPath: string, macros?: ModelMacros)
 
     const skipListWrites = skipListFlags(listWrites, superKeys, link);
     const modules = includesOf(link);
-    const usesStateMachines = [...superKeys.keys()].some(
+    const usesInherited = [...superKeys.keys()].some(
       (key) =>
         modules.has(key) ||
         declaresInherited(program.getSourceFile(classKeyFile(key))?.text ?? "", macros),
@@ -227,11 +227,11 @@ export function collectBaseDescendants(configPath: string, macros?: ModelMacros)
       mailerKeys: new Set(mailerSuperKeys.keys()),
       constantTable,
       urlHelpersIncluded,
-      inheritedStateMachines: inheritedStateMachines(
-        usesStateMachines || skipListWrites.size > 0 ? superKeys : new Map(),
+      inheritedDeclarations: inheritedDeclarations(
+        usesInherited || skipListWrites.size > 0 ? superKeys : new Map(),
         (fileName) => {
           const sf = program.getSourceFile(fileName);
-          return sf && stateMachineClasses(sf, link);
+          return sf && declaringClasses(sf, link);
         },
         skipListWrites,
         link,

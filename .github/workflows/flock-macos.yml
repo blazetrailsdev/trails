@@ -1,0 +1,30 @@
+name: File#flock on macOS
+
+on:
+  pull_request:
+    paths:
+      - packages/ruby-compat/lib/file.ts
+      - packages/ruby-compat/lib/fs-adapter.ts
+      - packages/ruby-compat/test/file-flock.trails.test.ts
+      - .github/workflows/flock-macos.yml
+
+concurrency:
+  group: flock-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  flock:
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm vitest run packages/ruby-compat/test/file-flock.trails.test.ts --reporter=verbose

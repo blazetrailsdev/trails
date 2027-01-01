@@ -530,6 +530,7 @@ export function enableCompileCache(cacheDir: string): void {
 }
 
 const teardowns: (() => void)[] = [];
+const defaultHandlers = new Map<string, () => void>();
 
 /**
  * `rb_ec_teardown` (`vendor/ruby/v3.3.11/eval.c:149`) on a signal nothing traps:
@@ -537,7 +538,12 @@ const teardowns: (() => void)[] = [];
  * runs before the process dies of the signal. The blocks run in ascending `order`. Any
  * other listener traps the signal, a `once` one included, and the hook outlasts it. It
  * steps aside while an `on` listener runs, since one that sends the signal again only
- * where it is alone (`signal-exit`) would otherwise leave the process running.
+ * where it is alone (`signal-exit`) would otherwise leave the process running. After
+ * `trap(signal, "SYSTEM_DEFAULT")` there is no hook, since `SIG_DFL` runs nothing in Ruby
+ * (`vendor/ruby/v3.3.11/signal.c:1190-1194`).
+ *
+ * SIGUSR1 is not hooked, though `default_handler` raises for it: Node reserves it to
+ * start its debugger (`node --inspect`), and a listener can interfere with that.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
@@ -545,22 +551,25 @@ const teardowns: (() => void)[] = [];
 export function onDefaultSignal(order: 0 | 1, block: () => void): void {
   if (teardowns.length === 0) {
     const adapter = requireAdapter();
-    for (const signo of ["SIGHUP", "SIGINT", "SIGTERM"] as const) {
-      const install = () => adapter.onSignal(signo, defaultHandler, true);
+    for (const signo of ["SIGHUP", "SIGINT", "SIGQUIT", "SIGTERM", "SIGALRM", "SIGUSR2"] as const) {
+      const install = () => {
+        if (traps.get(trapSignm(signo))?.command === "SYSTEM_DEFAULT") return;
+        defaultHandlers.set(signo, adapter.onSignal(signo, defaultHandler, true));
+      };
       const defaultHandler = () => {
         const listeners = adapter.signalListeners?.(signo) ?? [];
         const persistent = listeners.filter(({ once }) => !once).length;
         if (persistent === 1 && listeners.length > 1) return;
-        off();
+        defaultHandlers.get(signo)?.();
         if (persistent > 1) {
-          queueMicrotask(() => (off = install()));
+          queueMicrotask(install);
           return;
         }
         for (const teardown of teardowns.splice(0)) teardown?.();
         if (adapter.kill) adapter.kill(adapter.pid(), signo);
         else adapter.exit(128 + (adapter.signo?.(signo) ?? 0));
       };
-      let off = install();
+      install();
     }
   }
   teardowns[order] = block;
@@ -726,6 +735,7 @@ export function trap(signal: number | string, command: TrapCommand): TrapCommand
     oldcmd = "IGNORE";
   } else if (command === "SYSTEM_DEFAULT") {
     off = null;
+    defaultHandlers.get(signm)?.();
     oldcmd = "SYSTEM_DEFAULT";
   } else if (command === "DEFAULT" || command === "SIG_DFL") {
     if (

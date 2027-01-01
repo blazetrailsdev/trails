@@ -17,7 +17,7 @@ function virtualize(dir: string, relative = "app/models/admin/post.ts"): string 
     modelFiles,
     superKeys,
     constantTable,
-    inheritedStateMachines,
+    inheritedDeclarations,
   } = collectBaseDescendants(path.join(dir, "tsconfig.json"));
   const plugin = createArModelsPlugin({
     modelKeys: new Set(superKeys.keys()),
@@ -26,7 +26,7 @@ function virtualize(dir: string, relative = "app/models/admin/post.ts"): string 
     modelFiles,
     modelSuperKeys: superKeys,
     constantTable,
-    inheritedStateMachines,
+    inheritedDeclarations,
   });
   const file = path.join(dir, relative);
   return plugin.virtualize(file, fs.readFileSync(file, "utf8"))!.ts;
