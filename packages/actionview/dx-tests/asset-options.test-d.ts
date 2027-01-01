@@ -44,6 +44,8 @@ describe("the options of an asset tag helper", () => {
     view.videoTag("a.ogg", "b.ogg", { poster: "a.png", controls: true, "hx-get": "/" });
     view.audioTag("a.wav", "b.wav", { autoplay: true, "hx-get": "/" });
     view.pictureTag("a.webp", "b.png", { image: { alt: "A" }, "hx-get": "/" });
+    view.pictureTag("a.webp", { image: { alt: "A" } }, () => "<source>");
+    view.pictureTag(() => "<source>");
   });
 
   it("rejects a wrong value for a key Rails reads", () => {

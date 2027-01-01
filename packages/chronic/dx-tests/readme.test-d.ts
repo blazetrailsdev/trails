@@ -1,4 +1,3 @@
-import type { TimeWithZone } from "@blazetrails/activesupport";
 import { Chronic, type ParseOptions } from "@blazetrails/chronic";
 import type { Span } from "@blazetrails/chronic/span";
 import type { DateTime, Time } from "@blazetrails/date";
@@ -23,7 +22,11 @@ describe("Chronic.parse", () => {
   });
 
   it("takes any class time_class can name as now", () => {
-    const now = {} as { zoned: TimeWithZone; time: Time; dateTime: DateTime };
+    const now = {} as {
+      zoned: { readonly year: number; readonly month: number; readonly day: number };
+      time: Time;
+      dateTime: DateTime;
+    };
     Chronic.parse("tomorrow", { now: now.zoned });
     Chronic.parse("tomorrow", { now: now.time });
     const options: ParseOptions = { now: now.dateTime };

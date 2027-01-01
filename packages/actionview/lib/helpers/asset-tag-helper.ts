@@ -437,11 +437,9 @@ export function imageTag(
 
 export function pictureTag(
   this: AssetTagHelperHost & CaptureHelperHost,
-  ...sources: [...sources: unknown[], options: PictureTagOptions]
-): Promise<SafeBuffer>;
-export function pictureTag(
-  this: AssetTagHelperHost & CaptureHelperHost,
-  ...sources: [...sources: unknown[], options: PictureTagOptions, block: () => unknown]
+  ...sources:
+    | [...sources: unknown[], options: PictureTagOptions, block: () => unknown]
+    | [...sources: unknown[], options: PictureTagOptions]
 ): Promise<SafeBuffer>;
 export function pictureTag(
   this: AssetTagHelperHost & CaptureHelperHost,
