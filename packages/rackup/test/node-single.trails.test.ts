@@ -57,6 +57,7 @@ describe("Node.run without workers", () => {
       await expect.poll(output).toContain("late");
       child.kill("SIGTERM");
       expect(await exited).toBe(0);
+      expect(output()).toContain("after_stopped");
     } finally {
       child.kill("SIGKILL");
     }

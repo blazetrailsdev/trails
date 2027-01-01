@@ -436,6 +436,7 @@ export class Node {
     return server;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   static validOptions(): Record<string, string> {
     return {
       "Host=HOST": "Hostname to listen on (default: localhost)",

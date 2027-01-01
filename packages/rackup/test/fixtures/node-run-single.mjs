@@ -26,6 +26,7 @@ await Node.run(
     if (rackEnv.PATH_INFO === "/late") {
       ProbePlugin.launcher.logWriter.log("late");
       await new Promise((resolve) => setTimeout(resolve, 500));
+      setInterval(() => {}, 1000);
       await rackEnv["rack.hijack"]();
       await new Promise(() => {});
     }
