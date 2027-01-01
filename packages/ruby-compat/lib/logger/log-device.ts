@@ -167,7 +167,7 @@ export class LogDevice {
   }
 
   private addLogHeader(file: File): void {
-    if (file.stat().size === 0) {
+    if (file.size() === 0) {
       const now = new Date();
       const offset = -now.getTimezoneOffset();
       file.write(
