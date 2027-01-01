@@ -475,9 +475,11 @@ export class Node {
       server.listen(tcpPort, address0, () => {
         server.off("error", reject);
         if (handler.threadPool.min !== handler.threadPool.max) handler.threadPool.autoTrim();
-        const address = server.address();
-        const port = typeof address === "object" && address !== null ? address.port : options.Port;
-        stdout.write(`* Listening on http://${host}:${port}\n`);
+        for (const io of [server, ...ios]) {
+          const { address, port } = io.address() as { address: string; port: number };
+          const addr = address.includes(":") ? `[${address}]` : address;
+          stdout.write(`* Listening on http://${addr}:${port}\n`);
+        }
         const { workerCheckInterval } = (rbForkPayload() ?? {}) as { workerCheckInterval?: number };
         if (workerCheckInterval != null) {
           const [, io] = rbForkedPipe(0);
@@ -533,14 +535,12 @@ export class Node {
       }
       unhijacked.clear();
       threadPools.get(server)?.reap();
-      await Promise.all(
-        [server, ...(listeners.get(server) ?? [])].map(
-          (io) =>
-            new Promise<void>((resolve, reject) => {
-              io.close((error) => (error ? reject(error) : resolve()));
-            }),
-        ),
-      );
+      const closing = [server, ...(listeners.get(server) ?? [])].map(async (io) => {
+        await new Promise<void>((resolve, reject) => {
+          io.close((error) => (error ? reject(error) : resolve()));
+        });
+      });
+      await Promise.all(closing);
       await new Thread(async () => threadPools.get(server)?.shutdown()).value();
     })());
   }

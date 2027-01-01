@@ -1203,8 +1203,8 @@ export function rbModAppendFeaturesBelow(
   const superclasses: object[] = [];
   for (let link: object | null = proto; (link = Object.getPrototypeOf(link) as object | null);)
     superclasses.push(link);
-  const halves = ["value", "get", "set"] as const;
-  type Half = (typeof halves)[number];
+  type Half = "value" | "get" | "set";
+  const halves: Half[] = ["value", "get", "set"];
   const isIn = (tables: object[], name: string, half: Half, fn: unknown): boolean =>
     tables.some((table) => Object.getOwnPropertyDescriptor(table, name)?.[half] === fn);
   const seatOf = (table: object, fn: AnyFunction): symbol | undefined =>
@@ -1233,10 +1233,9 @@ export function rbModAppendFeaturesBelow(
   for (const [name, desc] of Object.entries(previous)) {
     const appended = { ...current[name] };
     if ("value" in desc !== "value" in appended) {
-      const isNearer = halves.some(
-        (half) => desc[half] != null && !isIn([...below, ...superclasses], name, half, desc[half]),
-      );
-      if (isNearer) Object.defineProperty(proto, name, desc);
+      const lower = [...below, ...superclasses];
+      if (halves.some((half) => desc[half] != null && !isIn(lower, name, half, desc[half])))
+        Object.defineProperty(proto, name, desc);
       continue;
     }
     for (const half of halves) {

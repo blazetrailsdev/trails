@@ -122,7 +122,8 @@ describe("Mysql2::Client error boundary", () => {
       message: `Can't connect to local server through socket '${socket.slice(0, 64)}' (2)`,
       errorNumber: 2002,
     });
-    expect(await connect({ code: "ECONNREFUSED", errno: -111, port: 1 }, { host })).toMatchObject({
+    const errors = [{ errno: -99 }, { errno: -111 }];
+    expect(await connect({ code: "ECONNREFUSED", errors }, { host })).toMatchObject({
       message: `Can't connect to server on '${host.slice(0, 64)}' (111)`,
       errorNumber: 2002,
     });

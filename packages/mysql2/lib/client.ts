@@ -1493,7 +1493,8 @@ export class Client {
   ): never {
     if (!(e instanceof globalThis.Error)) throw e;
     if (connectionLost(this.connection?.connection)) this.connected = false;
-    const { code, errno, sqlState } = e as { code?: unknown; errno?: unknown; sqlState?: string };
+    const { code, sqlState } = e as { code?: unknown; sqlState?: string };
+    const { errno } = ((e as Partial<AggregateError>).errors?.at(-1) ?? e) as { errno?: unknown };
     if (code === "PROTOCOL_SEQUENCE_TIMEOUT" && this.readTimeout != null) {
       this.connected = false;
       this.connection?.connection?.stream?.destroy?.(e);

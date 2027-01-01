@@ -1663,13 +1663,10 @@ describe("Node.run listening", () => {
   it("resolves once the server has closed, and yields the server before it", async () => {
     let yielded!: (server: unknown) => void;
     const started = new Promise((resolve) => (yielded = resolve));
-    let running = true;
-    const run = Node.run(async () => [200, {}, [""]], { Port: 0, Host: "127.0.0.1" }, yielded).then(
-      () => (running = false),
-    );
+    const run = Node.run(async () => [200, {}, [""]], { Port: 0, Host: "127.0.0.1" }, yielded);
     expect(await started).toBe(Node.server);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(running).toBe(true);
+    const running = new Promise((resolve) => setTimeout(resolve, 20, "running"));
+    expect(await Promise.race([run, running])).toBe("running");
     await Node.shutdown();
     await run;
   });
@@ -1678,10 +1675,13 @@ describe("Node.run listening", () => {
     "accepts on every loopback address for localhost",
     async () => {
       const options = { Port: 0, Host: "localhost" };
+      const write = vi.spyOn(stdout, "write");
+      onTestFinished(() => write.mockRestore());
       const server = await Node.start(async () => [200, {}, ["ok"]], options);
       onTestFinished(() => Node.shutdown());
       const { port } = server.address() as { port: number };
-      const urls = ["127.0.0.1", "[::1]"].map((host) => `http://${host}:${port}/`);
+      const urls = ["127.0.0.1", "[::1]"].map((host) => `http://${host}:${port}`);
+      for (const url of urls) expect(write).toHaveBeenCalledWith(`* Listening on ${url}\n`);
       for (const url of urls) expect(await (await fetch(url)).text()).toBe("ok");
       await Node.shutdown();
       for (const url of urls) await expect(fetch(url)).rejects.toThrow();
@@ -1693,7 +1693,6 @@ describe("Node.run listening", () => {
     onTestFinished(() => ipAddressList.mockRestore());
     for (const Host of ["127.0.0.1", "localhost"]) {
       const server = await Node.start(async () => [200, {}, ["ok"]], { Port: 0, Host });
-      onTestFinished(() => Node.shutdown());
       expect(["127.0.0.1", "::1"]).toContain((server.address() as { address: string }).address);
       expect(ipAddressList).toHaveBeenCalledTimes(Host === "localhost" ? 1 : 0);
       await Node.shutdown();
