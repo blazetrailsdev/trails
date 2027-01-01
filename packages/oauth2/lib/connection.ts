@@ -1,12 +1,22 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Errno } from "@blazetrails/ruby-compat/errno";
 import { Hash, eachPair } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { IOError } from "@blazetrails/ruby-compat/io-error";
+import { HTTP, HTTPBadResponse, HTTPHeaderSyntaxError } from "@blazetrails/ruby-compat/net/http";
+import { HTTPRequest } from "@blazetrails/ruby-compat/net/http/request";
+import { ProtocolError } from "@blazetrails/ruby-compat/net/protocol";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbObjAsString, rtest } from "@blazetrails/ruby-compat/object";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import { SocketError } from "@blazetrails/ruby-compat/socket";
+import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { strNew } from "@blazetrails/ruby-compat/string/bytes";
 import { URI, type Generic } from "@blazetrails/ruby-compat/uri";
+import type { HTTP as URIHTTP } from "@blazetrails/ruby-compat/uri/http";
+import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { Formatter, type LoggerOptions } from "./logging-formatter.js";
 
 /** @noRailsEquivalent PERMANENT */
@@ -439,6 +449,23 @@ const TIMEOUT_CODES = new Set([
   "UND_ERR_BODY_TIMEOUT",
 ]);
 
+const NET_HTTP_EXCEPTIONS = [
+  IOError,
+  Errno.EADDRNOTAVAIL,
+  Errno.ECONNABORTED,
+  Errno.ECONNREFUSED,
+  Errno.ECONNRESET,
+  Errno.EHOSTUNREACH,
+  Errno.EINVAL,
+  Errno.ENETUNREACH,
+  Errno.EPIPE,
+  HTTPBadResponse,
+  HTTPHeaderSyntaxError,
+  ProtocolError,
+  SocketError,
+  Zlib.GzipFile.Error,
+];
+
 const TLS_CODES =
   /^(?:CERT_|CRL_|UNABLE_TO_|ERR_TLS_|ERR_SSL_)|SELF_SIGNED|^(?:EPROTO|HOSTNAME_MISMATCH|INVALID_CA|INVALID_PURPOSE|PATH_LENGTH_EXCEEDED)$/;
 
@@ -456,6 +483,146 @@ function _wrapAdapterError(e: unknown): unknown {
   }
   if (cause.code == null || TLS_CODES.test(cause.code)) return e;
   return new ConnectionFailed(new globalThis.Error(cause.message || cause.code, { cause: e }));
+}
+
+const SSL_OPTIONS = new Set([
+  "verify",
+  "verifyHostname",
+  "verifyMode",
+  "verifyDepth",
+  "caFile",
+  "caPath",
+  "certStore",
+  "clientCert",
+  "clientKey",
+  "version",
+  "minVersion",
+  "maxVersion",
+  "ciphers",
+]);
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _configureSsl(http: HTTP, ssl: Record<string, unknown>): void {
+  for (const key of Object.keys(ssl)) {
+    if (!SSL_OPTIONS.has(key)) throw new ArgumentError(`${key} is not an ssl option`);
+  }
+  http.verifyMode =
+    (ssl.verifyMode as number | null | undefined) ??
+    (ssl.verify === false ? OpenSSL.SSL.VERIFY_NONE : OpenSSL.SSL.VERIFY_PEER);
+  if (ssl.certStore != null) {
+    http.certStore = ssl.certStore;
+  } else {
+    const store = new OpenSSL.X509.Store();
+    store.setDefaultPaths();
+    http.certStore = store;
+  }
+  const [cert = null, ...extraChainCert] = [ssl.clientCert].flat();
+  if (cert != null) http.cert = cert;
+  if (extraChainCert.length > 0) http.extraChainCert = extraChainCert;
+  if (ssl.clientKey != null) http.key = ssl.clientKey;
+  if (ssl.caFile != null) http.caFile = ssl.caFile as string;
+  if (ssl.caPath != null) http.caPath = ssl.caPath as string;
+  if (ssl.verifyDepth != null) http.verifyDepth = ssl.verifyDepth as number;
+  if (ssl.version != null) http.sslVersion = ssl.version as string;
+  if (ssl.minVersion != null) http.minVersion = ssl.minVersion as string | number;
+  if (ssl.maxVersion != null) http.maxVersion = ssl.maxVersion as string | number;
+  if (ssl.verifyHostname != null) http.verifyHostname = ssl.verifyHostname as boolean;
+  if (ssl.ciphers != null) http.ciphers = ssl.ciphers as string;
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _proxyOptions(
+  proxy: unknown,
+): { uri: Generic; user: string | null; password: string | null } | null {
+  if (!rtest(proxy) || proxy === "") return null;
+  const options = (rbObjIsKindOf(proxy, Hash) ? proxy : { uri: proxy }) as {
+    uri?: unknown;
+    user?: string | null;
+    password?: string | null;
+  };
+  if (options.uri == null) throw new ArgumentError("proxy has no uri");
+  let value = String(options.uri);
+  if (!value.includes("://")) value = `http://${value}`;
+  const uri = URI.parse(value);
+  if (uri.scheme !== "http") {
+    throw new NotImplementedError(`The default adapter takes no ${uri.scheme} proxy`);
+  }
+  return {
+    uri,
+    user: options.user ?? (uri.user != null ? _unescape(uri.user) : null),
+    password: options.password ?? (uri.password != null ? _unescape(uri.password) : null),
+  };
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+async function _netHttp(
+  env: Env,
+  ssl: Record<string, unknown>,
+  proxy: unknown,
+): Promise<AdapterResponse> {
+  const url = env.url as URIHTTP;
+  const proxyOptions = _proxyOptions(proxy);
+  const http = new HTTP(
+    url.hostname!,
+    url.port,
+    proxyOptions?.uri.hostname ?? null,
+    (proxyOptions?.uri.port ?? null) as number | null,
+    proxyOptions?.user,
+    proxyOptions?.password,
+  );
+  http.useSsl = url.scheme === "https";
+  _configureSsl(http, ssl);
+  const { timeout, openTimeout = timeout } = env.request;
+  if (timeout != null) http.readTimeout = http.writeTimeout = timeout;
+  if (openTimeout != null) http.openTimeout = openTimeout;
+  http.maxRetries = 0;
+
+  const method = env.method.toUpperCase();
+  const hasBody = rtest(env.body);
+  const request = new (class extends HTTPRequest {
+    static override readonly METHOD = method;
+    static override readonly REQUEST_HAS_BODY = hasBody;
+    static override readonly RESPONSE_HAS_BODY = method !== "HEAD";
+  })(url.requestUri()!, env.requestHeaders.toJSON());
+  if (typeof env.body === "string" || env.body instanceof Uint8Array) {
+    request.body = env.body;
+  } else if (hasBody) {
+    const body = new globalThis.Response(env.body as BodyInit);
+    const contentType = body.headers.get("content-type");
+    if (request.get("content-type") == null && contentType != null) {
+      request.set("content-type", contentType);
+    }
+    request.body = new Uint8Array(await body.arrayBuffer());
+  }
+
+  try {
+    const response = await http.request(request);
+    const headers: [string, string][] = [];
+    response.eachHeader((key, value) => headers.push([key, value]));
+    const body = response.body as Uint8Array | null;
+    return {
+      status: Number(response.code),
+      headers,
+      arrayBuffer: async () => new Uint8Array(body ?? []).buffer,
+    };
+  } catch (e) {
+    if (e instanceof Timeout.Error || e instanceof Errno.ETIMEDOUT) {
+      throw new TimeoutError(e);
+    }
+    if (NET_HTTP_EXCEPTIONS.some((klass) => e instanceof klass)) {
+      throw new ConnectionFailed(e as Error);
+    }
+    throw e;
+  }
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -601,17 +768,13 @@ export class Connection {
    * @noRailsEquivalent PERMANENT
    */
   async _perform(env: Env): Promise<void> {
-    const adapter = this.#fetch ?? (globalThis.fetch as unknown as Adapter);
-    if (this.#fetch == null && (Object.keys(this.ssl).length > 0 || this.proxy != null)) {
-      throw new NotImplementedError(
-        "The default fetch adapter takes no :ssl or :proxy option; pass an adapter from the connection block",
-      );
-    }
-    if (this.#fetch == null && env.request.openTimeout != null) {
-      throw new NotImplementedError(
-        "The default fetch adapter takes no :open_timeout option; pass an adapter from the connection block",
-      );
-    }
+    const isNetHttp =
+      Object.keys(this.ssl).length > 0 || this.proxy != null || env.request.openTimeout != null;
+    const adapter: Adapter =
+      this.#fetch ??
+      (isNetHttp
+        ? () => _netHttp(env, this.ssl, this.proxy)
+        : (globalThis.fetch as unknown as Adapter));
     const { timeout, openTimeout } = env.request;
     const init: AdapterRequest = {
       method: env.method.toUpperCase(),
