@@ -176,7 +176,9 @@ describe("virtualizeTse", () => {
 
   it("closes a blockExpr on a })) closer as compileJs does", () => {
     const out = virtualizeTse("<%= f(g((x) => { %>y<% })) %>");
-    expect(out).toMatch(/_tseO > 0 && _tseC\); \}\)\), w: .* _ob\.append\(_tseR\); \}$/m);
+    expect(out).toMatch(
+      /_tseU\(\)\.o > 0 && _tseC\); \}\)\), w: .* _ob\.append\(_tseU\(\)\.r\); \}$/m,
+    );
   });
 
   it.each([
@@ -488,6 +490,47 @@ describe("virtualizeTse", () => {
       }
     });
 
+    it("maps an output's columns past the waits inserted after an await", () => {
+      const waits = "<% const g = () => { times(1, (i) => { %><%= later(i) %><% }) }; %>";
+      for (const first of [waits, "<% const g = 1; %>"]) {
+        for (const [line, name] of [
+          ["<% async function f() { %><%= await take(nope) %><% } %>", "nope"],
+          ["<% async function f() { %><%= take(await a(1), await b(nope)) %><% } %>", "nope"],
+          ["<% async function f(n: any) { %><%= (await n).x + await nope %><% } %>", "nope"],
+          ["<% async function f(n: any) { %><%== await n + nope %><% } %>", "nope"],
+          ["<% async function f(n: any) { %><%= await n + z %><% } %>", "z"],
+          ["<% async function f(n: any) { %><%= (await n, t) %><% } %>", "t"],
+          ["<% async function f(n: any) { %><%= t %><% } %>", "t"],
+          [
+            "<% async function f(n: any) { %><%= await take(n,\n  (await n) + nope) %><% } %>",
+            "nope",
+          ],
+          [
+            "<% async function f() { %><%= a(b(1, () => { %>x<% }), await c, nope) %><% } %>",
+            "nope",
+          ],
+        ]) {
+          const source = `${first}\n${line}`;
+          const { ts, mappings } = virtualizeTseWithDeltas(source, scope);
+          const lines = ts.split("\n");
+          const word = new RegExp(`(?<![\\w$.])${name}(?![\\w$])`, "g");
+          const srcLines = source.split("\n");
+          const srcLine = srcLines.map((l) => l.search(word) !== -1).lastIndexOf(true);
+          const srcCol = [...srcLines[srcLine].matchAll(word)].at(-1)!.index;
+          const genLine = lines.map((l) => l.search(word) !== -1).lastIndexOf(true);
+          const genCol = [...lines[genLine].matchAll(word)].at(-1)!.index;
+          const m = mappings
+            .filter((x) => x.genLine === genLine && x.genCol! <= genCol)
+            .sort((x, y) => y.genCol! - x.genCol!)[0];
+          expect([line, m.srcLine, m.srcCol! + genCol - m.genCol!]).toEqual([
+            line,
+            srcLine,
+            srcCol,
+          ]);
+        }
+      }
+    });
+
     it("maps a yielded section to its column inside the tag", () => {
       const src = '<p><%= yield("sidebar") %></p>';
       const { ts, mappings } = virtualizeTseWithDeltas(src, scope);
@@ -531,6 +574,41 @@ describe("virtualizeTse free-name lookup", () => {
     await exports.default!.call(context, context, {});
     return out.join("");
   };
+
+  it("waits for a block at the end of an async function, and raises its error there", async () => {
+    const helpers =
+      "<% const later = async (n) => n; const fail = async () => { throw new Error('boom') }; const times = (n, block) => { for (let i = 0; i < n; i++) block(i); return 'T' }; const raises = (block) => { block(); throw new Error('helper') }; %>";
+    const sync = "<% const g = (v) => { times(1, () => { %><%= v() %><% }) }; %>";
+    for (const [body, out] of [
+      [
+        "async function f() { try { g(() => later(1)); return 7 } finally { times(1, (i) => { %>[<%= later(i) %>]<% }) } } %><%= await f() %>",
+        "1[0]7",
+      ],
+      [
+        "async function f() { try { return 7 } finally { %><%= times(1, (i) => { %>[<%= later(i) %>]<% }) %><% } } %><%= await f() %>",
+        "[0]T7",
+      ],
+      ["class K { async m() { g(() => later(1)); return 7 } } %><%= await new K().m() %>", "17"],
+      [
+        "async function f() { g(fail); return 7 } try { await f(); %>no<% } catch (e) { %><%= e.message %><% } %>",
+        "boom",
+      ],
+      [
+        "async function f() { g(fail); throw new Error('own') } try { await f(); %>no<% } catch (e) { %><%= e.message %><% } %>",
+        "boom",
+      ],
+      [
+        "async function f() { %><%= raises(() => { %><%= fail() %><% }) %><% } try { await f(); %>no<% } catch (e) { %><%= e.message %><% } %>",
+        "helper",
+      ],
+      [
+        "async function f() { try { return 7 } finally { [1, 2].forEach((i) => { %>(<%= later(i) %>)<% }) } } %><%= await f() %>",
+        "(1)(2)7",
+      ],
+    ]) {
+      expect([body, await run(`${helpers}${sync}<% ${body}`)]).toEqual([body, out]);
+    }
+  });
 
   it("does not look up a block parameter or a const declared in a code tag", () => {
     expect(lookups("<% [1].forEach((n) => { %><%= n %><% }) %>")).toEqual([]);

@@ -7,6 +7,8 @@ import {
   INSERTIONS,
   emitSteps,
   BLOCK_MARK,
+  CATCH_MARK,
+  FINALLY_MARK,
   CONTEXT,
   parse,
   parseLocalsSignature,
@@ -60,6 +62,7 @@ function emitNodes(nodes: TseAst["nodes"], escapeIgnore = false): EmittedLine[] 
     nodes,
     "context.outputBuffer",
     true,
+    true,
   )) {
     const append = `${bufRef}.${raw === true || escapeIgnore ? "safeExprAppend" : "append"}`;
     if (node.kind === "blockExpr") {
@@ -102,6 +105,11 @@ function insertionRuns(source: string, emitted: string): [srcCol: number, genCol
     if (source.startsWith("await ", i) && !emitted.startsWith("await ", j)) {
       inRun = false;
       i += "await ".length;
+      continue;
+    }
+    if (emitted[j] !== source[i] && i < source.length && emitted.includes(source[i], j)) {
+      inRun = false;
+      j++;
       continue;
     }
     if (!inRun) runs.push([i, j]);
@@ -165,7 +173,7 @@ function lineMappings(
   const arg = (yielded?.[1] ?? yielded?.[2] ?? "").trim();
   const anchor = yielded === null ? value.split("\n")[0] : arg || "context.yield";
   const emitted =
-    /^\s*(?:(?:_ob|context\.outputBuffer)\.\w+\((?:await \(|\(_tse(?:V|Q\(\)\.t) = \()?)?/u.exec(
+    /^\s*(?:(?:_ob|context\.outputBuffer)\.\w+\((?:await \(|\(_tse(?:V|Q\(\)\.t|U\(\)\.v) = \()?)?/u.exec(
       pieces[0],
     )?.[0].length ?? 0;
   const at = node.kind === "text" ? 0 : pieces[0].indexOf(anchor, emitted);
@@ -823,7 +831,8 @@ export const tseLookupTransformer: ts.TransformerFactory<ts.SourceFile> = (conte
         if (ts.isTypeNode(node)) return node;
         const inner = scopeBindings(node);
         const next = inner.size === 0 ? bound : new Set([...bound, ...inner]);
-        return ts.visitEachChild(node, (c) => visit(c, node, next), context);
+        const visited = ts.visitEachChild(node, (c) => visit(c, node, next), context);
+        return ts.isBlock(visited) ? withHandler(visited) : visited;
       };
       const top = new Set(
         [...scopeBindings(fn), ...scopeBindings(fn.body)].filter((n) => !names.has(n)),
@@ -832,6 +841,26 @@ export const tseLookupTransformer: ts.TransformerFactory<ts.SourceFile> = (conte
         fn.body,
         trimHeader(statements.map((stmt) => visit(stmt, fn.body, top) as ts.Statement)),
       );
+    };
+    const withHandler = (block: ts.Block): ts.Block => {
+      const at = block.statements.findIndex((stmt) => handlerMark(stmt) !== undefined);
+      if (at === -1) return block;
+      const handler = block.statements[at] as ts.Block;
+      const tryBlock = f.createBlock(block.statements.slice(at + 1), true);
+      const statements = handler.statements.slice(1);
+      const error = f.createIdentifier("_tseE");
+      const tried =
+        handlerMark(handler) === FINALLY_MARK
+          ? f.createTryStatement(tryBlock, undefined, f.createBlock(statements))
+          : f.createTryStatement(
+              tryBlock,
+              f.createCatchClause(
+                f.createVariableDeclaration(error),
+                f.createBlock([...statements, f.createThrowStatement(error)]),
+              ),
+              undefined,
+            );
+      return f.updateBlock(block, [...block.statements.slice(0, at), tried]);
     };
     const visitTop = (node: ts.Node): ts.Node => {
       if (ts.isFunctionDeclaration(node) && node.name?.text === "render" && node.body) {
@@ -892,6 +921,14 @@ function isVoid(stmt: ts.Statement | undefined, name: string): boolean {
     ts.isIdentifier(stmt.expression.expression) &&
     stmt.expression.expression.text === name
   );
+}
+
+function handlerMark(stmt: ts.Statement): string | undefined {
+  const first = ts.isBlock(stmt) ? stmt.statements[0] : undefined;
+  if (first === undefined || !ts.isExpressionStatement(first)) return undefined;
+  const mark = ts.isVoidExpression(first.expression) ? first.expression.expression : undefined;
+  if (mark === undefined || !ts.isStringLiteral(mark)) return undefined;
+  return mark.text === FINALLY_MARK || mark.text === CATCH_MARK ? mark.text : undefined;
 }
 
 function mentions(node: ts.Node, name: string): boolean {
