@@ -34,9 +34,15 @@ export interface Parser extends Included<typeof Handlers> {}
 
 type Endian = "little" | "middle";
 
+type Now = {
+  readonly year: number;
+  readonly month: number;
+  readonly day: number;
+};
+
 export type ParseOptions = {
   context?: "past" | "future" | "none";
-  now?: RubyTime | null;
+  now?: Now | false | null;
   hours24?: boolean | null;
   guess?: boolean | "begin" | "middle" | "end" | null;
   ambiguousTimeRange?: number | "none";

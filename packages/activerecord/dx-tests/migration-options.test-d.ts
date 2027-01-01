@@ -85,6 +85,12 @@ describe("the options a migration passes to a schema method", () => {
         await this.indexExists("users", "name", { unique: true, include: ["id"], valid: true });
         await (await this.connection).columnExists("users", "name", "string", { limit: 10 });
         await (await this.connection).indexExists("users", "name", { nullsNotDistinct: true });
+        await this.columnExists("users", "name", "decimal", { precision: null, scale: null });
+        await this.indexExists("users", "name", { name: null, unique: null, valid: null });
+        // @ts-expect-error a limit is a number
+        await (await this.connection).columnExists("users", "name", "string", { limit: "ten" });
+        // @ts-expect-error index_exists? drops if_exists
+        await (await this.connection).indexExists("users", "name", { ifExists: true });
         // @ts-expect-error `limt` is misspelt
         await this.columnExists("users", "name", "string", { limt: 10 });
         // @ts-expect-error a limit is a number

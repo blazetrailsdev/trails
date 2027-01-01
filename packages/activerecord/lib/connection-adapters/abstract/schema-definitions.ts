@@ -365,15 +365,15 @@ export type RemoveIndexOptions = object &
     valid?: boolean;
   };
 
-export type ColumnExistsOptions = Pick<
-  ColumnOptions,
-  "limit" | "precision" | "scale" | "default" | "null" | "collation" | "comment"
->;
+export type ColumnExistsOptions = {
+  [key in "limit" | "precision" | "scale" | "default" | "null" | "collation" | "comment"]?:
+    ColumnOptions[key] | null;
+};
 
-export type IndexExistsOptions = Pick<
-  RemoveIndexOptions,
-  "name" | "unique" | "valid" | "include" | "nullsNotDistinct" | "column"
->;
+export type IndexExistsOptions = {
+  [key in "name" | "unique" | "valid" | "include" | "nullsNotDistinct" | "enabled" | "column"]?:
+    RemoveIndexOptions[key] | null;
+};
 
 export interface RemoveReferenceOptions {
   polymorphic?: boolean;
@@ -462,17 +462,7 @@ export class IndexDefinition {
     };
   }
 
-  isDefinedFor(
-    columns?: string | string[] | null,
-    options: {
-      column?: string | string[];
-      name?: string;
-      unique?: boolean;
-      valid?: boolean;
-      include?: string | string[] | null;
-      nullsNotDistinct?: boolean;
-    } = {},
-  ): boolean {
+  isDefinedFor(columns?: string | string[] | null, options: IndexExistsOptions = {}): boolean {
     const { name, unique, valid, include, nullsNotDistinct } = options;
     const equals = (a: string[], b: string[]): boolean =>
       a.length === b.length && a.every((v, i) => v === b[i]);

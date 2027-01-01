@@ -5,7 +5,7 @@ import type { CacheCoder } from "./store.js";
 export { DeserializationError } from "./deserialization-error.js";
 
 export interface CacheOptions {
-  expiresIn?: number | Duration | Time | TimeWithZone | null;
+  expiresIn?: number | Duration | null;
   expiresAt?: Time | TimeWithZone | null;
   expireIn?: number | Duration | null;
   expiredIn?: number | Duration | null;

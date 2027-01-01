@@ -1,6 +1,7 @@
-import { Chronic } from "@blazetrails/chronic";
+import type { TimeWithZone } from "@blazetrails/activesupport";
+import { Chronic, type ParseOptions } from "@blazetrails/chronic";
 import type { Span } from "@blazetrails/chronic/span";
-import type { Time } from "@blazetrails/date";
+import type { DateTime, Time } from "@blazetrails/date";
 import { describe, expectTypeOf, it } from "vitest";
 
 describe("Chronic.parse", () => {
@@ -19,6 +20,16 @@ describe("Chronic.parse", () => {
     Chronic.parse("5/3", { endianPrecedence: 5 });
     // @ts-expect-error `contxt` is misspelt
     Chronic.parse("tomorrow", { contxt: "past" });
+  });
+
+  it("takes any class time_class can name as now", () => {
+    const now = {} as { zoned: TimeWithZone; time: Time; dateTime: DateTime };
+    Chronic.parse("tomorrow", { now: now.zoned });
+    Chronic.parse("tomorrow", { now: now.time });
+    const options: ParseOptions = { now: now.dateTime };
+    Chronic.parse("tomorrow", options);
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'year' for a String
+    Chronic.parse("tomorrow", { now: "today" });
   });
 
   it("rejects a text that is not a string", () => {

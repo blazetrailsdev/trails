@@ -711,6 +711,7 @@ export function cacheStoreBehavior(host: CacheStoreBehaviorHost): void {
 
     const key = crypto.randomUUID();
     const error = await assertRaises([ArgumentError], {}, async () => {
+      // @ts-expect-error expiresIn is not a Time
       await cache.write(key, "bar", { expiresIn: time });
     });
     expect(error.message).toBe(

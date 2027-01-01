@@ -11,6 +11,7 @@ import {
   type DefineCallbacksOptions,
 } from "@blazetrails/activesupport";
 import { FileStore } from "@blazetrails/activesupport/cache/file-store";
+import { Time } from "@blazetrails/date";
 import { describe, expectTypeOf, it } from "vitest";
 
 describe("core extensions", () => {
@@ -148,5 +149,7 @@ describe("a cache store's options", () => {
     void store.write("hits", 1, { compress: "yes" });
     // @ts-expect-error expiresIn is a duration
     void store.increment("hits", 1, { expiresIn: "soon" });
+    // @ts-expect-error Ruby raises ArgumentError: expires_in parameter should not be a Time
+    void store.write("hits", 1, { expiresIn: Time.now() });
   });
 });

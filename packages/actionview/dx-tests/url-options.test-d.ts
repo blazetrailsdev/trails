@@ -62,7 +62,7 @@ describe("the options of a URL helper", () => {
     view.linkTo("Post", { controller: "posts", action: "show", slug: "a" });
     view.linkTo("Post", post);
     view.linkTo("Post", [":admin", post]);
-    view.linkTo("Back", ":back");
+    view.linkTo("Back", Symbol.for("back"));
     view.linkTo("Here", null);
   });
 

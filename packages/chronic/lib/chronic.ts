@@ -142,5 +142,6 @@ Chronic.parse = parse;
 Chronic.construct = construct;
 
 export { Chronic };
+export type { ParseOptions };
 
 import "./constants.generated.js";

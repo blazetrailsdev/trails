@@ -21,7 +21,7 @@ export type UrlForHashOptions = {
   onlyPath?: boolean | null;
   trailingSlash?: boolean | null;
   host?: string | null;
-  protocol?: string | null;
+  protocol?: string | false | null;
   user?: string | null;
   password?: string | null;
 } & Record<string, unknown>;

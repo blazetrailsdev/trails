@@ -32,7 +32,8 @@ describe("the options of an asset tag helper", () => {
     view.imageTag("icon.png", { srcset: [["icon_2x.png", "2x"]], skipPipeline: true });
     view.faviconLinkTag("favicon.ico", { rel: "icon", skipPipeline: true, "hx-get": "/" });
     view.preloadLinkTag("a.woff2", { as: "font", crossorigin: true, "hx-get": "/" });
-    view.autoDiscoveryLinkTag("rss", "/feed", { title: "Feed" });
+    view.autoDiscoveryLinkTag(":rss", "/feed", { title: "Feed" });
+    view.autoDiscoveryLinkTag(":rss", { action: "feed", protocol: false });
   });
 
   it("takes sources alone, and sources followed by options", () => {
@@ -56,7 +57,7 @@ describe("the options of an asset tag helper", () => {
 
   it("closes the hash whose other keys auto_discovery_link_tag drops", () => {
     // @ts-expect-error auto_discovery_link_tag reads rel, type and title
-    view.autoDiscoveryLinkTag("rss", "/feed", { tilte: "Feed" });
+    view.autoDiscoveryLinkTag(":rss", "/feed", { tilte: "Feed" });
   });
 
   it("accepts a variable whose keys are not known", () => {
@@ -68,6 +69,6 @@ describe("the options of an asset tag helper", () => {
     view.pictureTag("a.webp", untyped);
     view.faviconLinkTag("favicon.ico", untyped);
     view.preloadLinkTag("a.woff2", untyped);
-    view.autoDiscoveryLinkTag("rss", "/feed", untyped);
+    view.autoDiscoveryLinkTag(":rss", "/feed", untyped);
   });
 });
