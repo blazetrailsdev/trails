@@ -114,6 +114,24 @@ describe("routes and URL helpers", () => {
   });
 });
 
+describe("resource= beside set_resource", () => {
+  it.each([
+    "TwoFactorAuthenticationsController",
+    "SecurityKeyAuthenticationOptionsController",
+  ] as const)("assigns nil in %s", async (name) => {
+    const controller = Object.assign(Object.create(Devise[name]!.prototype), {
+      resourceName: () => "account",
+    }) as { resource(): unknown; setResource(resource: unknown): Promise<unknown> };
+
+    await controller.setResource("someone");
+    expect(controller.resource()).toBe("someone");
+
+    await controller.setResource(null);
+
+    expect(controller.resource()).toBeNull();
+  });
+});
+
 describe("Devise::Webauthn::Test", () => {
   it("autoloads AuthenticatorHelpers through the package's own export", async () => {
     const { exports } = JSON.parse(

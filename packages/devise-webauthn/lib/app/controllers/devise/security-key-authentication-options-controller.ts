@@ -45,7 +45,7 @@ export class SecurityKeyAuthenticationOptionsController extends DeviseController
 
   /** @internal */
   protected override async setResource(newResource?: unknown): Promise<unknown> {
-    if (newResource != null && typeof newResource !== "function")
+    if (newResource !== undefined && typeof newResource !== "function")
       return super.setResource(newResource);
     const signInAttempt = await this.twoFactorSignInAttemptFor(this.resourceName());
     if (isBlank(signInAttempt))

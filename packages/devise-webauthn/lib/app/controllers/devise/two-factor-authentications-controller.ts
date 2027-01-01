@@ -65,7 +65,7 @@ export class TwoFactorAuthenticationsController extends DeviseController {
 
   /** @internal */
   protected override async setResource(newResource?: unknown): Promise<unknown> {
-    if (newResource != null && typeof newResource !== "function")
+    if (newResource !== undefined && typeof newResource !== "function")
       return super.setResource(newResource);
     return (this._resource = await (
       this.resourceClass() as { find(id: unknown): Promise<unknown> }

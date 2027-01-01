@@ -70,8 +70,11 @@ describe("Devise::Webauthn::JavascriptConfigurationGenerator", () => {
       });
 
       it("places the tag before </head>", async () => {
-        expect(File.read(File.join(destinationRoot, LAYOUT))).toMatch(
-          /<%= await viteJavascriptTag\("application"\) %>\s*<\/head>/,
+        const loaded = [LAYOUT, ENTRYPOINT].map((path) =>
+          File.read(File.join(destinationRoot, path)),
+        );
+        expect(loaded.join("")).toMatch(
+          /<%= await viteJavascriptTag\("application"\) %>\s*<\/head>[^]*^import "@blazetrails\/devise-webauthn\/webauthn\.js"$/m,
         );
       });
     });

@@ -573,7 +573,7 @@ describe("the entry points", () => {
     );
   });
 
-  it("sends as_json to a String that answers it, and drops an attribute it answers nil for", () => {
+  it("sends asJson to a String that answers it, and drops an attribute it answers nil for", () => {
     const asJson = vi.fn(({ string }: { string: string }) =>
       string === "id" ? null : `${string}!`,
     );
