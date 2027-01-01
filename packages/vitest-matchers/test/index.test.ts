@@ -130,6 +130,8 @@ describe("RubyMatchers", () => {
     expect([new Money(1)]).toInclude(new Money(1));
     expect({ a: 1, b: 2 }).toInclude("a", { b: 2 });
     expect({ a: 1 }).not.toInclude({ a: 2 });
+    expect({ a: 1 }).toInclude({ a: expect.any(Number) });
+    expect(["x"]).not.toInclude(expect.any(Number));
     expect(new Map([[1, "x"]])).toHaveKey(1);
   });
 

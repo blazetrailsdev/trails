@@ -20,6 +20,7 @@ export const STEPS = [
   ["devise-i18n", "build:templates"],
   ["devise-invitable", "build:templates"],
   ["devise-security", "build:templates"],
+  ["devise-webauthn", "build:templates"],
   ["paper-trail", "build:templates"],
   ["strong-migrations", "build:templates"],
   ["kaminari", "build:templates"],
@@ -103,6 +104,10 @@ export const IO = {
   },
   "devise-security build:templates": {
     inputs: ["app/views", "lib/generators", "lib/config/locales", ...VIEWS],
+    outputs: [".trails", "dist/generators", "dist/config/locales"],
+  },
+  "devise-webauthn build:templates": {
+    inputs: ["app/views", "app/assets", "lib/generators", "lib/config/locales", ...VIEWS],
     outputs: [".trails", "dist/generators", "dist/config/locales"],
   },
   "paper-trail build:templates": {

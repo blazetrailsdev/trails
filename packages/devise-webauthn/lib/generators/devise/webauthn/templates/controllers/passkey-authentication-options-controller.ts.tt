@@ -1,0 +1,9 @@
+import { PasskeyAuthenticationOptionsController as DevisePasskeyAuthenticationOptionsController } from "@blazetrails/devise-webauthn/app/controllers/devise/passkey-authentication-options-controller.js";
+
+/** <%= this._scopePrefix %>PasskeyAuthenticationOptionsController */
+export class PasskeyAuthenticationOptionsController extends DevisePasskeyAuthenticationOptionsController {
+  // POST /resource/passkey_authentication_options
+  // async create() {
+  //   return await super.create();
+  // }
+}

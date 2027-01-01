@@ -1665,7 +1665,7 @@ jobs:
       - if: ${{ matrix.shard == 1 && (needs.plan.outputs.ar_scope == '' || contains(needs.plan.outputs.ar_scope, 'packages/activerecord-cli')) }}
         run: pnpm --filter @blazetrails/example-twitter-clone test
       - if: needs.plan.outputs.ar_scope == ''
-        run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ strategy.job-total }} packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/kaminari/ packages/orm-adapter/ packages/aasm/ packages/discard/ packages/devise/ packages/devise-invitable/ packages/devise-passwordless/ packages/devise-security/ packages/devise-two-factor/ packages/paper-trail/ packages/state-machines-activerecord/ packages/state-machines-audit-trail/ packages/strong-migrations/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
+        run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ strategy.job-total }} packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/kaminari/ packages/orm-adapter/ packages/aasm/ packages/discard/ packages/devise/ packages/devise-invitable/ packages/devise-passwordless/ packages/devise-security/ packages/devise-two-factor/ packages/devise-webauthn/ packages/paper-trail/ packages/state-machines-activerecord/ packages/state-machines-audit-trail/ packages/strong-migrations/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           AR_SPLIT: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'all' || 'rest' }}
@@ -1708,7 +1708,7 @@ jobs:
       # lane can check.
       - uses: ./.github/actions/activestorage-media-binaries
         timeout-minutes: 10
-      - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/kaminari/ packages/orm-adapter/ packages/aasm/ packages/discard/ packages/devise/ packages/devise-invitable/ packages/devise-passwordless/ packages/devise-security/ packages/devise-two-factor/ packages/paper-trail/ packages/state-machines-activerecord/ packages/state-machines-audit-trail/ packages/strong-migrations/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system' --shard=${{ matrix.shard }}/4
+      - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/kaminari/ packages/orm-adapter/ packages/aasm/ packages/discard/ packages/devise/ packages/devise-invitable/ packages/devise-passwordless/ packages/devise-security/ packages/devise-two-factor/ packages/devise-webauthn/ packages/paper-trail/ packages/state-machines-activerecord/ packages/state-machines-audit-trail/ packages/strong-migrations/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system' --shard=${{ matrix.shard }}/4
         env:
           VITEST_SHARD_DURATIONS: sqlite3
           ARCONN: sqlite3_mem
@@ -2098,7 +2098,7 @@ jobs:
         env:
           PG_TEST_URL: postgres://rails@localhost:5432/activerecord_unittest
       - if: needs.plan.outputs.ar_scope == ''
-        run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ strategy.job-total }} packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/kaminari/ packages/orm-adapter/ packages/aasm/ packages/discard/ packages/devise/ packages/devise-invitable/ packages/devise-passwordless/ packages/devise-security/ packages/devise-two-factor/ packages/paper-trail/ packages/state-machines-activerecord/ packages/state-machines-audit-trail/ packages/strong-migrations/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
+        run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ strategy.job-total }} packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/kaminari/ packages/orm-adapter/ packages/aasm/ packages/discard/ packages/devise/ packages/devise-invitable/ packages/devise-passwordless/ packages/devise-security/ packages/devise-two-factor/ packages/devise-webauthn/ packages/paper-trail/ packages/state-machines-activerecord/ packages/state-machines-audit-trail/ packages/strong-migrations/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           AR_SPLIT: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'all' || 'rest' }}
@@ -2256,6 +2256,9 @@ jobs:
       - run: pnpm vitest run packages/flipper/test/flipper/adapters/active-support-cache-store.trails.test.ts
         env:
           REDIS_URL: redis://localhost:6379/3
+      - run: pnpm vitest run packages/devise-webauthn/test/challenge-stores.trails.test.ts
+        env:
+          REDIS_URL: redis://localhost:6379/4
       - run: pnpm vitest run --no-file-parallelism packages/flipper/test/flipper/adapters/dalli-spec.test.ts packages/flipper/test/test/adapters/dalli.test.ts
         env:
           MEMCACHED_URL: localhost:11211
@@ -2479,7 +2482,7 @@ jobs:
       # / perturb fork scheduling — see trails-models-dump tests).
       - uses: ./.github/actions/activestorage-media-binaries
         timeout-minutes: 10
-      - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/kaminari/ packages/orm-adapter/ packages/aasm/ packages/discard/ packages/devise/ packages/devise-invitable/ packages/devise-passwordless/ packages/devise-security/ packages/devise-two-factor/ packages/paper-trail/ packages/state-machines-activerecord/ packages/state-machines-audit-trail/ packages/strong-migrations/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
+      - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/kaminari/ packages/orm-adapter/ packages/aasm/ packages/discard/ packages/devise/ packages/devise-invitable/ packages/devise-passwordless/ packages/devise-security/ packages/devise-two-factor/ packages/devise-webauthn/ packages/paper-trail/ packages/state-machines-activerecord/ packages/state-machines-audit-trail/ packages/strong-migrations/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
         env:
           ARCONN: mysql2
           MYSQL_HOST: localhost
@@ -2595,7 +2598,7 @@ jobs:
         env:
           MYSQL_TEST_URL: mysql://rails@localhost:3306/activerecord_unittest
       - if: needs.plan.outputs.ar_scope == ''
-        run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ strategy.job-total }} packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/kaminari/ packages/orm-adapter/ packages/aasm/ packages/discard/ packages/devise/ packages/devise-invitable/ packages/devise-passwordless/ packages/devise-security/ packages/devise-two-factor/ packages/paper-trail/ packages/state-machines-activerecord/ packages/state-machines-audit-trail/ packages/strong-migrations/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
+        run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ strategy.job-total }} packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/kaminari/ packages/orm-adapter/ packages/aasm/ packages/discard/ packages/devise/ packages/devise-invitable/ packages/devise-passwordless/ packages/devise-security/ packages/devise-two-factor/ packages/devise-webauthn/ packages/paper-trail/ packages/state-machines-activerecord/ packages/state-machines-audit-trail/ packages/strong-migrations/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           AR_SPLIT: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'all' || 'rest' }}
@@ -2659,7 +2662,7 @@ jobs:
             SET GLOBAL innodb_snapshot_isolation = OFF;"
       - uses: ./.github/actions/activestorage-media-binaries
         timeout-minutes: 10
-      - run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ strategy.job-total }} packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/kaminari/ packages/orm-adapter/ packages/aasm/ packages/discard/ packages/devise/ packages/devise-invitable/ packages/devise-passwordless/ packages/devise-security/ packages/devise-two-factor/ packages/paper-trail/ packages/state-machines-activerecord/ packages/state-machines-audit-trail/ packages/strong-migrations/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
+      - run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ strategy.job-total }} packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/kaminari/ packages/orm-adapter/ packages/aasm/ packages/discard/ packages/devise/ packages/devise-invitable/ packages/devise-passwordless/ packages/devise-security/ packages/devise-two-factor/ packages/devise-webauthn/ packages/paper-trail/ packages/state-machines-activerecord/ packages/state-machines-audit-trail/ packages/strong-migrations/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           VITEST_SHARD_DURATIONS: mysql2

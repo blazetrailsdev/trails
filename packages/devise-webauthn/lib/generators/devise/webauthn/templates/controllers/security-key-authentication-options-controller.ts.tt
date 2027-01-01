@@ -1,0 +1,9 @@
+import { SecurityKeyAuthenticationOptionsController as DeviseSecurityKeyAuthenticationOptionsController } from "@blazetrails/devise-webauthn/app/controllers/devise/security-key-authentication-options-controller.js";
+
+/** <%= this._scopePrefix %>SecurityKeyAuthenticationOptionsController */
+export class SecurityKeyAuthenticationOptionsController extends DeviseSecurityKeyAuthenticationOptionsController {
+  // POST /resource/security_key_authentication_options
+  // async create() {
+  //   return await super.create();
+  // }
+}

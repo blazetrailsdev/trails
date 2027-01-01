@@ -20,7 +20,7 @@ describe("Manager", () => {
         config.failureApp = () => [401, {}, []];
       },
     );
-    expectTypeOf(Base.prototype.isValid).returns.toEqualTypeOf<boolean>();
+    expectTypeOf(Base.prototype.isValid).returns.toEqualTypeOf<boolean | Promise<boolean>>();
   });
 });
 

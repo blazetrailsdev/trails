@@ -1,0 +1,9 @@
+import { SecurityKeyRegistrationOptionsController as DeviseSecurityKeyRegistrationOptionsController } from "@blazetrails/devise-webauthn/app/controllers/devise/security-key-registration-options-controller.js";
+
+/** <%= this._scopePrefix %>SecurityKeyRegistrationOptionsController */
+export class SecurityKeyRegistrationOptionsController extends DeviseSecurityKeyRegistrationOptionsController {
+  // POST /resource/security_key_registration_options
+  // async create() {
+  //   return await super.create();
+  // }
+}

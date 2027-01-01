@@ -84,6 +84,10 @@
       "ref": "v6.4.1",
       "sha": "5e74a938293510d736f1e81c317198f0dba14fa7"
     },
+    "devise-webauthn": {
+      "ref": "v0.6.0",
+      "sha": "aecb5ec57e14ba5c9e67c48015fbf52e0c6beb00"
+    },
     "devise_invitable": {
       "ref": "v3.1.0",
       "sha": "63ae24b411b514ee34ae1fe21ec283cd840386ec"

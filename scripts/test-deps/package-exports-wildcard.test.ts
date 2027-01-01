@@ -21,17 +21,19 @@ const wildcardPackages = readdirSync(PACKAGES).filter((dir) => {
   return exports != null && typeof exports === "object" && "./*" in exports;
 });
 
-function firstModule(dist: string, dir = ""): string | undefined {
+/** The first module of `dist` that the package does not withhold with a `null` export. */
+function firstModule(dist: string, exports: Record<string, unknown>, dir = ""): string | undefined {
   const here = path.join(dist, dir);
   const top = readdirSync(here)
     .filter((f) => f.endsWith(".js") && f !== "index.js" && existsSync(path.join(here, f)))
+    .filter((f) => exports[`./${path.posix.join(dir, f)}`] !== null)
     .sort()[0];
   if (top !== undefined) return path.posix.join(dir, top);
   for (const sub of readdirSync(here, { withFileTypes: true })
     .filter((e) => e.isDirectory())
     .map((e) => e.name)
     .sort()) {
-    const found = firstModule(dist, path.posix.join(dir, sub));
+    const found = firstModule(dist, exports, path.posix.join(dir, sub));
     if (found !== undefined) return found;
   }
   return undefined;
@@ -60,7 +62,7 @@ describe("package exports `./*` wildcard", () => {
   it.each(wildcardPackages)("%s resolves a .js subpath through its wildcard", (dir) => {
     const pkg = JSON.parse(readFileSync(path.join(PACKAGES, dir, "package.json"), "utf8"));
     const dist = path.join(PACKAGES, dir, "dist");
-    const file = existsSync(dist) ? firstModule(dist) : undefined;
+    const file = existsSync(dist) ? firstModule(dist, pkg.exports) : undefined;
     expect(file, `${dir} has no built dist/`).toBeDefined();
     const specifier = `${pkg.name}/${file}`;
     const require = createRequire(path.join(PACKAGES, dir, "package.json"));

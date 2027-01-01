@@ -1,0 +1,14 @@
+import { TwoFactorAuthenticationsController as DeviseTwoFactorAuthenticationsController } from "@blazetrails/devise-webauthn/app/controllers/devise/two-factor-authentications-controller.js";
+
+/** <%= this._scopePrefix %>TwoFactorAuthenticationsController */
+export class TwoFactorAuthenticationsController extends DeviseTwoFactorAuthenticationsController {
+  // GET /resource/two_factor_authentication/new
+  // async new() {
+  //   return await super.new();
+  // }
+
+  // POST /resource/two_factor_authentication
+  // async create() {
+  //   return await super.create();
+  // }
+}

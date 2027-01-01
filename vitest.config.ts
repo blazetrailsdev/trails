@@ -641,6 +641,7 @@ const alias = {
   "@blazetrails/devise-security/": path.resolve(__dirname, "packages/devise-security/lib") + "/",
   "@blazetrails/devise-two-factor/":
     path.resolve(__dirname, "packages/devise-two-factor/lib") + "/",
+  "@blazetrails/devise-webauthn/": path.resolve(__dirname, "packages/devise-webauthn/lib") + "/",
   "@blazetrails/aasm/": path.resolve(__dirname, "packages/aasm/lib") + "/",
   "@blazetrails/discard/": path.resolve(__dirname, "packages/discard/lib") + "/",
   "@blazetrails/paper-trail/": path.resolve(__dirname, "packages/paper-trail/lib") + "/",
@@ -920,6 +921,10 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/devise-two-factor$/,
     replacement: path.resolve(__dirname, "packages/devise-two-factor/lib/devise-two-factor.ts"),
+  },
+  {
+    find: /^@blazetrails\/devise-webauthn$/,
+    replacement: path.resolve(__dirname, "packages/devise-webauthn/lib/webauthn.ts"),
   },
   {
     find: /^@blazetrails\/aasm$/,
@@ -1302,6 +1307,7 @@ export default defineConfig({
                   "packages/devise-passwordless/test/**/*.test.ts",
                   "packages/devise-security/test/**/*.test.ts",
                   "packages/devise-two-factor/test/**/*.test.ts",
+                  "packages/devise-webauthn/test/**/*.test.ts",
                   "packages/aasm/test/**/*.test.ts",
                   "packages/discard/test/**/*.test.ts",
                   "packages/paper-trail/test/**/*.test.ts",
@@ -1334,6 +1340,7 @@ export default defineConfig({
             "packages/kaminari/test/generators/**/*.test.ts",
             "packages/aasm/test/generators/**",
             "packages/devise-two-factor/test/generators/**",
+            "packages/devise-webauthn/test/generators/**",
             "packages/responders/test/generators/**",
           ],
           // Phase 0 sqlite template-clone (perf): build the canonical schema
@@ -1451,6 +1458,7 @@ export default defineConfig({
             "packages/devise-i18n/test/generators/**",
             "packages/devise-security/**",
             "packages/devise-two-factor/**",
+            "packages/devise-webauthn/**",
             "packages/aasm/**",
             "packages/discard/**",
             "packages/ember-cli-trails/test/generators/**",
@@ -1529,6 +1537,7 @@ export default defineConfig({
             "./packages/actionmailbox/test/support/local-secret.ts",
             "./packages/lexxy/test/support/local-secret.ts",
             "./packages/devise-passwordless/test/support/local-secret.ts",
+            "./packages/devise-webauthn/test/support/local-secret.ts",
           ],
           pool: "forks",
           hookTimeout: 120_000,
@@ -1597,6 +1606,7 @@ export default defineConfig({
             "packages/ember-cli-trails/test/generators/**/*.test.ts",
             "packages/inertia/test/generators/**/*.test.ts",
             "packages/devise-two-factor/test/generators/**/*.test.ts",
+            "packages/devise-webauthn/test/generators/**/*.test.ts",
             "packages/responders/test/generators/**/*.test.ts",
             "packages/flipper/test/test-trails/generators/**/*.test.ts",
             "packages/pundit/test/generators*.test.ts",

@@ -1,6 +1,6 @@
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
-import { rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbCheckFuncall, rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
 /** @noRailsEquivalent PERMANENT */
 export interface JSONSerializerHost {
@@ -32,7 +32,7 @@ export const JSONSerializer = {
       if (typeof value === "function") value = value.call(self);
 
       if (rbObjRespondTo(value, "asJson")) {
-        value = (value as { asJson(): unknown }).asJson();
+        value = rbCheckFuncall(value, "asJson");
       }
 
       if (value != null && value !== false) {

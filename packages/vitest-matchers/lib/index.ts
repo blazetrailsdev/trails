@@ -325,19 +325,26 @@ function hashGet(h: object, key: unknown): unknown {
   return h instanceof Map ? h.get(key) : (h as Record<string, unknown>)[String(key)];
 }
 
+function valuesMatch(expected: unknown, actual: unknown): boolean {
+  const matcher = expected as { asymmetricMatch?: (actual: unknown) => boolean } | null;
+  return typeof matcher?.asymmetricMatch === "function"
+    ? matcher.asymmetricMatch(actual)
+    : rbEqual(expected, actual);
+}
+
 function includes(received: unknown, e: unknown): boolean {
   if (typeof received === "string") return typeof e === "string" && received.includes(e);
   if (isHashLike(received)) {
     if (isHashLike(e))
       return [...(e instanceof Map ? e.entries() : Object.entries(e))].every(
-        ([k, v]) => hashHas(received, k) && rbEqual(v, hashGet(received, k)),
+        ([k, v]) => hashHas(received, k) && valuesMatch(v, hashGet(received, k)),
       );
     return hashHas(received, e);
   }
   if (received != null && typeof (received as { isInclude?: unknown }).isInclude === "function")
     return (received as { isInclude(e: unknown): boolean }).isInclude(e);
   if (received != null && typeof (received as Iterable<unknown>)[Symbol.iterator] === "function")
-    return [...(received as Iterable<unknown>)].some((x) => rbEqual(e, x));
+    return [...(received as Iterable<unknown>)].some((x) => valuesMatch(e, x));
   return false;
 }
 

@@ -1,0 +1,5 @@
+<%= await passkeyCreationFormFor(resourceName(), (form) => { %>
+  <%= form.label("name", "Passkey name") %>
+  <%= form.textField("name", { required: true }) %>
+  <%= form.submit("Create Passkey") %>
+<% }) %>

@@ -227,6 +227,8 @@
     { "path": "packages/devise-security/tsconfig.test.json" },
     { "path": "packages/devise-two-factor" },
     { "path": "packages/devise-two-factor/tsconfig.test.json" },
+    { "path": "packages/devise-webauthn" },
+    { "path": "packages/devise-webauthn/tsconfig.test.json" },
     { "path": "packages/aasm" },
     { "path": "packages/aasm/tsconfig.test.json" },
     { "path": "packages/discard" },

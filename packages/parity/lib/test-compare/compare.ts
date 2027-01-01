@@ -420,6 +420,14 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     return rest.replace(/_spec\.rb$/, "").replace(/_/g, "-") + suffix;
   }
 
+  if (pkg === "devise-webauthn") {
+    const rest = rubyFile
+      .replace(/^devise\//, "")
+      .replace(/_spec\.rb$/, "")
+      .replace(/_/g, "-");
+    return rest + (rest.startsWith("system/") ? ".system.test.ts" : ".test.ts");
+  }
+
   if (pkg === "mail") {
     // Specs repeat the gem's `lib/mail` root as a leading `mail/`; drop it.
     const rest = rubyFile.replace(/^mail\//, "");

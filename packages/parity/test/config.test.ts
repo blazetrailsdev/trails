@@ -199,11 +199,11 @@ describe("package sources and marks", () => {
 const HELD: Record<string, [Iterable<string>, string]> = {
   inlinedFromBucket: [
     INLINED_FROM_PACKAGES,
-    "aasm android-key-attestation arel cbor cose csshttprequest diagram discard ember-cli-trails ember-cli-trails-assets flipper html-page inertia kaminari kredis omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 omniauth-openid-connect omniauth-saml openssl-signature-algorithm rack-contrib state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz terrapin tpm-key-attestation webauthn",
+    "aasm android-key-attestation arel cbor cose csshttprequest devise-webauthn diagram discard ember-cli-trails ember-cli-trails-assets flipper html-page inertia kaminari kredis omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 omniauth-openid-connect omniauth-saml openssl-signature-algorithm rack-contrib state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz terrapin tpm-key-attestation webauthn",
   ],
   testGates: [
     GATE_ENFORCED_PACKAGES,
-    "aasm activerecord android-key-attestation cbor cose diagram discard ember-cli-trails ember-cli-trails-assets html-page inertia kaminari kredis omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 omniauth-openid-connect omniauth-saml openssl-signature-algorithm redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz terrapin tpm-key-attestation webauthn",
+    "aasm activerecord android-key-attestation cbor cose devise-webauthn diagram discard ember-cli-trails ember-cli-trails-assets html-page inertia kaminari kredis omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 omniauth-openid-connect omniauth-saml openssl-signature-algorithm redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz terrapin tpm-key-attestation webauthn",
   ],
   armThrow: [
     ARM_THROW,
@@ -211,7 +211,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
      actionview activemodel activerecord activerecord-test-support activesupport
      android-key-attestation arel auth-sanitizer bcrypt cbor connection-pool
      controller-testing cose crass csshttprequest dalli devise devise-i18n devise-invitable
-     devise-passwordless devise-security devise-two-factor diagram did-you-mean discard
+     devise-passwordless devise-security devise-two-factor devise-webauthn diagram did-you-mean discard
      email-validator ember-cli-trails ember-cli-trails-assets flipper globalid hashie
      html-page i18n inertia kaminari kredis letter-opener letter-opener-web lines lograge
      logstash-event mysql2 oauth2 omniauth omniauth-auth0 omniauth-entra-id omniauth-facebook
@@ -228,7 +228,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
     PARAM_NAMES,
     `aasm abstractcontroller actioncable actioncontroller actiondispatch actionview
      activemodel activerecord activesupport android-key-attestation arel bcrypt builder cbor
-     chronic connection-pool cose csshttprequest diagram did-you-mean discard
+     chronic connection-pool cose csshttprequest devise-webauthn diagram did-you-mean discard
      ember-cli-trails ember-cli-trails-assets et-orbi flipper fugit globalid html-page
      inertia kaminari kredis listen marcel mini-magick omniauth-auth0 omniauth-entra-id
      omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2
@@ -244,7 +244,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
      actionview activemodel activerecord android-key-attestation arel auth-sanitizer autolink
      bcrypt builder cbor chronic connection-pool controller-testing cose crass csshttprequest
      dalli devise devise-i18n devise-invitable devise-passwordless devise-security
-     devise-two-factor diagram did-you-mean discard email-validator ember-cli-trails
+     devise-two-factor devise-webauthn diagram did-you-mean discard email-validator ember-cli-trails
      ember-cli-trails-assets et-orbi flipper fugit globalid hashie html-page i18n inertia
      kaminari kredis letter-opener letter-opener-web lines listen lograge logstash-event
      marcel mini-magick oauth2 omniauth omniauth-auth0 omniauth-entra-id omniauth-facebook
@@ -262,7 +262,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
     `aasm actioncable actioncontroller actiondispatch actionview activejob activerecord
      activesupport android-key-attestation auth-sanitizer cbor connection-pool
      controller-testing cose crass csshttprequest dalli devise devise-i18n devise-invitable
-     devise-passwordless devise-security devise-two-factor diagram discard email-validator
+     devise-passwordless devise-security devise-two-factor devise-webauthn diagram discard email-validator
      ember-cli-trails ember-cli-trails-assets flipper hashie html-page i18n inertia kaminari
      kredis letter-opener letter-opener-web lines lograge logstash-event oauth2 omniauth
      omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab

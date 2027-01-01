@@ -320,6 +320,8 @@ a genuine gap:
   - `jruby?`, `version_manager_ruby_version` (only in: `generators/app_base.rb`)
 - PERMANENT: trailties CLAUDE.md, "A Gemfile is a package.json (`GemfileEntry`, `bundle install`, gemspec)": Puma (`web_server_gemfile_entry`), propshaft (`asset_pipeline_gemfile_entry`), jbuilder (`jbuilder_gemfile_entry`) and `bundle lock --add-platform` (`add_bundler_platforms`) are rows that section marks not ported.
   - `web_server_gemfile_entry`, `asset_pipeline_gemfile_entry`, `jbuilder_gemfile_entry`, `add_bundler_platforms` (only in: `generators/app_base.rb`)
+- The importmap-rails branch (`javascript_configuration_generator.rb:15-17,27-29,35-48`) is not ported: trails serves JavaScript through Vite (docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope"). PERMANENT.
+  - `importmap?`, `setup_importmap` (only in: `generators/devise/webauthn/javascript_configuration/javascript_configuration_generator.rb`)
 - The repo-wide `yarn` to `pnpm` token rename would give the yarn and pnpm steps one TS name; the gem supports both package managers.
   - `identify_as_yarn_project` (only in: `generators/ember/heroku/heroku_generator.rb`; ported in TS as `identifyAsYarnProject`)
 - PERMANENT: trailties CLAUDE.md, "A Gemfile is a package.json (`GemfileEntry`, `bundle install`, gemspec)": benchmark-ips (`add_ips_to_gemfile`, and the `ips_installed?` guard it sits behind, rails/benchmark/benchmark_generator.rb:18-27) is a row that section marks not ported, and `.ruby-version` (`ruby_version`, rails/app/app_generator.rb:54-56) maps onto `.node-version`, which `node_version` already writes.

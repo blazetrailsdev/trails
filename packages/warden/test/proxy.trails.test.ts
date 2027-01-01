@@ -38,4 +38,34 @@ describe("Warden::Proxy", () => {
       Strategies.clearBang();
     }
   });
+
+  it("skips a strategy whose valid? resolves to false", async () => {
+    Strategies.clearBang();
+    const ran: string[] = [];
+    for (const [name, valid] of [
+      ["refused", false],
+      ["accepted", true],
+    ] as const) {
+      Strategies.add(name, null, function () {
+        rbModDefineMethod(this, "isValid", async function () {
+          return await Promise.resolve(valid);
+        });
+        rbModDefineMethod(this, "authenticateBang", function (this: StrategiesBase) {
+          ran.push(name);
+          this.successBang(name);
+        });
+      });
+    }
+    const env = envWithParams();
+    env["rack.session"] = {};
+    const proxy = new Proxy(env, new Manager(null, { defaultStrategies: ["refused", "accepted"] }));
+    env["warden"] = proxy;
+
+    try {
+      expect(await proxy.authenticate()).toBe("accepted");
+      expect(ran).toEqual(["accepted"]);
+    } finally {
+      Strategies.clearBang();
+    }
+  });
 });

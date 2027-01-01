@@ -753,6 +753,13 @@ describe("gates: the changes job's outputs", () => {
     expect(lanes["trailties-tests"].run).toBe(false);
   });
 
+  it("runs devise-webauthn's Redis test on a devise-webauthn-only change", () => {
+    const out = at(["packages/devise-webauthn/lib/webauthn/challenge-stores/cache.ts"]);
+    const changes = { ...planInput(out), sat_lanes: "actioncable" };
+    const { lanes } = plan({ event: "pull_request", draft: false, changes });
+    expect(lanes["actioncable-redis-tests"].run).toBe(true);
+  });
+
   it("hands plan() the gates without the changed-file lists", () => {
     const files = Array.from({ length: 5000 }, (_, i) => `packages/jwt/lib/f${i}.ts`);
     const out = at(files);
@@ -868,7 +875,7 @@ describe("graph-derived package gates", () => {
     ember_affected: [],
     system_affected: [],
     rack_affected: [],
-    actioncable_affected: ["bcrypt"],
+    actioncable_affected: [],
   };
   const REGEX_LISTS = {
     actionpack_affected:

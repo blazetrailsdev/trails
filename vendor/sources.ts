@@ -2846,6 +2846,23 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "devise-webauthn",
+    origin: {
+      type: "git",
+      url: "https://github.com/cedarcode/devise-webauthn.git",
+      // RFC 0480 (devise-webauthn-gem-port).
+      ref: "v0.6.0",
+    },
+    packages: [
+      {
+        name: "devise-webauthn",
+        libPath: "lib/devise",
+        extraLibPaths: ["app/controllers", "lib/./generators"],
+        testPath: "spec",
+      },
+    ],
+  },
+  {
     name: "sanitize",
     origin: {
       type: "git",

@@ -40,7 +40,7 @@ export const ECOSYSTEMS: readonly {
   },
   {
     title: "Devise",
-    body: "Sign-up, sign-in, invitations, magic links and two-factor codes.",
+    body: "Sign-up, sign-in, invitations, magic links, two-factor codes and passkeys.",
     packages: [
       "devise",
       "devise-i18n",
@@ -48,6 +48,7 @@ export const ECOSYSTEMS: readonly {
       "devise-passwordless",
       "devise-security",
       "devise-two-factor",
+      "devise-webauthn",
       "warden",
       "orm-adapter",
       "responders",

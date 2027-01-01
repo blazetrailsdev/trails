@@ -1,0 +1,23 @@
+<% const account = await currentAccount(); %>
+<% if (account) { %>
+  <div>
+    Passkeys:
+
+    <% for (const passkey of await account.passkeys) { %>
+      <li><%= passkey.name %></li>
+    <% } %>
+  </div>
+  <div>
+    Security keys:
+
+    <% for (const secondFactorWebauthnCredential of await account.secondFactorWebauthnCredentials) { %>
+      <li><%= secondFactorWebauthnCredential.name %></li>
+      <% if (secondFactorWebauthnCredential.discoverable && secondFactorWebauthnCredential.uv_initialized) { %>
+        <%= buttonTo("Upgrade to Passkey", accountSecondFactorWebauthnCredentialPath(secondFactorWebauthnCredential), { method: "patch" }) %>
+      <% } %>
+    <% } %>
+  </div>
+<% } %>
+
+<div> Add Passkey: <%= linkTo("Add Passkey", newAccountPasskeyPath()) %> </div>
+<div> Add Security Key: <%= linkTo("Security Key", newAccountSecondFactorWebauthnCredentialPath()) %> </div>

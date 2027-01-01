@@ -44,7 +44,7 @@ export class Base {
     return (this._performed = false);
   }
 
-  isValid(): boolean {
+  isValid(): boolean | Promise<boolean> {
     return true;
   }
 
