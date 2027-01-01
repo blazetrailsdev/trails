@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:https";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -11,25 +11,15 @@ import { setEnv } from "../lib/process-adapter.js";
 
 describe("OpenSSL::X509::Store#set_default_paths", () => {
   const dir = mkdtempSync(join(tmpdir(), "default-paths-"));
-  const file = join(dir, "ca.pem");
+  const ssl = new URL("../../redis/test/support/ssl/", import.meta.url).pathname;
+  const file = `${ssl}trusted-ca.crt`;
   let listener: Server;
 
   beforeAll(async () => {
-    const key = new OpenSSL.PKey.RSA(2048);
-    const cert = new OpenSSL.X509.Certificate();
-    cert.version = 2;
-    cert.serial = 1;
-    cert.subject = cert.issuer = OpenSSL.X509.Name.parse("/CN=localhost");
-    cert.publicKey = key.publicKey;
-    cert.notBefore = new Date(Date.now() - 3600 * 1000);
-    cert.notAfter = new Date(Date.now() + 3600 * 1000);
-    const extensions = new OpenSSL.X509.ExtensionFactory();
-    cert.addExtension(extensions.createExtension("basicConstraints", "CA:TRUE"));
-    cert.addExtension(extensions.createExtension("subjectAltName", "DNS:localhost"));
-    cert.sign(key, OpenSSL.Digest.SHA256);
-    writeFileSync(file, cert.toPem());
-    writeFileSync(join(dir, "0123abcd.0"), cert.toPem());
-    listener = createServer({ key: key.toPem(), cert: cert.toPem() }, (_req, res) => res.end("ok"));
+    const key = readFileSync(`${ssl}trusted-cert.key`);
+    const cert = readFileSync(`${ssl}trusted-cert.crt`);
+    writeFileSync(join(dir, "0123abcd.0"), readFileSync(file));
+    listener = createServer({ key, cert }, (_req, res) => res.end("ok"));
     await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
   });
   afterEach(() => {
@@ -42,7 +32,7 @@ describe("OpenSSL::X509::Store#set_default_paths", () => {
   });
 
   async function get(): Promise<string> {
-    const http = new Net.HTTP("localhost", (listener.address() as AddressInfo).port, null);
+    const http = new Net.HTTP("127.0.0.1", (listener.address() as AddressInfo).port, null);
     http.useSsl = true;
     return new TextDecoder().decode((await http.get("/")).body as Uint8Array);
   }
@@ -60,13 +50,15 @@ describe("OpenSSL::X509::Store#set_default_paths", () => {
     await expect(get()).rejects.toThrow(OpenSSL.SSL.SSLError);
   });
 
-  it("takes SSL_CERT_FILE in place of the built-in certificates", async () => {
+  it("drops the built-in certificates once SSL_CERT_FILE and SSL_CERT_DIR are both set", async () => {
     const store = new OpenSSL.X509.Store();
     store.setDefaultPaths();
     const context = new OpenSSL.SSL.SSLContext();
     context.certStore = store;
     expect(await context._setup()).toMatchObject({ ca: null, defaultPaths: true });
     setEnv("SSL_CERT_FILE", "/nonexistent");
+    expect(await context._setup()).toMatchObject({ ca: null, defaultPaths: true });
+    setEnv("SSL_CERT_DIR", "/nonexistent");
     expect(await context._setup()).toMatchObject({ ca: [], defaultPaths: false });
   });
 });

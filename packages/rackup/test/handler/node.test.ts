@@ -278,8 +278,8 @@ describe("Rack::Handler::Node", () => {
     const res = {
       writable: true,
       writeHead() {},
-      write(chunk: Uint8Array) {
-        written.push(new TextDecoder().decode(chunk));
+      write(chunk: unknown) {
+        written.push(chunk);
         return res.writable;
       },
       end() {},
@@ -693,48 +693,27 @@ describe("Rack::Handler::Node", () => {
       );
     });
 
-    it("is sent as its own bytes from a streamed body", async () => {
-      await serving(
-        async () => [
-          200,
-          {},
-          (async function* () {
-            yield chunk;
-            yield chunk;
-          })(),
-        ],
-        async (url) => {
-          const response = await fetch(url);
+    const hijack = (method: "write" | "writeNonblock") => ({
+      "rack.hijack": (stream: TCPSocket) => {
+        stream[method](chunk);
+        stream.closeWrite();
+      },
+    });
+    const streamed = (async function* () {
+      yield chunk;
+    })();
 
-          expect(Buffer.from(await response.arrayBuffer())).toEqual(
-            Buffer.concat([octets, octets]),
-          );
-        },
+    it.each([
+      ["from a streamed body", {}, streamed],
+      ["by a hijacked stream's write", hijack("write"), []],
+      ["by a hijacked stream's writeNonblock", hijack("writeNonblock"), []],
+    ])("is sent as its own bytes %s", async (_, headers, body) => {
+      await serving(
+        async () => [200, headers, body],
+        async (url) =>
+          expect(Buffer.from(await (await fetch(url)).arrayBuffer())).toEqual(Buffer.from(octets)),
       );
     });
-
-    it.each(["write", "writeNonblock"] as const)(
-      "is sent as its own bytes by a hijacked stream's %s",
-      async (method) => {
-        await serving(
-          async () => [
-            200,
-            {
-              "rack.hijack": (stream: TCPSocket) => {
-                stream[method](chunk);
-                stream.closeWrite();
-              },
-            },
-            [],
-          ],
-          async (url) => {
-            const response = await fetch(url);
-
-            expect(Buffer.from(await response.arrayBuffer())).toEqual(Buffer.from(octets));
-          },
-        );
-      },
-    );
 
     it("is sent as its own bytes in answer to an upgrade", async () => {
       await serving(

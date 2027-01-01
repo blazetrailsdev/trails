@@ -50,11 +50,10 @@ export function newClient(
 /** @noRailsEquivalent PERMANENT */
 export function _sslTries(connParams: Record<string, unknown>, whichhost: number): boolean[] {
   const { sslmode } = connParams;
-  if (sslmode === "disable") return [false];
+  const { host, hostaddr } = _connhost(connParams)[whichhost];
+  if (sslmode === "disable" || (hostaddr === "" && host.startsWith("/"))) return [false];
   if (sslmode == null ? connParams.requiressl != null : sslmode !== "prefer" && sslmode !== "allow")
     return [true];
-  const { host, hostaddr } = _connhost(connParams)[whichhost];
-  if (hostaddr === "" && host.startsWith("/")) return [false];
   return sslmode === "allow" ? [false, true] : [true, false];
 }
 

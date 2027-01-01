@@ -114,10 +114,16 @@ describe("PG::Connection sslmode", () => {
     await expect(connect(at, "require")).rejects.toThrow("does not support SSL");
   });
 
-  it.each(["prefer", "allow"])("sslmode=%s tries no TLS on a Unix socket", async (sslmode) => {
-    const port = 20000 + Math.floor(Math.random() * 40000);
-    const at = await serve({ offersTls: true, accepts: "tls" }, join(tmpdir(), `.s.PGSQL.${port}`));
-    await expect(connect(at, sslmode)).rejects.toThrow("no pg_hba.conf entry");
-    expect(at.seen).toEqual(["plain"]);
-  });
+  it.each(["prefer", "allow", "require", "verify-full"])(
+    "sslmode=%s tries no TLS on a Unix socket",
+    async (sslmode) => {
+      const port = 20000 + Math.floor(Math.random() * 40000);
+      const at = await serve(
+        { offersTls: true, accepts: "tls" },
+        join(tmpdir(), `.s.PGSQL.${port}`),
+      );
+      await expect(connect(at, sslmode)).rejects.toThrow("no pg_hba.conf entry");
+      expect(at.seen).toEqual(["plain"]);
+    },
+  );
 });

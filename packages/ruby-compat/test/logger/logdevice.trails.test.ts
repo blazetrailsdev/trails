@@ -53,4 +53,17 @@ describe("Logger::LogDevice where flock falls back to a lock file", { timeout: 6
     expect(readdirSync(dir).sort()).toEqual(["bin", "log", "log.lock"]);
     expect(readFileSync(log, "utf8").match(/^line \d/gm)).toHaveLength(9);
   });
+
+  it("keeps logging, without a long wait, once the log file is deleted", () => {
+    const { stdout, stderr } = run(`
+      logger.info("x".repeat(300));
+      (await import("node:fs")).unlinkSync(${JSON.stringify(log)});
+      const at = performance.now();
+      for (let i = 0; i < 3; i++) logger.info("x");
+      console.log(performance.now() - at < 5_000);
+    `);
+
+    expect(stdout).toBe("true\n");
+    expect(stderr.match(/log rotation inter-process lock failed/g)).toHaveLength(1);
+  });
 });

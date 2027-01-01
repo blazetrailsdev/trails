@@ -14,7 +14,8 @@ interface Dev {
   stat?(): { size: number; mtime: Date };
 }
 
-/** @noRailsEquivalent PERMANENT — `Logger::ProgName` (`vendor/ruby/v3.3.11/lib/logger.rb:378`) */
+/** `vendor/ruby/v3.3.11/lib/logger.rb:378`
+ * @noRailsEquivalent PERMANENT */
 export const ProgName = "logger.rb/v1.6.0";
 
 /**
@@ -110,6 +111,7 @@ export class LogDevice {
     return this;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   private closeDev(): void {
     try {
       this.dev!.close!();
@@ -118,6 +120,7 @@ export class LogDevice {
     }
   }
 
+  /** @missingRailsArgs respond_to? — PERMANENT */
   private setDev(log: unknown): void {
     if (rbObjRespondTo(log, "write")) {
       this.dev = log as Dev;
@@ -204,8 +207,8 @@ export class LogDevice {
 
   private lockShiftLog(block: () => void): void {
     if (/mswin|mingw|cygwin/.test(RbConfig.CONFIG["host_os"])) return block();
-    let retryLimit = 8;
-    let retrySleep = 0.1;
+    let retryLimit = 7;
+    let retrySleep = 0.005;
     try {
       while (true) {
         try {
@@ -228,6 +231,7 @@ export class LogDevice {
         } catch (error) {
           if (!(error instanceof Errno.ENOENT)) throw error;
           if (retryLimit <= 0) {
+            this.skippedSize = this.dev!.stat!().size;
             warn(`log rotation inter-process lock failed. ${error.message}`);
             return;
           }
@@ -244,8 +248,8 @@ export class LogDevice {
   /** @noRailsEquivalent PERMANENT */
   private lockEx(file: File): boolean {
     for (let ms = 5; file.flock(File.LOCK_EX | File.LOCK_NB) === false; ms *= 2) {
-      if (ms > 320) return false;
-      _sleepSync(ms);
+      if (ms > 320 && File.isExist(`${file.path()}.lock`)) return false;
+      _sleepSync(Math.min(ms, 320));
     }
     return true;
   }

@@ -137,6 +137,17 @@ describe("TestLogDevice", () => {
     expect(oldDev.isClosed()).toBe(true);
   });
 
+  it("test_reopen_file_by_file", () => {
+    const logdev = d(filename);
+    const oldDev = logdev.dev as File;
+    const filename2 = `${filename}.2`;
+    logdev.reopen(filename2);
+    expect(File.isExist(filename2)).toBe(true);
+    expect(logdev.filename).toBe(filename2);
+    expect(oldDev.isClosed()).toBe(true);
+    logdev.close();
+  });
+
   it("test_shifting_size", () => {
     const names = [filename, ...[0, 1, 2, 3].map((i) => `${filename}.${i}`)];
     const shifted = (size: number, times: number) => {

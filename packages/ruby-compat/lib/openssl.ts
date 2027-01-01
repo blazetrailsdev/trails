@@ -170,7 +170,7 @@ class NameError extends OpenSSLError {}
  */
 export class ExtensionError extends OpenSSLError {}
 
-/** @noRailsEquivalent PERMANENT — the lookup by subject hash of `X509_LOOKUP_hash_dir` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:413-419`). */
+/** @noRailsEquivalent PERMANENT */
 async function _readCertDir(dir: string): Promise<string[]> {
   const fs = getFs();
   const certs: string[] = [];
@@ -717,7 +717,7 @@ export class SSLContext {
       const { SSL_CERT_FILE: file, SSL_CERT_DIR: dir } = env;
       for (const path of dir?.split(":") ?? []) certs.push(...(await _readCertDir(path)));
       if (file !== undefined) {
-        defaultPaths = false;
+        defaultPaths = dir === undefined;
         const text = await getFs()
           .readFile(file)
           .catch(() => null);
