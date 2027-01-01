@@ -204,7 +204,8 @@ class CallVisitor < Prism::Visitor
   ASSOCIATION = /\A(?:has_(?:many|one|and_belongs_to_many)|belongs_to|delegated_type)\z/
   ATTACHED = /\Ahas_(?:(one|many)_attached|rich_text)\z/
   ENUM_OPTIONS = %w[prefix suffix scopes default instance_methods validate].freeze
-  CORE = [Array, Pathname, String].freeze
+  CORE = [Array, Enumerable, Pathname, String].freeze
+  LETS = %i[let let! subject subject!].freeze
   LITERAL = /\APrism::(?:Interpolated)?(String|Symbol|Integer|Float|Array|Hash|Range)Node\z/
 
   def extracted
@@ -223,6 +224,7 @@ class CallVisitor < Prism::Visitor
     @following = []
     @owners = []
     @side = :instance
+    @dsl = nil
     @entities = {}
     @calls = []
     @returns = []
@@ -251,7 +253,7 @@ class CallVisitor < Prism::Visitor
 
   def visit_constant_read_node(node) = refer(node)
   def visit_constant_path_node(node) = constant?(node) ? refer(node) : super
-  def visit_lambda_node(node) = with_side(@side == :class ? :block : @side) { super }
+  def visit_lambda_node(node) = with_side(@side == :class ? :block : @side) { with_dsl(nil) { super } }
   def visit_singleton_class_node(node) = with_side(:singleton) { super }
 
   def visit_def_node(node)
@@ -260,7 +262,7 @@ class CallVisitor < Prism::Visitor
     @globals << node.name if @owners.empty?
     with_side(side) do
       with_writes(node) do
-        super
+        with_dsl(nil) { super }
         value_of(node)&.then { |receiver| @returns << { owner: @owners.last || "", side:, name: node.name, receiver: } unless receiver.keys == [:code] }
       end
     end
@@ -270,9 +272,10 @@ class CallVisitor < Prism::Visitor
     return if @its.key?(node)
 
     declare(node) if on_self?(node) && entity && @side != :instance
+    define_let(node) if node.receiver.nil? && node.block && LETS.include?(node.name)
     visit(node.receiver)
     visit(node.arguments)
-    with_side(block_side(node)) { @side == :block && node.block ? with_writes(node.block) { visit(node.block) } : visit(node.block) }
+    with_dsl(dsl_of(node)) { with_side(block_side(node)) { @side == :block && node.block ? with_writes(node.block) { visit(node.block) } : visit(node.block) } }
     @indexes[node] = @calls.size
     record(node, node.name)
     return unless node.block.is_a?(Prism::BlockArgumentNode) && node.block.expression.is_a?(Prism::SymbolNode)
@@ -308,12 +311,23 @@ class CallVisitor < Prism::Visitor
 
   def record(node, name, receiver = receiver_of(node.receiver))
     line = (node.respond_to?(:message_loc) && node.message_loc || node.location).start_line
-    @calls << { name:, line:, owner: @owners.last || "", side: self_side, receiver:, core: core?(name, receiver), bare: node.is_a?(Prism::CallNode) && node.variable_call?, on: CORE.select { |type| type.method_defined?(name) } }
+    @calls << { name:, line:, owner: @owners.last || "", side: self_side, receiver:, core: core?(name, receiver), bare: node.is_a?(Prism::CallNode) && node.variable_call?, on: CORE.select { |type| type.method_defined?(name) }, **(@dsl ? { within: @dsl } : {}) }
   end
 
   def entity = @entities[@owners.last]
   def on_self?(node) = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
   def self_side = %i[instance block].include?(@side) ? @side : :class
+
+  def dsl_of(node)
+    return node.name if node.name == :aasm && on_self?(node)
+
+    @dsl if node.receiver || %i[event transitions].include?(node.name)
+  end
+
+  def define_let(node)
+    name = node.arguments&.arguments&.first&.then { |arg| text_of(arg) }
+    (entity ? entity[:instance] : @globals) << name if name
+  end
 
   def block_side(node)
     return @side unless @side == :class && node.block.is_a?(Prism::BlockNode)
@@ -468,6 +482,14 @@ class CallVisitor < Prism::Visitor
     with_side(:class) { with_writes(node) { yield } }
   ensure
     @owners.pop
+  end
+
+  def with_dsl(dsl)
+    saved = @dsl
+    @dsl = dsl
+    yield
+  ensure
+    @dsl = saved
   end
 
   def with_side(side)

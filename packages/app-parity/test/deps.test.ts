@@ -181,12 +181,33 @@ describe("deps", () => {
     execFileSync("node", [path.join(ROOT, "scripts/gem-registry.mjs"), "--check"]);
   });
 
+  it("covers service clients and development tools, but no gem that hooks into Rails", async () => {
+    const needed = ["aws-sdk-rails", "opentelemetry-instrumentation-rails"];
+    const gems = [
+      "aws-sdk-s3",
+      "faraday-retry",
+      "opentelemetry-sdk",
+      "slack-notifier",
+      "twilio-ruby",
+    ];
+    const registry = await loadGemRegistry();
+    const direct = new Set([...needed, ...gems]);
+    const rows = classifyGems({ gems: new Map(), direct }, registry);
+    const noPort = rows.filter((r) => r.status === "no port").map((r) => r.gem);
+    expect(noPort.sort()).toEqual(needed);
+    const spec = { version: "1.0", requires: [], type: "GEM" as const, remotes: [] };
+    const transitive = new Map([["opentelemetry-common", spec]]);
+    const [row] = classifyGems({ gems: transitive, direct: new Set() }, registry);
+    expect(row).toMatchObject({ direct: false });
+    expect(gemItems([row]).items).toEqual([]);
+  });
+
   it("names a gem once, and only packages that exist", async () => {
     const { ported, notNeeded } = await loadGemRegistry();
     expect(Object.keys(notNeeded).filter((gem) => Object.hasOwn(ported, gem))).toEqual([]);
     const packages = (await readdir(path.join(ROOT, "packages"))).map((p) => `@blazetrails/${p}`);
-    const used = Object.values(notNeeded).flatMap(({ use }) =>
-      use?.startsWith("@blazetrails/") ? [use] : [],
+    const used = Object.values(notNeeded).flatMap((gem) =>
+      gem?.use?.startsWith("@blazetrails/") ? [gem.use] : [],
     );
     expect(used.filter((name) => !packages.includes(name))).toEqual([]);
   });

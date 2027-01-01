@@ -164,6 +164,58 @@ class MacroCall
   def indexed(labels) = labels.is_a?(Array) && labels.none?(NON_LITERAL) ? labels.to_h { |label| [label.to_s, label] } : NON_LITERAL
 end
 
+class StateMachine < MacroCall
+  DSLS = {
+    machine: {
+      state: nil, event: :event, initial_state: nil, attribute_name: nil,
+      **%i[after_all_transitions after_all_transactions before_all_transactions before_all_events after_all_events error_on_all_events ensure_on_all_events].to_h { |name| [name, nil] }
+    },
+    event: { transitions: :transition, **%i[after after_commit after_transaction before before_transaction ensure error before_success success].to_h { |name| [name, nil] } },
+    transition: %i[on_transition guard after success].to_h { |name| [name, nil] }
+  }.freeze
+
+  def self.opens?(node) = node.name == :aasm && (node.block.is_a?(Prism::BlockNode) || !node.arguments.nil?)
+
+  def row
+    name, = names_of(@positional)
+    { macro: :aasm, name: name || "default", options: pairs(@options), line: @line, statements: statements_of(@body, :machine) }
+  end
+
+  def initialize(node)
+    super
+    @body = node.block
+  end
+
+  private
+
+  def names_of(nodes) = nodes.flat_map { |node| node.is_a?(Prism::ArrayNode) ? node.elements : [node] }.map { |node| literal(node) }
+
+  def statements_of(block, dsl)
+    return [] unless block.is_a?(Prism::BlockNode) && block.body.is_a?(Prism::StatementsNode)
+
+    receivers = ["self", *block.parameters&.then { |list| list.is_a?(Prism::BlockParametersNode) ? list.parameters&.requireds&.first&.slice : nil }]
+    block.body.body.map { |node| statement(node, dsl, receivers) }
+  end
+
+  def statement(node, dsl, receivers)
+    line = node.location.start_line
+    is_known = node.is_a?(Prism::CallNode) && DSLS[dsl].key?(node.name) && receivers.include?(node.receiver&.slice || "self")
+    return { call: nil, source: node.slice.lines.first.strip, line: } unless is_known
+
+    nested = DSLS[dsl][node.name]
+    *args, last = node.arguments&.arguments
+    options = last if last.is_a?(Prism::KeywordHashNode) || last.is_a?(Prism::HashNode)
+    args << last if last && options.nil?
+    { call: node.name, args: names_of(args), options: pairs(options), line:, block: !node.block.nil?, **(nested ? { statements: statements_of(node.block, nested) } : {}) }
+  end
+
+  def literal(node)
+    return { "$constant" => node.slice } if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+
+    super
+  end
+end
+
 module Titles
   private
 
@@ -280,6 +332,10 @@ class AppVisitor < Prism::Visitor
     @filters << valued(node, "", text(args.first)) if STREAMS.include?(node.name) && args.any?
     @permits.concat(permits_of(node, args)) if %i[permit expect].include?(node.name)
     inherited = @option_mergers[receiver] if @declaring && @singleton.zero?
+    if inherited && StateMachine.opens?(node)
+      @models[@owners.join("::")] << StateMachine.new(node).row
+      return without_macros { super }
+    end
     if inherited && MacroCall.match?(node.name)
       rows = MacroCall.new(node, inherited).rows
       rows.each { |row| row[:hook] = true } if @in_hook && node.name == :include
@@ -436,6 +492,7 @@ class AppVisitor < Prism::Visitor
     @owners.push(node.constant_path.slice)
     @owned[@owners.join("::")] ||= { class: in_class, superclass:, abstract: false, line: node.location.start_line, namespace: true }
     @owned[@owners.join("::")][:namespace] &&= superclass.nil? && namespace?(node.body, in_class)
+    (@owned[@owners.join("::")][:mixins] ||= []).concat(mixins_of(node.body)) if in_class && mixins_of(node.body).any?
     saved = [@singleton, @in_class, @declaring, @on_instance]
     @singleton = 0
     @on_instance = false
@@ -447,6 +504,14 @@ class AppVisitor < Prism::Visitor
   ensure
     @singleton, @in_class, @declaring, @on_instance = saved
     @owners.pop
+  end
+
+  def mixins_of(body)
+    macros = @model_file ? %i[extend] : %i[include extend]
+    calls = body.is_a?(Prism::StatementsNode) ? body.body.grep(Prism::CallNode) : []
+    calls.select { |call| macros.include?(call.name) && call.arguments && [NilClass, Prism::SelfNode].include?(call.receiver.class) }.map do |call|
+      { macro: call.name, names: call.arguments.arguments.map { |arg| arg.slice.lines.first.strip }, line: call.location.start_line }
+    end
   end
 
   def namespace?(body, in_class)

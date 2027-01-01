@@ -4,7 +4,7 @@ import { main as compare } from "@blazetrails/app-parity/app-compare";
 import { SURFACES } from "@blazetrails/app-parity/config";
 import { RAILS_MANIFEST, loadApp } from "@blazetrails/app-parity/load-config";
 import { OUTPUT_DIR } from "./api-compare/config.js";
-import { buildRailsManifest, gemScores } from "./api-compare/readiness-manifest.js";
+import { buildRailsManifest, gemEntities, gemScores } from "./api-compare/readiness-manifest.js";
 import type { Comparison } from "./api-compare/readiness-manifest.js";
 import { libPathsFromConfig } from "./config.js";
 import { ROOT_DIR, parityConfig } from "./root.js";
@@ -29,12 +29,17 @@ async function writeRailsManifest(): Promise<void> {
   }
   const libPaths = libPathsFromConfig(parityConfig, ROOT_DIR);
   const manifest = buildRailsManifest(ruby, comparison, libPaths, ROOT_DIR);
-  const gems = parityConfig.sources.flatMap((source) =>
-    source.packages
-      .filter(({ libPath }) => !/(^|\/)test\//.test(libPath))
-      .map((pkg) => [pkg.name, gemOf(source, pkg)]),
-  );
-  manifest.gems = gemScores(comparison, Object.fromEntries(gems), UNPORTED_FILES);
+  const gemsOf = (sources: typeof parityConfig.sources): Record<string, string> =>
+    Object.fromEntries(
+      sources.flatMap((source) =>
+        source.packages
+          .filter(({ libPath }) => !/(^|\/)test\//.test(libPath))
+          .map((pkg) => [pkg.name, gemOf(source, pkg)]),
+      ),
+    );
+  const { sources } = parityConfig;
+  manifest.gems = gemScores(comparison, gemsOf(sources), UNPORTED_FILES);
+  manifest.gemEntities = gemEntities(ruby, gemsOf(sources.filter(({ name }) => name !== "rails")));
   await writeFile(RAILS_MANIFEST, JSON.stringify(manifest));
 }
 

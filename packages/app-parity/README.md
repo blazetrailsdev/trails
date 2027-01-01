@@ -17,7 +17,7 @@ pnpm trails-parity init --rails ../my-rails-app
 ```
 
 It turns on the surfaces the Rails app has files for, and claims in `levels.*.paths` the directories of an engine or pack that has an
-`app/`, and `app/workers/` and `app/sidekiq/` as jobs. It names the `app/` directories left in the `other` level. A config that you have
+`app/`, the `config/routes.rb` and `config/routes/` of any engine or pack, and `app/workers/` and `app/sidekiq/` as jobs. It names the `app/` directories left in the `other` level. A config that you have
 edited is kept unless you pass `--force`. Paths are relative to the file:
 
 ```ts
@@ -138,7 +138,7 @@ Rails: this app is on 7.1.3 with load_defaults 7.0, and trails ports 8.1. Upgrad
 
 An app that never calls `load_defaults` is behind too. A version that is computed is not, but the line says that
 it could not be read. An app on a newer Rails than trails ports is told so instead. A second line names each
-`config/initializers/new_framework_defaults_*.rb`, the unfinished part of an upgrade, which the `config` level
+`config/initializers/new_framework_defaults_*.rb` or `new_framework_defaults.rb`, the unfinished part of an upgrade, which the `config` level
 does not count. The exit code does not change. `--json` has `rails: { app, ported, loadDefaults }`, where `loadDefaults` is
 `null` if it is never called, `"<non-literal>"` if it could not be read, and absent without a `config/application.rb`.
 
@@ -175,6 +175,12 @@ pnpm trails-parity scaffold
   since nothing can follow a rest parameter. A method takes `..._rest: unknown[]` if an override of it
   needs more arguments than it has parameters. Each method throws `NotImplementedError("<ruby file>:<line>")`,
   as does each lambda, condition or constant a macro is given.
+- An `aasm` block is written whole: its options, states, events, transitions and callbacks, with a lambda or block that
+  throws. A statement the DSL does not have, such as a loop, becomes a `TODO` comment. Its types need
+  [`trails-tsc`](../aasm/README.md#types).
+- The `include` and `extend` calls of any class are written, such as `include Singleton`. One whose argument is not a
+  constant becomes a `TODO` comment.
+- An instance method `new` is written as `new()`, and `initialize` as the constructor.
 - A method that replaces a property or accessor of a class trails ports, such as `message` of `StandardError`, is
   written as a getter, with a setter when the class also defines the Ruby writer. When it does not, and the member can
   be assigned, the setter passes the value to the superclass, since a getter alone would take the inherited writer
@@ -217,7 +223,8 @@ pnpm trails-parity scaffold
 An option such as `types: Leafable::TYPES` throws as soon as its model is loaded, so
 port those first. So does a regexp JavaScript cannot express, such as one with `(?>`,
 `[[:alpha:]]` or a backreference. A superclass or included module is imported from
-the package that ports it. One that is neither in the app nor exported by trails throws too: it is declared as `any` under a
+the package that ports it, or from `@blazetrails/ruby-compat` when it is one of Ruby's own that it ports, such as
+`SimpleDelegator` and `Logger::Formatter`. One that is neither in the app nor exported by trails throws too: it is declared as `any` under a
 `TODO` comment, which says whether its gem has a port. The block of an
 association or attachment is left empty under one. Constants, `attr_*`, the filters of a
 controller class, templates and macros that the report does not count are not written. Files
@@ -252,7 +259,11 @@ nothing outside the tests refers to, and that no ranked gem needs, is listed as
 `possibly unused`: a gem that is only named in `config/*.yml` or a `Gemfile` is one of these.
 
 A call site is a line that names a constant the gem defines, calls on `self` a method one of
-its modules defines and that neither the app nor Rails has, or reads or sets `config.<gem>`. A constant
+its modules defines and that neither the app, Rails nor a ported gem has, or reads or sets `config.<gem>`. A call of such a
+method on a receiver known to be a model, a record or a relation counts too, such as `Book.import([…])` or
+`Book.all.union(other)`, except on a relation when `Enumerable` has the method. One on a receiver of unknown type does not.
+A constant that several unported gems define counts for the gem named for its root, if the app has that gem, and for each
+of them otherwise. A constant
 that a covered gem of `Gemfile.lock` defines too is not counted unless it is named for the unported gem, and nor is one that the app
 defines in the file it is autoloaded from. Files that `exclude` or `disabled` names are
 not read, and excluded gems are left out.
@@ -378,6 +389,10 @@ An `include` is also matched by the class's superclass, and by a flattened name
 The port's are read from `static { }` blocks, static initializers, `[included](base)`
 hooks and `extend(X, Concern).included(null, function () { })`. Options an enclosing `with_options` / `withOptions` adds
 are merged in. No model is imported or run.
+
+Each state and event of an `aasm` block is an item, matched with the `aasm.state(…)` or `aasm.event(…)` of the same name inside
+`this.aasm(…)`. Those of a named machine, `aasm(:move)`, are listed as `move.walking`. Options, transitions and callbacks
+inside the block are not compared, nor are they macros of the model.
 
 The macro is one item. Each option that differs is one more, named by its trails key, such
 as `Book has_many leaves dependent ["destroy" → none]`, and counts as not ported. Rails
@@ -551,6 +566,14 @@ of calls and where they are. With `--level` or `--missing` it also lists:
   of `Gemfile.lock` named `turbo-rails` or `concurrent-ruby` has the constant `Turbo` or `Concurrent`. A constant that shares
   only its first word with a gem of `Gemfile.lock` counts for that gem when the gem has no port, and stays unresolved otherwise.
 
+  A method that a class or module of a gem trails ports gives, if the app's `Gemfile.lock` has the gem, is a call to that gem:
+  `authorize` after `include Pundit::Authorization`, `kept` after `include Discard::Model`, and `state` in an `aasm`
+  block. A class that descends from a gem's class, such as `Devise::SessionsController`, has the Rails methods it inherits.
+  The app's own method of the same name wins.
+
+  In the specs of an app with `rspec-core`, so are the methods and matchers of RSpec and rspec-rails, and `create`, `build`
+  and the like with `factory_bot`. A name that a file defines with `let`, `subject` or `def` is the file's own.
+
 The files of the `schema` level are not read for readiness: their calls are the schema itself, which that level compares. The
 columns of each dump, `db/schema.rb` or `db/structure.sql`, are attributes of its models. A table of a `structure.sql` that the
 parser cannot read is listed under `unknown columns`, and so is a dump whose dialect is not known.
@@ -566,7 +589,8 @@ type of its call when its method assigns it once; an instance variable the metho
 not assign, when its class does. The columns of `db/schema.rb`, what an `enum`, an
 `attribute`, an attachment or a rich text defines, and the route helpers of
 `config/routes.rb` are known methods, with the files it draws and the concerns it uses;
-helpers that a gem's macro adds are not. Nor is the helper of an engine mounted without
+helpers that a gem's macro adds are not. Nor are the methods a gem includes in Rails' own classes when they load, such as
+Devise's `sign_in`. Nor is the helper of an engine mounted without
 `as:`, whose name is set in the engine.
 Plural names need `@blazetrails/activesupport` in the port. The names of tables, associations
 and mounted apps follow the acronyms of `config/initializers/inflections.rb`, and those of
@@ -683,7 +707,7 @@ helps them. `--json` has the same as each gem's `direction`, `older` or `newer`.
 It reports drift where the lockfile's major or minor version is not the ported
 one. `lib/gem-registry.json` is generated by `pnpm build` from each package's
 `mirrors` field and `vendor/sources.ts`; `lib/gem-not-needed.json` is kept by hand. There, a name that ends in `*`
-covers each gem with that prefix that neither file names. A gem of Ruby's standard library is covered by
+covers each gem with that prefix that neither file names, and `null` marks one of those that is not covered. A gem of Ruby's standard library is covered by
 `@blazetrails/ruby-compat`, and the reason `--missing` prints says what that lacks.
 
 The package also holds the Ruby to TypeScript naming rules and the test-title

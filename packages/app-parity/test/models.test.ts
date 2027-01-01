@@ -126,6 +126,28 @@ describe.runIf(hasRuby)("the model macros of a Rails app", () => {
     ]);
   });
 
+  it("keeps the calls of an aasm block out of the model's macros", async () => {
+    const found = await macros(`
+      aasm do
+        state :open
+        after_all_transitions :a
+        after_all_events :b
+        event(:shut) { after_commit :c; transitions from: :open, to: :open }
+      end
+      aasm(:move) { state :up }
+      aasm.states.each { before_save :each }
+      after_commit :d
+      with_options(if: :e) { before_save :f }
+    `);
+    expect(found).toEqual([
+      ["aasm", "default", {}],
+      ["aasm", "move", {}],
+      ["before_save", "each", {}],
+      ["after_commit", "d", {}],
+      ["before_save", "f", { if: "e" }],
+    ]);
+  });
+
   it("merges the options of with_options, the call's own winning", async () => {
     expect(
       await macros(`

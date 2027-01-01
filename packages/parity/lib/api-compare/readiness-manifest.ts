@@ -1,5 +1,10 @@
 import * as path from "path";
-import type { RailsEntity, RailsManifest, RailsMethod } from "@blazetrails/app-parity/readiness";
+import type {
+  GemEntity,
+  RailsEntity,
+  RailsManifest,
+  RailsMethod,
+} from "@blazetrails/app-parity/readiness";
 import { scopeMatches, type UnportedFile } from "../unported-files/index.js";
 import type { ApiManifest, ClassInfo, MethodInfo } from "../types.js";
 import { dedupeRubyMethodInto, rubyLevelKey, type SeenRubyMethod } from "./compare.js";
@@ -77,7 +82,9 @@ export function buildRailsManifest(
       const booted = (info.bootMixins ?? []).flatMap((m) => m.names);
       entity.includes = [...entity.includes, ...info.includes, ...(info.prepends ?? []), ...booted];
       entity.extends = [...entity.extends, ...info.extends];
-      const included = info.classMethods.filter((m) => m.included);
+      const isHooked = info.classMethods.some((m) => !m.included && m.name === "included");
+      const extended = isHooked ? (modules[`${fqn}::ClassMethods`]?.instanceMethods ?? []) : [];
+      const included = [...info.classMethods.filter((m) => m.included), ...extended];
       const own = info.classMethods.filter((m) => !m.included);
       entity.instance = { ...methodsOf(fqn, info, info.instanceMethods), ...entity.instance };
       entity.class = { ...methodsOf(fqn, info, own), ...entity.class };
@@ -85,6 +92,62 @@ export function buildRailsManifest(
     }
   }
   return { version, entities };
+}
+
+/**
+ * The superclass a gem reads from its configuration, as the gem sets it:
+ * vendor/devise/v5.0.4/lib/devise.rb:243 and :249, vendor/inertia_rails/v3.24.0/lib/inertia_rails/configuration.rb:59
+ * and vendor/inertia_rails/v3.24.0/lib/inertia_rails/devtools/config.rb:15.
+ */
+const CONFIGURED_SUPERCLASSES: Readonly<Record<string, string>> = {
+  DeviseController: "ApplicationController",
+  "Devise::Mailer": "ActionMailer::Base",
+  "InertiaRails::StaticController": "::ApplicationController",
+  "InertiaRails::Devtools::EntriesController": "ActionController::API",
+};
+
+/** The public classes and modules of each gem that the units of `gems` port, with the names of their methods. */
+export function gemEntities(
+  { packages }: Pick<ApiManifest, "packages">,
+  gems: Readonly<Record<string, string>>,
+): NonNullable<RailsManifest["gemEntities"]> {
+  const found: ReturnType<typeof gemEntities> = {};
+  for (const [unit, { classes, modules }] of Object.entries(packages)) {
+    if (!Object.hasOwn(gems, unit)) continue;
+    const all = [...Object.entries(classes), ...Object.entries(modules)];
+    const hidden = new Set(
+      all.flatMap(([fqn, info]) => (info.privateConstants ?? []).map((name) => `${fqn}::${name}`)),
+    );
+    const entities = (found[gems[unit]] ??= {});
+    for (const [fqn, info] of all) {
+      if (hidden.has(fqn)) continue;
+      const namesOf = (methods: readonly MethodInfo[]) => [...new Set(methods.map((m) => m.name))];
+      const isHooked = info.classMethods.some((m) => !m.included && m.name === "included");
+      const extended = isHooked ? (modules[`${fqn}::ClassMethods`]?.instanceMethods ?? []) : [];
+      const included = [...info.classMethods.filter((m) => m.included), ...extended];
+      const booted = (info.bootMixins ?? []).flatMap((m) => m.names);
+      const entity: GemEntity = {
+        superclass: CONFIGURED_SUPERCLASSES[fqn] ?? info.superclass ?? undefined,
+        includes: [...info.includes, ...(info.prepends ?? []), ...booted],
+        extends: info.extends,
+        instance: namesOf(info.instanceMethods),
+        class: namesOf(info.classMethods.filter((m) => !m.included)),
+        included: namesOf(included),
+        scopes: namesOf(info.classMethods.filter((m) => m.notes === "scope")),
+      };
+      const known = entities[fqn];
+      entities[fqn] = known ? mergeEntities(known, entity) : entity;
+    }
+  }
+  return found;
+}
+
+function mergeEntities(known: GemEntity, other: GemEntity): GemEntity {
+  const merged = { ...known, superclass: known.superclass ?? other.superclass };
+  for (const key of ["includes", "extends", "instance", "class", "included", "scopes"] as const) {
+    merged[key] = [...new Set([...known[key], ...other[key]])];
+  }
+  return merged;
 }
 
 /** Each gem's `parity:api` totals over the units of `gems` that port it, and the source files its register leaves out. */

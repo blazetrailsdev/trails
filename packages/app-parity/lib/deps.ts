@@ -48,7 +48,7 @@ export interface ReplacedGem {
 
 export interface GemRegistry {
   ported: Record<string, PortedGem>;
-  notNeeded: Record<string, ReplacedGem>;
+  notNeeded: Record<string, ReplacedGem | null>;
 }
 
 export interface GemResult {
@@ -120,11 +120,11 @@ export function compareMinor(a: string, b: string): number {
 }
 
 function notNeededFor(gem: string, notNeeded: GemRegistry["notNeeded"]): ReplacedGem | undefined {
-  if (Object.hasOwn(notNeeded, gem)) return notNeeded[gem];
+  if (Object.hasOwn(notNeeded, gem)) return notNeeded[gem] ?? undefined;
   const prefix = Object.keys(notNeeded)
     .filter((key) => key.endsWith("*") && gem.startsWith(key.slice(0, -1)))
     .sort((a, b) => b.length - a.length)[0];
-  return prefix === undefined ? undefined : notNeeded[prefix];
+  return prefix === undefined ? undefined : (notNeeded[prefix] ?? undefined);
 }
 
 function neededGems({ gems, direct }: Lockfile, isCovered: (gem: string) => boolean): Set<string> {
@@ -217,13 +217,20 @@ export async function readGemOwners(rubyRoot: string, levels: App["levels"]): Pr
   const rows = classifyGems(parseLockfile(locked), registry).map(({ gem }) => {
     return { gem, isCovered: isListed(gem) || own.includes(gem) };
   });
-  const known = [...Object.keys(registry.ported), ...Object.keys(registry.notNeeded)];
+  const replaced = Object.keys(registry.notNeeded).filter((gem) => registry.notNeeded[gem]);
+  const known = [...Object.keys(registry.ported), ...replaced];
   const covered = known.map((gem) => ({ gem, isCovered: true }));
   const suffixed = rows.map((row) => [plain(row.gem.replace(/-(rails|ruby)$/, "")), row] as const);
   const owners = [...rows, ...covered].map((owner) => [plain(owner.gem), owner] as const);
   const named = new Map<string, GemOwner>([...suffixed, ...owners]);
-  const unported = rows.filter((row) => !row.isCovered && row.gem.includes("-")).reverse();
-  const prefixed = new Map(unported.map((owner) => [plain(owner.gem.split("-")[0]), owner]));
+  const families = replaced.filter((key) => key.endsWith("-*")).map((key) => key.slice(0, -1));
+  const inFamily = rows.filter(
+    (row) => row.isCovered && families.some((family) => row.gem.startsWith(family)),
+  );
+  const unported = rows.filter((row) => !row.isCovered && row.gem.includes("-"));
+  const prefixed = new Map(
+    [...unported, ...inFamily].reverse().map((owner) => [plain(owner.gem.split("-")[0]), owner]),
+  );
   const frameworks = new Set(
     Object.keys(registry.ported)
       .filter((gem) => registry.ported[gem].framework)

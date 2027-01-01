@@ -43,6 +43,8 @@ const DEFAULT_NAMES: Options = { hasSecurePassword: "password", hasSecureToken: 
 
 const SUPERCLASS = "extends";
 
+const MACHINE_ITEM = /^aasm (state|event)$/;
+
 export const CODE_KEYS = [
   "afterAdd",
   "afterRemove",
@@ -225,6 +227,43 @@ function includedHook(node: ts.Node): (ts.SignatureDeclarationBase & { body?: ts
   return node.initializer && isFunction(node.initializer) ? node.initializer : null;
 }
 
+const machineItem = (machine: string, call: string, name: unknown) => ({
+  macro: `aasm ${call}`,
+  name: `${machine === "default" ? "" : `${machine}.`}${typeof name === "string" ? name : NON_LITERAL}`,
+  options: {},
+});
+
+function rubyMachineItems({ name: machine, statements = [] }: RubyMacro): RubyMacro[] {
+  return statements.flatMap(({ line, ...statement }) => {
+    if (statement.call !== "state" && statement.call !== "event") return [];
+    const { call, args } = statement;
+    const names = call === "state" ? args : args.slice(0, 1);
+    return names.map((name) => ({ ...machineItem(machine, call, name), line }));
+  });
+}
+
+function tsMachineItems(args: readonly ts.Expression[]): Omit<TsMacro, "owner">[] {
+  const machine = args[0] && ts.isStringLiteralLike(args[0]) ? args[0].text : "default";
+  const block = args.find(isFunction);
+  const receiver = parameterName(block);
+  const found: Omit<TsMacro, "owner">[] = [];
+  const visit = (node: ts.Node): void => {
+    ts.forEachChild(node, visit);
+    if (!ts.isCallExpression(node)) return;
+    const callee = unwrap(node.expression);
+    if (!ts.isPropertyAccessExpression(callee)) return;
+    const call = callee.name.text;
+    if (receiverName(unwrap(callee.expression)) !== receiver) return;
+    if (call !== "state" && call !== "event") return;
+    const names = node.arguments.map(unwrap).filter((arg) => !ts.isObjectLiteralExpression(arg));
+    for (const name of call === "state" ? names : names.slice(0, 1)) {
+      found.push(machineItem(machine, call, literal(name)));
+    }
+  };
+  if (block && receiver !== null) ts.forEachChild(block.body, visit);
+  return found;
+}
+
 export function tsMacros(source: string, file: string, appMacros: AppMacros = {}): TsMacro[] {
   const own = Object.keys(appMacros).map((macro) => snakeToCamel(macro));
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.ESNext, false);
@@ -272,6 +311,7 @@ export function tsMacros(source: string, file: string, appMacros: AppMacros = {}
         return add(severalRows("include", args.slice(0, 1), {}), receiverName(rest[0]));
       }
       const inherited = receivers.get(receiverName(unwrap(callee.expression)));
+      if (inherited && macro === "aasm") return add(tsMachineItems(args));
       const isSeveral = SEVERAL.test(macro) || (own.includes(macro) && !isBuiltIn(macro));
       if (inherited && isSeveral) return add(severalRows(macro, args, inherited));
       if (inherited && isBuiltIn(macro)) return add([singleRow(macro, args, inherited)]);
@@ -403,7 +443,8 @@ function isSameMacro(
   if (!isSuperclass && snakeToCamel(ruby.macro) !== port.macro) return false;
   if (ruby.name === NON_LITERAL || port.name === NON_LITERAL) return ruby.name === port.name;
   const isAttribute = ATTRIBUTE_NAMED.test(port.macro) && columns.has(ruby.name);
-  if (isAttribute || COLUMN_NAMED.includes(port.macro)) return ruby.name === port.name;
+  const isData = COLUMN_NAMED.includes(port.macro) || MACHINE_ITEM.test(port.macro);
+  if (isAttribute || isData) return ruby.name === port.name;
   return isSameSpelling(ruby.name, port.name) || isSameConstant(ruby.name, port.name, isWhole);
 }
 
@@ -451,7 +492,9 @@ export function compareMacros(
   { columnsOf = () => new Set(), appMacros = {}, owners = {}, declared = [] }: MacroContext = {},
 ): Pick<FileResult, "items" | "extra"> {
   const rows = Object.entries(models).flatMap(([owner, macros]) =>
-    macros.map((macro) => ({ owner, macro })),
+    macros
+      .flatMap((macro) => (macro.statements ? rubyMachineItems(macro) : [macro]))
+      .map((macro) => ({ owner, macro })),
   );
   const rubyOwners = [...new Set(rows.map((row) => row.owner))];
   const paired = pairOwners(rubyOwners, port, declared, Object.keys(owners));
