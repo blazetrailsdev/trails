@@ -66,6 +66,7 @@ export interface HttpSocket {
 export type HttpUpgradeListener = (req: HttpRequest, socket: HttpSocket, head: Uint8Array) => void;
 
 export interface HttpServer {
+  readonly listening: boolean;
   listen(port: number, host: string, listener?: () => void): unknown;
   close(callback?: (error?: Error) => void): unknown;
   closeAllConnections(): void;

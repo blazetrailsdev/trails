@@ -51,8 +51,10 @@ describe("Node.run without workers", () => {
   it("finishes the running request however often it is told to stop", async () => {
     const { child, port, exited, output } = await boot();
     try {
-      const slow = fetch(`http://127.0.0.1:${port}/slow`).then((res) => res.text());
-      slow.catch(() => {});
+      const slow = fetch(`http://127.0.0.1:${port}/slow`).then(
+        (res) => res.text(),
+        (error: unknown) => String(error),
+      );
       await expect.poll(output).toContain("slow");
       child.kill("SIGTERM");
       await new Promise((resolve) => setTimeout(resolve, 200));

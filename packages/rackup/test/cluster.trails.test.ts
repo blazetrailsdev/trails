@@ -242,8 +242,10 @@ describe("Cluster", () => {
         await until(() => cluster.workers.length === 1);
         const old = cluster.workers[0];
         await old.listening;
-        const response = fetch(`http://127.0.0.1:${port}/slow`).then((res) => res.text());
-        response.catch(() => {});
+        const response = fetch(`http://127.0.0.1:${port}/slow`).then(
+          (res) => res.text(),
+          (error: unknown) => String(error),
+        );
         await until(() => fs.existsSync(slow));
         const restarting = cluster[restart]();
         await until(() => old.stopping);

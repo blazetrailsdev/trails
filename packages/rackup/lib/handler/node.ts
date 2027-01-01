@@ -345,6 +345,10 @@ export class Node {
     const handler = new Node(app, { minThreads, maxThreads });
     const http = await getHttpAsync();
     const server = http.createServer((req, res) => {
+      const { socket } = res;
+      res.on("close", () => {
+        if (!server.listening) socket?.end();
+      });
       handler.service(req, res).catch((error: unknown) => {
         stderr.write(
           `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
