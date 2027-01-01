@@ -100,6 +100,17 @@ function packageModules(
   return declaredModules(node.getSourceFile(), [node.text, ...names], link, seen);
 }
 
+function pathIn(binding: ts.Node, name: string): string[] | undefined {
+  if (binding.getText() === name) return [];
+  if (ts.SyntaxKind[binding.kind] !== "ObjectBindingPattern") return undefined;
+  for (const element of (binding as ts.ObjectBindingPattern).elements) {
+    const path = element.name && !element.dotDotDotToken && pathIn(element.name, name);
+    const taken = element.propertyName ?? element.name;
+    if (path) return ts.isIdentifier(taken!) ? [taken.text, ...path] : undefined;
+  }
+  return undefined;
+}
+
 function declaredModules(
   sourceFile: ts.SourceFile,
   [name, ...members]: readonly string[],
@@ -114,12 +125,17 @@ function declaredModules(
     const names = exported === undefined ? members : [exported, ...members];
     return exportedModules(imported.moduleSpecifier, names, link, seen);
   }
+  const key = `${sourceFile.fileName}#const ${name}`;
+  if (seen.has(key)) return [];
+  seen.add(key);
   return declarationsOf({ sourceFile, name })
     .filter(ts.isVariableStatement)
     .filter(({ declarationList }) => declarationList.getText().startsWith("const"))
     .flatMap(({ declarationList }) => declarationList.declarations)
-    .filter((declared) => declared.name.getText() === name && declared.initializer)
-    .flatMap(({ initializer }) => packageModules(initializer!, link, members, seen));
+    .flatMap(({ name: binding, initializer }) => {
+      const path = initializer && pathIn(binding, name);
+      return path ? packageModules(initializer, link, [...path, ...members], seen) : [];
+    });
 }
 
 function exportedModules(

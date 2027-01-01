@@ -976,6 +976,27 @@ export const include = ([], { partialCalls: [[module]] }) => ({
         `include(this, Other.Model);`,
         `${imports}import { Other } from "./starring.js";\n`,
       ),
+      "itself.ts": model(`include(this, Model);`, `${imports}const Model = Model;\n`),
+      "growing.ts": model(`include(this, Own);`, `${imports}const Own = Own.Model;\n`),
+      "circular.ts": model(
+        `include(this, First);`,
+        `${imports}const First = Second;\nconst Second = First;\n`,
+      ),
+      "one.ts": 'import { Two } from "./two.js";\nexport const One = Two.Model;\n',
+      "two.ts": 'import { One } from "./one.js";\nexport const Two = One.Model;\n',
+      "between.ts": model(`include(this, One);`, `${imports}import { One } from "./one.js";\n`),
+      "destructured.ts": model(
+        `include(this, Model);`,
+        `${imports}import { Own } from "own";\nconst { Model } = Own;\n`,
+      ),
+      "nested.ts": model(
+        `include(this, Inner);`,
+        `${imports}import * as All from "own";\nconst { Own: { Model: Inner } } = All;\n`,
+      ),
+      "rest.ts": model(
+        `include(this, others.Model);`,
+        `${imports}import { Own } from "own";\nconst { Model, ...others } = Own;\n`,
+      ),
       "outside.ts":
         model("", `${imports}import { Own } from "own";\n`) + "include(Post, Own.Model);\n",
       "shadowed.ts": model(
@@ -1019,9 +1040,25 @@ export const include = ([], { partialCalls: [[module]] }) => ({
     expect(added("starred.ts")).toEqual(["own#Own.Model"]);
     expect(added("concerned.ts")).toEqual(["own#Own.Model"]);
     expect(added("outside.ts")).toEqual(["own#Own.Model"]);
-    for (const file of ["barreled.ts", "held.ts", "defaulted.ts", "through-star.ts", "spaced.ts"])
+    for (const file of [
+      "barreled.ts",
+      "held.ts",
+      "defaulted.ts",
+      "through-star.ts",
+      "spaced.ts",
+      "destructured.ts",
+      "nested.ts",
+    ])
       expect(added(file), file).toEqual(["own#Own.Model"]);
-    expect(added("replaced.ts")).toEqual([]);
+    for (const file of [
+      "replaced.ts",
+      "itself.ts",
+      "growing.ts",
+      "circular.ts",
+      "between.ts",
+      "rest.ts",
+    ])
+      expect(added(file), file).toEqual([]);
     expect(added("shadowed.ts")).toEqual([]);
     const heritage = 'Omit<import("@blazetrails/activesupport").Included<__TrailsModel>, ';
     expect(typed("namespaced.ts")).toContain(`interface Post extends ${heritage}`);
