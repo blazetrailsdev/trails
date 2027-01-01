@@ -205,6 +205,7 @@ class CallVisitor < Prism::Visitor
   ATTACHED = /\Ahas_(?:(one|many)_attached|rich_text)\z/
   ENUM_OPTIONS = %w[prefix suffix scopes default instance_methods validate].freeze
   CORE = [Array, Enumerable, Pathname, String].freeze
+  GROUPS = %i[describe context feature shared_examples shared_examples_for shared_context].freeze
   LETS = %i[let let! subject subject!].freeze
   LITERAL = /\APrism::(?:Interpolated)?(String|Symbol|Integer|Float|Array|Hash|Range)Node\z/
 
@@ -214,7 +215,7 @@ class CallVisitor < Prism::Visitor
       found[:receiver][:call] = @indexes[node] if node
     end
     readers = @readers.reject { |found| @entities[found[:owner]][:instance].include?(found[:name].to_sym) }
-    { entities: @entities, calls: @calls, returns: @returns + readers, globals: @globals, lets: @lets, constants: @constants }
+    { entities: @entities, calls: @calls, returns: @returns + readers, globals: @globals, lets: @lets, specTypes: @spec_types, constants: @constants }
   end
 
   def initialize
@@ -230,6 +231,7 @@ class CallVisitor < Prism::Visitor
     @returns = []
     @globals = []
     @lets = []
+    @spec_types = []
     @readers = []
     @its = {}.compare_by_identity
     @constants = []
@@ -274,6 +276,7 @@ class CallVisitor < Prism::Visitor
 
     declare(node) if on_self?(node) && entity && @side != :instance
     define_let(node) if node.receiver.nil? && node.block && LETS.include?(node.name)
+    type_spec(node) if node.block && GROUPS.include?(node.name)
     visit(node.receiver)
     visit(node.arguments)
     with_dsl(dsl_of(node)) { with_side(block_side(node)) { @side == :block && node.block ? with_writes(node.block) { visit(node.block) } : visit(node.block) } }
@@ -328,6 +331,12 @@ class CallVisitor < Prism::Visitor
   def define_let(node)
     name = node.arguments&.arguments&.first&.then { |arg| text_of(arg) }
     @lets << name if name
+  end
+
+  def type_spec(node)
+    options = node.arguments&.arguments&.last
+    type = text_of(hash_of(options)["type"]) if options.is_a?(Prism::KeywordHashNode)
+    @spec_types |= [type] if type
   end
 
   def block_side(node)

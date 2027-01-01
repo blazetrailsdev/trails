@@ -523,11 +523,17 @@ class AppVisitor < Prism::Visitor
         node.expression.is_a?(Prism::SelfNode) && !in_singleton ? mixins_of(node.body, in_singleton: true, nested:) : []
       else
         next mixin(node, in_singleton, nested) if mixin?(node, in_singleton)
-        next [] if node.is_a?(Prism::CallNode) && %i[new included class_methods].include?(node.name)
+        next [] if node.is_a?(Prism::CallNode) && elsewhere?(node)
 
         node.compact_child_nodes.flat_map { |child| mixins_of(child, in_singleton:, nested: true) }
       end
     end
+  end
+
+  def elsewhere?(node)
+    return true if %i[new included class_methods].include?(node.name)
+
+    ![NilClass, Prism::SelfNode].include?(node.receiver.class) && /\A(define|(class|module|instance)_(eval|exec))\z/.match?(node.name)
   end
 
   def mixin?(node, in_singleton)

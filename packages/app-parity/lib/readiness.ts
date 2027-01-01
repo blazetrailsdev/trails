@@ -80,6 +80,7 @@ export interface CallFile {
   returns: Return[];
   globals?: string[];
   lets?: string[];
+  specTypes?: string[];
   constants: { name: string; line: number; owner: string }[];
 }
 
@@ -193,17 +194,15 @@ const RELATION_RETURNS = /^(all|unscoped|load|load_async|reload)$/;
 
 const TEST_DIR = /^(?:.*\bengines\/[^/]+\/)?(?:(?!(?:app|lib)\/)[^/]+\/)*?(?:test|spec)\//;
 
-const SPEC_HOSTS: readonly (readonly [directory: string, host: string])[] = [
-  ["requests", "ActionDispatch::IntegrationTest"],
-  ["integration", "ActionDispatch::IntegrationTest"],
-  ["api", "ActionDispatch::IntegrationTest"],
-  ["controllers", "ActionController::TestCase"],
-  ["mailers", "ActionMailer::TestCase"],
-  ["jobs", "ActiveJob::TestCase"],
-  ["channels", "ActionCable::Channel::TestCase"],
-  ["helpers", "ActionView::TestCase"],
-  ["views", "ActionView::TestCase"],
-  ["system", "ActionDispatch::SystemTestCase"],
+const SPEC_HOSTS: readonly (readonly [type: string, directories: RegExp, host: string])[] = [
+  ["request", /spec\/(requests|integration|api)\//, "ActionDispatch::IntegrationTest"],
+  ["controller", /spec\/controllers\//, "ActionController::TestCase"],
+  ["mailer", /spec\/mailers\//, "ActionMailer::TestCase"],
+  ["job", /spec\/jobs\//, "ActiveJob::TestCase"],
+  ["channel", /spec\/channels\//, "ActionCable::Channel::TestCase"],
+  ["helper", /spec\/helpers\//, "ActionView::TestCase"],
+  ["view", /spec\/views\//, "ActionView::TestCase"],
+  ["system", /spec\/system\//, "ActionDispatch::SystemTestCase"],
 ];
 
 const HOSTS: readonly (readonly [glob: string, ...hosts: string[]])[] = [
@@ -268,6 +267,7 @@ export class Resolver {
   readonly #identifiers = new Set<string>();
   readonly #routes = new Set<string>();
   readonly #globals = new Set<string>();
+  readonly #specTypes = new Map<string, readonly string[]>();
   readonly #returns: Record<string, [file: string, Return]> = {};
   readonly #resolved = new Map<string, Resolved>();
   readonly #constants = new Map<string, string | undefined>();
@@ -292,8 +292,9 @@ export class Resolver {
       if (names.gems?.has(gem)) this.#addGem(gem, entities);
     }
     const { singularize } = names.inflector;
-    for (const [file, { entities, returns, globals = [], lets = [] }] of Object.entries(calls)) {
-      const named = this.#isSpec(file) ? [...globals, ...lets] : globals;
+    for (const [file, { entities, returns, globals = [], ...spec }] of Object.entries(calls)) {
+      const named = this.#isSpec(file) ? [...globals, ...(spec.lets ?? [])] : globals;
+      this.#specTypes.set(file, spec.specTypes ?? []);
       for (const name of named) this.#globals.add(`${globalScope(file)} ${name}`);
       if (/(^|\/)app\/helpers\//.test(file)) this.#helpers.push(...Object.keys(entities));
       for (const [name, entity] of Object.entries(entities)) {
@@ -604,8 +605,11 @@ export class Resolver {
     const known = HOSTS.find(([glob]) => isPathMatch(`**/${glob}`, file))?.slice(1);
     const hosts = known ?? (TEST_DIR.test(file) ? ["ActiveSupport::TestCase"] : []);
     if (known === undefined && this.#isSpec(file)) {
-      const inferred = SPEC_HOSTS.find(([directory]) => file.includes(`spec/${directory}/`));
-      if (inferred) hosts.unshift(inferred[1]);
+      const types = this.#specTypes.get(file) ?? [];
+      const typed = SPEC_HOSTS.filter(([type, directories]) =>
+        types.length > 0 ? types.includes(type) : directories.test(file),
+      );
+      hosts.unshift(...typed.map(([, , host]) => host));
     }
     return hosts.includes(VIEW) ? [...this.#helpers, ...hosts] : hosts;
   }

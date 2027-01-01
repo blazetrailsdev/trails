@@ -918,6 +918,9 @@ end`;
         "rails/spec/models/book_spec.rb": spec,
         "rails/spec/requests/books_spec.rb": 'RSpec.describe("a") { it { get "/" } }',
         "rails/spec/models/page_spec.rb": 'RSpec.describe("a") { it { get "/" } }',
+        "rails/spec/acceptance/books_spec.rb":
+          'RSpec.describe("a", type: :request) { it { get "/" } }',
+        "rails/spec/requests/page_spec.rb": 'RSpec.describe("a", type: :model) { it { get "/" } }',
         "rails/lib/own.rb": "class Own; let(:bar) { 1 }; def a = bar; end",
       };
       const gems = ["rspec-core", "rspec-expectations", "rspec-mocks", "rspec-rails"];
@@ -925,10 +928,11 @@ end`;
         ...files,
         "rails/Gemfile.lock": lockOf(...gems, "factory_bot"),
       });
-      expect(levels.tests!.calls).toBe(1);
+      expect(levels.tests!.calls).toBe(2);
       expect(namesOf(levels.tests!)).toEqual([
         "spec/models/book_spec.rb.nothing_here",
         "spec/models/page_spec.rb.get",
+        "spec/requests/page_spec.rb.get",
       ]);
       expect(namesOf(levels.other!).sort()).toEqual(["Own.bar", "Own.let"]);
       expect(covered(levels.tests!)).toMatchObject({

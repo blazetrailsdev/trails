@@ -572,7 +572,7 @@ of calls and where they are. With `--level` or `--missing` it also lists:
   The app's own method of the same name wins.
 
   In the specs of an app with `rspec-core`, so are the methods and matchers of RSpec and rspec-rails, and `create`, `build`
-  and the like with `factory_bot`. Only a spec under `requests/`, `integration/` or `api/` has the methods of an integration test. A name that a file defines with `let`, `subject` or `def` is the file's own.
+  and the like with `factory_bot`. A spec has the methods of its `type:`, such as `get` in one of `type: :request`, or else of its directory, such as `requests/`. A name that a file defines with `let`, `subject` or `def` is the file's own.
 
 The files of the `schema` level are not read for readiness: their calls are the schema itself, which that level compares. The
 columns of each dump, `db/schema.rb` or `db/structure.sql`, are attributes of its models. A table of a `structure.sql` that the

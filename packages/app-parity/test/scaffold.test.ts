@@ -524,6 +524,10 @@ for (const [name, [written, module]] of Object.entries(${JSON.stringify(STDLIB_C
   def new = 1
   def call = 1
   def self.later = include(Gone)
+  Pair = Data.define(:a) do
+    include Comparable
+  end
+  String.class_eval { include Gone }
 end
 class Plain
   include Helpful
