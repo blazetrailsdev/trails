@@ -457,22 +457,20 @@ export class Node {
     const server = Node.server;
     if (!server) return Node.#stopped;
     Node.server = null;
-    return (Node.#stopped = Node.#stop(server));
+    return (Node.#stopped = (async () => {
+      for (const [socket, thread] of unhijacked) {
+        socket.destroy();
+        thread?.kill();
+      }
+      unhijacked.clear();
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+      });
+      await new Thread(async () => threadPools.get(server)?.shutdown()).value();
+    })());
   }
 
   static #stopped: Promise<void> = Promise.resolve();
-
-  static async #stop(server: HttpServer): Promise<void> {
-    for (const [socket, thread] of unhijacked) {
-      socket.destroy();
-      thread?.kill();
-    }
-    unhijacked.clear();
-    await new Promise<void>((resolve, reject) => {
-      server.close((error) => (error ? reject(error) : resolve()));
-    });
-    await new Thread(async () => threadPools.get(server)?.shutdown()).value();
-  }
 
   /** @noRailsEquivalent PERMANENT */
   service(req: HttpRequest, res: HttpResponse): Promise<void> {
