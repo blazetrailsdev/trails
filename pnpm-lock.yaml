@@ -2734,6 +2734,9 @@ importers:
       '@blazetrails/rack-protection':
         specifier: workspace:*
         version: link:../rack-protection
+      '@blazetrails/rack-session':
+        specifier: workspace:*
+        version: link:../rack-session
       '@blazetrails/rack-test':
         specifier: workspace:*
         version: link:../rack-test

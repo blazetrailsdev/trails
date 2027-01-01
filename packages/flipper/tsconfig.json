@@ -2,17 +2,21 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "composite": true,
+    "module": "Node20",
     "outDir": "dist",
     "rootDir": "lib"
   },
-  "include": ["lib"],
+  "include": ["lib", "lib/ui/sources.json"],
   "references": [
     { "path": "../activerecord" },
     { "path": "../arel" },
     { "path": "../date" },
     { "path": "../rack" },
+    { "path": "../rack-protection" },
+    { "path": "../rack-session" },
     { "path": "../redis" },
     { "path": "../ruby-compat" },
+    { "path": "../sanitize" },
     { "path": "../thor" },
     { "path": "../trailties" }
   ]

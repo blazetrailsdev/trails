@@ -36,7 +36,7 @@
   ],
   "scripts": {
     "build": "tsc && pnpm build:templates",
-    "build:templates": "node -e \"require('fs').cpSync('lib/generators', 'dist/generators', { recursive: true, filter: (source) => !/\\\\.ts$/.test(source) })\" && trails-tsc-views build-templates dist/generators"
+    "build:templates": "node -e \"require('fs').cpSync('lib/generators', 'dist/generators', { recursive: true, filter: (source) => !/\\\\.ts$/.test(source) }); require('fs').cpSync('lib/ui/public', 'dist/ui/public', { recursive: true })\" && trails-tsc-views build-templates dist/generators"
   },
   "dependencies": {
     "@blazetrails/date": "workspace:*",
@@ -49,6 +49,7 @@
     "@blazetrails/arel": "workspace:*",
     "@blazetrails/dalli": "workspace:*",
     "@blazetrails/rack-protection": "workspace:*",
+    "@blazetrails/rack-session": "workspace:*",
     "@blazetrails/redis": "workspace:*",
     "@blazetrails/sanitize": "workspace:*",
     "@blazetrails/thor": "workspace:*",
@@ -69,6 +70,9 @@
       "optional": true
     },
     "@blazetrails/rack-protection": {
+      "optional": true
+    },
+    "@blazetrails/rack-session": {
       "optional": true
     },
     "@blazetrails/redis": {
@@ -96,6 +100,7 @@
     "@blazetrails/connection-pool": "workspace:*",
     "@blazetrails/dalli": "workspace:*",
     "@blazetrails/rack-protection": "workspace:*",
+    "@blazetrails/rack-session": "workspace:*",
     "@blazetrails/rack-test": "workspace:*",
     "@blazetrails/rackup": "workspace:*",
     "@blazetrails/redis": "workspace:*",

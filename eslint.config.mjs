@@ -170,6 +170,7 @@ export default defineConfig(
       "packages/vite-assets/templates/**",
       "packages/pagy/javascripts/**",
       "packages/pagy/client/**",
+      "packages/flipper/lib/ui/public/**",
       "packages/devise-webauthn/app/assets/javascript/**",
       "packages/pagy/config/**",
       "packages/vite-trails/templates/**",
