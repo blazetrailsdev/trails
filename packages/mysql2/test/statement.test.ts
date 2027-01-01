@@ -444,14 +444,9 @@ describe("Mysql2::Statement", () => {
         const result = (await state.client.query(
           "SELECT CAST('1972-00-27 00:00:00' AS DATETIME) as bad_datetime",
         ))!;
-        expect(() => result.each()).toThrow(Mysql2.Error);
-        let message: string | null = null;
-        try {
-          result.each();
-        } catch (e) {
-          message = (e as Error).message;
-        }
-        expect(message).toBe("Invalid date in field 'bad_datetime': 1972-00-27 00:00:00");
+        expect(() => result.each()).toThrow(
+          new Mysql2.Error("Invalid date in field 'bad_datetime': 1972-00-27 00:00:00"),
+        );
       } else {
         expect(
           (await state.client.query(
