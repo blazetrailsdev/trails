@@ -154,6 +154,9 @@ function stateMachinesKey(stateMachines: AppModelsPlugin["stateMachines"] = new 
   return JSON.stringify([...stateMachines], (_key, value: unknown) => {
     if (typeof value === "function") return { block: (value as MacroBlock)() };
     if (value === undefined) return { undefined: true };
+    const [symbol] = Object.getOwnPropertySymbols(Object(value));
+    if (symbol !== undefined)
+      return [(value as Record<symbol, unknown>)[symbol], Object.entries(value as object)];
     return typeof value === "symbol" ? { symbol: value.description } : value;
   });
 }

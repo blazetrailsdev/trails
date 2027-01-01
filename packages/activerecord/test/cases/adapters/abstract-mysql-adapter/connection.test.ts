@@ -9,7 +9,13 @@ import {
 } from "@blazetrails/activesupport/testing/assertions";
 import { ARUnit2Model } from "../../../models/arunit2-model.js";
 import type { NotificationEvent } from "@blazetrails/activesupport";
-import { isMariaDb, leaseMysqlAdapter, Mysql2Adapter, MYSQL_TEST_URL } from "./test-helper.js";
+import {
+  isMariaDb,
+  leaseMysqlAdapter,
+  Mysql2Adapter,
+  MYSQL_TEST_CONFIG,
+  MYSQL_TEST_URL,
+} from "./test-helper.js";
 import { NoDatabaseError, DatabaseVersionError } from "../../../../lib/errors.js";
 import { Mysql2, type Mysql2Result } from "@blazetrails/mysql2";
 import { Base } from "../../../../lib/base.js";
@@ -36,9 +42,11 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
 
   describe("ConnectionTest", () => {
     it("bad connection", async () => {
-      const u = new URL(MYSQL_TEST_URL);
-      u.pathname = "/inexistent_activerecord_unittest";
-      const badAdapter = new Mysql2Adapter({ uri: u.toString() });
+      const dbConfig = Base.configurations().configsFor({ envName: "arunit", name: "primary" })!;
+      const badAdapter = new Mysql2Adapter({
+        ...dbConfig.configurationHash,
+        database: "inexistent_activerecord_unittest",
+      });
       try {
         await assertRaises([NoDatabaseError], {}, () =>
           badAdapter.dropTable("ex", { ifExists: true }),
@@ -51,7 +59,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
     it.skipIf(isMariaDb)(
       "no automatic reconnection after timeout",
       async () => {
-        const singleConn = new Mysql2Adapter({ uri: MYSQL_TEST_URL, connectionLimit: 1 });
+        const singleConn = new Mysql2Adapter({ ...MYSQL_TEST_CONFIG });
         try {
           await singleConn.execute("SET SESSION wait_timeout=1");
           assertPredicate(await singleConn.active(), (v) => v);
@@ -64,7 +72,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
       10_000,
     );
     it("successful reconnection after timeout with manual reconnect", async () => {
-      const singleConn = new Mysql2Adapter({ uri: MYSQL_TEST_URL, connectionLimit: 1 });
+      const singleConn = new Mysql2Adapter({ ...MYSQL_TEST_CONFIG });
       try {
         await singleConn.execute("SET SESSION wait_timeout=1");
         assertPredicate(await singleConn.active(), (v) => v);
@@ -76,7 +84,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
       }
     }, 10_000);
     it("successful reconnection after timeout with verify", async () => {
-      const singleConn = new Mysql2Adapter({ uri: MYSQL_TEST_URL, connectionLimit: 1 });
+      const singleConn = new Mysql2Adapter({ ...MYSQL_TEST_CONFIG });
       try {
         await singleConn.execute("SET SESSION wait_timeout=1");
         assertPredicate(await singleConn.active(), (v) => v);
@@ -104,7 +112,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
     });
 
     it("wait timeout as string", async () => {
-      const testAdapter = new Mysql2Adapter({ uri: MYSQL_TEST_URL, waitTimeout: "60" });
+      const testAdapter = new Mysql2Adapter({ ...MYSQL_TEST_CONFIG, waitTimeout: "60" });
       try {
         const result = (await testAdapter.execute(
           "SELECT @@SESSION.wait_timeout AS v",
@@ -129,7 +137,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
     });
 
     it("character set connection is configured", async () => {
-      const connection = new Mysql2Adapter({ uri: MYSQL_TEST_URL, encoding: "cp932" });
+      const connection = new Mysql2Adapter({ ...MYSQL_TEST_CONFIG, encoding: "cp932" });
       try {
         expect(await connection.showVariable("character_set_client")).toBe("cp932");
         expect(await connection.showVariable("character_set_results")).toBe("cp932");
@@ -157,7 +165,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
       expect(String(result.toA()[0][0])).toMatch(/STRICT_ALL_TABLES/);
     });
     it("mysql strict mode disabled", async () => {
-      const testAdapter = new Mysql2Adapter({ uri: MYSQL_TEST_URL, strict: false });
+      const testAdapter = new Mysql2Adapter({ ...MYSQL_TEST_CONFIG, strict: false });
       try {
         const result = (await testAdapter.execute(
           "SELECT @@SESSION.sql_mode AS v",
@@ -168,7 +176,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
       }
     });
     it("mysql strict mode specified default", async () => {
-      const testAdapter = new Mysql2Adapter({ uri: MYSQL_TEST_URL, strict: ":default" });
+      const testAdapter = new Mysql2Adapter({ ...MYSQL_TEST_CONFIG, strict: ":default" });
       try {
         const globalResult = (await testAdapter.execute(
           "SELECT @@GLOBAL.sql_mode AS v",
@@ -183,7 +191,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
     });
     it("mysql sql mode variable overrides strict mode", async () => {
       const testAdapter = new Mysql2Adapter({
-        uri: MYSQL_TEST_URL,
+        ...MYSQL_TEST_CONFIG,
         variables: { sql_mode: "ansi" },
       });
       try {
@@ -216,7 +224,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
     });
     it("mysql set session variable", async () => {
       const testAdapter = new Mysql2Adapter({
-        uri: MYSQL_TEST_URL,
+        ...MYSQL_TEST_CONFIG,
         variables: { default_week_format: 3 },
       });
       try {
@@ -230,7 +238,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
     });
     it("mysql set session variable to default", async () => {
       const testAdapter = new Mysql2Adapter({
-        uri: MYSQL_TEST_URL,
+        ...MYSQL_TEST_CONFIG,
         variables: { default_week_format: ":default" },
       });
       try {

@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   leaseMysqlAdapter,
   Mysql2Adapter,
-  MYSQL_TEST_URL,
+  MYSQL_TEST_CONFIG,
 } from "../abstract-mysql-adapter/test-helper.js";
 import {
   ConnectionFailed,
@@ -36,7 +36,7 @@ describe("Mysql2Adapter#translateException (fabricated errors)", () => {
   it("active is false for a never-connected / fake adapter", async () => {
     expect(await adapter.active()).toBe(false);
     expect(adapter.isConnected()).toBe(false);
-    const fresh = new Mysql2Adapter({ uri: MYSQL_TEST_URL });
+    const fresh = new Mysql2Adapter({ ...MYSQL_TEST_CONFIG });
     expect(await fresh.active()).toBe(false);
     expect(fresh.isConnected()).toBe(false);
   });
@@ -140,7 +140,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter (trails extension
 
   describe("#active sync getter reflects connection state", () => {
     it("is false before any connection and true after the first query", async () => {
-      const fresh = new Mysql2Adapter({ uri: MYSQL_TEST_URL });
+      const fresh = new Mysql2Adapter({ ...MYSQL_TEST_CONFIG });
       try {
         expect(await fresh.active()).toBe(false);
         expect(fresh.isConnected()).toBe(false);

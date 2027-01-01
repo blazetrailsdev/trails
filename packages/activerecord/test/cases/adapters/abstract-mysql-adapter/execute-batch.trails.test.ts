@@ -1,5 +1,5 @@
 import { describe, it, beforeEach, expect, vi } from "vitest";
-import { leaseMysqlAdapter, Mysql2Adapter, MYSQL_TEST_URL } from "./test-helper.js";
+import { leaseMysqlAdapter, Mysql2Adapter, MYSQL_TEST_CONFIG } from "./test-helper.js";
 import { currentAdapter } from "../../../support/adapter-helper.js";
 
 type Spied = Record<string, () => unknown>;
@@ -29,8 +29,8 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter#executeBatch", ()
 
     it("batches even when the connection config disables multiple statements", async () => {
       const testAdapter = new Mysql2Adapter({
-        uri: MYSQL_TEST_URL,
-        multipleStatements: false,
+        ...MYSQL_TEST_CONFIG,
+        flags: ["-MULTI_STATEMENTS"],
       });
       try {
         await testAdapter.executeBatch(["SELECT 1 AS v", "SELECT 2 AS v"], "Batch");
@@ -42,7 +42,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter#executeBatch", ()
 
     it("batches when the config negates MULTI_STATEMENTS", async () => {
       const testAdapter = new Mysql2Adapter({
-        uri: MYSQL_TEST_URL,
+        ...MYSQL_TEST_CONFIG,
         flags: ["-MULTI_STATEMENTS"],
       });
       const rawExecute = vi.spyOn(testAdapter as unknown as Spied, "rawExecute");

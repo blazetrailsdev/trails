@@ -158,10 +158,10 @@ describe("config", () => {
     );
   });
 
-  it("carries MYSQL_SOCK through a rendered URL as socketPath", () => {
+  it("carries MYSQL_SOCK through a rendered URL as socket", () => {
     const settings = mysqlSettings(reader({ MYSQL_SOCK: "/tmp/mysql.sock" }));
     expect(settingsUrl("mysql", settings)).toBe(
-      "mysql://rails@localhost:3306/activerecord_unittest?socketPath=%2Ftmp%2Fmysql.sock",
+      "mysql://rails@localhost:3306/activerecord_unittest?socket=%2Ftmp%2Fmysql.sock",
     );
   });
 

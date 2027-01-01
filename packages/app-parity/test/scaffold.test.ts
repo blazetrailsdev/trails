@@ -75,6 +75,9 @@ const RAILS = {
     t.jsonb "settings", default: {}
     t.datetime "sent_at", precision: nil
     t.bigint "serial", default: 9223372036854775807
+    t.int8range "serials", default: 1..9223372036854775807
+    t.daterange "season", default: "2024-01-01"...nil
+    t.binary "seal", default: "\\xFF"
     t.check_constraint "serial >= 0", name: "serial_check"
     t.references "customer", foreign_key: true
     t.index ["first_name", "serial"], name: "by_name", order: { serial: :desc }, where: "(serial > 0)"
@@ -924,6 +927,194 @@ end
       'await this.changeColumnDefault("a", "f", { from: -Infinity, to: NaN });',
     );
     expect((await report(app)).levels.schema).toMatchObject({ score: 100 });
+  });
+
+  it("writes a range or byte default, and imports Range for it", async () => {
+    const columns = String.raw`t.int4range "i", default: 1...10
+    t.int8range "l", default: 1..9223372036854775807
+    t.daterange "d", default: "2024-01-01"...::Float::INFINITY
+    t.binary "b", default: "\e\x00\xFF"`;
+    await write({
+      "rails/Gemfile.lock": RAILS["rails/Gemfile.lock"],
+      "rails/db/schema.rb": `ActiveRecord::Schema[8.0].define(version: 2026_01_02_030405) do
+  create_table "a" do |t|
+    ${columns}
+  end
+end
+`,
+      "rails/db/migrate/20260102030405_create_a.rb": `class CreateA < ActiveRecord::Migration[8.0]
+  def change
+    create_table "a" do |t|
+    ${columns}
+    end
+  end
+end
+`,
+    });
+    const app = await appFor();
+    await scaffold(app, []);
+    const migration = await read("db/migrate/20260102030405_create_a.ts");
+    const schema = await read("db/schema.ts");
+    for (const source of [schema, migration]) {
+      expect(source.match(/\bt\..*/g)).toEqual([
+        't.int4range("i", { default: new Range(1, 10, true) });',
+        't.int8range("l", { default: new Range(1n, 9223372036854775807n) });',
+        't.daterange("d", { default: new Range("2024-01-01", null, true) });',
+        't.binary("b", { default: new Uint8Array([27, 0, 255]) });',
+      ]);
+    }
+    expect(migration).toContain('import { Migration, Range } from "@blazetrails/activerecord";');
+    expect(schema).toContain('import { Range, Schema } from "@blazetrails/activerecord";');
+    expect((await report(app)).levels.schema).toMatchObject({ score: 100 });
+  });
+
+  it.runIf(isBuilt)("writes an override of a ported property or accessor as one", async () => {
+    await write({
+      "rails/app/models/missing_page.rb": `class MissingPage < StandardError
+  def message = "no page"
+  def page = 1
+end
+`,
+      "rails/app/models/missing_cover.rb": `class MissingCover < MissingPage
+  def message = "no cover"
+  def page = 2
+end
+`,
+      "rails/app/models/shelf.rb": `class Shelf < ActiveRecord::Base
+  def self.table_name = "shelves"
+  def self.table_name=(value)
+  end
+end
+`,
+      "rails/app/models/book.rb":
+        "class Book < ActiveRecord::Base; def self.table_name=(value); end; end",
+      "rails/app/channels/page_channel.rb":
+        "class PageChannel < ActionCable::Channel::Base; def extract_action(data) = 1; end",
+      "rails/app/models/page.rb": `class Page < ActiveRecord::Base
+  def self.table_name = 1
+  def id = 1
+end
+class Cover < ActiveRecord::Base; def id=(value); end; end
+class Spine < Cover; def id = 1; end
+class Edge < Page; def id = 1; end
+class Plate < ActiveRecord::Base; def self.model_name = 1; end
+`,
+      "rails/app/mailers/page_mailer.rb":
+        "class PageMailer < ActionMailer::Base; def self.delivery_method = :file; end",
+      "rails/app/models/leaf.rb": `class Leaf < ActiveRecord::Base
+  def self.table_name(scope = nil) = "leaves"
+  class Missing < StandardError; def message = "no leaf"; end
+end
+class Twig < Page; def self.table_name(scope = nil) = "twigs"; end
+`,
+      "rails/app/controllers/base_controller.rb": `class BaseController < ActionController::Base
+  def status; end
+  private
+  def response_body = 1
+  def response_body=(body); end
+  def content_type=(type); end
+end
+`,
+      "rails/app/controllers/orders_controller.rb": `class OrdersController < BaseController
+  def status; end
+  def response_body; end
+  def index; end
+  private def content_type=(type); end
+end
+`,
+    });
+    const app = await appFor();
+    const cwd = await link();
+    await scaffold(app, []);
+    const NOTED_ID = [
+      "// @ts-expect-error id is a property of ActiveRecord::Base",
+      "get id(): never",
+      "set id(value: any)",
+    ];
+    const members = async (file: string) =>
+      (await read(file))
+        .match(/^(?: {2}|(?=\/\/))(\/\/ @ts.*|\w.*(?= \{$))/gm)!
+        .map((line) => line.trim());
+    expect(await members("app/models/missing-page.ts")).toEqual([
+      "get message(): never",
+      "set message(value: any)",
+      "page(): never",
+    ]);
+    expect(await members("app/models/missing-cover.ts")).toEqual([
+      "get message(): never",
+      "set message(value: any)",
+      "page(): never",
+    ]);
+    expect(await members("app/models/shelf.ts")).toEqual([
+      "static get tableName(): never",
+      "static set tableName(value: unknown)",
+    ]);
+    expect(await members("app/channels/page-channel.ts")).toEqual([
+      "// @ts-expect-error extractAction is private in ActionCable::Channel::Base",
+      "extractAction(data: unknown): never",
+    ]);
+    expect(await members("app/models/page.ts")).toEqual([
+      "static get tableName(): never",
+      "static set tableName(value: any)",
+      ...NOTED_ID,
+      "setId(value: unknown): never",
+      ...NOTED_ID,
+      "get id(): never",
+      "set id(value: any)",
+      "static get modelName(): never",
+      "static set modelName(value: any)",
+    ]);
+    expect(await members("app/mailers/page-mailer.ts")).toEqual([
+      "static get deliveryMethod(): never",
+      "static set deliveryMethod(value: any)",
+    ]);
+    expect(await members("app/models/leaf.ts")).toEqual([
+      "// @ts-expect-error tableName is an accessor of ActiveRecord::Base",
+      "static tableName(scope: unknown = null): never",
+      "get message(): never",
+      "set message(value: any)",
+      "// @ts-expect-error tableName is an accessor of Page",
+      "static tableName(scope: unknown = null): never",
+    ]);
+    expect(await members("app/controllers/base-controller.ts")).toEqual([
+      "// @ts-expect-error status is an accessor of ActionController::Base",
+      "status(): never",
+      "get responseBody(): never",
+      "set responseBody(body: unknown)",
+      "setContentType(type: unknown): never",
+    ]);
+    expect(await members("app/controllers/orders-controller.ts")).toEqual([
+      "status(): never",
+      "// @ts-expect-error responseBody is an accessor of BaseController",
+      "responseBody(): never",
+      "index(): never",
+      "setContentType(type: unknown): never",
+    ]);
+    expect(await members("app/models/book.ts")).toEqual([
+      "static setTableName(value: unknown): never",
+    ]);
+    const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
+    expect(tsc).toMatchObject({ status: 0, stdout: "" });
+    const script = `${BOOT}const { Page, Plate } = await import("./app/models/page.ts");
+const { PageMailer } = await import("./app/mailers/page-mailer.ts");
+Page.tableName = "leaves";
+PageMailer.deliveryMethod = "test";
+const writeFromUser = (name, value) => process.stdout.write(name + value + " ");
+Object.create(Page.prototype, { _attributes: { value: { writeFromUser } } }).id = 51;
+process.stdout.write(Page._tableName + " " + PageMailer.__class_attr_deliveryMethod + " ");
+try { Plate.modelName = 1; } catch (e) { process.stdout.write(e.name + " "); }
+try { PageMailer.deliveryMethod; } catch (e) { process.stdout.write(e.message); }`;
+    const node = spawnSync("node", ["--input-type=module", "-e", script], {
+      cwd,
+      encoding: "utf8",
+    });
+    expect(node).toMatchObject({
+      stderr: "",
+      stdout: "id51 leaves test TypeError app/mailers/page_mailer.rb:1",
+    });
+    for (const level of Object.values((await report(app)).levels)) {
+      expect(level.items.filter((i) => i.status !== "matched")).toEqual([]);
+    }
   });
 
   it("writes an older schema as the current version reads it", async () => {

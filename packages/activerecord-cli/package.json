@@ -69,6 +69,7 @@
   "devDependencies": {
     "@blazetrails/aasm": "workspace:*",
     "@blazetrails/state-machines": "workspace:*",
+    "@blazetrails/state-machines-activerecord": "workspace:*",
     "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/tse-compiler": "workspace:*",
     "@types/node": "26.6.12"

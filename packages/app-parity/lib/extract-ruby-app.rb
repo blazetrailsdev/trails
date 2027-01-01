@@ -696,9 +696,11 @@ class SchemaVisitor < Prism::Visitor
 
   def literal(node)
     case node
-    when Prism::StringNode, Prism::SymbolNode then node.unescaped
+    when Prism::StringNode, Prism::SymbolNode then text(node.unescaped)
     when Prism::InterpolatedStringNode
-      node.parts.all?(Prism::StringNode) ? node.parts.map(&:unescaped).join : { "$code" => node.slice }
+      node.parts.all?(Prism::StringNode) ? text(node.parts.map(&:unescaped).join) : { "$code" => node.slice }
+    when Prism::RangeNode
+      { "$range" => [*[node.left, node.right].map { |bound| bound && literal(bound) }, node.exclude_end?] }
     when Prism::IntegerNode then node.value.abs < 2**53 ? node.value : { "$code" => node.value.to_s }
     when Prism::FloatNode then node.value
     when Prism::TrueNode then true
@@ -717,6 +719,8 @@ class SchemaVisitor < Prism::Visitor
       { "$code" => node.slice.sub(/\A(-?)(?:::)?Float::(INFINITY|NAN)\z/) { "#{$1}#{$2 == "NAN" ? "NaN" : "Infinity"}" } }
     end
   end
+
+  def text(string) = string.valid_encoding? ? string : { "$bytes" => string.bytes }
 end
 
 class MigrationVisitor < SchemaVisitor

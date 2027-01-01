@@ -6,6 +6,7 @@ import ts5 from "typescript-5";
 import { appModelsPlugin, init } from "../../lib/ts-plugin.js";
 import { registeredMacros } from "../../lib/tsc-wrapper/registered-macros.js";
 import {
+  METHOD_CALL,
   modelMacros,
   UNKNOWN,
   type MacroBlock,
@@ -118,6 +119,42 @@ describe("a registered class macro", () => {
     generated(post + draft, { machine });
     expect(seen.get("Post")).toMatchObject({ calls: [["a"], ["b"]], inheritedCalls: [] });
     expect(seen.get("Draft")).toMatchObject({ calls: [["c"]], inheritedCalls: [["a"], ["b"]] });
+  });
+
+  test("is given what can be read of its arguments, and the lines the model writes", () => {
+    let seen: MacroModel | undefined;
+    const machine: ModelMacro = (_args, given) => {
+      seen = given;
+      return {};
+    };
+    const written = `import type { Methods as M } from "x";\nexport interface Post extends M<{ name: "a"; state: "b" | "c" }> {}\n`;
+    generated(
+      model(
+        `this.machine({ ...rest, [KEY]: "b", c: 1 }, any.except("d"), new Map([["e", "f"]]));`,
+        written,
+      ),
+      { machine },
+    );
+    expect(seen!.calls).toEqual([[UNKNOWN, UNKNOWN, UNKNOWN]]);
+    expect(seen!.partialCalls).toEqual([
+      [
+        { c: 1, [UNKNOWN]: [[], ["b"]] },
+        { [METHOD_CALL]: { name: "except", args: ["d"] } },
+        { [METHOD_CALL]: { name: "Map", args: [[["e", "f"]]] } },
+      ],
+    ]);
+    expect(seen!.writtenInterfaces).toEqual([
+      { name: "Methods", shape: { name: "a", state: UNKNOWN } },
+    ]);
+  });
+
+  test("leaves out the static member that extend(this, …) types", () => {
+    const machine: ModelMacro = () => ({
+      members: [{ name: "machine", type: "Machine", static: true }],
+    });
+    const text = (call: string): string => generated(model(call), { machine });
+    expect(text("extend(this, Macros).machine();")).not.toContain("declare static machine");
+    expect(text("this.machine();")).toContain("declare static machine: Machine;");
   });
 
   test("leaves what an interface computes from its type argument to the model", () => {

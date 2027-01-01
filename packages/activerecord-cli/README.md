@@ -362,11 +362,18 @@ export const hasPaperTrail: ModelMacro = ([options]) => {
   interface that computes its members from one, such as
   `AASMMethods<{ state: "on"; event: "flip" }>`. Members the model or its
   superclass has are then left out, and the interface is not added to a model that
-  extends the one from that package by hand.
+  extends the one from that package by hand. With `repeatable: true` it is added all the
+  same, for a macro that adds the interface once per call and checks `writtenInterfaces`.
+  Its `members` function takes the interface's type and returns members that the model
+  declares over it.
 - `members` are declared on its instances, or on the class with `static: true`. `readonly: true` makes one read-only.
   A member the model declares itself is left to the model.
-- `scopes` names scopes that take no arguments, declared on the class and its
-  relations. One named like a class method of `Base` is left out.
+  A static member named as the macro is left out when the class calls it only on
+  `extend(this, …)`, which types it.
+- `scopes` names scopes declared on the class and its relations. One that takes arguments
+  is `{ name, params }`, such as `{ name: "withState", params: ["...states: string[]"] }`.
+  One named like a class method of `Base` is left out.
+- `stringAttributes` names attributes that read a string though their column is an integer.
 - `unlessDefined: true` also leaves out a scope or static member when the model or a
   superclass writes a `scope` or static member of that name, for a macro that checks
   `respondTo` first, as `aasm` does.
@@ -388,6 +395,18 @@ The second argument has the model's `className`, the arguments of each of the
 macro's `calls` on the class, and the `inheritedCalls` of its superclasses, topmost
 first. A macro whose calls build on each other, as when `aasm` reopens a machine,
 can return everything for the first (`args === calls[0]`) and nothing for the rest.
+
+It also has the class's `superName`, and what a macro needs to read more of its source:
+
+- `partialCalls` are the same calls, where an argument that can be read in part is not the
+  unknown symbol. An options object has the entries that were read, and under the unknown
+  symbol a list with `[value]` for each computed key and `[]` for each spread. A method call,
+  such as `any.except("on")`, is an object with its `name` and `args` under
+  `Symbol.for("@blazetrails/method-call")`, and so is `new Map([…])`, whose name is `Map`.
+- `writtenInterfaces` are the types the model's own `interface` lines extend, each with its
+  `name` and the string literals in its type argument, its `shape`.
+- `superclasses` has the `partialCalls` and `writtenInterfaces` of each superclass, topmost
+  first.
 
 The packages read are those in the
 app's `package.json`, and the package itself, so that its own type tests see its

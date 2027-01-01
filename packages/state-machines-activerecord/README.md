@@ -9,7 +9,7 @@ gem 0.305.0, over [`@blazetrails/state-machines`](../state-machines/README.md).
 ## Install
 
 ```sh
-pnpm add @blazetrails/state-machines-activerecord
+pnpm add @blazetrails/state-machines @blazetrails/state-machines-activerecord
 ```
 
 ## Example
@@ -73,8 +73,10 @@ For Active Record:
 
 ## Types
 
-A model checked with `trails-tsc` does not need the `StateMachineMethods` line. `trails-tsc` reads
-the state and event names from the string literals in the block and types:
+A model checked with `trails-tsc` does not need the `StateMachineMethods` line. List both
+`@blazetrails/state-machines` and `@blazetrails/state-machines-activerecord` in the app's
+`package.json`: each registers its part. `trails-tsc` reads the state and event names from the
+string literals in the block and types:
 
 - the instance methods, such as `ignite()` and `isParked()`;
 - the class methods `humanStateName` and `humanStateEventName`, named after the machine;

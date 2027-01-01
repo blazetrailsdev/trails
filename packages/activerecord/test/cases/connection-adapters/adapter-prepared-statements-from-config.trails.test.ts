@@ -5,9 +5,9 @@ import { Mysql2Adapter } from "../../../lib/connection-adapters/mysql2-adapter.j
 describe("adapter prepared_statements from config", () => {
   it("applies default_prepared_statements to connection-string configs", () => {
     expect(new PostgreSQLAdapter({ host: "localhost", port: 59999 }).preparedStatements).toBe(true);
-    expect(new Mysql2Adapter({ uri: "mysql2://localhost:59999/none" }).preparedStatements).toBe(
-      false,
-    );
+    expect(
+      new Mysql2Adapter({ host: "localhost", port: 59999, database: "none" }).preparedStatements,
+    ).toBe(false);
   });
 
   it("applies default_prepared_statements to hash configs", () => {
