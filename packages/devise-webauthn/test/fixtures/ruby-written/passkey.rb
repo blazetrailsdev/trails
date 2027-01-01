@@ -1,13 +1,7 @@
 # frozen_string_literal: true
 
-# Writes passkey.json: the rows devise-webauthn saves on Rails when a user adds
-# a passkey, and a sign-in with it that the gem accepts. Run in a checkout of
-# devise-webauthn v0.6.0, with `gem "webauthn", "3.5.2"` added to its Gemfile and
-# the bundle installed:
-#
-#   RAILS_ENV=test bundle exec ruby path/to/passkey.rb > passkey.json
-
 require "bundler/setup"
+gem "webauthn", "3.5.2"
 require "devise/webauthn"
 require "combustion"
 
