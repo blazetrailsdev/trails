@@ -1296,8 +1296,11 @@ export interface AsyncRelation {
     };
   };
   loaded: boolean;
+  /** @noRailsEquivalent PERMANENT */
   _loadResult: unknown;
+  /** @noRailsEquivalent PERMANENT */
   _isRecordsSynchronous: boolean;
+  /** @noRailsEquivalent PERMANENT */
   _values: Record<string, unknown>;
   includesValues: unknown[];
   preloadValues: unknown[];

@@ -33,8 +33,8 @@
       "reason": "4,559 of growth was on main already, inside the tolerance (494963 at 99594b8fd8); relation comparisons awaited by assertCalledWith, with their .d.ts and maps, add 845 (trails#12144)"
     },
     "unpacked": {
-      "value": 2521702,
-      "reason": "17,521 of growth was on main already, inside the tolerance (2513495 at 7081e2280f); testing/parallelization.rb and its worker.rb hooks ported, with their .d.ts and maps, and async assertion messages add 8,207 (trails#12111)"
+      "value": 2531451,
+      "reason": "assertCalledWith loads each compared relation at the call and assertIncludes awaits one inside an Array: 9,749 with their .d.ts and maps (trails#12178); drift already on main at c02c001d90 (2541746) is left out of the value"
     },
     "entries": {
       "value": 789,
