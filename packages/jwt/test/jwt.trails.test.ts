@@ -23,25 +23,21 @@ import {
   VerificationError,
 } from "../lib/jwt.js";
 
-describe("HMAC keys that hold public key material", () => {
+describe("ruby-jwt 3.3.2 checks on JS values", () => {
   const openssh = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb9 user@host";
 
-  it("refuses them as bytes", () => {
+  it("refuses public key material as bytes, and separates the key type with ASCII whitespace only", () => {
     const key = new TextEncoder().encode(openssh);
     expect(() => JWT.encode({ pay: "load" }, key, "HS256")).toThrow(
       new EncodeError("HMAC key cannot be a public key or certificate"),
     );
-  });
 
-  it("separates the OpenSSH key type with ASCII whitespace only", () => {
     const secret = `\u00a0${openssh}`;
     const token = JWT.encode({ pay: "load" }, secret, "HS256");
     expect(JWT.decode(token, secret, true, { algorithm: "HS256" })[0]).toEqual({ pay: "load" });
   });
-});
 
-describe("JWT.decode with a Symbol issuer", () => {
-  it("matches it by its name", () => {
+  it("matches a Symbol issuer by its name", () => {
     const token = JWT.encode({ iss: "me" }, "secret", "HS256");
     const iss = Symbol.for("me");
     expect(JWT.decode(token, "secret", true, { verifyIss: true, iss })[0]).toEqual({ iss: "me" });

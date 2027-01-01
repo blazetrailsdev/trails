@@ -6,10 +6,10 @@ import { EncodeError, VerificationKeyError } from "../../lib/error.js";
 import { Hmac } from "../../lib/jwa/hmac.js";
 import { JWT } from "../../lib/jwt.js";
 
-const testPkey = <T = InstanceType<typeof OpenSSL.PKey.RSA>>(name: string): T =>
+const testPkey = (name: string) =>
   OpenSSL.PKey.read(
     readFileSync(join(import.meta.dirname, "..", "fixtures", "keys", name), "utf8"),
-  ) as T;
+  ) as InstanceType<typeof OpenSSL.PKey.RSA>;
 
 describe("JWT::JWA::Hmac", () => {
   const instance = new Hmac("HS256", OpenSSL.Digest.SHA256);
@@ -194,8 +194,7 @@ describe("JWT::JWA::Hmac", () => {
     describe("when verification_key is a public key or certificate", () => {
       const keys: Record<string, string> = {
         "an RSA public key in PEM": testPkey("rsa-2048-private.pem").publicKey.toPem(),
-        "an EC public key in PEM":
-          testPkey<InstanceType<typeof OpenSSL.PKey.EC>>("ec256-public.pem").toPem(),
+        "an EC public key in PEM": testPkey("ec256-public.pem").toPem(),
         "a PKCS#1 RSA public key in PEM":
           "-----BEGIN RSA PUBLIC KEY-----\nMIIBCgKCAQEA\n-----END RSA PUBLIC KEY-----\n",
         "a PEM public key with leading whitespace": `\n  ${testPkey("rsa-2048-private.pem").publicKey.toPem()}`,

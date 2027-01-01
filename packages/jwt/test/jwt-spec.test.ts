@@ -35,7 +35,7 @@ const raisedWith = (klass: new (message: string) => Error, message: RegExp) =>
   expect.toSatisfy((e) => e instanceof klass && message.test(e.message));
 const missingIss = raisedWith(InvalidIssuerError, /received <none>/);
 const missingJti = new InvalidJtiError("Missing jti");
-const startsWithMe = (iss: string) => iss.startsWith("me");
+const isMe = (iss: string) => iss.startsWith("me");
 
 describe("JWT", () => {
   const payload: Payload = { user_id: "some@user.tld" };
@@ -340,11 +340,10 @@ describe("JWT", () => {
       it("should be able to verify signature when an EC key on another curve comes first", () => {
         const es384Token = JWT.encode(payload, testPkey("ec384-private.pem"), "ES384");
         const keys = [testPkey("ec256-public.pem"), testPkey("ec384-public.pem")];
+        const algorithms = ["ES256", "ES384"];
 
         expect(JWT.decode(es384Token, keys, true, { algorithm: "ES384" })[0]).toEqual(payload);
-        expect(JWT.decode(es384Token, keys, true, { algorithms: ["ES256", "ES384"] })[0]).toEqual(
-          payload,
-        );
+        expect(JWT.decode(es384Token, keys, true, { algorithms })[0]).toEqual(payload);
       });
     });
 
@@ -354,9 +353,8 @@ describe("JWT", () => {
 
       it("decodes an RS256 token", () => {
         const token = JWT.encode({ sub: "alice" }, rsaPrivate, "RS256");
-        expect(
-          JWT.decode(token, [publicPem, rsaPrivate.publicKey], true, { algorithms })[0],
-        ).toEqual({ sub: "alice" });
+        const keys = [publicPem, rsaPrivate.publicKey];
+        expect(JWT.decode(token, keys, true, { algorithms })[0]).toEqual({ sub: "alice" });
       });
 
       for (const [arrangement, keys] of Object.entries({
@@ -664,9 +662,7 @@ describe("JWT", () => {
           });
 
           it("raises JWT::InvalidIssuerError without calling an issuer Proc", () => {
-            expect(() => decode(payload, { verifyIss: true, iss: startsWithMe })).toThrow(
-              missingIss,
-            );
+            expect(() => decode(payload, { verifyIss: true, iss: isMe })).toThrow(missingIss);
           });
 
           it("raises JWT::InvalidJtiError without calling a jti validator that takes the payload", () => {
@@ -711,7 +707,7 @@ describe("JWT", () => {
       });
 
       it("raises JWT::InvalidIssuerError without calling an issuer Proc", () => {
-        expect(() => decode({ verifyIss: true, iss: startsWithMe })).toThrow(missingIss);
+        expect(() => decode({ verifyIss: true, iss: isMe })).toThrow(missingIss);
       });
 
       it("raises JWT::InvalidSubError when the expected subject is blank", () => {
@@ -734,7 +730,7 @@ describe("JWT", () => {
       });
 
       it("raises JWT::InvalidIssuerError without calling an issuer Proc", () => {
-        expect(() => decode(startsWithMe)).toThrow(raisedWith(InvalidIssuerError, /received 42$/));
+        expect(() => decode(isMe)).toThrow(raisedWith(InvalidIssuerError, /received 42$/));
       });
     });
 

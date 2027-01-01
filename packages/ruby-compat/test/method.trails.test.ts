@@ -63,9 +63,8 @@ describe("rbObjMethod", () => {
 
 describe("Method#===", () => {
   it("calls the method and reads its result with Ruby truthiness", () => {
-    const obj = { self: (value: unknown) => value };
-    expect(rbEqq(rbObjMethod(obj, "self"), 0)).toBe(true);
-    expect(rbEqq(rbObjMethod(obj, "self"), null)).toBe(false);
+    const method = rbObjMethod({ self: (value: unknown) => value }, "self");
+    expect([0, null].map((value) => rbEqq(method, value))).toEqual([true, false]);
   });
 });
 

@@ -112,10 +112,9 @@ describe("JWT::JWA::VerifierContext", () => {
 
     describe("when the only key is on another curve", () => {
       it("raises the error for that key", () => {
+        const message = "payload algorithm is ES384 but ES256 verification key was provided";
         expect(() => verify([testPkey("ec256-public.pem")])).toThrow(
-          new IncorrectAlgorithm(
-            "payload algorithm is ES384 but ES256 verification key was provided",
-          ),
+          new IncorrectAlgorithm(message),
         );
       });
     });

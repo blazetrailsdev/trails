@@ -4,10 +4,9 @@ import { Subject } from "../../lib/claims/subject.js";
 import { InvalidSubError } from "../../lib/error.js";
 
 describe("JWT::Claims::Subject", () => {
-  const verifyBang = (
-    payload: unknown = { sub: "ruby-jwt-subject" },
-    expectedSubject: unknown = "ruby-jwt-subject",
-  ) => new Subject({ expectedSubject }).verifyBang({ context: { payload } });
+  const sub = "ruby-jwt-subject";
+  const verifyBang = (payload: unknown = { sub }, expectedSubject: unknown = sub) =>
+    new Subject({ expectedSubject }).verifyBang({ context: { payload } });
 
   describe("when the subject matches the expected subject", () => {
     it("passes validation", () => {
@@ -62,9 +61,7 @@ describe("JWT::Claims::Subject", () => {
       describe("when payload does not contain a subject", () => {
         it("raises JWT::InvalidSubError", () => {
           expect(() => verifyBang({}, blankSubject)).toThrow(
-            expect.toSatisfy(
-              (e) => e instanceof InvalidSubError && /received <none>$/.test(e.message),
-            ),
+            new InvalidSubError(`Invalid subject. Expected ${blankSubject ?? ""}, received <none>`),
           );
         });
       });

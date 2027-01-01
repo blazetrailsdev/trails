@@ -8,8 +8,11 @@ describe("JWT::Claims::Issuer", () => {
   const startsWithRuby = (iss: string) => iss.startsWith("ruby");
   const verifyBang = (issuers: unknown, payload: unknown = { iss: "ruby-jwt-gem" }) =>
     new Issuer({ issuers }).verifyBang({ context: { payload } });
+  const expected = (message: string) =>
+    new InvalidIssuerError(`Invalid issuer. Expected ${message}`);
   const raised = (message: RegExp) =>
     expect.toSatisfy((e) => e instanceof InvalidIssuerError && message.test(e.message));
+  const missing = raised(/received <none>$/);
 
   describe("when expected issuer is a string that matches the payload", () => {
     it("passes validation", () => {
@@ -40,7 +43,7 @@ describe("JWT::Claims::Issuer", () => {
       describe(`when payload is ${rbInspect(nonHashPayload)}`, () => {
         it("raises JWT::InvalidIssuerError", () => {
           expect(() => verifyBang("ruby-jwt-gem", nonHashPayload)).toThrow(
-            new InvalidIssuerError('Invalid issuer. Expected ["ruby-jwt-gem"], received <none>'),
+            expected('["ruby-jwt-gem"], received <none>'),
           );
         });
       });
@@ -48,15 +51,13 @@ describe("JWT::Claims::Issuer", () => {
 
     describe("when payload is a String containing the expected issuer", () => {
       it("raises JWT::InvalidIssuerError", () => {
-        expect(() => verifyBang("iss", "iss")).toThrow(
-          new InvalidIssuerError('Invalid issuer. Expected ["iss"], received <none>'),
-        );
+        expect(() => verifyBang("iss", "iss")).toThrow(expected('["iss"], received <none>'));
       });
     });
 
     describe("when issuer is given as a Proc", () => {
       it("raises JWT::InvalidIssuerError without calling the Proc", () => {
-        expect(() => verifyBang(startsWithRuby, ["x"])).toThrow(raised(/received <none>/));
+        expect(() => verifyBang(startsWithRuby, ["x"])).toThrow(missing);
       });
     });
   });
@@ -78,9 +79,7 @@ describe("JWT::Claims::Issuer", () => {
 
     describe("when the expected issuer is the value as a String", () => {
       it("raises JWT::InvalidIssuerError", () => {
-        expect(() => verifyBang("42", payload)).toThrow(
-          new InvalidIssuerError('Invalid issuer. Expected ["42"], received 42'),
-        );
+        expect(() => verifyBang("42", payload)).toThrow(expected('["42"], received 42'));
       });
     });
 
@@ -102,7 +101,7 @@ describe("JWT::Claims::Issuer", () => {
   describe("when the issuer is false", () => {
     it("raises JWT::InvalidIssuerError naming the received value", () => {
       expect(() => verifyBang("ruby-jwt-gem", { iss: false })).toThrow(
-        new InvalidIssuerError('Invalid issuer. Expected ["ruby-jwt-gem"], received false'),
+        expected('["ruby-jwt-gem"], received false'),
       );
     });
   });
@@ -167,29 +166,27 @@ describe("JWT::Claims::Issuer", () => {
 
   describe("when issuer is given as a Proc", () => {
     it("passes validation", () => {
-      verifyBang(startsWithRuby);
+      verifyBang((iss: string) => iss.startsWith("ruby"));
     });
   });
 
   describe("when issuer is given as a Proc and does not match the payload", () => {
     it("raises JWT::InvalidIssuerError", () => {
-      expect(() => verifyBang(startsWithRuby, { iss: "mismatched-issuer" })).toThrow(
-        /received mismatched-issuer/,
-      );
+      expect(() =>
+        verifyBang((iss: string) => iss.startsWith("ruby"), { iss: "mismatched-issuer" }),
+      ).toThrow(/received mismatched-issuer/);
     });
   });
 
   describe("when issuer is given as a Proc and payload does not have any issuer", () => {
     it("raises JWT::InvalidIssuerError without calling the Proc", () => {
-      expect(() => verifyBang(startsWithRuby, {})).toThrow(raised(/received <none>/));
+      expect(() => verifyBang(startsWithRuby, {})).toThrow(missing);
     });
   });
 
   describe("when issuer is given as a Proc that accepts a missing issuer", () => {
     it("raises JWT::InvalidIssuerError", () => {
-      expect(() => verifyBang((iss: unknown) => iss == null, {})).toThrow(
-        raised(/received <none>/),
-      );
+      expect(() => verifyBang((iss: unknown) => iss == null, {})).toThrow(missing);
     });
   });
 
@@ -202,7 +199,7 @@ describe("JWT::Claims::Issuer", () => {
 
     describe("when payload does not have any issuer", () => {
       it("raises JWT::InvalidIssuerError without calling the Method", () => {
-        expect(() => verifyBang(issuerStartWithRuby, {})).toThrow(raised(/received <none>$/));
+        expect(() => verifyBang(issuerStartWithRuby, {})).toThrow(missing);
       });
     });
 
