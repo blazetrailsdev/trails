@@ -18,11 +18,12 @@ import type { ApiManifest, ClassInfo } from "../types.js";
 /**
  * Each stdlib mixin this report reads, keyed by the Ruby module name, with the
  * method an includer must define for the mixin to work (Enumerable's
- * contract is `each`, Comparable's is `<=>`).
+ * contract is `each`, Comparable's is `<=>`) and the ruby-compat modules that
+ * port it. `AsyncEnumerable` is `Enumerable` for a class whose `each` awaits.
  */
 export const STDLIB_MIXINS = {
-  Enumerable: { contract: "each" },
-  Comparable: { contract: "<=>" },
+  Enumerable: { contract: "each", ports: ["Enumerable", "AsyncEnumerable"] },
+  Comparable: { contract: "<=>", ports: ["Comparable"] },
 } as const;
 
 export type StdlibMixin = keyof typeof STDLIB_MIXINS;
@@ -39,15 +40,6 @@ const TS_CONTRACT_MEMBER: Record<StdlibMixin, string> = {
 };
 
 /**
- * The ruby-compat modules that port each mixin. `AsyncEnumerable` is
- * `Enumerable` for a class whose `each` awaits: the same methods, as promises.
- */
-const TS_MIXINS: Record<StdlibMixin, readonly string[]> = {
-  Enumerable: ["Enumerable", "AsyncEnumerable"],
-  Comparable: ["Comparable"],
-};
-
-/**
  * Evidence the TS class mixes the ruby-compat module in. Enumerable arrives
  * through `include()` and is recorded as an edge; ruby-compat's Comparable is a
  * set of `this`-typed functions a class assigns to itself
@@ -55,7 +47,7 @@ const TS_MIXINS: Record<StdlibMixin, readonly string[]> = {
  */
 function mixesIn(mixin: StdlibMixin, info: ClassInfo): boolean {
   const mixedIn = [...info.includes, ...info.extends];
-  if (TS_MIXINS[mixin].some((name) => mixedIn.includes(name))) return true;
+  if (STDLIB_MIXINS[mixin].ports.some((name) => mixedIn.includes(name))) return true;
   if (mixin !== "Comparable") return false;
   const names = new Set(info.instanceMethods.map((m) => m.name));
   return names.has("lessThan") && names.has("isBetween");
