@@ -101,4 +101,25 @@ describe("DatabaseAuthenticatable password readers", () => {
 
     expect(new ShoutingUser({ password: "secret" }).password).toBe("SECRET!");
   });
+
+  it("defines the readers of a model that defines only the writers", () => {
+    class WritingUser extends Base {
+      static {
+        this.tableName = "users";
+        this.devise("databaseAuthenticatable");
+      }
+
+      set password(value: string | null) {
+        (this as { _password?: string | null })._password = `${value}!`;
+      }
+
+      set passwordConfirmation(value: string | null) {
+        (this as { _passwordConfirmation?: string | null })._passwordConfirmation = `${value}?`;
+      }
+    }
+
+    const user = new WritingUser({ password: "secret", passwordConfirmation: "secret" });
+    expect(user.password).toBe("secret!");
+    expect(user.passwordConfirmation).toBe("secret?");
+  });
 });

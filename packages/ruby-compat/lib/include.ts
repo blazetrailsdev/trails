@@ -820,7 +820,7 @@ function methodEntry(start: object | null, mid: string): object | null {
     link = Object.getPrototypeOf(link) as object | null
   ) {
     const own = Object.getOwnPropertyDescriptor(link, mid);
-    if (own && !isAbsentHalf(own.get)) return link;
+    if (own && ("value" in own || (own.get && !isAbsentHalf(own.get)))) return link;
     if (mid.endsWith("=") && Object.hasOwn(link, mid.slice(0, -1))) {
       if (isAbsentHalf(_writerHalf(link, mid)?.set)) continue;
       return _writerHalf(link, mid) === undefined ? null : link;

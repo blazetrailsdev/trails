@@ -39,6 +39,7 @@ import {
   ABSENT_HALVES,
   DEFINED_METHODS,
   FILLED_HALVES,
+  _ownHalves,
   isAbsentHalf,
 } from "./method-cache.js";
 export { isAbsentHalf } from "./method-cache.js";
@@ -1568,6 +1569,7 @@ export function rbModUndefMethod<K extends object>(klass: K, ...names: string[])
         break;
       }
     }
+    _ownHalves(proto, name, set === undefined ? ["get", "set"] : ["get"]);
     if (set !== undefined) {
       const get = (): undefined => undefined;
       UNDEF_HALVES.add(get);
@@ -1614,6 +1616,7 @@ export function rbModRemoveMethod<M extends object>(mod: M, ...mids: string[]): 
     }
     rbClearMethodCache();
     delete table[mid];
+    FILLED_HALVES.get(table)?.delete(mid);
     const displaced = Object.hasOwn(table, DISPLACED_INCLUDED)
       ? (table as Record<symbol, Record<string, unknown>>)[DISPLACED_INCLUDED]
       : undefined;
@@ -1683,18 +1686,7 @@ function rbAttr(klass: object, id: string, read: boolean, write: boolean): void 
     attriv,
   );
   const previous = Object.getOwnPropertyDescriptor(table, id);
-  const included =
-    table !== klass && Object.hasOwn(table, INCLUDED_KEYS)
-      ? (table as Record<symbol, Set<string>>)[INCLUDED_KEYS]
-      : undefined;
-  if (included?.delete(id)) {
-    let keys = FILLED_HALVES.get(table);
-    if (!keys) FILLED_HALVES.set(table, (keys = new Map()));
-    keys.set(id, new Set(["get", "set"]));
-  }
-  FILLED_HALVES.get(table)
-    ?.get(id)
-    ?.delete(read ? "get" : "set");
+  if (table !== klass) _ownHalves(table, id, [read ? "get" : "set"]);
   defineAccessorHalf(table, id, {
     enumerable: table.constructor?.prototype !== table,
     ...(read

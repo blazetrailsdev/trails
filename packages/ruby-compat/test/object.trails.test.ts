@@ -1131,6 +1131,73 @@ describe("rbModAttrReader / rbModAttrWriter / rbModMethodDefined", () => {
       expect(book.title).toBe("x");
     });
 
+    it("keeps an accessor rbModDefineMethod defines over the class's reader", () => {
+      class Book {}
+      include(Book, A);
+      rbModAttrReader(Book, "title");
+      rbModDefineMethod(Book, "title", {
+        get(this: { _title?: string }) {
+          return this._title;
+        },
+        set(this: { _title?: string }, value: string) {
+          this._title = `own ${value}`;
+        },
+      });
+      include(Book, B);
+      const book = new Book() as { title: string };
+      book.title = "x";
+      expect(book.title).toBe("own x");
+      expect(methodOwner(Book.prototype, "title=")).toBe(Book);
+    });
+
+    it("takes the later module's writer where rbModDefineMethod defines only the reader", () => {
+      class Book {}
+      include(Book, A);
+      rbModDefineMethod(Book, "title", {
+        get(this: { _title?: string }) {
+          return this._title;
+        },
+      });
+      include(Book, B);
+      const book = new Book() as { title: string };
+      book.title = "x";
+      expect(book.title).toBe("Bx");
+    });
+
+    it("restores the module's accessor when the class's reader is removed", () => {
+      class Book {}
+      include(Book, A);
+      rbModAttrReader(Book, "title");
+      rbModRemoveMethod(Book, "title");
+      const book = new Book() as { title: string; _title?: string };
+      book.title = "x";
+      expect(book.title).toBe("A");
+      expect(book._title).toBe("Ax");
+      include(Book, B);
+      expect(book.title).toBe("B");
+    });
+
+    it("keeps an undefined reader undefined, and takes the later module's writer", () => {
+      class Book {}
+      include(Book, A);
+      rbModUndefMethod(Book, "title");
+      include(Book, B);
+      const book = new Book() as { title?: string; _title?: string };
+      book.title = "x";
+      expect(book.title).toBeUndefined();
+      expect(book._title).toBe("Bx");
+    });
+
+    it("finds no reader where the class body defines only the writer", () => {
+      class Book {
+        set title(value: string) {
+          (this as { _title?: string })._title = value;
+        }
+      }
+      expect(methodOwner(Book.prototype, "title")).toBeNull();
+      expect(methodOwner(Book.prototype, "title=")).toBe(Book);
+    });
+
     it("takes a module's writer where the class defines only the reader", () => {
       class Book {}
       rbModAttrReader(Book, "title");
