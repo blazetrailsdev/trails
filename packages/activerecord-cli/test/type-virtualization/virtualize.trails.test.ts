@@ -186,6 +186,19 @@ describe("virtualize — state machines", () => {
       `name: "status"; action: "save"; `,
     ],
     [
+      "what a hand-written line leaves to the call",
+      model(
+        machine(`"status", { attribute: "at", namespace: NS }, block`),
+        parentLine(`name: "status"`),
+      ),
+      `name: "status"; attribute: "at"; action: "save"; `,
+    ],
+    [
+      "a hand-written line for a name that a method returns",
+      model(machine(`NAMES.at(0), block`), parentLine(`name: "status"`)),
+      `name: "status"; action: "save"; `,
+    ],
+    [
       "a hand-written line for a call that is not all literals",
       model(machine(`NAME, { ...options }, block`), parentLine(`name: "status"; namespace: "n"`)),
       `name: "status"; namespace: "n"; `,
@@ -245,6 +258,20 @@ describe("virtualize — state machines", () => {
       "humanStateEventName",
       "withState",
       "withoutState",
+    ]);
+  });
+
+  test("a subclass gets no scope that its superclass writes", () => {
+    const src =
+      model(`this.scope("withState", (names: string[]) => null);`) +
+      car(machine(`(m) => { m.event("e"); }`));
+    const { text } = virtualize(src, "vehicle.ts", { baseNames: ["Base", "Vehicle"] });
+    expect(statics(text.slice(text.indexOf("class Car")))).toEqual([
+      "humanStateName",
+      "humanStateEventName",
+      "withStates",
+      "withoutState",
+      "withoutStates",
     ]);
   });
 

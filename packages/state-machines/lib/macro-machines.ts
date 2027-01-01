@@ -162,11 +162,15 @@ function readCall(call: Args): Call {
     name: typeof name === "string" ? name : name === undefined ? undefined : ANY,
     attribute: named("attribute") || undefined,
     namespace: named("namespace") || undefined,
-    action: named("action") || (action === undefined && isActiveRecord ? "save" : undefined),
+    action:
+      named("action") || (!isSpread && action === undefined && isActiveRecord ? "save" : undefined),
     plural: named("plural"),
     isActiveRecord: isRead && isActiveRecord,
     isUnread:
-      name === UNKNOWN || !isRead || named("attribute") === false || named("namespace") === false,
+      (name !== undefined && typeof name !== "string") ||
+      !isRead ||
+      named("attribute") === false ||
+      named("namespace") === false,
   };
 }
 
@@ -206,7 +210,14 @@ function readCalls(klass: MacroClass): Call[] {
     const line = call.name === ANY ? unnamed.shift() : written.get(call.name ?? "state");
     if (!line) return call;
     const { name, attribute, namespace, action, isUnread } = line;
-    return { ...call, name, attribute, namespace, action, isUnread };
+    return {
+      ...call,
+      name,
+      attribute: attribute ?? call.attribute,
+      namespace: namespace ?? call.namespace,
+      action: action ?? call.action,
+      isUnread,
+    };
   });
 }
 
