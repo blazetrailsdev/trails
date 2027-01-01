@@ -127,7 +127,7 @@ After the publish, three jobs run in this order:
    other package that exports a `.ts` file fails. The check also fails if the
    app holds a `@blazetrails` package at another version, or an install step of
    `trails new` aborted, which as in Rails does not change its exit status
-   (`generated-app-check.sh`). It first waits up to 10 minutes for npm to
+   (`generated-app-check.sh`). It first waits up to 15 minutes for npm to
    serve every package's metadata and tarball (`await-published.sh`). A failed
    check leaves `latest` where it was and skips the two jobs below. If the
    cause was npm and not the packages, `gh run rerun <run-id> --failed` runs

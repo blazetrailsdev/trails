@@ -14,7 +14,7 @@ esac
 astray() {
   jq -r 'select(.private != true) | .name' "$TRAILS"/packages/*/package.json |
     xargs -P 16 -I{} sh -c 'for tag in $2; do
-      at=$(npm view "{}" "dist-tags.$tag" 2>/dev/null)
+      at=$(npm view "{}" "dist-tags.$tag" --fetch-timeout=10000 --fetch-retries=0 2>/dev/null)
       [ "$at" = "$1" ] || echo "{} $tag is ${at:-unset}"
     done' _ "$VERSION" "$tags"
 }

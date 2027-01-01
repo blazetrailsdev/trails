@@ -89,12 +89,15 @@ printf '{"version":"%s"}\\n200' "$answer"
 
 describe("the checks that wait for npm", () => {
   const NPM = `#!/bin/bash
-case "$3" in
-  dist.tarball) [ "$METADATA" = missing ] || echo "https://registry.npmjs.org/$2.tgz" ;;
-  dist-tags.alpha) echo 1.0.0-alpha2 ;;
-esac
+[ "$3" != dist-tags.alpha ] || echo 1.0.0-alpha2
 `;
   const CURL = `#!/bin/bash
+if [[ "$*" == *"Accept: application/vnd.npm.install-v1+json"*"/@x%2Fa" ]]; then
+  [ "$METADATA" = missing ] && exit 22
+  echo '{"versions":{"1.0.0":{"dist":{"tarball":"https://registry.npmjs.org/a.tgz"}}}}'
+  exit 0
+fi
+[ "\${!#}" = https://registry.npmjs.org/a.tgz ] || exit 22
 echo "$*" >> "$LOG"
 [ "$TARBALL" = late ] && [ "$(wc -l < "$LOG")" -gt 1 ] && exit 0
 [ -z "$TARBALL" ]
