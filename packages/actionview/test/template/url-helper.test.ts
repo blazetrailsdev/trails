@@ -227,7 +227,7 @@ describe("UrlHelperTest", () => {
     requestForgery = true;
     assertDomEqual(
       `<form method="post" action="http://www.example.com" class="button_to"><button type="submit">Hello</button><input name="form_token" type="hidden" value="token" autocomplete="off" /></form>`,
-      await view.buttonTo("Hello", "http://www.example.com", { authenticity_token: "token" }),
+      await view.buttonTo("Hello", "http://www.example.com", { authenticityToken: "token" }),
     );
   });
 
@@ -235,7 +235,7 @@ describe("UrlHelperTest", () => {
     requestForgery = true;
     assertDomEqual(
       `<form method="post" action="http://www.example.com" class="button_to"><button type="submit">Hello</button><input name="form_token" type="hidden" value="secret" autocomplete="off" /></form>`,
-      await view.buttonTo("Hello", "http://www.example.com", { authenticity_token: true }),
+      await view.buttonTo("Hello", "http://www.example.com", { authenticityToken: true }),
     );
   });
 
@@ -243,7 +243,7 @@ describe("UrlHelperTest", () => {
     requestForgery = true;
     assertDomEqual(
       `<form method="post" action="http://www.example.com" class="button_to"><button type="submit">Hello</button></form>`,
-      await view.buttonTo("Hello", "http://www.example.com", { authenticity_token: false }),
+      await view.buttonTo("Hello", "http://www.example.com", { authenticityToken: false }),
     );
   });
 
@@ -343,7 +343,7 @@ describe("UrlHelperTest", () => {
   it("button to with form class", async () => {
     assertDomEqual(
       `<form method="post" action="http://www.example.com" class="custom-class"><button type="submit">Hello</button></form>`,
-      await view.buttonTo("Hello", "http://www.example.com", { form_class: "custom-class" }),
+      await view.buttonTo("Hello", "http://www.example.com", { formClass: "custom-class" }),
     );
   });
 
@@ -351,7 +351,7 @@ describe("UrlHelperTest", () => {
     assertDomEqual(
       `<form method="post" action="http://www.example.com" class="&lt;script&gt;evil_js&lt;/script&gt;"><button type="submit">Hello</button></form>`,
       await view.buttonTo("Hello", "http://www.example.com", {
-        form_class: "<script>evil_js</script>",
+        formClass: "<script>evil_js</script>",
       }),
     );
   });
@@ -1046,7 +1046,7 @@ describe("UrlHelperTest", () => {
       bcc: "bccaddress@example.com",
       subject: "This is an example email",
       body: "This is the body of the message.",
-      reply_to: "foo@bar.com",
+      replyTo: "foo@bar.com",
     };
     const query =
       "cc=ccaddress%40example.com&amp;bcc=bccaddress%40example.com&amp;body=This%20is%20the%20body%20of%20the%20message.&amp;subject=This%20is%20an%20example%20email&amp;reply-to=foo%40bar.com";
@@ -1139,7 +1139,7 @@ describe("UrlHelperTest", () => {
   });
 
   it("sms to with options", () => {
-    const opts = { class: "simple-class", country_code: "01", body: "Hello from Jim" };
+    const opts = { class: "simple-class", countryCode: "01", body: "Hello from Jim" };
     const href = "sms:+015155555785;?&body=Hello%20from%20Jim";
     assertDomEqual(
       `<a class="simple-class" href="${href}">Text me</a>`,
@@ -1212,7 +1212,7 @@ describe("UrlHelperTest", () => {
   });
 
   it("phone to with options", () => {
-    const opts = { class: "example-class", country_code: "01" };
+    const opts = { class: "example-class", countryCode: "01" };
     assertDomEqual(
       `<a class="example-class" href="tel:+011234567890">Phone</a>`,
       view.phoneTo("1234567890", "Phone", { ...opts }),
@@ -1223,7 +1223,7 @@ describe("UrlHelperTest", () => {
     );
     assertDomEqual(
       `<a href="tel:+011234567890">Phone</a>`,
-      view.phoneTo("1234567890", "Phone", { country_code: "01" }),
+      view.phoneTo("1234567890", "Phone", { countryCode: "01" }),
     );
   });
 
@@ -1256,7 +1256,7 @@ describe("UrlHelperTest", () => {
   it("phone to with block and options", async () => {
     assertDomEqual(
       `<a class="special" href="tel:+011234567890"><span>Phone</span></a>`,
-      await view.phoneTo("1234567890", { country_code: "01", class: "special" }, null, () =>
+      await view.phoneTo("1234567890", { countryCode: "01", class: "special" }, null, () =>
         view.contentTag("span", "Phone"),
       ),
     );

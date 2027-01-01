@@ -10,6 +10,7 @@ import {
   presence,
   stringifyKeys,
   toParam,
+  underscore,
   urlEncode,
 } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
@@ -141,7 +142,7 @@ export async function buttonTo(
   const remote = hashDelete(htmlOptions, "remote");
   const params = hashDelete(htmlOptions, "params");
 
-  const authenticityToken = hashDelete(htmlOptions, "authenticity_token");
+  const authenticityToken = hashDelete(htmlOptions, "authenticityToken");
 
   const methodOption = presence(hashDelete(htmlOptions, "method"));
   const method = rbObjAsString(rtest(methodOption) ? methodOption : methodForOptions(options));
@@ -152,7 +153,7 @@ export async function buttonTo(
   const formMethod = method === "get" ? "get" : "post";
   const formOptions = (hashDelete(htmlOptions, "form") as HtmlOptions | undefined) ?? {};
   if (!rtest(formOptions["class"])) {
-    const formClass = hashDelete(htmlOptions, "form_class");
+    const formClass = hashDelete(htmlOptions, "formClass");
     formOptions["class"] = rtest(formClass) ? formClass : "button_to";
   }
   formOptions["method"] = formMethod;
@@ -257,11 +258,11 @@ export function mailTo(
   if (isPlainObject(name)) [htmlOptions, name] = [name, null];
   htmlOptions = stringifyKeys(htmlOptions ?? {});
 
-  const extrasList = ["cc", "bcc", "body", "subject", "reply_to"]
+  const extrasList = ["cc", "bcc", "body", "subject", "replyTo"]
     .map((item) => {
       const option = presence(hashDelete(htmlOptions, item));
       if (option == null) return null;
-      return `${dasherize(item)}=${urlEncode(option)}`;
+      return `${dasherize(underscore(item))}=${urlEncode(option)}`;
     })
     .filter((extra) => extra != null);
   const extras = extrasList.length === 0 ? "" : "?" + extrasList.join("&");
@@ -340,7 +341,7 @@ export function smsTo(
   if (isPlainObject(name)) [htmlOptions, name] = [name, null];
   htmlOptions = stringifyKeys(htmlOptions ?? {});
 
-  let countryCode: unknown = presence(hashDelete(htmlOptions, "country_code"));
+  let countryCode: unknown = presence(hashDelete(htmlOptions, "countryCode"));
   countryCode = countryCode != null ? `+${urlEncode(countryCode)}` : "";
 
   let body: unknown = presence(hashDelete(htmlOptions, "body"));
@@ -362,7 +363,7 @@ export function phoneTo(
   if (isPlainObject(name)) [htmlOptions, name] = [name, null];
   htmlOptions = stringifyKeys(htmlOptions ?? {});
 
-  let countryCode: unknown = presence(hashDelete(htmlOptions, "country_code"));
+  let countryCode: unknown = presence(hashDelete(htmlOptions, "countryCode"));
   countryCode = countryCode == null ? "" : `+${urlEncode(countryCode)}`;
 
   const encodedPhoneNumber = urlEncode(phoneNumber);

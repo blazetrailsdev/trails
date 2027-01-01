@@ -78,6 +78,30 @@ const BOOLEAN_ATTRIBUTES = new Set([
   "visible",
 ]);
 
+// prettier-ignore
+type HtmlAttributeName =
+  | "abbr" | "accept" | "accept-charset" | "accesskey" | "action" | "align" | "allowfullscreen"
+  | "allowpaymentrequest" | "alt" | "async" | "autofocus" | "autoplay" | "axis" | "border"
+  | "cellpadding" | "cellspacing" | "char" | "charoff" | "charset" | "checked" | "cite" | "class"
+  | "clear" | "color" | "cols" | "colspan" | "compact" | "contenteditable" | "controls" | "coords"
+  | "datetime" | "declare" | "default" | "defaultchecked" | "defaultmuted" | "defaultselected"
+  | "defer" | "dir" | "disabled" | "enabled" | "enctype" | "for" | "formnovalidate" | "frame"
+  | "headers" | "height" | "hidden" | "href" | "hreflang" | "hspace" | "id" | "indeterminate"
+  | "inert" | "ismap" | "itemscope" | "label" | "lang" | "longdesc" | "loop" | "loopcount"
+  | "loopend" | "loopstart" | "maxlength" | "media" | "method" | "multiple" | "muted" | "name"
+  | "nohref" | "nomodule" | "noresize" | "noshade" | "novalidate" | "nowrap" | "open"
+  | "pauseonexit" | "playsinline" | "poster" | "preload" | "prompt" | "readonly" | "rel"
+  | "required" | "rev" | "reversed" | "rows" | "rowspan" | "rules" | "scope" | "scoped"
+  | "seamless" | "selected" | "shape" | "size" | "sortable" | "span" | "src" | "start" | "style"
+  | "summary" | "tabindex" | "target" | "title" | "truespeed" | "type" | "typemustmatch"
+  | "usemap" | "valign" | "value" | "visible" | "vspace" | "width" | "xml:lang";
+
+export type HtmlAttributes = { [name in HtmlAttributeName]?: unknown } & {
+  data?: unknown;
+  aria?: unknown;
+  [name: string]: unknown;
+};
+
 const ARIA_PREFIXES = new Set(["aria"]);
 const DATA_PREFIXES = new Set(["data"]);
 
