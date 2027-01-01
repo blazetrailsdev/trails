@@ -213,11 +213,7 @@ export class Configuration {
 
   /** @internal */
   private memoryAdapter(): Adapter {
-    const filled = this._filled;
-    this._filled = new Thread(async () => {
-      await filled?.join();
-      await this.fillMemory();
-    });
+    this._filled ??= new Thread(async () => await this.fillMemory());
     const refreshInterval =
       this.syncMethod() === "webhook" ? Configuration.DEFAULT_POLL_SYNC_INTERVAL : null;
     return this._adapterBuilder!.wrap(

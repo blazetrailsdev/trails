@@ -198,10 +198,14 @@ the `at_exit` hook calls the async `stop` on a `Thread`.
 async here (RFC 0407, Open question 3). So the fill runs on a `Thread` that `Poll`'s
 first sync joins (its `after` option), and every read and write joins that. `sync`
 joins it too: otherwise a fill still in flight could put the flags it read back over
-the ones `sync` wrote. Each `memory_adapter` call's fill joins the one before it, so
-joining the newest joins them all. `memory_adapter` builds its adapter with a plain
+the ones `sync` wrote. `memory_adapter` builds its adapter with a plain
 `new MemoryAdapter(...)`, whose refresh runs on the first read. Elsewhere it is
 `await MemoryAdapter.new(...)`, as `Sync` is.
+
+A configuration fills memory once. Ruby fills it at each `memory_adapter` call that
+finds it empty, but here a second fill could run while a read, a write or `sync` is in
+flight and put old flags over theirs. If the local adapter is down during that one
+fill, memory gets its flags from Cloud.
 
 `poller` starts the poller on a `Thread`, because `Poller#start` is async.
 

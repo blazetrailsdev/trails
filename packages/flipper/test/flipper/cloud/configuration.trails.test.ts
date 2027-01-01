@@ -196,6 +196,46 @@ describe("Flipper::Cloud::Configuration", () => {
       },
     );
 
+    describe("when another adapter is built while the store is slow", () => {
+      beforeEach(() => {
+        const getAll = store.getAll.bind(store);
+        vi.spyOn(store, "getAll")
+          .mockImplementationOnce(getAll)
+          .mockImplementationOnce(async () => {
+            const result = await getAll();
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            return result;
+          });
+      });
+
+      const settle = () => new Promise((resolve) => setTimeout(resolve, 200));
+
+      it("keeps the flags a read synced", async () => {
+        stubRequest("GET", FEATURES, response(1, "search"));
+        configure();
+        void Flipper.instance;
+        cloud.adapter();
+
+        expect(await Flipper.isEnabled("search")).toBe(true);
+        await settle();
+        expect([...(await memory.features())]).toEqual(["search"]);
+      });
+
+      it("keeps a write when Cloud has never answered a poll", async () => {
+        stubRequest("GET", FEATURES, { status: 500 });
+        stubRequest("POST", "https://www.flippercloud.io/adapter/features", {});
+        configure();
+        void Flipper.instance;
+        await Flipper.features();
+        cloud.adapter();
+        await new Promise((resolve) => setTimeout(resolve, 10));
+
+        await Flipper.add("search");
+        await settle();
+        expect([...(await memory.features())]).toEqual(["search"]);
+      });
+    });
+
     it("writes to Cloud, then to the local adapter and memory", async () => {
       stubRequest("GET", FEATURES, response(1, "search"));
       configure();
