@@ -1,5 +1,5 @@
 import { describe, it, beforeEach, afterEach, expect } from "vitest";
-import { leaseMysqlAdapter, Mysql2Adapter, MYSQL_TEST_URL } from "./test-helper.js";
+import { leaseMysqlAdapter, Mysql2Adapter, MYSQL_TEST_CONFIG } from "./test-helper.js";
 import { currentAdapter } from "../../../support/adapter-helper.js";
 
 describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
@@ -34,7 +34,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
     });
 
     it("statement pool max evicts LRU via unprepare", async () => {
-      const adapter = new Mysql2Adapter({ uri: MYSQL_TEST_URL, statementLimit: 1 });
+      const adapter = new Mysql2Adapter({ ...MYSQL_TEST_CONFIG, statementLimit: 1 });
       adapter.preparedStatements = true;
       await adapter.beginDbTransaction();
       try {
@@ -48,7 +48,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
     });
 
     it("statementLimit = 0 is unsupported and raises on the first prepare", async () => {
-      const adapter = new Mysql2Adapter({ uri: MYSQL_TEST_URL, statementLimit: 0 });
+      const adapter = new Mysql2Adapter({ ...MYSQL_TEST_CONFIG, statementLimit: 0 });
       adapter.preparedStatements = true;
       await adapter.beginDbTransaction();
       try {
@@ -93,7 +93,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
     });
 
     it("dealloc does not raise on inactive connection", async () => {
-      const closable = new Mysql2Adapter({ uri: MYSQL_TEST_URL });
+      const closable = new Mysql2Adapter({ ...MYSQL_TEST_CONFIG });
       closable.preparedStatements = true;
       await closable.beginDbTransaction();
       await closable.internalExecQuery("SELECT ? AS n", "SQL", [1], { prepare: true });
@@ -104,7 +104,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
     });
 
     it("reads statementLimit from the config hash (database.yml shape)", async () => {
-      const configured = new Mysql2Adapter({ uri: MYSQL_TEST_URL, statementLimit: 7 });
+      const configured = new Mysql2Adapter({ ...MYSQL_TEST_CONFIG, statementLimit: 7 });
       const pool = configured.buildStatementPool();
       expect((pool as unknown as { _statementLimit: number })._statementLimit).toBe(7);
       await configured.disconnectBang();
@@ -112,7 +112,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
 
     it("reads preparedStatements from the config hash", async () => {
       const configured = new Mysql2Adapter({
-        uri: MYSQL_TEST_URL,
+        ...MYSQL_TEST_CONFIG,
         preparedStatements: false,
       });
       expect(configured.preparedStatements).toBe(false);
@@ -121,7 +121,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
 
     it("passes a non-boolean preparedStatements config through as Rails does", async () => {
       const cast = new Mysql2Adapter({
-        uri: MYSQL_TEST_URL,
+        ...MYSQL_TEST_CONFIG,
         preparedStatements: "false" as unknown as boolean,
       });
       try {
@@ -130,7 +130,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
         await cast.disconnectBang();
       }
       const zero = new Mysql2Adapter({
-        uri: MYSQL_TEST_URL,
+        ...MYSQL_TEST_CONFIG,
         preparedStatements: 0 as unknown as boolean,
       });
       try {
@@ -139,7 +139,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
         await zero.disconnectBang();
       }
 
-      const adapter2 = new Mysql2Adapter({ uri: MYSQL_TEST_URL });
+      const adapter2 = new Mysql2Adapter({ ...MYSQL_TEST_CONFIG });
       try {
         (adapter2 as unknown as { preparedStatements: unknown }).preparedStatements = "true";
         expect(adapter2.preparedStatements).toBe(true);

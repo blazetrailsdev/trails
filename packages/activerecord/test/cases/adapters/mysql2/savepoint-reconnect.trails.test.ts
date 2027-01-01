@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { Mysql2Adapter, MYSQL_TEST_URL } from "../abstract-mysql-adapter/test-helper.js";
+import { Mysql2Adapter, MYSQL_TEST_CONFIG } from "../abstract-mysql-adapter/test-helper.js";
 import { ConnectionFailed } from "../../../../lib/errors.js";
 import { currentAdapter } from "../../../support/adapter-helper.js";
 
@@ -14,7 +14,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))(
     let adapter: Mysql2Adapter;
 
     beforeEach(() => {
-      adapter = new Mysql2Adapter({ uri: MYSQL_TEST_URL });
+      adapter = new Mysql2Adapter({ ...MYSQL_TEST_CONFIG });
     });
     afterEach(async () => {
       vi.restoreAllMocks();

@@ -6,7 +6,7 @@ import {
   isMariaDb,
   leaseMysqlAdapter,
   Mysql2Adapter,
-  MYSQL_TEST_URL,
+  MYSQL_TEST_CONFIG,
 } from "../abstract-mysql-adapter/test-helper.js";
 import {
   AdapterTimeout,
@@ -46,7 +46,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2AdapterTest", () => {
   });
 
   it("connection error", async () => {
-    const badAdapter = new Mysql2Adapter({ socketPath: "/dev/null", preparedStatements: false });
+    const badAdapter = new Mysql2Adapter({ socket: "/dev/null", preparedStatements: false });
     try {
       const error = await assertRaises([ConnectionNotEstablished], {}, () =>
         badAdapter.connectBang(),
@@ -58,7 +58,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2AdapterTest", () => {
   });
 
   it("reconnection error", async () => {
-    const badAdapter = new Mysql2Adapter({ socketPath: "/dev/null", preparedStatements: false });
+    const badAdapter = new Mysql2Adapter({ socket: "/dev/null", preparedStatements: false });
     try {
       const error = await assertRaises([ConnectionNotEstablished], {}, () =>
         badAdapter.reconnectBang(),
@@ -92,17 +92,18 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2AdapterTest", () => {
   });
 
   it("database exists returns false if database does not exist", async () => {
-    const url = new URL(MYSQL_TEST_URL);
-    url.pathname = "/inexistent_activerecord_unittest";
     assertNot(
-      await Mysql2Adapter.databaseExists({ uri: url.toString() }),
+      await Mysql2Adapter.databaseExists({
+        ...MYSQL_TEST_CONFIG,
+        database: "inexistent_activerecord_unittest",
+      }),
       "expected database to not exist",
     );
   });
 
   it("database exists returns true when the database exists", async () => {
     assert(
-      await Mysql2Adapter.databaseExists({ uri: MYSQL_TEST_URL }),
+      await Mysql2Adapter.databaseExists({ ...MYSQL_TEST_CONFIG }),
       "expected database to exist",
     );
   });
@@ -276,7 +277,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2AdapterTest", () => {
   });
 
   it("read timeout exception", async () => {
-    const connection = new Mysql2Adapter({ uri: MYSQL_TEST_URL, readTimeout: 1 });
+    const connection = new Mysql2Adapter({ ...MYSQL_TEST_CONFIG, readTimeout: 1 });
     try {
       const error = await assertRaises([AdapterTimeout], {}, () =>
         connection.execute("SELECT SLEEP(2)"),

@@ -507,11 +507,6 @@ export function bind(value: unknown): unknown {
 
 type Options = Record<string, unknown>;
 
-const NOT_DRIVER_OPTIONS =
-  "adapter statementLimit preparedStatements advisoryLocks strict waitTimeout encoding collation variables connectionLimit queueLimit waitForConnections username user pass password host hostname port database dbname db socket sock flags connectAttrs reconnect connectTimeout localInfile readTimeout writeTimeout secureAuth initCommand automaticClose enableCleartextPlugin defaultAuth".split(
-    " ",
-  );
-
 const CLIENT_ONLY_FLAGS = ["SSL_VERIFY_SERVER_CERT", "REMEMBER_OPTIONS"];
 
 declare module "./mysql2.js" {
@@ -938,10 +933,7 @@ export class Client {
     flags: number,
     connAttrs: Record<string, string>,
   ): Promise<void> {
-    const config: Options = { supportBigNumbers: true, ...this.queryOptions };
-    for (const key of [...NOT_DRIVER_OPTIONS, ...Object.keys(Client.defaultQueryOptions())]) {
-      delete config[key];
-    }
+    const config: Options = { supportBigNumbers: true };
     if (host != null && host !== "localhost") socket = null;
     const args = { user, password: pass, host, port, database, socketPath: socket };
     for (const [key, value] of Object.entries(args)) if (value != null) config[key] = value;
@@ -961,6 +953,9 @@ export class Client {
         if (Object.hasOwn(args, key)) config[key] ??= value;
         else config[key] = value;
       }
+    }
+    if (this.enableCleartextPlugin != null) {
+      config.enableCleartextPlugin = this.enableCleartextPlugin;
     }
     if (this.enableCleartextPlugin !== true) {
       config.authPlugins = {
@@ -1088,9 +1083,6 @@ export class Client {
       };
     }
     if (connection.config) {
-      if (typeof connection.config.typeCast === "function") {
-        this.connectionTypeCast = connection.config.typeCast as TypeCast;
-      }
       connection.config.typeCast = (field: Field, next: () => unknown) =>
         this.typeCast(this.queryOptions)(field, next);
     }
@@ -1099,12 +1091,8 @@ export class Client {
 
   /** @internal */
   typeCast(queryOptions: QueryOptions): TypeCast {
-    const typeCast = this.connectionTypeCast;
-    return (field, next) =>
-      cast(this, queryOptions, field, typeCast ? () => typeCast(field, next) : next);
+    return (field, next) => cast(this, queryOptions, field, next);
   }
-
-  private connectionTypeCast: TypeCast | undefined;
 
   private async _query(
     sql: string,
@@ -1116,6 +1104,7 @@ export class Client {
     ) {
       await this.connect(...this.connectArgs);
     }
+    this.requireConnected();
     if (typeof sql !== "string") {
       throw new TypeError(`wrong argument type ${rbObjClassname(sql)} (expected String)`);
     }
