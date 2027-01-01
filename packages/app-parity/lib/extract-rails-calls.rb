@@ -205,7 +205,7 @@ class CallVisitor < Prism::Visitor
   ATTACHED = /\Ahas_(?:(one|many)_attached|rich_text)\z/
   ENUM_OPTIONS = %w[prefix suffix scopes default instance_methods validate].freeze
   CORE = [Array, Enumerable, Pathname, String].freeze
-  GROUPS = %i[describe context feature shared_examples shared_examples_for shared_context].freeze
+  GROUPS = %i[describe context feature fdescribe fcontext ffeature xdescribe xcontext xfeature shared_examples shared_examples_for shared_context].freeze
   LETS = %i[let let! subject subject!].freeze
   LITERAL = /\APrism::(?:Interpolated)?(String|Symbol|Integer|Float|Array|Hash|Range)Node\z/
 
@@ -232,6 +232,7 @@ class CallVisitor < Prism::Visitor
     @globals = []
     @lets = []
     @spec_types = []
+    @in_group = false
     @readers = []
     @its = {}.compare_by_identity
     @constants = []
@@ -276,10 +277,13 @@ class CallVisitor < Prism::Visitor
 
     declare(node) if on_self?(node) && entity && @side != :instance
     define_let(node) if node.receiver.nil? && node.block && LETS.include?(node.name)
-    type_spec(node) if node.block && GROUPS.include?(node.name)
+    is_group = node.block && GROUPS.include?(node.name)
+    type_spec(node) if is_group
     visit(node.receiver)
     visit(node.arguments)
+    outer, @in_group = @in_group, @in_group || is_group
     with_dsl(dsl_of(node)) { with_side(block_side(node)) { @side == :block && node.block ? with_writes(node.block) { visit(node.block) } : visit(node.block) } }
+    @in_group = outer
     @indexes[node] = @calls.size
     record(node, node.name)
     return unless node.block.is_a?(Prism::BlockArgumentNode) && node.block.expression.is_a?(Prism::SymbolNode)
@@ -335,8 +339,9 @@ class CallVisitor < Prism::Visitor
 
   def type_spec(node)
     options = node.arguments&.arguments&.last
-    type = text_of(hash_of(options)["type"]) if options.is_a?(Prism::KeywordHashNode)
-    @spec_types |= [type] if type
+    type = hash_of(options)["type"] if options.is_a?(Prism::KeywordHashNode) || options.is_a?(Prism::HashNode)
+    type = type.is_a?(Prism::SymbolNode) || type.is_a?(Prism::StringNode) ? type.unescaped : nil
+    @spec_types |= [type] if type || !@in_group
   end
 
   def block_side(node)

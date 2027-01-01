@@ -80,7 +80,7 @@ export interface CallFile {
   returns: Return[];
   globals?: string[];
   lets?: string[];
-  specTypes?: string[];
+  specTypes?: (string | null)[];
   constants: { name: string; line: number; owner: string }[];
 }
 
@@ -267,7 +267,7 @@ export class Resolver {
   readonly #identifiers = new Set<string>();
   readonly #routes = new Set<string>();
   readonly #globals = new Set<string>();
-  readonly #specTypes = new Map<string, readonly string[]>();
+  readonly #specTypes = new Map<string, readonly (string | null)[]>();
   readonly #returns: Record<string, [file: string, Return]> = {};
   readonly #resolved = new Map<string, Resolved>();
   readonly #constants = new Map<string, string | undefined>();
@@ -606,8 +606,9 @@ export class Resolver {
     const hosts = known ?? (TEST_DIR.test(file) ? ["ActiveSupport::TestCase"] : []);
     if (known === undefined && this.#isSpec(file)) {
       const types = this.#specTypes.get(file) ?? [];
-      const typed = SPEC_HOSTS.filter(([type, directories]) =>
-        types.length > 0 ? types.includes(type) : directories.test(file),
+      const isUntyped = types.length === 0 || types.includes(null);
+      const typed = SPEC_HOSTS.filter(
+        ([type, directories]) => types.includes(type) || (isUntyped && directories.test(file)),
       );
       hosts.unshift(...typed.map(([, , host]) => host));
     }
