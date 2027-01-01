@@ -519,7 +519,8 @@ describe("Mysql2::Client#initialize option writers", () => {
   });
 
   it("maps :ssl_mode and :sslcipher onto the ssl option", async () => {
-    expect((await configFor({})).config.ssl).toBeUndefined();
+    expect((await configFor({ sslMode: "disabled" })).config.ssl).toBeUndefined();
+    expect((await configFor({ socket: "/tmp/mysql.sock" })).config.ssl).toBeUndefined();
     expect((await configFor({})).config.charset).toBe("utf8");
     expect((await configFor({ sslMode: "required", sslcipher: "AES" })).config.ssl).toEqual({
       rejectUnauthorized: false,

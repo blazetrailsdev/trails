@@ -49,12 +49,12 @@ describe("I18n.withLocale", () => {
     expect(locale()).toBe("en");
   });
 
-  it("keeps the locale set across an await and restores it when the block settles", async () => {
+  it("keeps the locale set across an await inside the block, and the outer locale outside it", async () => {
     const promise = withLocale("de", async () => {
       await Promise.resolve();
       return locale();
     });
-    expect(locale()).toBe("de");
+    expect(locale()).toBe("en");
     expect(await promise).toBe("de");
     expect(locale()).toBe("en");
   });
@@ -137,5 +137,23 @@ describe("I18n.reserveKey after a translate", () => {
       reserveKey("c");
       RESERVED_KEYS.splice(0, RESERVED_KEYS.length, ...originalKeys);
     }
+  });
+});
+
+describe("I18n.withLocale with an async block", () => {
+  beforeEach(TestCase.setup);
+  afterEach(TestCase.teardown);
+
+  it("keeps the locale of each overlapping block to itself", async () => {
+    config().enforceAvailableLocales = false;
+    const outer = locale();
+    const read = (tmpLocale: string, ms: number) =>
+      withLocale(tmpLocale, async () => {
+        await new Promise((resolve) => setTimeout(resolve, ms));
+        return locale();
+      });
+
+    expect(await Promise.all([read("fr", 10), read("de", 30)])).toEqual(["fr", "de"]);
+    expect(locale()).toBe(outer);
   });
 });

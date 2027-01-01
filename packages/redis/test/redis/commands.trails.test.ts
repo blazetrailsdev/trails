@@ -583,6 +583,18 @@ describe("command arguments", () => {
     expect(args((r) => r.xadd("s", new Map([["f", "v"]])))).toEqual(["xadd", "s", "*", "f", "v"]);
   });
 
+  it.each([
+    ["Map", new Map<unknown, unknown>([["f", "v"]]).set(3, "c")],
+    ["Hash", new Hash<unknown, unknown>().set("f", "v").set(3, "c")],
+  ])("sends the pairs of a %s to the hash and mapped_* writers", (_, pairs) => {
+    const flat = ["f", "v", 3, "c"];
+    expect(args((r) => r.hset("h", pairs))).toEqual(["hset", "h", ...flat]);
+    expect(args((r) => r.hsetex("h", pairs))).toEqual(["hsetex", "h", "FIELDS", 2, ...flat]);
+    expect(args((r) => r.mappedHmset("h", pairs))).toEqual(["hmset", "h", flat]);
+    expect(args((r) => r.mappedMset(pairs))).toEqual(["mset", flat]);
+    expect(args((r) => r.mappedMsetnx(pairs))).toEqual(["msetnx", flat]);
+  });
+
   it("splits loaded fields on any whitespace run", () => {
     expect(new HybridPostProcessingConfig().load("a\tb", " c").buildArgs()).toEqual([
       "LOAD",

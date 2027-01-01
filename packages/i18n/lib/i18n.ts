@@ -1,5 +1,6 @@
 import { kernelCatchSync, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
 import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import * as I18n from "./i18n.js";
 import type { ExceptionHandlerLike } from "./config.js";
@@ -236,10 +237,13 @@ export function withLocale<T>(tmpLocale: Locale | false | null | undefined, bloc
   if (tmpLocale == null) {
     return block();
   } else {
-    const currentLocale = locale();
-    setLocale(tmpLocale);
-    return rbEnsure(block, () => {
-      setLocale(currentLocale);
+    return Thread.forkVariable(":i18n_config", () => {
+      setConfig(rbObjDup(config()));
+      const currentLocale = locale();
+      setLocale(tmpLocale);
+      return rbEnsure(block, () => {
+        setLocale(currentLocale);
+      });
     });
   }
 }

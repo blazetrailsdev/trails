@@ -12,6 +12,7 @@ import type {
 } from "../database.js";
 import type { EngineStatement } from "../statement.js";
 import type { SqliteBindValue } from "../driver.js";
+import { changeCounter } from "./change-counter.js";
 import { closedStatement, statementTail } from "./statement-tail.js";
 import { drive, lockKind, withBusyHandler, type LockKind } from "./busy-handler.js";
 import { bindParameterTokens } from "./bind-parameter-index.js";
@@ -202,8 +203,14 @@ function prepareStatement(
 export const engine: SyncEngineOpenV2 = Object.assign((file: string, mode: number) => {
   let raw = open(file, mode);
   let handler: BusyHandler | null = null;
-  let changesStmt: StatementSync | null = null;
-  let totalChangesStmt: StatementSync | null = null;
+  const counter = (sql: string) =>
+    changeCounter(errors, () => {
+      const stmt = raw.prepare(sql);
+      stmt.setReturnArrays(true);
+      return () => Number((stmt.get() as unknown as [number])[0]);
+    });
+  let changes = counter("SELECT changes()");
+  let totalChanges = counter("SELECT total_changes()");
   let zombie = false;
   let liveStatements = 0;
   let held: LockKind = null;
@@ -227,28 +234,16 @@ export const engine: SyncEngineOpenV2 = Object.assign((file: string, mode: numbe
       if (liveStatements === 0) raw.close();
       else zombie = true;
     },
-    changes: () => {
-      if (changesStmt === null) {
-        changesStmt = raw.prepare("SELECT changes()");
-        changesStmt.setReturnArrays(true);
-      }
-      return Number((changesStmt.get() as unknown as [number])[0]);
-    },
-    totalChanges: () => {
-      if (totalChangesStmt === null) {
-        totalChangesStmt = raw.prepare("SELECT total_changes()");
-        totalChangesStmt.setReturnArrays(true);
-      }
-      return Number((totalChangesStmt.get() as unknown as [number])[0]);
-    },
+    changes: () => changes(),
+    totalChanges: () => totalChanges(),
     disableQuirkMode: () => {
       const image =
         raw.location() === null ? (raw as unknown as SerializableDatabase).serialize() : null;
       raw.close();
       raw = open(file, mode, false);
       if (image !== null) (raw as unknown as SerializableDatabase).deserialize(image);
-      changesStmt = null;
-      totalChangesStmt = null;
+      changes = counter("SELECT changes()");
+      totalChanges = counter("SELECT total_changes()");
     },
     loadExtensionInternal: (file) => raw.loadExtension(file),
     enableLoadExtension: (onoff) => raw.enableLoadExtension(onoff),

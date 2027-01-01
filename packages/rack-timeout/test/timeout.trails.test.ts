@@ -1,6 +1,8 @@
+import { createServer, type AddressInfo } from "node:net";
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Process } from "@blazetrails/ruby-compat/process";
+import { TCPSocket } from "@blazetrails/ruby-compat/socket";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { rbFSleep, Thread } from "@blazetrails/ruby-compat/thread";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -36,6 +38,34 @@ describe("Rack::Timeout (trails)", () => {
     expect(error.env).toBe(env);
     expect(error.cause).toBeInstanceOf(Timeout.RequestTimeoutException);
     expect(info(env).state).toBe("completed");
+  });
+
+  it("ends a request blocked on a socket read before the peer answers", async () => {
+    let answered = false;
+    const server = createServer((socket) => {
+      const timer = setTimeout(() => {
+        answered = true;
+        socket.write("late");
+      }, 2000);
+      socket.on("error", () => {}).on("close", () => clearTimeout(timer));
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    const app = new Timeout(
+      async () => {
+        const socket = await TCPSocket.open("127.0.0.1", port);
+        try {
+          await socket.waitReadable(null);
+        } finally {
+          socket.close();
+        }
+        return [200, {}, []];
+      },
+      { serviceTimeout: 0.1 },
+    );
+    await expect(app.call({})).rejects.toThrow(Timeout.RequestTimeoutError);
+    expect(answered).toBe(false);
+    await new Promise((resolve) => server.close(resolve));
   });
 
   it("names the wait in the message and spends it from the service timeout", async () => {
