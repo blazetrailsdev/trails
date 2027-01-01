@@ -390,7 +390,8 @@ export const hasPaperTrail: ModelMacro = ([options]) => {
   `"hasMany"`, its `name` and its `className`. They are typed as the model's own are. One
   that the model declares or inherits is left as it is, and so is one whose class is not a
   model. For a class the call was given, pass on the argument itself as the `className`
-  (see `partialCalls` below), so that it is found by its file and not by its name.
+  (see `partialCalls` below), so that it is found by its file and not by its name. A model
+  that its file exports only under another name, as `export { Inner as Audit }` does, is left out.
 - `stringAttributes` names attributes that read a string though their column is an integer.
 - `unlessDefined: true` also leaves out a scope or static member when the model or a
   superclass writes a `scope` or static member of that name, for a macro that checks

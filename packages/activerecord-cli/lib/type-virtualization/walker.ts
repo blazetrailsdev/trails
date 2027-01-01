@@ -20,7 +20,6 @@ import {
   isIncludedList,
   qualifiedType,
   readIncludedCalls,
-  type IncludedCall,
   type IncludedList,
 } from "./included-calls.js";
 import {
@@ -189,7 +188,7 @@ export interface ClassInfo {
   skipSchemaColumns: Set<string>;
   serializedColumns: Set<string>;
   calledAt: Map<RuntimeCall, number>;
-  includedCalls: readonly IncludedCall[];
+  includedCalls: readonly RuntimeCall[];
   includedLists: IncludedList[];
   constants: Map<string, string | undefined>;
   skipTimeZoneConversionForAttributes?: SkippedAttributes;
@@ -407,7 +406,10 @@ function buildClassInfo(
     dynamicTableName: false,
     skipSchemaColumns: parseSkipColumns(cls, sourceFile),
     serializedColumns: new Set(),
-    calledAt: new Map(),
+    calledAt: new Map(
+      included?.calledAt ??
+        inheritedDeclarations?.get(constantKey(sourceFile, cls.name!.text))?.calledAt,
+    ),
     includedCalls:
       included?.calls ??
       inheritedDeclarations?.get(constantKey(sourceFile, cls.name!.text))?.includedCalls ??
@@ -442,7 +444,6 @@ function buildClassInfo(
       }
     }
   }
-  for (const call of info.includedCalls) info.calledAt.set(call, call.at);
   if (!info.skip)
     info.calls.push(...info.includedCalls, ...(macroAssociations?.get(info.name) ?? []));
   for (const call of info.calls)

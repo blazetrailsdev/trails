@@ -40,9 +40,6 @@ interface Hook {
 }
 
 /** @noRailsEquivalent PERMANENT */
-export type IncludedCall = RuntimeCall & { at: number };
-
-/** @noRailsEquivalent PERMANENT */
 export interface IncludedList {
   at: number;
   receiver: string;
@@ -469,8 +466,9 @@ export function skipListFlags(
 export function readIncludedCalls(
   cls: ts.ClassDeclaration,
   link: Link,
-): { calls: IncludedCall[]; lists: IncludedList[] } {
-  const calls: IncludedCall[] = [];
+): { calls: RuntimeCall[]; calledAt: Map<RuntimeCall, number>; lists: IncludedList[] } {
+  const calls: RuntimeCall[] = [];
+  const calledAt = new Map<RuntimeCall, number>();
   const lists: IncludedList[] = [];
   const { fileName } = cls.getSourceFile();
   const seen = new Set<string>();
@@ -502,7 +500,9 @@ export function readIncludedCalls(
           receiver,
           (type, rename) => qualifiedType(type, fileName, rename),
         );
-        if (call) calls.push({ ...call, at });
+        if (!call) continue;
+        calls.push(call);
+        calledAt.set(call, at);
       }
     }
   };
@@ -516,5 +516,9 @@ export function readIncludedCalls(
   includeAll(`${fileName}#${lastName(cls) ?? ""}`);
   const isExact =
     lists.every(({ value }) => value) && lists.filter(({ at }) => at === Infinity).length < 2;
-  return { calls, lists: isExact ? lists : lists.map((list) => ({ ...list, value: undefined })) };
+  return {
+    calls,
+    calledAt,
+    lists: isExact ? lists : lists.map((list) => ({ ...list, value: undefined })),
+  };
 }

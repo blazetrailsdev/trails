@@ -1,4 +1,3 @@
-import type { IncludedCall } from "./included-calls.js";
 import type * as ts from "./ts-ast.js";
 import type { CallingClass, ModelMacros } from "./model-macros.js";
 import type { Link } from "./module-links.js";
@@ -8,6 +7,7 @@ import {
   walk,
   type AssociationCall,
   type ClassInfo,
+  type RuntimeCall,
   type SkippedAttributes,
 } from "./walker.js";
 
@@ -18,7 +18,8 @@ export interface InheritedDeclarations {
   reflections?: readonly Reflection[];
   ancestors?: readonly SkippingAncestor[];
   skipTimeZoneConversionForAttributes?: SkippedAttributes;
-  includedCalls?: readonly IncludedCall[];
+  includedCalls?: readonly RuntimeCall[];
+  calledAt?: ReadonlyMap<RuntimeCall, number>;
   constants?: ReadonlyMap<string, string | undefined>;
 }
 
@@ -71,10 +72,14 @@ export function isAssociationCall(call: ClassInfo["calls"][number]): call is Ass
 }
 
 /** @noRailsEquivalent PERMANENT */
+export function callsMacro(text: string, macros: ModelMacros | undefined): boolean {
+  return [...(macros?.keys() ?? [])].some((name) => text.includes(`.${name}(`));
+}
+
+/** @noRailsEquivalent PERMANENT */
 export function declaresInherited(text: string, macros: ModelMacros | undefined): boolean {
   return (
-    /through|\binclude\(|skipTimeZoneConversionForAttributes/.test(text) ||
-    [...(macros?.keys() ?? [])].some((name) => text.includes(`.${name}(`))
+    /through|\binclude\(|skipTimeZoneConversionForAttributes/.test(text) || callsMacro(text, macros)
   );
 }
 
@@ -88,6 +93,7 @@ export function declaringClasses(sf: ts.SourceFile, link?: Link): DeclaringClass
     const declared = {
       ...inheritDeclarations(undefined, info),
       includedCalls: info.includedCalls,
+      calledAt: info.calledAt,
       constants: info.constants,
       reflections: info.calls
         .filter(isAssociationCall)
@@ -189,7 +195,7 @@ export function inheritedDeclarations(
     const constants = declaredBy(key)?.constants ?? new Map();
     const own = {
       ...(constants.size > 0 && { constants }),
-      ...(includedCalls.length > 0 && { includedCalls }),
+      ...(includedCalls.length > 0 && { includedCalls, calledAt: declaredBy(key)?.calledAt }),
       ...((flagged.has(key) || list) && {
         skipTimeZoneConversionForAttributes: flagged.has(key) ? dynamicSkippedAttributes() : list,
       }),

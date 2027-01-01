@@ -288,7 +288,7 @@ describe("a registered class macro", () => {
 
     test("types one a concern's included hook adds", () => {
       const call = { kind: "macro" as const, name: "audited", args: [], partialArgs: [] };
-      const included = { includedCalls: [{ ...call, extended: false, at: 0 }] };
+      const included = { includedCalls: [{ ...call, extended: false }] };
       const text = (audited: ModelMacro): string => typed(model(""), audited, included);
       expect(text(given("Audit"))).toContain('import("./audit.js").Audit');
       expect(text(given(AUDIT))).toContain('import("./audit.js").Audit');
@@ -793,6 +793,66 @@ export const audited = (args, { calls, partialCalls }) => {
       expect(typed() ?? "").not.toContain("declare audits");
       files.set(audit, text);
       expect(typed()).toContain('import("./audit.js").Audit');
+    });
+
+    test("re-type in the editor only the files an edit can change", () => {
+      const { app, files } = writeModels();
+      const [barrel, barreled, concerned, top] = [
+        "barrel.ts",
+        "barreled.ts",
+        "concerned.ts",
+        "top.ts",
+      ].map((file) => path.join(app, "app/models", file));
+      const versions = new Map<string, number>();
+      let edits = 0;
+      const edit = (file: string, text: string): void => {
+        files.set(file, text);
+        versions.set(file, ++edits);
+      };
+      const host = {
+        getScriptFileNames: () => [...files.keys()],
+        getScriptVersion: (file: string) => String(versions.get(file) ?? 0),
+        getProjectVersion: () => String(edits),
+        getScriptSnapshot: (file: string) =>
+          files.has(file) ? ts5.ScriptSnapshot.fromString(files.get(file)!) : undefined,
+        readFile: (file: string) => files.get(file),
+      } as unknown as ts5.LanguageServiceHost;
+      init({ typescript: ts5 }).create({
+        languageService: {} as ts5.LanguageService,
+        languageServiceHost: host,
+        project: { getCurrentDirectory: () => app },
+        config: {},
+      });
+      const typed = (file: string): string => {
+        const snapshot = host.getScriptSnapshot(file)!;
+        return snapshot.getText(0, snapshot.getLength());
+      };
+      const before = [barreled, concerned, top].map((file) => host.getScriptVersion(file));
+      edit(concerned, files.get(concerned)!.replace("  static {", "  foo() {}\n  static {"));
+      expect(host.getScriptVersion(concerned)).not.toBe(before[1]);
+      expect([barreled, top].map((file) => host.getScriptVersion(file))).toEqual([
+        before[0],
+        before[2],
+      ]);
+      expect(typed(barreled)).toContain('import("./billing/audit.js").default');
+      edit(barrel, `export { Audit } from "./audit.js";\n`);
+      expect(host.getScriptVersion(barreled)).not.toBe(before[0]);
+      expect(typed(barreled)).toContain('import("./audit.js").Audit');
+    });
+
+    test.each([
+      ["a macro", AUDITED, false],
+      ["no macro", `this.validates("name", { inclusion: { in: Audit } });`, true],
+    ])("read a file that gives an import to %s again only as needed", (_, body, isKept) => {
+      const { app, files } = writeModels();
+      const top = path.join(app, "app/models/top.ts");
+      files.set(top, `${BASE}import { Audit } from "./audit.js";\n${klass("Top", body)}`);
+      const caches: NonNullable<Parameters<typeof appModelsPlugin>[3]> = { extends: new Map() };
+      const read = () => {
+        appModelsPlugin(ts5, files, undefined, caches, { root: app });
+        return caches.declaringClasses!.get(top);
+      };
+      expect(read() === read()).toBe(isKept);
     });
 
     test.each(["a program", "the editor"])("add nothing for a local variable, in %s", (where) => {
