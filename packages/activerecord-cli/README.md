@@ -388,7 +388,8 @@ export const hasPaperTrail: ModelMacro = ([options]) => {
   One named like a class method of `Base` is left out.
 - `associations` names associations the macro declares, each with its `kind`, such as
   `"hasMany"`, its `name` and its `className`. They are typed as the model's own are. One
-  the model declares itself is left to the model.
+  that the model declares or inherits is left as it is, and so is one whose class is not a
+  model. `inScope: true` says the `className` is a name the file itself can use.
 - `stringAttributes` names attributes that read a string though their column is an integer.
 - `unlessDefined: true` also leaves out a scope or static member when the model or a
   superclass writes a `scope` or static member of that name, for a macro that checks
@@ -413,14 +414,15 @@ first. A macro whose calls build on each other, as when `aasm` reopens a machine
 can return everything for the first (`args === calls[0]`) and nothing for the rest.
 
 It also has the class's `superName`, the name of its `baseClass`, which is the topmost
-class above it that is not abstract or the class itself, and what a macro needs to read more of its source:
+class above it that is not abstract or the class itself, with its namespace
+(`"Billing::Invoice"`) when the constant table has it, and what a macro needs to read more of its source:
 
 - `partialCalls` are the same calls, where an argument that can be read in part is not the
   unknown symbol. An options object has the entries that were read, and under the unknown
   symbol a list with `[value]` for each computed key and `[]` for each spread. A method call,
   such as `any.except("on")`, is an object with its `name` and `args` under
   `Symbol.for("@blazetrails/method-call")`, and so is `new Map([…])`, whose name is `Map`.
-  The name of a class that the file declares, or imports without renaming it, is under
+  The name of a class that the file declares, or imports by its own name, is under
   `Symbol.for("@blazetrails/constant")`.
 - `writtenInterfaces` are the types the model's own `interface` lines extend, each with its
   `name` and the string literals in its type argument, its `shape`.
