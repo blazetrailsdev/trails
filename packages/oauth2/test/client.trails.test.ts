@@ -319,6 +319,16 @@ describe("OAuth2::Client over Net::HTTP", () => {
     );
   });
 
+  it("raises ConnectionError for a gzip body it cannot inflate", async () => {
+    const site = await listen((_req, res) => {
+      res.writeHead(200, { "content-encoding": "gzip" });
+      res.end("not gzip");
+    });
+    await expect(over(site, { request: { openTimeout: 5 } }).request("get", "/")).rejects.toThrow(
+      OAuth2.ConnectionError,
+    );
+  });
+
   it("sends the method, headers and body, and answers the status, headers and body", async () => {
     const seen: unknown[] = [];
     const site = await listen((req, res, body) => {
@@ -399,10 +409,10 @@ describe("OAuth2::Client over Net::HTTP", () => {
       upstream.on("error", () => socket.destroy());
       socket.on("error", () => upstream.destroy());
     });
-    const proxy = `http://u:p%40ss@127.0.0.1:${await start(server)}`;
+    const proxy = `http://u:p%40s+s@127.0.0.1:${await start(server)}`;
     const client = over(site, { proxy, ssl: { certStore } });
     expect((await client.request("get", "/")).body()).toBe("secure");
-    expect(seen).toEqual([new URL(site).host, `Basic ${btoa("u:p@ss")}`]);
+    expect(seen).toEqual([new URL(site).host, `Basic ${btoa("u:p@s+s")}`]);
   });
 
   it("refuses a proxy it cannot speak to", async () => {

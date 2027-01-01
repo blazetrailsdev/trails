@@ -5,6 +5,7 @@ import { rbObjDup, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { IOError } from "@blazetrails/ruby-compat/io-error";
 import { HTTP, HTTPBadResponse, HTTPHeaderSyntaxError } from "@blazetrails/ruby-compat/net/http";
 import { HTTPRequest } from "@blazetrails/ruby-compat/net/http/request";
+import type { HTTPResponse } from "@blazetrails/ruby-compat/net/http/response";
 import { ProtocolError } from "@blazetrails/ruby-compat/net/protocol";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbObjAsString, rtest } from "@blazetrails/ruby-compat/object";
@@ -14,7 +15,7 @@ import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { strNew } from "@blazetrails/ruby-compat/string/bytes";
-import { URI, type Generic } from "@blazetrails/ruby-compat/uri";
+import { DEFAULT_PARSER, URI, type Generic } from "@blazetrails/ruby-compat/uri";
 import type { HTTP as URIHTTP } from "@blazetrails/ruby-compat/uri/http";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { Formatter, type LoggerOptions } from "./logging-formatter.js";
@@ -463,7 +464,7 @@ const NET_HTTP_EXCEPTIONS = [
   HTTPHeaderSyntaxError,
   ProtocolError,
   SocketError,
-  Zlib.GzipFile.Error,
+  Zlib.Error,
 ];
 
 const TLS_CODES =
@@ -483,6 +484,12 @@ function _wrapAdapterError(e: unknown): unknown {
   }
   if (cause.code == null || TLS_CODES.test(cause.code)) return e;
   return new ConnectionFailed(new globalThis.Error(cause.message || cause.code, { cause: e }));
+}
+
+interface ProxyOptions {
+  uri: Generic;
+  user: string | null;
+  password: string | null;
 }
 
 const SSL_OPTIONS = new Set([
@@ -505,41 +512,7 @@ const SSL_OPTIONS = new Set([
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-function _configureSsl(http: HTTP, ssl: Record<string, unknown>): void {
-  for (const key of Object.keys(ssl)) {
-    if (!SSL_OPTIONS.has(key)) throw new ArgumentError(`${key} is not an ssl option`);
-  }
-  http.verifyMode =
-    (ssl.verifyMode as number | null | undefined) ??
-    (ssl.verify === false ? OpenSSL.SSL.VERIFY_NONE : OpenSSL.SSL.VERIFY_PEER);
-  if (ssl.certStore != null) {
-    http.certStore = ssl.certStore;
-  } else {
-    const store = new OpenSSL.X509.Store();
-    store.setDefaultPaths();
-    http.certStore = store;
-  }
-  const [cert = null, ...extraChainCert] = [ssl.clientCert].flat();
-  if (cert != null) http.cert = cert;
-  if (extraChainCert.length > 0) http.extraChainCert = extraChainCert;
-  if (ssl.clientKey != null) http.key = ssl.clientKey;
-  if (ssl.caFile != null) http.caFile = ssl.caFile as string;
-  if (ssl.caPath != null) http.caPath = ssl.caPath as string;
-  if (ssl.verifyDepth != null) http.verifyDepth = ssl.verifyDepth as number;
-  if (ssl.version != null) http.sslVersion = ssl.version as string;
-  if (ssl.minVersion != null) http.minVersion = ssl.minVersion as string | number;
-  if (ssl.maxVersion != null) http.maxVersion = ssl.maxVersion as string | number;
-  if (ssl.verifyHostname != null) http.verifyHostname = ssl.verifyHostname as boolean;
-  if (ssl.ciphers != null) http.ciphers = ssl.ciphers as string;
-}
-
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
-function _proxyOptions(
-  proxy: unknown,
-): { uri: Generic; user: string | null; password: string | null } | null {
+function _proxyOptions(proxy: unknown): ProxyOptions | null {
   if (!rtest(proxy) || proxy === "") return null;
   const options = (rbObjIsKindOf(proxy, Hash) ? proxy : { uri: proxy }) as {
     uri?: unknown;
@@ -555,8 +528,9 @@ function _proxyOptions(
   }
   return {
     uri,
-    user: options.user ?? (uri.user != null ? _unescape(uri.user) : null),
-    password: options.password ?? (uri.password != null ? _unescape(uri.password) : null),
+    user: options.user ?? (uri.user != null ? DEFAULT_PARSER.unescape(uri.user) : null),
+    password:
+      options.password ?? (uri.password != null ? DEFAULT_PARSER.unescape(uri.password) : null),
   };
 }
 
@@ -564,64 +538,134 @@ function _proxyOptions(
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-async function _netHttp(
-  env: Env,
-  ssl: Record<string, unknown>,
-  proxy: unknown,
-): Promise<AdapterResponse> {
-  const url = env.url as URIHTTP;
-  const proxyOptions = _proxyOptions(proxy);
-  const http = new HTTP(
-    url.hostname!,
-    url.port,
-    proxyOptions?.uri.hostname ?? null,
-    (proxyOptions?.uri.port ?? null) as number | null,
-    proxyOptions?.user,
-    proxyOptions?.password,
-  );
-  http.useSsl = url.scheme === "https";
-  _configureSsl(http, ssl);
-  const { timeout, openTimeout = timeout } = env.request;
-  if (timeout != null) http.readTimeout = http.writeTimeout = timeout;
-  if (openTimeout != null) http.openTimeout = openTimeout;
-  http.maxRetries = 0;
+class NetHttp {
+  #ssl: Record<string, unknown>;
+  #proxy: unknown;
 
-  const method = env.method.toUpperCase();
-  const hasBody = rtest(env.body);
-  const request = new (class extends HTTPRequest {
-    static override readonly METHOD = method;
-    static override readonly REQUEST_HAS_BODY = hasBody;
-    static override readonly RESPONSE_HAS_BODY = method !== "HEAD";
-  })(url.requestUri()!, env.requestHeaders.toJSON());
-  if (typeof env.body === "string" || env.body instanceof Uint8Array) {
-    request.body = env.body;
-  } else if (hasBody) {
-    const body = new globalThis.Response(env.body as BodyInit);
-    const contentType = body.headers.get("content-type");
-    if (request.get("content-type") == null && contentType != null) {
-      request.set("content-type", contentType);
-    }
-    request.body = new Uint8Array(await body.arrayBuffer());
+  constructor(ssl: Record<string, unknown>, proxy: unknown) {
+    this.#ssl = ssl;
+    this.#proxy = proxy;
   }
 
-  try {
-    const response = await http.request(request);
+  buildConnection(env: Env): HTTP {
+    const http = this.netHttpConnection(env);
+    if (env.url.scheme === "https") this.configureSsl(http, this.#ssl);
+    this.configureRequest(http, env.request);
+    return http;
+  }
+
+  netHttpConnection(env: Env): HTTP {
+    const proxy = _proxyOptions(this.#proxy);
+    const port = env.url.port ?? (env.url.scheme === "https" ? 443 : 80);
+    if (proxy != null) {
+      return new HTTP(
+        env.url.hostname!,
+        port,
+        proxy.uri.hostname,
+        proxy.uri.port as number,
+        proxy.user,
+        proxy.password,
+      );
+    } else {
+      return new HTTP(env.url.hostname!, port, null);
+    }
+  }
+
+  async call(env: Env): Promise<AdapterResponse> {
+    const http = this.buildConnection(env);
+    try {
+      return await this.performRequest(http, env);
+    } catch (e) {
+      if (e instanceof Timeout.Error || e instanceof Errno.ETIMEDOUT) throw new TimeoutError(e);
+      if (NET_HTTP_EXCEPTIONS.some((klass) => e instanceof klass)) {
+        throw new ConnectionFailed(e as Error);
+      }
+      throw e;
+    }
+  }
+
+  async createRequest(env: Env): Promise<HTTPRequest> {
+    const method = env.method.toUpperCase();
+    const hasBody = rtest(env.body);
+    const request = new (class extends HTTPRequest {
+      static override readonly METHOD = method;
+      static override readonly REQUEST_HAS_BODY = hasBody;
+      static override readonly RESPONSE_HAS_BODY = method !== "HEAD";
+    })((env.url as URIHTTP).requestUri()!, env.requestHeaders.toJSON());
+    if (typeof env.body === "string" || env.body instanceof Uint8Array) {
+      request.body = env.body;
+    } else if (hasBody) {
+      const body = new globalThis.Response(env.body as BodyInit);
+      const contentType = body.headers.get("content-type");
+      if (request.get("content-type") == null && contentType != null) {
+        request.set("content-type", contentType);
+      }
+      request.body = new Uint8Array(await body.arrayBuffer());
+    }
+    return request;
+  }
+
+  async performRequest(http: HTTP, env: Env): Promise<AdapterResponse> {
+    const request = await this.createRequest(env);
+    const httpResponse = (await http.start((openedHttp) =>
+      openedHttp.request(request),
+    )) as HTTPResponse;
     const headers: [string, string][] = [];
-    response.eachHeader((key, value) => headers.push([key, value]));
-    const body = response.body as Uint8Array | null;
+    httpResponse.eachHeader((key, value) => headers.push([key, value]));
+    const body = httpResponse.body as Uint8Array | null;
     return {
-      status: Number(response.code),
+      status: Number(httpResponse.code),
       headers,
       arrayBuffer: async () => new Uint8Array(body ?? []).buffer,
     };
-  } catch (e) {
-    if (e instanceof Timeout.Error || e instanceof Errno.ETIMEDOUT) {
-      throw new TimeoutError(e);
+  }
+
+  configureSsl(http: HTTP, ssl: Record<string, unknown>): void {
+    for (const key of Object.keys(ssl)) {
+      if (!SSL_OPTIONS.has(key)) throw new ArgumentError(`${key} is not an ssl option`);
     }
-    if (NET_HTTP_EXCEPTIONS.some((klass) => e instanceof klass)) {
-      throw new ConnectionFailed(e as Error);
+    http.useSsl = true;
+
+    http.verifyMode = this.sslVerifyMode(ssl);
+    http.certStore = this.sslCertStore(ssl);
+
+    const [cert = null, ...extraChainCert] = [ssl.clientCert].flat();
+    if (cert != null) http.cert = cert;
+    if (extraChainCert.length > 0) http.extraChainCert = extraChainCert;
+
+    if (ssl.clientKey != null) http.key = ssl.clientKey;
+    if (ssl.caFile != null) http.caFile = ssl.caFile as string;
+    if (ssl.caPath != null) http.caPath = ssl.caPath as string;
+    if (ssl.verifyDepth != null) http.verifyDepth = ssl.verifyDepth as number;
+    if (ssl.version != null) http.sslVersion = ssl.version as string;
+    if (ssl.minVersion != null) http.minVersion = ssl.minVersion as string | number;
+    if (ssl.maxVersion != null) http.maxVersion = ssl.maxVersion as string | number;
+    if (ssl.verifyHostname != null) http.verifyHostname = ssl.verifyHostname as boolean;
+    if (ssl.ciphers != null) http.ciphers = ssl.ciphers as string;
+  }
+
+  configureRequest(http: HTTP, req: RequestOptions): void {
+    if (req.timeout != null) {
+      http.readTimeout = req.timeout;
+      http.writeTimeout = req.timeout;
     }
-    throw e;
+    const sec = req.openTimeout ?? req.timeout;
+    if (sec != null) http.openTimeout = sec;
+
+    http.maxRetries = 0;
+  }
+
+  sslCertStore(ssl: Record<string, unknown>): unknown {
+    if (ssl.certStore != null) return ssl.certStore;
+
+    const store = new OpenSSL.X509.Store();
+    store.setDefaultPaths();
+    return store;
+  }
+
+  sslVerifyMode(ssl: Record<string, unknown>): number {
+    if (ssl.verifyMode != null) return ssl.verifyMode as number;
+    return ssl.verify === false ? OpenSSL.SSL.VERIFY_NONE : OpenSSL.SSL.VERIFY_PEER;
   }
 }
 
@@ -773,7 +817,7 @@ export class Connection {
     const adapter: Adapter =
       this.#fetch ??
       (isNetHttp
-        ? () => _netHttp(env, this.ssl, this.proxy)
+        ? () => new NetHttp(this.ssl, this.proxy).call(env)
         : (globalThis.fetch as unknown as Adapter));
     const { timeout, openTimeout } = env.request;
     const init: AdapterRequest = {
