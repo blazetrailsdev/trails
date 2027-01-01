@@ -390,6 +390,9 @@ export const hasPaperTrail: ModelMacro = ([options]) => {
   `"hasMany"`, its `name` and its `className`. They are typed as the model's own are. One
   that the model declares or inherits is left as it is, and so is one whose class is not a
   model. `inScope: true` says the `className` is a name the file itself can use.
+  When two models share the class's name, give a `hasMany` that goes `through` the
+  association a `className`. Without one it is typed right only with a `source`, on the
+  class that calls the macro.
 - `stringAttributes` names attributes that read a string though their column is an integer.
 - `unlessDefined: true` also leaves out a scope or static member when the model or a
   superclass writes a `scope` or static member of that name, for a macro that checks
