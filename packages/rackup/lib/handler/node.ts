@@ -21,6 +21,7 @@ import { RbConfig } from "@blazetrails/ruby-compat/rb-config";
 import { TCPSocket } from "@blazetrails/ruby-compat/socket";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { b } from "@blazetrails/ruby-compat/string/b";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Thread, rbFSleep } from "@blazetrails/ruby-compat/thread";
 import type {
@@ -167,22 +168,24 @@ class _ThreadPool {
       this.#processors.push(processor);
       const todo = this.#todo;
       while (true) {
-        let work: (() => Promise<void>) | null;
-        if (!todo.isEmpty()) {
-          work = todo.pop(true);
-        } else {
+        let work: (() => Promise<void>) | null = null;
+        while (work == null) {
+          if (!todo.isEmpty()) {
+            work = todo.pop(true);
+            continue;
+          }
+          if (this.trimRequested > 0) {
+            this.trimRequested -= 1;
+            this.spawned -= 1;
+            this.#processors = this.#processors.filter((t) => t !== processor);
+            return;
+          }
           this.waiting += 1;
           try {
             work = await todo.pop();
           } finally {
             this.waiting -= 1;
           }
-        }
-        if (work == null) {
-          this.trimRequested -= 1;
-          this.spawned -= 1;
-          this.#processors = this.#processors.filter((t) => t !== processor);
-          return;
         }
         try {
           await work();
@@ -214,7 +217,7 @@ class _ThreadPool {
     const free = this.waiting - this.#todo.length;
     if ((force || free > 0) && this.spawned - this.trimRequested > this.min) {
       this.trimRequested += 1;
-      this.#todo.push(null);
+      if (this.waiting > 0) this.#todo.push(null);
     }
   }
 
@@ -295,8 +298,8 @@ export class Node {
       const dsl = new DSL();
       for (const f of configFiles) await dsl.loadFrom(f);
       if (options.Threads != null) {
-        const [min, max] = options.Threads.split(":");
-        dsl.threads(min, max);
+        const [min, max] = stringSplit(options.Threads, ":", 2);
+        dsl.threads(min, max ?? null);
         ({ minThreads, maxThreads } = dsl.options);
       }
       if ((dsl.options.workers ?? 0) > 0) {
@@ -433,6 +436,14 @@ export class Node {
     return server;
   }
 
+  static validOptions(): Record<string, string> {
+    return {
+      "Host=HOST": "Hostname to listen on (default: localhost)",
+      "Port=PORT": "Port to listen on (default: 8080)",
+      "Threads=MIN:MAX": `min:max threads to use (default ${DEFAULTS.minThreads}:${DEFAULTS.maxThreads})`,
+    };
+  }
+
   /** @noRailsEquivalent PERMANENT */
   static async shutdown(): Promise<void> {
     const server = Node.server;
@@ -462,7 +473,10 @@ export class Node {
       const release = (): TCPSocket => {
         hijacked = true;
         hijackedSockets.set(socket!, thread);
-        if (halting) socket!.destroy();
+        if (halting) {
+          socket!.destroy();
+          thread.kill();
+        }
         return (io ??= new TCPSocket(socket!));
       };
       env[RACK_IS_HIJACK] = socket != null;
@@ -531,23 +545,27 @@ export class Node {
 
   /** @noRailsEquivalent PERMANENT */
   upgrade(req: HttpRequest, socket: HttpSocket, head: Uint8Array): Promise<void> {
+    const discard = (): void => {
+      socket.destroy();
+    };
+    socket.on("error", discard);
     return this._process(socket, async (): Promise<void> => {
+      if (socket.destroyed) return;
       let hijacked = false;
       let started = false;
       const thread = Thread.current();
       let io: TCPSocket | undefined;
-      const discard = (): void => {
-        socket.destroy();
-      };
       const release = (): void => {
         hijacked = true;
         hijackedSockets.set(socket, thread);
-        if (halting) socket.destroy();
         unhijacked.delete(socket);
+        if (halting) {
+          socket.destroy();
+          thread.kill();
+        }
         socket.removeListener("error", discard);
         io ??= new TCPSocket(socket);
       };
-      socket.on("error", discard);
       unhijacked.set(socket, thread);
       socket.on("close", () => {
         unhijacked.delete(socket);
@@ -565,14 +583,20 @@ export class Node {
             const onData = (chunk: Uint8Array): void => {
               parsed.push(chunk);
             };
+            const onClose = (): void => {
+              req.removeListener("data", onData);
+              reject(new EOFError("end of file reached"));
+            };
             req.on("data", onData);
+            socket.on("close", onClose);
             req.once("end", () => {
               req.removeListener("data", onData);
+              socket.removeListener("close", onClose);
               resolve();
             });
-            socket.on("close", () => reject(new EOFError("end of file reached")));
             req.once("error", (error) => {
               req.removeListener("data", onData);
+              socket.removeListener("close", onClose);
               reject(error);
             });
           });

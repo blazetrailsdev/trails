@@ -48,6 +48,20 @@ describe("Node.run without workers", () => {
     30_000,
   );
 
+  it("abandons a request that hijacks after shutdown starts", async () => {
+    const { child, port, exited, output } = await boot();
+    try {
+      connect(port, "127.0.0.1")
+        .on("error", () => {})
+        .write("GET /late HTTP/1.1\r\nHost: x\r\n\r\n");
+      await expect.poll(output).toContain("late");
+      child.kill("SIGTERM");
+      expect(await exited).toBe(0);
+    } finally {
+      child.kill("SIGKILL");
+    }
+  }, 10_000);
+
   it("restarts with hijacked sockets open", async () => {
     const { child, port, listening } = await boot();
     try {

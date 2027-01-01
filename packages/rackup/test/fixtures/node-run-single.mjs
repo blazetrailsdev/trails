@@ -23,6 +23,12 @@ await Node.run(
       };
       return [200, { "rack.hijack": partial }, []];
     }
+    if (rackEnv.PATH_INFO === "/late") {
+      ProbePlugin.launcher.logWriter.log("late");
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await rackEnv["rack.hijack"]();
+      await new Promise(() => {});
+    }
     const io = await rackEnv["rack.hijack"]();
     io.write("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: probe\r\n\r\n");
     return [-1, {}, []];

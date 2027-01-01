@@ -206,6 +206,29 @@ describe("Cluster", () => {
     }
   }, 30000);
 
+  it("hears and stops the worker a phased restart is still replacing", async () => {
+    setEnv("PORT", String(await freePort()));
+    try {
+      const cluster = new Cluster(entry, { workers: 1, workerCheckInterval: 0.2 });
+      const running = cluster.run();
+      await until(() => cluster.workers.length === 1);
+      const old = cluster.workers[0];
+      await old.listening;
+      setEnv("CLUSTER_WORKER_NEVER_LISTENS", "1");
+      const restarting = cluster.phasedRestart();
+      await until(() => cluster.workers[0] !== old);
+      const checkin = old.lastCheckin;
+      await until(() => old.lastCheckin > checkin);
+
+      await cluster.stop();
+      await running;
+      await restarting;
+      expect(() => Process.kill(0, old.pid)).toThrow();
+    } finally {
+      setEnv("CLUSTER_WORKER_NEVER_LISTENS", undefined);
+    }
+  }, 10000);
+
   it("worker check interval", async () => {
     setEnv("PORT", String(await freePort()));
     const cluster = new Cluster(entry, { workers: 1, workerCheckInterval: 0.2 });

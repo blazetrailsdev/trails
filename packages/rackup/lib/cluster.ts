@@ -98,7 +98,10 @@ export class Cluster {
           continue;
         }
         const pid = Number.parseInt(result.slice(1), 10);
-        const w = this.workers.find((x) => x.pid === pid);
+        const w = this.workers
+          .flatMap((x) => x.replaces ?? [])
+          .concat(this.workers)
+          .find((x) => x.pid === pid);
         if (w === undefined) continue;
         if (req === "p") w.lastCheckin = Process.clockGettime(Process.CLOCK_MONOTONIC);
       }
@@ -318,7 +321,8 @@ export class Cluster {
       this.stopping = true;
       for (const thread of this.#background.splice(0)) thread.kill();
       stdout.write("- Gracefully stopping, waiting for requests to finish\n");
-      await Promise.all(this.workers.splice(0).map((worker) => this.stopWorker(worker)));
+      const workers = this.workers.splice(0).flatMap((w) => [w, w.replaces ?? []].flat());
+      await Promise.all(workers.map((worker) => this.stopWorker(worker)));
       if (this.options.pidfile != null) await File.deleteAsync(this.options.pidfile);
       await this.events.fireAfterStopped();
       this.#onStopped();

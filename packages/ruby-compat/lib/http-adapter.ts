@@ -32,6 +32,7 @@ export interface HttpResponse {
 
 /** @noRailsEquivalent PERMANENT */
 export interface HttpSocket {
+  readonly destroyed?: boolean;
   readonly writableEnded: boolean;
   readonly writableLength: number;
   readonly writableHighWaterMark: number;

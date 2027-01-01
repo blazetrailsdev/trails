@@ -2,7 +2,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { Errno } from "@blazetrails/ruby-compat/errno";
 import { File } from "@blazetrails/ruby-compat/file";
-import { createPrivateKey, X509Certificate } from "node:crypto";
+import { createHash, createPrivateKey, X509Certificate } from "node:crypto";
 import {
   checkServerIdentity,
   type ConnectionOptions,
@@ -327,10 +327,72 @@ async function _loadCrl(
   }
   if (dname !== "") {
     const entries = await Dir.childrenAsync(dname).catch(() => []);
-    for (const entry of entries.sort())
-      if (/^[\da-f]{8}\.r\d+$/.test(entry)) blocks.push(...(await read(`${dname}/${entry}`)));
+    for (const entry of entries.sort()) {
+      const hash = /^([\da-f]{8})\.r\d+$/.exec(entry)?.[1];
+      if (hash === undefined) continue;
+      const found = await read(`${dname}/${entry}`);
+      blocks.push(...found.filter((block) => _crlIssuerHash(block) === hash));
+    }
   }
   return blocks.filter((block) => block.startsWith("-----BEGIN X509 CRL-----"));
+}
+
+function _crlIssuerHash(pem: string): string | null {
+  if (!pem.startsWith("-----BEGIN X509 CRL-----")) return null;
+  const children = (der: Uint8Array): { tag: number; der: Uint8Array; value: Uint8Array }[] => {
+    const nodes = [];
+    for (let at = 0; at < der.length;) {
+      let start = at + 2;
+      let length = der[at + 1];
+      if (length > 0x7f) {
+        start += length & 0x7f;
+        length = der.subarray(at + 2, start).reduce((n, byte) => n * 256 + byte, 0);
+      }
+      nodes.push({
+        tag: der[at],
+        der: der.subarray(at, start + length),
+        value: der.subarray(start, start + length),
+      });
+      at = start + length;
+    }
+    return nodes;
+  };
+  const encode = (tag: number, value: Uint8Array): Uint8Array => {
+    const octets: number[] = [];
+    for (let n = value.length; n > 0; n = Math.floor(n / 256)) octets.unshift(n % 256);
+    const length = value.length > 0x7f ? [0x80 | octets.length, ...octets] : [value.length];
+    return Buffer.concat([Uint8Array.of(tag, ...length), value]);
+  };
+  const text = (tag: number, value: Uint8Array): string | null => {
+    const bytes = Buffer.from(value);
+    if (tag === 0x0c) return bytes.toString("utf8");
+    if ([0x13, 0x14, 0x16, 0x1a].includes(tag)) return bytes.toString("latin1");
+    if (tag === 0x1e) return bytes.swap16().toString("utf16le");
+    if (tag !== 0x1c) return null;
+    const points = Array.from({ length: bytes.length / 4 }, (_, i) => bytes.readUInt32BE(i * 4));
+    return String.fromCodePoint(...points);
+  };
+  const der = Buffer.from(pem.replace(/-----[^-]+-----|\s/g, ""), "base64");
+  const tbsCertList = children(children(children(der)[0].value)[0].value);
+  const issuer = tbsCertList[tbsCertList[0].tag === 0x02 ? 2 : 1];
+  const canonical = children(issuer.value).map((rdn) => {
+    const attributes = children(rdn.value).map((attribute) => {
+      const [type, { tag, der: raw, value }] = children(attribute.value);
+      const string = text(tag, value)
+        ?.replace(/^[\t-\r ]+|[\t-\r ]+$/g, "")
+        .replace(/[\t-\r ]+/g, " ")
+        .replace(/[A-Z]/g, (c) => c.toLowerCase());
+      const encoded = string === undefined ? raw : encode(0x0c, Buffer.from(string));
+      return encode(0x30, Buffer.concat([type.der, encoded]));
+    });
+    return encode(0x31, Buffer.concat(attributes.sort(Buffer.compare)));
+  });
+  return createHash("sha1")
+    .update(Buffer.concat(canonical))
+    .digest()
+    .readUInt32LE()
+    .toString(16)
+    .padStart(8, "0");
 }
 
 function _refuse(connection: Protocol, error: unknown): void {
@@ -386,25 +448,36 @@ function _unsupportedAuthentication(code: number, requireAuth: unknown, allowed:
     : `authentication method requirement "${requireAuth}" failed: server requested ${name}`;
 }
 
+function _isConnectionLost(error: unknown): boolean {
+  return !(error instanceof pg.DatabaseError) || error.severity === "FATAL";
+}
+
 async function _checkTargetSessionAttrs(
   client: Client,
   targetServerType: string,
   parameterStatuses: Record<string, string>,
+  isSecured: boolean,
 ): Promise<string | null> {
   const show = async (query: string, command = query): Promise<boolean> => {
-    try {
-      const { rows } = await client.query({ text: query, rowMode: "array" });
-      return /^(t|on)/.test(String((rows[0] as unknown[])[0]));
-    } catch (error) {
-      const reason = _connectFailureReason(error, {
-        isConnected: true,
-        isHandshake: false,
-        isSecured: false,
-        isUnverified: false,
-        isSocket: false,
+    const { rows } = await client
+      .query({ text: query, rowMode: "array" })
+      .catch((error: unknown) => {
+        const isLost = _isConnectionLost(error);
+        const isFatal = isLost && error instanceof pg.DatabaseError;
+        const reason = _connectFailureReason(
+          isFatal ? new Error("Connection terminated unexpectedly") : error,
+          {
+            isConnected: true,
+            isHandshake: false,
+            isSecured,
+            isUnverified: false,
+            isSocket: false,
+          },
+        );
+        throw new Error(isLost ? reason : `${reason}"${command}" failed\n`, { cause: error });
       });
-      throw new Error(`${reason}"${command}" failed\n`, { cause: error });
-    }
+    if (rows.length !== 1) throw new Error(`"${command}" failed\n`);
+    return /^(t|on)/.test(String((rows[0] as unknown[])[0]));
   };
   const { in_hot_standby: inHotStandby, default_transaction_read_only: readOnly } =
     parameterStatuses;
@@ -418,7 +491,7 @@ async function _checkTargetSessionAttrs(
   }
   if (targetServerType === "any") return null;
   const isInRecovery =
-    inHotStandby === undefined
+    inHotStandby === undefined && Number.parseInt(parameterStatuses.server_version ?? "0", 10) >= 9
       ? await show("SELECT pg_catalog.pg_is_in_recovery()", "SELECT pg_is_in_recovery()")
       : inHotStandby === "on";
   if (targetServerType === "primary")
@@ -695,8 +768,9 @@ export async function _connect(
     client,
     targetServerType,
     parameterStatuses,
+    secured,
   ).catch((e: unknown) => {
-    error = (e as Error).cause;
+    error = (e as Error).cause ?? null;
     return (e as Error).message;
   });
   if (mismatch === null) return null;
@@ -706,11 +780,12 @@ export async function _connect(
     message: identity + mismatch,
     isSslRetried: false,
     isSslRefused: false,
-    isNextHostTried: true,
+    isNextHostTried: error === null || !_isConnectionLost(error),
   };
 }
 
-const SSL_VERSION_ERROR = /alert protocol version|unsupported protocol|no protocols available/;
+const SSL_VERSION_ERROR =
+  /alert protocol version|(unsupported|unknown) protocol|no protocols available|(wrong|bad protocol) version number|(unknown|unsupported|wrong) ssl version|version too (high|low)/i;
 
 /** @noRailsEquivalent PERMANENT */
 export function _loadBalance(connParams: Record<string, unknown>): Record<string, unknown> {

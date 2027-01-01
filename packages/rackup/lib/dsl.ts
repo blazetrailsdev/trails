@@ -69,12 +69,17 @@ export class DSL {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  threads(min: number | string, max: number | string = min): void {
+  threads(min: number | string | null, max: number | string | null = min): void {
     const minThreads = Number(kernelInteger(min));
     const maxThreads = Number(kernelInteger(max));
     if (minThreads > maxThreads) {
-      throw new Error(
+      throw new RuntimeError(
         `The minimum (${minThreads}) number of threads must be less than or equal to the max (${maxThreads})`,
+      );
+    }
+    if (maxThreads < 1) {
+      throw new RuntimeError(
+        `The maximum number of threads (${maxThreads}) must be greater than 0`,
       );
     }
     this.options.minThreads = minThreads;

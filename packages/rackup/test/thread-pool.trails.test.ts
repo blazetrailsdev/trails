@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { connect } from "node:net";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import type { RackApp } from "@blazetrails/rack";
 import { Node } from "../lib/handler/node.js";
@@ -66,6 +67,19 @@ describe("Node thread pool", () => {
     await pool.shutdown();
   });
 
+  it("does the work queued behind a forced trim before the thread exits", async () => {
+    const pool = new Node(app, { minThreads: 0, maxThreads: 1 }).threadPool;
+    const done: number[] = [];
+    pool.push(async () => void (await turn(), done.push(1)));
+    pool.trim(true);
+    pool.push(async () => void done.push(2));
+    await turn();
+    await turn();
+    expect(done).toEqual([1, 2]);
+    expect([pool.spawned, pool.trimRequested]).toEqual([0, 0]);
+    await pool.shutdown();
+  });
+
   it("trims on a timer", async () => {
     const pool = new Node(app, { minThreads: 0, maxThreads: 3 }).threadPool;
     pool.push(turn as () => Promise<never>);
@@ -83,6 +97,42 @@ describe("Node thread pool", () => {
     expect(pool.spawned).toBe(0);
     expect(() => pool.push(async () => {})).toThrow("Unable to add work while shutting down");
   });
+
+  it.each(["1:2:3", "5", "0:0"])("raises for Threads=%s, as Puma does", async (Threads) => {
+    await expect(Node.run(app, { Port: 0, Host: "127.0.0.1", Threads })).rejects.toThrow();
+  });
+
+  it("lists Threads among its options", () => {
+    expect(Node.validOptions()["Threads=MIN:MAX"]).toBe("min:max threads to use (default 0:5)");
+  });
+
+  it.each(["destroy", "resetAndDestroy"] as const)(
+    "gives up an upgrade whose client left while it was queued (%s)",
+    async (leave) => {
+      let finish!: () => void;
+      const finished = new Promise<void>((resolve) => (finish = resolve));
+      const url = await run(
+        async (env) => {
+          if (env["PATH_INFO"] === "/slow") await finished;
+          return [200, {}, ["ok"]];
+        },
+        { Threads: "1:1" },
+      );
+      const slow = fetch(`${url}slow`);
+      await turn();
+      const client = connect(Number(new URL(url).port), "127.0.0.1");
+      client.on("error", () => {});
+      client.write(
+        "GET / HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: x\r\nContent-Length: 5\r\n\r\nhe",
+      );
+      await turn();
+      client[leave]();
+      await turn();
+      finish();
+      expect(await (await slow).text()).toBe("ok");
+      expect(await (await fetch(url, { signal: AbortSignal.timeout(2000) })).text()).toBe("ok");
+    },
+  );
 
   it("is shut down with the server, once the work of a client that left is done", async () => {
     const before = poolThreads().length;

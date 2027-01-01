@@ -86,6 +86,7 @@ async function serve(
     maxVersion = undefined as SecureVersion | undefined,
     cert = SERVER_CRT,
     isDirect = false,
+    isPlaintext = false,
     ALPNProtocols = ["postgresql"],
     answer = null as Buffer | null,
     path = "",
@@ -94,10 +95,12 @@ async function serve(
   const received: string[] = [];
   const clientCerts: (string | undefined)[] = [];
   const tls = { key: await readFile(SERVER_KEY), cert: await readFile(cert) };
-  const startup = (socket: Socket) => {
+  const startup = (socket: Socket, raw = socket) => {
     socket.on("data", (data: Buffer) => {
       received.push(data.toString("latin1"));
-      if (answer !== null && data[0] === "Q".charCodeAt(0)) socket.write(answer);
+      if (answer === null || data[0] !== "Q".charCodeAt(0)) return;
+      if (answer === RESET) raw.resetAndDestroy();
+      else socket.write(answer);
     });
     if (reply === null) return;
     if (reply === RESET) return void socket.resetAndDestroy();
@@ -120,10 +123,14 @@ async function serve(
       secure.once("data", () => {
         clientCerts.push(secure.getPeerX509Certificate()?.subject);
         if (reply === RESET) socket.resetAndDestroy();
-        else startup(secure);
+        else startup(secure, socket);
       });
     };
     if (isDirect) return secureStartup();
+    if (isPlaintext)
+      return void socket.on("data", (data: Buffer) =>
+        socket.write(data.length === 8 && data.readUInt32BE(4) === SSL_REQUEST ? "S" : reply!),
+      );
     const first = (data: Buffer) => {
       if (data.readUInt32BE(4) !== SSL_REQUEST) return startup(socket);
       if (sslReply !== "") return void socket.write(sslReply);
@@ -593,7 +600,7 @@ describe("PG::Connection sslcrl and sslcrldir", () => {
   const verified = { hostaddr: "127.0.0.1", host: "db.example.test", sslmode: "verify-full" };
   const signed = { cert: ssl("signed.crt"), offersTls: true };
   const options = { ...verified, sslrootcert: ssl("ca.crt") };
-  const HASHED = "0123abcd.r0";
+  const HASHED = "a204b89f.r0";
 
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), "pg-crl-"));
@@ -602,6 +609,8 @@ describe("PG::Connection sslcrl and sslcrldir", () => {
       await writeFile(join(dir, name, HASHED), await readFile(ssl(`${name}.crl`)));
     }
     await mkdir(join(dir, "empty"));
+    await mkdir(join(dir, "misnamed"));
+    await writeFile(join(dir, "misnamed", "0123abcd.r0"), await readFile(ssl("none-revoked.crl")));
   });
   afterAll(() => rm(dir, { recursive: true }));
 
@@ -617,7 +626,7 @@ describe("PG::Connection sslcrl and sslcrldir", () => {
   it("refuses a certificate sslcrldir revokes or says nothing about", async () => {
     const { port } = await serve(TRUST, signed);
     await connect({ ...options, port, sslcrldir: join(dir, "none-revoked") });
-    for (const name of ["revoked", "empty", "missing"])
+    for (const name of ["revoked", "empty", "missing", "misnamed"])
       expect((await failure({ ...options, port, sslcrldir: join(dir, name) })).message).toBe(
         `${at("127.0.0.1", port)}SSL error: certificate verify failed\n`,
       );
@@ -668,6 +677,19 @@ describe("PG::Connection TLS versions and sslnegotiation", () => {
   ])("raises for %j", async (invalid, expected) => {
     expect((await failure({ ...options, ...invalid })).message).toBe(expected);
   });
+
+  it.each([{ sslnegotiation: "direct" }, { sslnegotiation: "postgres" }])(
+    "hints at the versions when the server answers %j in plaintext",
+    async (extra) => {
+      const plaintext = Buffer.from("plaintext that is not a TLS record");
+      const { port } = await serve(plaintext, { isPlaintext: true });
+      expect((await failure({ ...options, ...extra, port })).message).toBe(
+        `${at("127.0.0.1", port)}SSL error: wrong version number\n` +
+          "This may indicate that the server does not support any SSL protocol version between " +
+          "TLSv1.2 and TLSv1.3.\n",
+      );
+    },
+  );
 
   it("sslnegotiation=direct opens with the TLS handshake and needs ALPN", async () => {
     const direct = { ...options, sslnegotiation: "direct" };
@@ -788,7 +810,9 @@ describe("PG::Connection target_session_attrs and load_balance_hosts", () => {
   });
 
   it("asks a server that does not report its state", async () => {
-    const { port, received } = await serve(TRUST, { answer: row("t") });
+    const { port, received } = await serve(status({ server_version: "13.1" }), {
+      answer: row("t"),
+    });
     await connect({ ...options, port, targetSessionAttrs: "standby" });
     const readOnly = await serve(TRUST, { answer: row("on") });
     const error = await failure({
@@ -799,6 +823,62 @@ describe("PG::Connection target_session_attrs and load_balance_hosts", () => {
     expect(error.message).toBe(`${at("127.0.0.1", readOnly.port)}session is read-only\n`);
     expect(received.join("")).toContain("SELECT pg_catalog.pg_is_in_recovery()");
     expect(readOnly.received.join("")).toContain("SHOW transaction_read_only");
+  });
+
+  it("does not ask a server older than 9.0, which has no standby mode", async () => {
+    const { port, received } = await serve(status({ server_version: "8.4.22" }));
+    await connect({ ...options, port, targetSessionAttrs: "primary" });
+    expect((await failure({ ...options, port, targetSessionAttrs: "standby" })).message).toBe(
+      at("127.0.0.1", port) + NOT_STANDBY,
+    );
+    expect(received.join("")).not.toContain("pg_is_in_recovery");
+  });
+
+  it("stops at a server that is lost while it is asked, and passes over one that refuses", async () => {
+    const targetSessionAttrs = "read-write";
+    const good = await serve(PRIMARY);
+    const fatal = message("E", "SFATAL\0VFATAL\0C57P01\0Mbye\0\0");
+    for (const answer of [RESET, fatal]) {
+      const { port } = await serve(TRUST, { answer });
+      const error = await failure({ ...two, port: `${port},${good.port}`, targetSessionAttrs });
+      expect(error.message).toBe(at("127.0.0.1", port) + CLOSED);
+    }
+    const { port } = await serve(TRUST, { answer: RESET, offersTls: true });
+    expect(
+      (await failure({ ...options, sslmode: "require", port, targetSessionAttrs })).message,
+    ).toBe(at("127.0.0.1", port) + CLOSED + CLOSED);
+
+    const no = Buffer.concat([message("E", "SERROR\0VERROR\0C42601\0Mno\0\0"), message("Z", "I")]);
+    const refusing = await serve(TRUST, { answer: no });
+    expect(
+      await portOf({ ...two, port: `${refusing.port},${good.port}`, targetSessionAttrs }),
+    ).toBe(good.port);
+    expect((await failure({ ...options, port: refusing.port, targetSessionAttrs })).message).toBe(
+      `${at("127.0.0.1", refusing.port)}ERROR:  no\n"SHOW transaction_read_only" failed\n`,
+    );
+  });
+
+  it("does not hear the connection it passed over once it has another", async () => {
+    const standby = await serve(STANDBY);
+    const primary = await serve(PRIMARY);
+    const port = `${standby.port},${primary.port}`;
+    const conn = await PG.Connection.connectStart({
+      ...two,
+      port,
+      user: "u",
+      dbname: "d",
+      targetSessionAttrs: "read-write",
+    });
+    const first = conn.client;
+    await expect.poll(() => conn.connectPoll()).toBe(PG.PGRES_POLLING_OK);
+    expect(conn.client).not.toBe(first);
+    const woken = vi.fn();
+    conn.notifyWaiter = woken;
+    first.emit("error", new Error("late"));
+    first.emit("end");
+    expect(woken).not.toHaveBeenCalled();
+    conn.notifyWaiter = null;
+    await conn.finish();
   });
 
   it("load_balance_hosts=random tries the hosts in a random order", async () => {

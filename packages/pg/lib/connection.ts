@@ -915,7 +915,9 @@ export class Connection {
       for (const listener of client.rawListeners(event)) {
         conn.on(event as "error", listener as () => void);
       }
+      client.removeAllListeners(event as "error");
     }
+    client.on?.("error", () => {});
     engine!.listen(this, conn);
     this.client = conn;
   }
