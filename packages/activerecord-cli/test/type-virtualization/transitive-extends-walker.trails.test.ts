@@ -1476,6 +1476,43 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
       expect(found).toEqual([expected, expected]);
     });
 
+    test("leaves what a superclass's concern adds to the superclass", () => {
+      const inherits = (hook: string, own: string, pattern: RegExp): (string | undefined)[] => {
+        const app = concern("");
+        app["app/models/post/acc.ts"] = x(
+          `export const Acc = extend({}, Concern);\nAcc.included(null, function () { ${hook} });\n`,
+        );
+        app["app/models/application-record.ts"] =
+          `import { Acc } from "./post/acc.js";\n${record(x(` static { include(this, Acc); ${own} } `))}`;
+        return readers(app, "post", pattern);
+      };
+      const none = [undefined, undefined];
+      const owner = (className: string) =>
+        `this.belongsTo("owner", { className: "${className}" });`;
+      expect(inherits(owner("ApplicationRecord"), owner("User"), /(owner)\(\):/)).toEqual(none);
+      const scope = (type: string) =>
+        `this.scope("recent", function (a: ${type}) { return this; });`;
+      expect(inherits(scope("string"), scope("number"), /static (recent):/)).toEqual(none);
+      expect(inherits(`this.x = ["sent_at"];`, "", SENT_AT)).toEqual([TIME, TIME]);
+      expect(inherits(`this.x = ["sent_at"];`, "this.x = [];", SENT_AT)).toEqual([TWZ, TWZ]);
+    });
+
+    test("types a module's hook beside a superclass's concern that includes it", () => {
+      const app = concern("");
+      app["app/models/post/acc.ts"] =
+        `export const Nested = defineModule({ [included](base) { base.belongsTo("owner", { className: "User" }); } });\n` +
+        `export const Acc = extend({}, Concern);\nAcc.included(null, function () { include(this, Nested); });\n`;
+      app["app/models/post.ts"] = app["app/models/post.ts"]
+        .replace("{ Acc }", "{ Acc, Nested }")
+        .replace(
+          "include(this, Acc);",
+          `this.belongsTo("owner", { className: "ApplicationRecord" }); include(this, Acc); include(this, Nested);`,
+        );
+      app["app/models/application-record.ts"] =
+        `import { Acc } from "./post/acc.js";\n${record(" static { include(this, Acc); } ")}`;
+      expect(readers(app, "post", /owner\(\): (\w+) \|/)).toEqual(["User", "User"]);
+    });
+
     test("orders an included hook's skip list with the class's own", () => {
       const sentAt = (body: string) =>
         readers(concern(`base.x = ["sent_at"];`, "", body), "post", SENT_AT);

@@ -9,6 +9,7 @@ import {
   CONSTANT,
   METHOD_CALL,
   modelMacros,
+  readIncludeCall,
   UNKNOWN,
   type MacroBlock,
   type MacroModel,
@@ -212,6 +213,40 @@ describe("a registered class macro", () => {
     generated(text + below("Later", "Late"), { machine });
     expect([...new Set(seen)]).toEqual(["Draft", "Later"]);
   });
+
+  test.each([
+    ["a concern", true, "id: number"],
+    ["a module", false, ""],
+  ])(
+    "adds the scopes of %s that the superclass includes only if its hook runs",
+    (_, included, params) => {
+      const includesModel = readIncludeCall("own#Model");
+      const include: ModelMacro = () => ({
+        interfaces: [{ from: "own", name: "Model", included }],
+        scopes: ["kept"],
+      });
+      const parent = {
+        name: "ApplicationRecord",
+        fileName: "/app/application-record.ts",
+        calls: [includesModel],
+        writtenInterfaces: [],
+        abstract: true,
+      };
+      const { text } = virtualize(
+        model(`this.scope("kept", function (id: number) { return this; });`),
+        "/app/post.ts",
+        {
+          isModelClass: () => true,
+          modelMacros: modelMacros([{ include }]),
+          inheritedDeclarations: new Map([
+            ["/app/post.ts#Post", { superclasses: [parent], includedCalls: [includesModel] }],
+          ]),
+        },
+      );
+      const given = [...text.matchAll(/declare static kept: .*?\(this: __Class(.*?)\):/g)];
+      expect(given.map((m) => m[1].replace(/^, /, ""))).toEqual([params]);
+    },
+  );
 
   describe("that adds associations", () => {
     const BILLING = "/app/models/billing/invoice.ts";

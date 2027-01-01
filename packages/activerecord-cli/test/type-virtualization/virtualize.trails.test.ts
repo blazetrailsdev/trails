@@ -23,6 +23,7 @@ import * as activeStorage from "../../../activestorage/lib/model-macros.js";
 import * as stateMachines from "../../../state-machines/lib/model-macros.js";
 import * as stateMachineScopes from "../../../state-machines-activerecord/lib/model-macros.js";
 import { modelMacros } from "../../lib/type-virtualization/model-macros.js";
+import { AR_BASE } from "../../lib/type-virtualization/resolve-target.js";
 import { tsApi } from "../../lib/type-virtualization/ts-api.js";
 
 const MACROS = modelMacros([aasm, actionText, activeStorage, stateMachines, stateMachineScopes]);
@@ -1467,6 +1468,18 @@ describe("virtualize — materializing-generator gaps", () => {
     expect(text).toMatch(new RegExp(expected));
     expect(text.match(/(declare owners:|get owners\()/g)).toHaveLength(1);
     expect(text).not.toMatch(/\bUser\b(?!" \})/);
+  });
+
+  const USER = `this.belongsTo("owner", { className: "User" });`;
+  const DELEGATED = `this.delegatedType("owner", { types: ["Robot"] });`;
+  test.each([
+    ["a delegatedType after an association", USER + DELEGATED, AR_BASE],
+    ["an association after a delegatedType", DELEGATED + USER, "User"],
+  ])("types the last of two associations, %s", (_, body, expected) => {
+    const { text } = virtualize(`class Post extends Base {\n  static { ${body} }\n}\n`, "file.ts");
+    expect([...text.matchAll(/get owner\(\): (.*?) \|/g)].map((m) => m[1])).toEqual([expected]);
+    for (const name of ["static ownerTypes", "ownerClass", "ownerName", "buildOwner", "robot"])
+      expect(text).toContain(`declare ${name}: `);
   });
 
   test("classNameAliases resolves association targets registered under an alias", () => {

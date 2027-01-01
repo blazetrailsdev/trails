@@ -19,6 +19,7 @@ import {
 import type { ConstantTableRows } from "./constant-table.js";
 import type { InheritedDeclarations, SkippingAncestor } from "./inherited-declarations.js";
 import {
+  isInheritedConcern,
   membersOf,
   stringAttributes,
   type MacroMembers,
@@ -134,7 +135,14 @@ export function synthesizeDeclares(
       .filter((call) => call.kind === "macro")
       .map((call) => [
         call as RuntimeCall,
-        membersOf(call, info, superclasses, opts.modelMacros, opts.superName, opts.constantTable),
+        membersOf(
+          call,
+          info,
+          superclasses,
+          opts.modelMacros,
+          opts.superName,
+          opts.constantTable,
+        ).filter((members) => !isInheritedConcern(call, members, superclasses)),
       ]),
   );
   const rendered = info.calls.map((call) => ({
@@ -871,13 +879,7 @@ const INQUIRER = "String & { readonly [query: `is${string}`]: () => boolean }";
 
 function renderDelegatedType(info: ClassInfo, call: DelegatedTypeCall): RenderedLine[] {
   const { name: role, types, primaryKey } = call;
-  const association: AssociationCall = {
-    kind: "belongsTo",
-    name: role,
-    options: { polymorphic: "true" },
-  };
   return [
-    ...renderSingularAssoc(info, association),
     methodLine(`${role}Types`, "string[]", true),
     methodLine(`${role}Class`, `typeof ${AR_BASE}`),
     methodLine(`${role}Name`, INQUIRER),

@@ -175,6 +175,22 @@ export function membersOf(
 }
 
 /** @noRailsEquivalent PERMANENT */
+export function isInheritedConcern(
+  call: MacroCall,
+  { interfaces = [] }: MacroMembers,
+  superclasses: readonly CallingClass[],
+): boolean {
+  const moduleOf = ({ partialArgs }: MacroCall) => Object(partialArgs[0])[CONSTANT];
+  return (
+    call.name === "include" &&
+    interfaces.some(({ included }) => included) &&
+    superclasses
+      .flatMap(({ calls }) => calls)
+      .some((c) => c.kind === "macro" && c.name === "include" && moduleOf(c) === moduleOf(call))
+  );
+}
+
+/** @noRailsEquivalent PERMANENT */
 export function stringAttributes(
   info: CallingClass,
   superclasses: readonly CallingClass[],

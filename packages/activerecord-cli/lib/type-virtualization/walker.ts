@@ -455,7 +455,17 @@ function buildClassInfo(
   return info;
 }
 
-function lastAssociations({ calls, calledAt }: ClassInfo): RuntimeCall[] {
+function belongsToRole(call: DelegatedTypeCall, calledAt: ClassInfo["calledAt"]): AssociationCall {
+  const { name } = call;
+  const belongsTo: AssociationCall = { kind: "belongsTo", name, options: { polymorphic: "true" } };
+  calledAt.set(belongsTo, calledAt.get(call) ?? Infinity);
+  return belongsTo;
+}
+
+function lastAssociations({ calls: read, calledAt }: ClassInfo): RuntimeCall[] {
+  const calls = read.flatMap((call): RuntimeCall[] =>
+    call.kind === "delegatedType" ? [belongsToRole(call, calledAt), call] : [call],
+  );
   const at = (call: RuntimeCall): number => calledAt.get(call) ?? Infinity;
   const associations = calls.filter(isAssociationCall).sort((a, b) => at(a) - at(b) || 0);
   const last = new Map(associations.map((call) => [call.name, call]));

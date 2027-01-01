@@ -606,7 +606,7 @@ export function readIncludedCalls(
     const hooks = linked ? hooksIn(linked.sourceFile).filter((hook) => hook.key === key) : [];
     if (key === undefined || seen.has(key)) return;
     seen.add(key);
-    if (hooks.some(({ receiver }) => receiver === "this") && isInherited(key)) at = -Infinity;
+    if (hooks.some(({ receiver }) => receiver === "this") && isInherited(key)) return;
     includeAll(key, { at, isCertain });
     for (const { receiver, body } of hooks) {
       for (const expression of expressionsOf(body)) {
