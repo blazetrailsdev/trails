@@ -30,7 +30,6 @@ import {
   reopenable,
   _superSlot,
   _cacheThrough,
-  filledHalves,
   methodCacheSerial,
   rbClearMethodCache,
   rbModDefineMethod,
@@ -1672,9 +1671,7 @@ export function rbModRemoveMethod<M extends object>(mod: M, ...mids: string[]): 
 /**
  * `rb_attr` (`vendor/ruby/v3.3.11/vm_method.c:1863`). The half not being
  * defined is left to the next table ({@link defineAccessorHalf}); the ivar
- * lives in the `_`-prefixed field ({@link rbDeclareIvar}). On a class that took
- * `id` from a module it included, the half becomes the class's own, which
- * outranks every module's, and the other half stays the module's.
+ * lives in the `_`-prefixed field ({@link rbDeclareIvar}).
  */
 function rbAttr(klass: object, id: string, read: boolean, write: boolean): void {
   const attriv = `_${id}`;
@@ -1702,24 +1699,6 @@ function rbAttr(klass: object, id: string, read: boolean, write: boolean): void 
         }
       : {}),
   });
-  const included = Object.hasOwn(table, INCLUDED_KEYS)
-    ? (table as Record<symbol, Set<string>>)[INCLUDED_KEYS]
-    : undefined;
-  if (table !== klass && included?.has(id)) {
-    const { get, set } = Object.getOwnPropertyDescriptor(table, id)!;
-    Object.defineProperty(table, id, previous!);
-    rbModDefineMethod(klass, id, read ? { get } : { set });
-    const other = read ? "set" : "get";
-    if (previous?.[other] !== undefined) {
-      const halves = filledHalves.get(table) ?? new Map<string, Set<string>>();
-      filledHalves.set(table, halves.set(id, new Set([other])));
-    }
-  } else {
-    filledHalves
-      .get(table)
-      ?.get(id)
-      ?.delete(read ? "get" : "set");
-  }
   if (table === klass && Object.hasOwn(klass, reopenable)) {
     const next = Object.getOwnPropertyDescriptor(klass, id)!;
     if (previous) Object.defineProperty(klass, id, previous);

@@ -172,16 +172,6 @@ export function rbSeatSuper(
 const EXTENDED_KEYS = Symbol.for("@blazetrails/ruby-compat:extendedKeys");
 const INCLUDED_KEYS = Symbol.for("@blazetrails/ruby-compat:includedKeys");
 
-/**
- * The accessor halves a module supplied to a class's own descriptor, which a
- * module included later still replaces (`rb_add_method`,
- * `vendor/ruby/v3.3.11/vm_method.c:1224`).
- *
- * @internal
- * @noRailsEquivalent PERMANENT
- */
-export const filledHalves = new WeakMap<object, Map<string, Set<string>>>();
-
 const DISPLACED_INCLUDED = Symbol.for("@blazetrails/ruby-compat:displacedIncluded");
 
 /**

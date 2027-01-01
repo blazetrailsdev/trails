@@ -14,10 +14,9 @@ The checks themselves are in [`@blazetrails/webauthn`](../webauthn).
   a session cookie and the response the browser sent with it can send both again. The
   sign count stops that for some security keys, but most synced passkeys always send 0.
   Keep challenges in the [cache](#where-challenges-are-kept) to refuse it.
-- **A user with one-time codes and a security key is asked for both.** With
-  `twoFactorAuthenticatable` from `@blazetrails/devise-two-factor` on the same model, the
-  password and the code come first, then the key. A backup code stands in for the code,
-  not for the key, so it does not help someone who lost their key.
+- **Do not list `twoFactorAuthenticatable` from `@blazetrails/devise-two-factor` with
+  `webauthnTwoFactorAuthenticatable`.** Each package has its own password step, and
+  neither knows about the other's second factor.
 - **This package replaces two parts of Devise**: its password strategy, and its sign-in
   page, which gets a passkey button. A scope without `passkeyAuthenticatable` then needs
   [a sign-in page of its own](#views-and-controllers), since the button has no route there.

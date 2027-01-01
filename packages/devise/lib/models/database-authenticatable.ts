@@ -1,12 +1,7 @@
 import type { Base } from "@blazetrails/activerecord";
 import { Concern, extend, isBlank, isPresent } from "@blazetrails/activesupport";
 import { hashAref, hashDelete } from "@blazetrails/ruby-compat/hash";
-import { classModule, rbModInstanceMethod } from "@blazetrails/ruby-compat/include";
-import {
-  rbModAttrReader,
-  rbModAttrWriter,
-  rbModMethodDefined,
-} from "@blazetrails/ruby-compat/object";
+import { classModule } from "@blazetrails/ruby-compat/include";
 import type { ModelClass } from "../models.js";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
@@ -37,7 +32,6 @@ type DatabaseAuthenticatableRecord = Base &
   };
 
 interface DatabaseAuthenticatableClass {
-  prototype: object;
   pepper: string | null;
   stretches: number;
   sendEmailChangedNotification: boolean;
@@ -70,12 +64,29 @@ export class DatabaseAuthenticatable {
 
   /** @internal */
   declare _password?: string | null;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  declare _currentPassword?: string | null;
+  /** @internal */
+  declare _passwordConfirmation?: string | null;
   /** @internal */
   declare _skipEmailChangedNotification?: boolean;
   /** @internal */
   declare _skipPasswordChangeNotification?: boolean;
-  declare currentPassword: string | null;
-  declare passwordConfirmation: string | null;
+
+  get currentPassword(): string | null {
+    return this._currentPassword ?? null;
+  }
+
+  get passwordConfirmation(): string | null {
+    return this._passwordConfirmation ?? null;
+  }
+
+  set passwordConfirmation(value: string | null) {
+    this._passwordConfirmation = value;
+  }
 
   skipEmailChangedNotificationBang(): void {
     this._skipEmailChangedNotification = true;
@@ -87,6 +98,10 @@ export class DatabaseAuthenticatable {
 
   static requiredFields(klass: DatabaseAuthenticatableClass): string[] {
     return ["encrypted_password", ...klass.authenticationKeys];
+  }
+
+  get password(): string | null {
+    return this._password ?? null;
   }
 
   set password(newPassword: string | null) {
@@ -213,13 +228,6 @@ Concern.included.call(DatabaseAuthenticatable, null, function (this: DatabaseAut
   this.afterUpdate(":sendPasswordChangeNotification", {
     if: ":isSendPasswordChangeNotification",
   });
-  const isOwn = (name: string): boolean =>
-    rbModMethodDefined(this, name, false) && rbModInstanceMethod(this, name).owner === this;
-  rbModAttrReader(
-    this,
-    ...["password", "currentPassword", "passwordConfirmation"].filter((name) => !isOwn(name)),
-  );
-  if (!isOwn("passwordConfirmation=")) rbModAttrWriter(this, "passwordConfirmation");
 });
 
 Devise.Models!.DatabaseAuthenticatable = DatabaseAuthenticatable;

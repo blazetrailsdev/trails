@@ -29,9 +29,6 @@
       "path": "../devise/tsconfig.test.json"
     },
     {
-      "path": "../devise-two-factor"
-    },
-    {
       "path": "../trailties/tsconfig.test.json"
     }
   ]
