@@ -1,4 +1,5 @@
 import { I18n } from "@blazetrails/activesupport";
+import { FakeAuthenticator } from "@blazetrails/webauthn/fake-authenticator.js";
 import { FakeClient } from "@blazetrails/webauthn/fake-client.js";
 import { WebAuthn } from "@blazetrails/webauthn";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -48,7 +49,6 @@ describe("PasskeysTest", () => {
   const accountHandle = async () =>
     WebAuthn.configuration().encoder.decode(String((await account()).webauthn_id));
 
-  /** What the device answers, for the account whose passkey it holds. */
   const answer = async (client = device) => {
     const challenge = await challengeFrom("/passkey-users/passkey_authentication_options");
     const userHandle = await accountHandle();
@@ -120,13 +120,13 @@ describe("PasskeysTest", () => {
   });
 
   it("refuses a sign-in from another origin", async () => {
+    const authenticator = new FakeAuthenticator();
     await signUp();
-    await addPasskey();
+    await addPasskey("My laptop", new FakeClient(ORIGIN, { authenticator }));
     await signOut();
     const stored = (await (await account()).passkeys.first())!;
     const challenge = await challengeFrom("/passkey-users/passkey_authentication_options");
     const userHandle = await accountHandle();
-    const { authenticator } = device as unknown as { authenticator: never };
     const fake = new FakeClient("http://www.example.org", { authenticator });
     const got = fake.get({ challenge, rpId: "www.example.com", userVerified: true, userHandle });
     expect(got.id).toBe(stored.external_id);

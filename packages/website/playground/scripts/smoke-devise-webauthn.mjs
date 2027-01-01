@@ -189,10 +189,6 @@ export async function smokeDeviseWebauthn({
   await smokePasskeys({ app, device, visit, flash });
 }
 
-/**
- * Goes through the gallery's passkeys page with the virtual authenticator `device`. Without one, only
- * opens the page that adds a passkey, and checks that the gem's script loaded there.
- */
 async function smokePasskeys({ app, device, visit, flash }) {
   const email = "ada@example.com";
   const open = async (path, selector) => {

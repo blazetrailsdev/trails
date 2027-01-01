@@ -10,11 +10,9 @@ const { protocol, host, port } = actionMailer.defaultUrlOptions as {
 };
 
 WebAuthn.configure((config) => {
-  // The address browsers see, which is also where the links in messages lead.
   const scheme = protocol ?? (forceSsl ? "https:" : "http:");
   config.allowedOrigins = [`${scheme}//${host}${port == null ? "" : `:${port}`}`];
   config.rpName = "Devise gallery";
 });
 
-// The session is a cookie, which cannot make a challenge work only once. The cache can.
 Devise.Webauthn.challengeStore = "cache";
