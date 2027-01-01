@@ -399,6 +399,7 @@ To keep using the current cache store, you can turn off cache versioning entirel
       activeRecord = base;
     });
     const warmPools = new WeakSet<ConnectionPool>();
+    const triedPools = new WeakSet<ConnectionPool>();
     const warming = new WeakMap<ConnectionPool, Promise<void>>();
     const coldPools = (base: typeof Base): ConnectionPool[] => {
       const pools: ConnectionPool[] = [];
@@ -409,6 +410,7 @@ To keep using the current cache store, you can turn off cache versioning entirel
     };
     const loadSchemaCache = async (pool: ConnectionPool): Promise<void> => {
       warmPools.delete(pool);
+      triedPools.add(pool);
       const warn = (error: Error) =>
         console.warn(
           `Failed to load the schema cache because of ${error.constructor.name}: ${error.message}`,
@@ -456,12 +458,13 @@ To keep using the current cache store, you can turn off cache versioning entirel
     });
     /** @noRailsEquivalent PERMANENT */
     this.config.afterInitialize(async (app) => {
-      const warmColdPools = async (): Promise<void> => {
+      const warmNewPools = async (): Promise<void> => {
         if (Trails.env.isTest() || activeRecord === undefined) return;
-        await warmSchemaCache(coldPools(activeRecord), false);
+        const pools = coldPools(activeRecord).filter((pool) => !triedPools.has(pool));
+        await warmSchemaCache(pools, false);
       };
-      await warmColdPools();
-      if (app.config.isReloadingEnabled()) app.reloader.toPrepare(warmColdPools);
+      await warmNewPools();
+      if (app.config.isReloadingEnabled()) app.reloader.toPrepare(warmNewPools);
     });
 
     this.initializer("active_record.set_reloader_hooks", () => {
