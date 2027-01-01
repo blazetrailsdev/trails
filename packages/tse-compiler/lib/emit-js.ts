@@ -369,7 +369,8 @@ const PENDING_RUNTIME = [
   "if (_tseShared) _tseStore = Object({ getStore: () => _tseSeat, run: (scope = 0, block = Object()) => { const outer = _tseSeat; _tseSeat = scope; try { return block(); } finally { _tseSeat = outer; } } });",
   'const _tseI = (value = Object()) => typeof value?.then === "function";',
   "const _tseIdle = (wait = Object()) => Object(wait === null ? [0] : []);",
-  "const _tseWait = (value = Object()) => Object(_tseI(value) ? [] : [0]);",
+  "const _tseWait = (value = Object()) => Object(_tseI(value) ? [] : [[value]]);",
+  "const _tseCell = () => { const cell = Object({}); return () => cell; };",
   "const _tseM = () => ++_tseN;",
   "const _tseScope = () => Object(_tseStore.getStore() ?? 0).valueOf();",
   "const _tseRun = (scope = 0, block = Object()) => Object(_tseStore).run(scope, block);",
@@ -406,9 +407,12 @@ const suspended = (value: string): string => `${OPEN_ENTER}await${OPEN_LEAVE}${v
 
 const WAIT_FOR_ALL = "} finally { while ((_tseW = _tseX(-1)) !== null) await _tseW; }";
 
-const AWAIT_PENDING = `[_tseW = ${suspended("_tseW")}] = _tseIdle(_tseW)`;
+const waited = (args: string): string =>
+  `_tseQ().w = _tseX(${args}), [_tseQ().w = ${suspended("_tseQ().w")}] = _tseIdle(_tseQ().w)`;
 
-const WAIT_PENDING = `_tseW = _tseX(_tseS); ${AWAIT_PENDING};`;
+const AWAIT_SETTLED = `[[_tseQ().t] = [${suspended("_tseQ().t")}]] = _tseWait(_tseQ().t)`;
+
+const WAIT_PENDING = `${waited("_tseS")};`;
 
 const CLOSE_TRACKED =
   "} catch (_tseE) { _tseJ.error = { v: _tseE }; throw _tseE; } finally { _tseJ.done = true; } }, ";
@@ -437,29 +441,29 @@ export const INSERTIONS: readonly string[] = [
   "_tseKeep(_tseJ)({ v: (",
   "/*_tse*/) })",
   "; ",
-  " const _tseS = _tseScope(), _tseH = 0;",
-  `, w: (${SETTLE_CALL}, _tseW = _tseX(_tseS, _tseT, _tseW)) }).v, w: (${suspended("_tseW")}, _tseW = _tseX(_tseS), ${AWAIT_PENDING}) }).v`,
-  `, ${SETTLE_CALL}, _tseW = _tseX(_tseS, _tseT, _tseW), ${AWAIT_PENDING}, _tseI(_tseT) && (_tseT = ${suspended("_tseT")}, _tseW = _tseX(_tseS), ${AWAIT_PENDING}), _tseT)`,
-  "globalThis.Object.seal({ v: _tseT = ",
-  `, w: (_tseW = _tseX(_tseS, _tseT), ${AWAIT_PENDING}) }).v`,
+  " const _tseS = _tseScope(), _tseH = 0, _tseQ = _tseCell();",
+  `, w: (${SETTLE_CALL}, _tseW = _tseX(_tseS, _tseT, _tseW)) }).v, w: (${suspended("_tseW")}, ${waited("_tseS")}) }).v`,
+  `, ${SETTLE_CALL}, ${waited("_tseS, _tseT, _tseW")}, _tseI(_tseT) && (_tseT = ${suspended("_tseT")}, ${waited("_tseS")}), _tseT)`,
+  "globalThis.Object.seal({ v: _tseQ().t = ",
+  `, w: (${waited("_tseS, _tseQ().t")}) }).v`,
   "_tseK({ k: _tseM(), v: ",
   `; ${WAIT_PENDING} `,
-  ` ${OPEN_ENTER}0); _tseW = _tseX(_tseS, null, null, true); ${AWAIT_PENDING}; `,
-  `, _tseW = _tseX(_tseS), ${AWAIT_PENDING}`,
+  ` ${OPEN_ENTER}0); ${waited("_tseS, null, null, true")}; `,
+  `, ${waited("_tseS")}`,
   "try { ",
   ` } finally { ${WAIT_PENDING} }`,
-  "(_tseT = ",
-  `, _tseW = _tseX(_tseS, _tseT), ${AWAIT_PENDING}, _tseT)`,
-  "_tseT = (_tseT = 0, ",
-  `/*_tse*/), _tseW = _tseX(_tseS, _tseT), ${AWAIT_PENDING}, [_tseW = ${suspended("_tseT")}] = _tseWait(_tseT), _tseW = _tseX(_tseS), ${AWAIT_PENDING}`,
-  `, _tseW = _tseX(_tseS, _tseT), ${AWAIT_PENDING}, _tseI(_tseT) && (_tseT = ${suspended("_tseT")}, _tseW = _tseX(_tseS), ${AWAIT_PENDING}), _tseT)`,
+  "(_tseQ().t = ",
+  `, ${waited("_tseS, _tseQ().t")}, _tseQ().t)`,
+  "_tseQ().t = (_tseQ(), ",
+  `/*_tse*/), ${waited("_tseS, _tseQ().t")}, ${AWAIT_SETTLED}, ${waited("_tseS")}`,
+  `, ${waited("_tseS, _tseQ().t")}, ${AWAIT_SETTLED}, ${waited("_tseS")}, _tseQ().t)`,
   ` const _tseP = _tseStore.run(_tseM(), async () => { let ${AWAITED_VALUE} = Object(); _tseN++; try {`,
   `const _tseJ = Object({ start: _tseM() }); return _tseTrack(_tseJ, async () => { let ${AWAITED_VALUE} = Object();`,
-  ` let ${AWAITED_VALUE} = Object(); const _tseC = new globalThis.Set(); let _tseO = 0, _tseT = Object(), _tseW = Object(); const _tseS = _tseBegin(), _tseH = _tseOpen(_tseS); try { `,
+  ` let ${AWAITED_VALUE} = Object(); const _tseC = new globalThis.Set(); let _tseO = 0, _tseT = Object(), _tseW = Object(); const _tseS = _tseBegin(), _tseH = _tseOpen(_tseS), _tseQ = _tseCell(); try { `,
   ` } finally { ${OPEN_ENTER}0); ${WAIT_PENDING} _tseLeave(_tseH)(0); } `,
-  `/*_tse*/), _tseW = _tseX(_tseS, _tseT), ${AWAIT_PENDING}`,
+  `/*_tse*/), ${waited("_tseS, _tseQ().t")}`,
   ` ${OPEN_ENTER}0); `,
-  `, _tseG = Object((_tseW = _tseX(_tseS), ${AWAIT_PENDING}))`,
+  `, _tseG = Object((${waited("_tseS")}))`,
   ` _tseEnter(_tseH)({ v: `,
   `, w: await _tseLeave(_tseH)(0) }).v`,
   `, ${OPEN_ENTER}0)`,
@@ -545,8 +549,8 @@ export function awaitedValue(expr: string, awaits: Awaits): string {
 function awaitedParens(awaits: Awaits): [open: string, close: string] {
   if (awaits === false) return ["", ""];
   if (awaits === true) return ["await (", ")"];
-  const awaited = awaits === "scoped" ? suspended(AWAITED_VALUE) : `await ${AWAITED_VALUE}`;
-  return [`(${ASSIGN_VALUE}(`, `), ${IS_THENABLE} ? ${awaited} : ${AWAITED_VALUE})`];
+  if (awaits === "scoped") return [`${OPEN_VALUE}(`, `), ${AWAIT_SETTLED}, _tseQ().t)`];
+  return [`(${ASSIGN_VALUE}(`, `), ${IS_THENABLE} ? await ${AWAITED_VALUE} : ${AWAITED_VALUE})`];
 }
 
 export interface EmitStep {
@@ -646,6 +650,11 @@ function endsLine(code: string, text: string, i: number): boolean {
   return (isTyped || !CONTINUES_AFTER_RE.test(before)) && !CONTINUES_BEFORE_RE.test(after);
 }
 
+function opensBody(value: string, prior: string): boolean {
+  const isOpen = (): boolean => openFunctions(value, prior).at(-1)?.depth === 0;
+  return FUNCTION_BLOCK_RE.test(value.trimEnd()) || (/\{\s*$/.test(value) && isOpen());
+}
+
 function awaitedStatements(
   value: string,
   awaits: Awaits,
@@ -660,7 +669,7 @@ function awaitedStatements(
     leading += awaitedCall(value, mask, start, end, awaits) + value[end];
     start = end + 1;
   }
-  return FUNCTION_BLOCK_RE.test(value.trimEnd())
+  return opensBody(value, prior)
     ? [leading, value.slice(start)]
     : [leading + awaitedCall(value, mask, start, value.length, awaits), ""];
 }
@@ -821,8 +830,8 @@ function splitBlocks(node: Piece): Piece[] {
   const ends = new Set(statementEnds(value, mask, comments));
   let hasClosed = false;
   const cuts = [0];
-  const cut = (at: number): void => {
-    if (text.slice(cuts[cuts.length - 1], at).trim() !== "" && text.slice(at).trim() !== "") {
+  const cut = (at: number, rest = text): void => {
+    if (text.slice(cuts[cuts.length - 1], at).trim() !== "" && rest.slice(at).trim() !== "") {
       cuts.push(at);
     }
   };
@@ -842,7 +851,7 @@ function splitBlocks(node: Piece): Piece[] {
         i = close;
         if (isType) continue;
         if (isBlock && STATEMENT_AFTER_BRACE_RE.test(text.slice(close + 1))) cut(close + 1);
-      } else if (isBlock) cut(i + 1);
+      } else if (isBlock) cut(i + 1, value);
     } else if (/[)\]}]/.test(ch)) {
       hasClosed = true;
       if (ch === "}") cut(i);
@@ -1773,8 +1782,8 @@ function scopedFunctions(value: string, prior: string): string {
     const body = value.slice(i + 1, close);
     if (kind === null || kind === "sync" || body.trim() === "") continue;
     const inner = condensed(prior + code.slice(0, i + 1));
-    const waited = waitedStatements(scopedFunctions(body, inner), inner, false);
-    out += `${OPEN_SCOPED_FUNCTION}${waited}${CLOSE_SCOPED_FUNCTION}`;
+    const statements = waitedStatements(scopedFunctions(body, inner), inner, false);
+    out += `${OPEN_SCOPED_FUNCTION}${statements}${CLOSE_SCOPED_FUNCTION}`;
     i = close - 1;
   }
   return out;
@@ -2272,10 +2281,9 @@ function* stepsOf(
     );
     if (isWaited) {
       const { mask, comments } = scanned(last, node.prior);
-      const opens = openFunctions(last, node.prior).at(-1);
-      const isOpener =
-        FUNCTION_BLOCK_RE.test(last.trimEnd()) || (opens?.depth === 0 && /\{\s*$/.test(last));
-      const from = isOpener ? (statementEnds(last, mask, comments).at(-1) ?? -1) + 1 : last.length;
+      const from = opensBody(last, node.prior)
+        ? (statementEnds(last, mask, comments).at(-1) ?? -1) + 1
+        : last.length;
       [before, last] = [last.slice(0, from), last.slice(from)];
     }
     const prior =
