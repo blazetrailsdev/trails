@@ -47,12 +47,15 @@ function isColumnCall(call: RuntimeCall): call is ColumnCall {
   return ["aliasAttribute", "attribute", "enum", "serialize"].includes(call.kind);
 }
 
+/** @noRailsEquivalent PERMANENT */
+export function columnOf(call: ColumnCall): string {
+  return call.kind === "enum" ? call.attr : call.name;
+}
+
 function isReplaced(earlier: ColumnCall, call: ColumnCall): boolean {
-  const nameOf = (c: ColumnCall): string => (c.kind === "enum" ? c.attr : c.name);
-  if (nameOf(earlier) !== nameOf(call)) return false;
-  if (earlier.kind === "aliasAttribute" || call.kind === "aliasAttribute")
-    return earlier.kind === call.kind;
-  return earlier.kind !== "attribute" || call.kind === "attribute";
+  if (columnOf(earlier) !== columnOf(call)) return false;
+  if (call.kind === "aliasAttribute") return earlier.kind === "aliasAttribute";
+  return call.kind === "attribute" && earlier.kind !== "aliasAttribute";
 }
 
 /** @noRailsEquivalent PERMANENT */

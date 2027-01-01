@@ -1580,6 +1580,25 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
         expect(readers(app, "post", /get (nick|handle)\(\):/)).toEqual([undefined, undefined]);
       });
 
+      test.each([
+        ["fewer keys", "{ a: 0, b: 1 }", "", "{ a: 0 }", `"a"`],
+        ["more keys", "{ a: 0 }", "", "{ a: 0, b: 1 }", undefined],
+        ["keys it cannot read", "{ a: 0 }", "", "KEYS", undefined],
+        ["keys of an intermediate class only", "{ a: 0 }", "{ a: 0, b: 1 }", "{ b: 1 }", undefined],
+      ])("redefines a superclass's enum with %s", (_, above, between, own, expected) => {
+        const nick = (keys: string) => (keys ? `this.enum("nick", ${keys});` : "");
+        const body = `\n  static { ${nick(own)} this.aliasAttribute("handle", "nick"); }\n`;
+        const app = beside("", NICK + nick(above), body);
+        app["app/models/post.ts"] = app["app/models/post.ts"]
+          .replace(
+            "export class Post extends",
+            `class Mid extends ApplicationRecord { static { ${nick(between)} } }\nexport class Post extends`,
+          )
+          .replace("class Post extends ApplicationRecord", "class Post extends Mid");
+        const reader = /class Post[^]*get nick\(\): (.*);/;
+        expect(readers(app, "post", reader)).toEqual([expected, expected]);
+      });
+
       test("types an alias of an alias that a superclass has", () => {
         const parent = NICK + `this.aliasAttribute("handle", "nick");`;
         const app = beside("", parent, `\n  static { this.aliasAttribute("tag", "handle"); }\n`);

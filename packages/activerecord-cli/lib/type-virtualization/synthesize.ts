@@ -18,6 +18,7 @@ import {
 import type { ConstantTableRows } from "./constant-table.js";
 import {
   applyColumnCalls,
+  columnOf,
   type ColumnCall,
   type InheritedDeclarations,
   type SkippingAncestor,
@@ -85,15 +86,20 @@ export function synthesizeDeclares(
   const relationScopeLines: string[] = [];
   const mergeAttributeInterface = opts.mergeAttributeInterface ?? true;
   const columnCalls = applyColumnCalls(opts.inheritedDeclarations?.columnCalls, info.calls);
-  const enumKeys = enumKeyUnions(columnCalls);
-  const serialized = new Set(columnCalls.filter((c) => c.kind === "serialize").map((c) => c.name));
+  const decorators = new Map(
+    columnCalls
+      .filter((c) => c.kind === "enum" || c.kind === "serialize")
+      .map((c) => [columnOf(c), c]),
+  );
+  const enumKeys = enumKeyUnions([...decorators.values()]);
+  const isSerialized = (name: string): boolean => decorators.get(name)?.kind === "serialize";
   const superclasses = opts.inheritedDeclarations?.superclasses ?? [];
   const stringNames = stringAttributes(info, superclasses, opts.modelMacros);
   const attributeTypes = new Map<string, NonNullable<RenderedLine["attribute"]>>();
   const declaredNames = new Set(info.existingMembers);
   const declaredStaticNames = new Set(info.existingStaticMembers);
   const decorated = (l: RenderedLine): RenderedLine => {
-    if (l.attribute?.attributeMethods && serialized.has(l.declaredName)) {
+    if (l.attribute?.attributeMethods && isSerialized(l.declaredName)) {
       l = attributeLine(l.attribute.memberName, "unknown", l.declaredName);
     }
     const keys = l.attribute?.attributeMethods && enumKeys.get(l.declaredName);
@@ -228,8 +234,9 @@ export function synthesizeDeclares(
     if (info.existingMembers.has(call.name)) continue;
     const timeZoneAware = createTimeZoneConversionAttribute(call.name, info, opts);
     for (const l of renderAttribute(call, opts.attributesNullable ?? false, timeZoneAware)) {
-      const isEnum = info.calls.some((c) => c.kind === "enum" && c.attr === call.name);
-      const isNarrowed = isEnum && /^string( \| null)?$/.test(l.attribute?.readerType ?? "");
+      const isNarrowed =
+        /^string( \| null)?$/.test(l.attribute?.readerType ?? "") &&
+        narrowsEnum(info, call.name, columnCalls);
       if (isNarrowed && !writtenMembers.has(call.name)) emit(l);
       else attributeTypes.set(call.name, decorated(l).attribute!);
     }
@@ -349,6 +356,15 @@ function attributeMethodFamily(attr: string, type: string): [string, string][] {
     [`${attr}ChangeToBeSaved`, `(): ${change}`],
     [`${attr}InDatabase`, `(): ${type}`],
   ];
+}
+
+function narrowsEnum(info: ClassInfo, name: string, columnCalls: readonly ColumnCall[]): boolean {
+  const enums = columnCalls.filter((c) => c.kind === "enum" && c.attr === name) as EnumCall[];
+  const own = enums.at(-1);
+  if (own === undefined || own.values.length === 0 || !info.calls.includes(own)) return false;
+  return enums
+    .filter((c) => c.values.length > 0 && !info.calls.includes(c))
+    .every((c) => own.values.every((value) => c.values.includes(value)));
 }
 
 function enumKeyUnions(

@@ -28,6 +28,12 @@ class Player extends Nicknamed {
   }
 }
 
+class Champion extends Player {
+  static {
+    this.enum("nick", { ace: 0, queen: 2 });
+  }
+}
+
 class Session extends Base {
   static {
     this.hasSecureToken();
@@ -99,6 +105,7 @@ describe("hasSecurePassword", () => {
     expectTypeOf(player.nick).toEqualTypeOf<"ace" | "king">();
     expectTypeOf(player.handle).toEqualTypeOf<"ace" | "king">();
     expectTypeOf(player).toExtend<Nicknamed>();
+    expectTypeOf(new Champion()).toExtend<Player>();
     expectTypeOf(new Nicknamed().nick).toEqualTypeOf<string>();
   });
 
