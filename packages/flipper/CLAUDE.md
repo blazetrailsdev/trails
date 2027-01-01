@@ -198,7 +198,8 @@ the `at_exit` hook calls the async `stop` on a `Thread`.
 async here (RFC 0407, Open question 3). So the fill runs on a `Thread` that `Poll`'s
 first sync joins (its `after` option), and every read and write joins that. `sync`
 joins it too: otherwise a fill still in flight could put the flags it read back over
-the ones `sync` wrote. `memory_adapter` builds its adapter with a plain
+the ones `sync` wrote. Each `memory_adapter` call's fill joins the one before it, so
+joining the newest joins them all. `memory_adapter` builds its adapter with a plain
 `new MemoryAdapter(...)`, whose refresh runs on the first read. Elsewhere it is
 `await MemoryAdapter.new(...)`, as `Sync` is.
 

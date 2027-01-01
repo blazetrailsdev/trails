@@ -172,23 +172,29 @@ describe("Flipper::Cloud::Configuration", () => {
       expect(await Flipper.isEnabled("search")).toBe(true);
     });
 
-    it("does not let the first fill undo a sync that starts with it", async () => {
-      stubRequest("GET", FEATURES, { body: features("search") });
-      await Flipper.new(store).enable("stale");
-      const importSource = memory.import.bind(memory);
-      vi.spyOn(memory, "import").mockImplementationOnce(async (source, options) => {
-        const stale = await (source as Memory).snapshot();
-        await new Promise((resolve) => setTimeout(resolve, 50));
-        return await importSource(stale, options);
-      });
-      configure();
-      void Flipper.instance;
-      await cloud.sync();
-      await Flipper.features();
+    it.each([0, 1])(
+      "does not let a fill undo a later sync, after %i more adapters",
+      async (more) => {
+        stubRequest("GET", FEATURES, { body: features("search") });
+        await Flipper.new(store).enable("stale");
+        const importSource = memory.import.bind(memory);
+        vi.spyOn(memory, "import").mockImplementationOnce(async (source, options) => {
+          const stale = await (source as Memory).snapshot();
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          return await importSource(stale, options);
+        });
+        configure();
+        void Flipper.instance;
+        const adapters = Array.from({ length: more }, () => cloud.adapter());
+        await cloud.sync();
+        await Flipper.features();
+        for (const adapter of adapters) await adapter.features();
+        await new Promise((resolve) => setTimeout(resolve, 100));
 
-      expect([...(await memory.features())]).toEqual(["search"]);
-      expect([...(await store.features())]).toEqual(["search"]);
-    });
+        expect([...(await memory.features())]).toEqual(["search"]);
+        expect([...(await store.features())]).toEqual(["search"]);
+      },
+    );
 
     it("writes to Cloud, then to the local adapter and memory", async () => {
       stubRequest("GET", FEATURES, response(1, "search"));
