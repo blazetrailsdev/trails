@@ -58,6 +58,7 @@ import {
   type UncheckedColumns,
   type JoinSpec,
   type OrderArg,
+  type WithArg,
 } from "./relation/query-methods.js";
 import * as _qm from "./relation/query-methods.js";
 import { Batches } from "./relation/batches.js";
@@ -2311,16 +2312,8 @@ export interface Relation<T extends M, G extends boolean = false, M extends Base
   all(): Relation<T, G, M>;
   extractAssociated(association: string): Promise<Base[]>;
   references(...tableNames: Array<string | Nodes.SqlLiteral>): Relation<T, G, M>;
-  with(
-    ...args: Array<
-      Record<string, Relation<any, boolean> | string | Array<Relation<any, boolean> | string>>
-    >
-  ): Relation<T, G, M>;
-  withRecursive(
-    ...args: Array<
-      Record<string, Relation<any, boolean> | string | Array<Relation<any, boolean> | string>>
-    >
-  ): Relation<T, G, M>;
+  with(...args: WithArg[]): Relation<T, G, M>;
+  withRecursive(...args: WithArg[]): Relation<T, G, M>;
   joins(...nodes: Nodes.Join[]): Relation<T, G, M>;
   joins(specArray: JoinSpec[]): Relation<T, G, M>;
   joins(hashSpec: Record<string, AssociationSpec | AssociationSpec[]>): Relation<T, G, M>;

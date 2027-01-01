@@ -32,6 +32,13 @@ export interface Link {
 }
 
 /** @noRailsEquivalent PERMANENT */
+export function classOf(name: ts.Identifier, link: Link): string | undefined {
+  const linked = link(name);
+  if (!linked || !declarationsOf(linked).some(ts.isClassDeclaration)) return undefined;
+  return `${linked.sourceFile.fileName}#${linked.name}`;
+}
+
+/** @noRailsEquivalent PERMANENT */
 export const importsOf = bySource((sourceFile) => {
   const imports = new Map<string, readonly [specifier: string, exported?: string]>();
   const declarations = sourceFile.statements.filter(ts.isImportDeclaration);

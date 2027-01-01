@@ -99,8 +99,8 @@ export function constantTableTargets(
   relativeImport: (from: string, to: string) => string,
   isModel: (fileName: string, exportName: string) => boolean,
   reflections?: (fileName: string, exportName: string) => readonly Reflection[] | undefined,
+  targets = new Map<string, string>(),
 ): Map<string, string> {
-  const targets = new Map<string, string>();
   const throughs: { name: string; through: string; source: string }[] = [];
   const reflectOnAssociation = (owner: string, name: string): Reflection | undefined => {
     const row = rows.get(owner)!;
@@ -143,11 +143,8 @@ export function constantTableTargets(
     for (const call of info.calls) {
       if (!isAssociationCall(call)) continue;
       const name = `${info.name}#${call.name}`;
+      if (targets.has(name)) continue;
       const { through, source, className, sourceType } = call.options;
-      if (call.inScope) {
-        targets.set(name, stripQuotes(className));
-        continue;
-      }
       const cpath = klassOf({ fileName, className: info.name, call });
       if (cpath !== undefined) {
         const row = rows.get(cpath)!;

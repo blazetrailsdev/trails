@@ -4,6 +4,7 @@ import { flowFrom, isCopied, valueFlow, writtenFrom } from "./value-flow.js";
 import { bySource } from "./by-source.js";
 import {
   bindingOf,
+  classOf,
   declarationsOf,
   holderOf,
   importedNodes,
@@ -20,7 +21,13 @@ import {
   readIncludedCalls,
   type IncludedList,
 } from "./included-calls.js";
-import { readMacroCall, UNKNOWN, type MacroCall, type WrittenInterface } from "./model-macros.js";
+import {
+  readMacroCall,
+  UNKNOWN,
+  type ConstantOf,
+  type MacroCall,
+  type WrittenInterface,
+} from "./model-macros.js";
 import { AR_BASE, isBaseType } from "./resolve-target.js";
 import type { InheritedDeclarations } from "./inherited-declarations.js";
 
@@ -37,7 +44,7 @@ export interface AssociationCall {
   kind: AssociationKind;
   name: string;
   options: RecordLiteral;
-  inScope?: boolean;
+  klass?: string;
 }
 
 export interface SecurePasswordCall {
@@ -181,6 +188,7 @@ export interface ClassInfo {
   serializedColumns: Set<string>;
   includedCalls: readonly RuntimeCall[];
   includedLists: IncludedList[];
+  constants: Map<string, string>;
   skipTimeZoneConversionForAttributes?: SkippedAttributes;
   mutatesInheritedList?: boolean;
   tableName?: string;
@@ -401,19 +409,27 @@ function buildClassInfo(
       inheritedDeclarations?.get(constantKey(sourceFile, cls.name!.text))?.includedCalls ??
       [],
     includedLists: included?.lists ?? [],
+    constants: new Map(
+      link ? [] : inheritedDeclarations?.get(constantKey(sourceFile, cls.name!.text))?.constants,
+    ),
+  };
+  const constantOf: ConstantOf = (name) => {
+    const constant = link ? classOf(name, link) : undefined;
+    if (constant !== undefined) info.constants.set(name.text, constant);
+    return info.constants.get(name.text);
   };
 
   for (const member of cls.members) {
     readSkipMember(member, info, link);
     if (info.skip) {
-      readSkippedMember(member, info);
+      readSkippedMember(member, info, constantOf);
       continue;
     }
     recordExistingMember(member, info);
     if (ts.isClassStaticBlockDeclaration(member)) {
       for (const s of member.body.statements) {
         readStaticAssignment(s, info);
-        const call = readCall(s);
+        const call = readCall(s, constantOf);
         if (call) info.calls.push(call);
       }
     }
@@ -426,7 +442,7 @@ function buildClassInfo(
   return info;
 }
 
-function readSkippedMember(member: ts.ClassElement, info: ClassInfo): void {
+function readSkippedMember(member: ts.ClassElement, info: ClassInfo, constantOf: ConstantOf): void {
   if (!ts.isClassStaticBlockDeclaration(member)) {
     const { modifiers } = member as Partial<ts.NamedMemberBase>;
     const name = lastName(member);
@@ -435,7 +451,7 @@ function readSkippedMember(member: ts.ClassElement, info: ClassInfo): void {
     return;
   }
   for (const s of member.body.statements) {
-    const call = readCall(s);
+    const call = readCall(s, constantOf);
     if (call && /^(macro|scope)$/.test(call.kind)) info.calls.push(call);
   }
 }
@@ -1377,6 +1393,7 @@ type TypeText = (type: ts.Node, rename?: (name: ts.Identifier) => string | undef
 /** @noRailsEquivalent PERMANENT */
 export function readCall(
   node: ts.Node,
+  constantOf: ConstantOf,
   receiver = "this",
   typeText: TypeText = (type, rename) => qualifiedType(type, node.getSourceFile().fileName, rename),
 ): RuntimeCall | null {
@@ -1385,7 +1402,7 @@ export function readCall(
   const callee = call.expression;
   if (!ts.isPropertyAccessExpression(callee)) return null;
   const method = callee.name.text;
-  if (isExtendOf(callee.expression, receiver)) return readMacroCall(method, call, true);
+  if (isExtendOf(callee.expression, receiver)) return readMacroCall(method, call, constantOf, true);
   if (unwrapped(callee.expression).getText() !== receiver) return null;
 
   switch (method) {
@@ -1417,7 +1434,7 @@ export function readCall(
     case "serialize":
       return readSerializeCall(call);
     default:
-      return readMacroCall(method, call);
+      return readMacroCall(method, call, constantOf);
   }
 }
 

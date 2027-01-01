@@ -12,10 +12,10 @@ export function stateMachine(args: readonly unknown[], model: MacroModel) {
   const block = call.find((arg): arg is Block => typeof arg === "function");
   const machine = machinesOf(model).find(({ calls }) => calls.includes(args));
 
-  const associations: { kind: string; name: string; className: string; inScope: boolean }[] = [];
-  const hasMany = (className: string, inScope: boolean): void => {
-    const name = camelize(tableize(className).split("/").at(-1)!, false);
-    associations.push({ kind: "hasMany", name, className, inScope });
+  const associations: { kind: string; name: string; className: unknown }[] = [];
+  const hasMany = (transitionClass: string, className: unknown = transitionClass): void => {
+    const name = camelize(tableize(transitionClass).split("/").at(-1)!, false);
+    associations.push({ kind: "hasMany", name, className });
   };
   for (const {
     name: method,
@@ -27,10 +27,11 @@ export function stateMachine(args: readonly unknown[], model: MacroModel) {
     const { class: transitionClass, ownerClass } = options as Options;
     if (ownerClass != null) continue;
     if (transitionClass != null) {
-      const className = (transitionClass as Options)[CONSTANT];
-      if (typeof className === "string") hasMany(className, true);
+      const constant = (transitionClass as Options)[CONSTANT];
+      if (typeof constant === "string")
+        hasMany(constant.slice(constant.lastIndexOf("#") + 1), transitionClass);
     } else if (machine && !machine.isUnread) {
-      hasMany(`${model.baseClass}${camelize(machine.attribute ?? machine.name)}Transition`, false);
+      hasMany(`${model.baseClass}${camelize(machine.attribute ?? machine.name)}Transition`);
     }
   }
   return { associations };

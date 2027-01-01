@@ -19,6 +19,7 @@ export interface InheritedDeclarations {
   ancestors?: readonly SkippingAncestor[];
   skipTimeZoneConversionForAttributes?: SkippedAttributes;
   includedCalls?: readonly RuntimeCall[];
+  constants?: ReadonlyMap<string, string>;
 }
 
 type SkipListKeys = "skipTimeZoneConversionForAttributes" | "mutatesInheritedList";
@@ -87,6 +88,7 @@ export function declaringClasses(sf: ts.SourceFile, link?: Link): DeclaringClass
     const declared = {
       ...inheritDeclarations(undefined, info),
       includedCalls: info.includedCalls,
+      constants: info.constants,
       reflections: info.calls
         .filter(isAssociationCall)
         .map((call) => ({ fileName, className: info.name, call })),
@@ -184,7 +186,9 @@ export function inheritedDeclarations(
     );
     const list = listOf(key);
     const includedCalls = declaredBy(key)?.includedCalls ?? [];
+    const constants = declaredBy(key)?.constants ?? new Map();
     const own = {
+      ...(constants.size > 0 && { constants }),
       ...(includedCalls.length > 0 && { includedCalls }),
       ...((flagged.has(key) || list) && {
         skipTimeZoneConversionForAttributes: flagged.has(key) ? dynamicSkippedAttributes() : list,

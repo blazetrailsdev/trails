@@ -240,7 +240,12 @@ export function appModelsPlugin(
         return declaringClasses(retained.sourceFile, link);
       });
       cached = { text, classes };
-      if (!included.has(p) && !/\binclude\(|skipTimeZoneConversionForAttributes/.test(text))
+      const isLinked = [...classes.values()].some(({ constants }) => constants?.size);
+      if (
+        !included.has(p) &&
+        !isLinked &&
+        !/\binclude\(|skipTimeZoneConversionForAttributes/.test(text)
+      )
         parsed.set(p, cached);
     }
     return cached.classes;

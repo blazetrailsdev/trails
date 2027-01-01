@@ -171,12 +171,12 @@ export type AssociationSpec =
 export type SelectArg =
   string | ArelNode | Record<string, unknown> | readonly (string | ArelNode)[];
 
-export type WithArg = Record<
-  string,
+type WithValue =
   | import("../relation.js").Relation<any, boolean>
-  | string
-  | Array<import("../relation.js").Relation<any, boolean> | string>
->;
+  | import("../associations/collection-proxy.js").CollectionProxy<any>
+  | string;
+
+export type WithArg = Record<string, WithValue | WithValue[]>;
 
 export type JoinSpec = AssociationSpec | Nodes.Join | JoinSpec[];
 

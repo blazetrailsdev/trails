@@ -5,6 +5,7 @@ import { bySource } from "./by-source.js";
 import {
   assignmentsTo,
   bindingOf,
+  classOf,
   declarationsOf,
   holderOf,
   importsOf,
@@ -492,8 +493,11 @@ export function readIncludedCalls(
           for (const module of nested.modules) include(module, at, isReached);
         const value = readList(expression, receiver);
         if (value) lists.push({ at, receiver, value: isReached ? value : undefined });
-        const call = readCall(expression, receiver, (type, rename) =>
-          qualifiedType(type, fileName, rename),
+        const call = readCall(
+          expression,
+          (name) => classOf(name, link),
+          receiver,
+          (type, rename) => qualifiedType(type, fileName, rename),
         );
         if (call) calls.push(call);
       }

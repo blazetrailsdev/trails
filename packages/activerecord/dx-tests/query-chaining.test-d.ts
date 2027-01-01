@@ -1,5 +1,5 @@
 import { describe, it, expectTypeOf, assertType } from "vitest";
-import { Base, Relation } from "@blazetrails/activerecord";
+import { type AssociationProxy, Base, Relation } from "@blazetrails/activerecord";
 
 class Post extends Base {
   declare title: string;
@@ -223,5 +223,16 @@ describe("query chaining DX", () => {
   it("a chained where(...).order(...) keeps the model type", () => {
     const rel = {} as Relation<Post>;
     expectTypeOf(rel.where({ published: true }).order("title")).toEqualTypeOf<Relation<Post>>();
+  });
+
+  it("with takes an association as a CTE, alone or in an array", () => {
+    const posts = {} as AssociationProxy<Post>;
+    expectTypeOf(Post.with({ cte: posts })).toEqualTypeOf<Relation<Post>>();
+    expectTypeOf(Post.where({}).with({ cte: posts, other: [posts, Post.all()] })).toEqualTypeOf<
+      Relation<Post>
+    >();
+    expectTypeOf(Post.withRecursive({ cte: [posts, "SELECT 1"] })).toEqualTypeOf<Relation<Post>>();
+    // @ts-expect-error Ruby raises ArgumentError: Unsupported argument type: `1` Integer
+    Post.with({ cte: 1 });
   });
 });

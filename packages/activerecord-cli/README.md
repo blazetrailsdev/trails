@@ -389,10 +389,8 @@ export const hasPaperTrail: ModelMacro = ([options]) => {
 - `associations` names associations the macro declares, each with its `kind`, such as
   `"hasMany"`, its `name` and its `className`. They are typed as the model's own are. One
   that the model declares or inherits is left as it is, and so is one whose class is not a
-  model. `inScope: true` says the `className` is a name the file itself can use.
-  When two models share the class's name, give a `hasMany` that goes `through` the
-  association a `className`. Without one it is typed right only with a `source`, on the
-  class that calls the macro.
+  model. For a class the call was given, pass on the argument itself as the `className`
+  (see `partialCalls` below), so that it is found by its file and not by its name.
 - `stringAttributes` names attributes that read a string though their column is an integer.
 - `unlessDefined: true` also leaves out a scope or static member when the model or a
   superclass writes a `scope` or static member of that name, for a macro that checks
@@ -425,7 +423,8 @@ class above it that is not abstract or the class itself, with its namespace
   symbol a list with `[value]` for each computed key and `[]` for each spread. A method call,
   such as `any.except("on")`, is an object with its `name` and `args` under
   `Symbol.for("@blazetrails/method-call")`, and so is `new Map([…])`, whose name is `Map`.
-  The name of a class that the file declares, or imports by its own name, is under
+  A class that the file declares or imports is an object with the file that declares it and
+  its name there, such as `"/app/models/billing/audit.ts#Audit"`, under
   `Symbol.for("@blazetrails/constant")`.
 - `writtenInterfaces` are the types the model's own `interface` lines extend, each with its
   `name` and the string literals in its type argument, its `shape`.
