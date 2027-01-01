@@ -62,6 +62,16 @@ describe("Errno::EMFILE", () => {
   });
 });
 
+describe("Errno::EALREADY", () => {
+  it("carries errno 114, and is the class of an error carrying its code", () => {
+    const error = new Errno.EALREADY("x");
+    expect([error.errno, error.message]).toEqual([114, "Operation already in progress - x"]);
+    expect(Object.assign(new Error("x"), { code: "EALREADY" }) instanceof Errno.EALREADY).toBe(
+      true,
+    );
+  });
+});
+
 describe("Errno::EINTR", () => {
   it("carries errno 4 and Ruby's message", () => {
     const error = new Errno.EINTR("x");

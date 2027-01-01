@@ -1,7 +1,12 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
+import { createServer as createHttpsServer, type ServerOptions } from "node:https";
+import { connect, createServer as createNetServer, type AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Logger } from "@blazetrails/ruby-compat/logger";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -191,13 +196,9 @@ describe("OAuth2::Client over fetch", () => {
         }),
     );
 
-  it("refuses openTimeout with the default adapter and gives it to another", async () => {
-    const connectionOpts = { request: { openTimeout: 1 } };
-    const client = new OAuth2.Client("abc", "def", { site: "http://127.0.0.1:1", connectionOpts });
-    await expect(client.request("get", "/")).rejects.toThrow(NotImplementedError);
-
+  it("gives openTimeout to an adapter from the connection block", async () => {
     let seen: AdapterRequest | undefined;
-    await adapted((init) => (seen = init), connectionOpts).request("get", "/");
+    await adapted((init) => (seen = init), { request: { openTimeout: 1 } }).request("get", "/");
     expect(seen!.openTimeout).toBe(1);
     expect(seen!.signal).toBeUndefined();
   });
@@ -238,5 +239,234 @@ describe("OAuth2::Client over fetch", () => {
         }),
       ).rejects.toThrow(NotImplementedError);
     });
+  });
+});
+
+describe("OAuth2::Client over Net::HTTP", () => {
+  type Certificate = InstanceType<typeof OpenSSL.X509.Certificate>;
+  type RSA = InstanceType<typeof OpenSSL.PKey.RSA>;
+  type Issued = { cert: Certificate; key: RSA };
+
+  function issueCert(
+    cn: string,
+    serial: number,
+    extension: [string, string],
+    ca: Issued | null = null,
+  ): Issued {
+    const key = new OpenSSL.PKey.RSA(2048);
+    const cert = new OpenSSL.X509.Certificate();
+    cert.version = 2;
+    cert.serial = serial;
+    cert.subject = OpenSSL.X509.Name.parse(`/CN=${cn}`);
+    cert.issuer = ca?.cert.subject ?? cert.subject;
+    cert.publicKey = key.publicKey;
+    cert.notBefore = new Date(Date.now() - 3600 * 1000);
+    cert.notAfter = new Date(Date.now() + 3600 * 1000);
+    cert.addExtension(new OpenSSL.X509.ExtensionFactory().createExtension(...extension));
+    cert.sign(ca?.key ?? key, OpenSSL.Digest.SHA256);
+    return { cert, key };
+  }
+
+  const ca = issueCert("Test CA", 1, ["basicConstraints", "CA:TRUE"]);
+  const localhost = issueCert("localhost", 2, ["subjectAltName", "DNS:localhost"], ca);
+  const clientCert = issueCert("client", 3, ["basicConstraints", "CA:FALSE"], ca);
+  const certStore = new OpenSSL.X509.Store();
+  certStore.addCert(ca.cert);
+
+  async function start(server: Server): Promise<number> {
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    return (server.address() as AddressInfo).port;
+  }
+
+  async function listenTls(options: ServerOptions = {}): Promise<string> {
+    const server = createHttpsServer(
+      { cert: localhost.cert.toPem(), key: localhost.key.toPem(), ...options },
+      (_req, res) => res.end("secure"),
+    );
+    return `https://localhost:${await start(server)}`;
+  }
+
+  const over = (site: string, connectionOpts: object) =>
+    new OAuth2.Client("abc", "def", { site, connectionOpts });
+
+  it("raises TimeoutError when the connect exceeds openTimeout", async () => {
+    const sockets: { destroy(): void }[] = [];
+    const server = createNetServer((socket) => void sockets.push(socket));
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const site = `https://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    try {
+      await expect(
+        over(site, { request: { openTimeout: 0.05 } }).request("get", "/"),
+      ).rejects.toThrow(OAuth2.TimeoutError);
+    } finally {
+      for (const socket of sockets) socket.destroy();
+      server.close();
+    }
+  });
+
+  it("does not bound a slow response by openTimeout, and does by timeout", async () => {
+    const site = await listen((_req, res) => void setTimeout(() => res.end("slow"), 400));
+    const response = await over(site, { request: { openTimeout: 0.2 } }).request("get", "/");
+    expect(response.body()).toBe("slow");
+    await expect(
+      over(site, { request: { openTimeout: 5, timeout: 0.05 } }).request("get", "/"),
+    ).rejects.toThrow(OAuth2.TimeoutError);
+  });
+
+  it("raises ConnectionError when the connection is refused", async () => {
+    const site = await listen(() => {});
+    await close(servers.pop()!);
+    await expect(over(site, { request: { openTimeout: 5 } }).request("get", "/")).rejects.toThrow(
+      OAuth2.ConnectionError,
+    );
+  });
+
+  it("raises ConnectionError for a gzip body it cannot inflate", async () => {
+    const site = await listen((_req, res) => {
+      res.writeHead(200, { "content-encoding": "gzip" });
+      res.end("not gzip");
+    });
+    await expect(over(site, { request: { openTimeout: 5 } }).request("get", "/")).rejects.toThrow(
+      OAuth2.ConnectionError,
+    );
+  });
+
+  it("sends the method, headers and body, and answers the status, headers and body", async () => {
+    const seen: unknown[] = [];
+    const site = await listen((req, res, body) => {
+      seen.push(req.method, req.url, req.headers["x-a"], req.headers["content-type"], body);
+      res.writeHead(201, { "x-b": "2", "set-cookie": ["a=1", "b=2"] });
+      res.end("made\u00e9");
+    });
+    const client = over(site, { request: { openTimeout: 5 } });
+    const response = await client.request("post", "/t?q=1", {
+      body: { k: "v w" },
+      headers: { "X-A": "1" },
+    });
+    expect(seen).toEqual(["POST", "/t?q=1", "1", "application/x-www-form-urlencoded", "k=v%20w"]);
+    expect([response.status(), response.body()]).toEqual([201, "made\u00e9"]);
+    const headers = response.headers() as Headers;
+    expect(headers.get("x-b")).toBe("2");
+    expect(headers.get("set-cookie")).toBe("a=1, b=2");
+
+    const connectionOpts = { request: { openTimeout: 5 } };
+    const bare = new OAuth2.Client("abc", "def", { site, connectionOpts }, () => {});
+    await bare.request("post", "/p", { body: new Blob(["blob"], { type: "text/x" }) });
+    expect(seen.slice(-2)).toEqual(["text/x", "blob"]);
+
+    await bare.request("post", "/p", {
+      body: new StringIO("stream"),
+      headers: { "Content-Type": "text/y", "Content-Length": "6" },
+    });
+    expect(seen.slice(-2)).toEqual(["text/y", "stream"]);
+  });
+
+  it("sends Content-Length: 0 for a POST, PUT or PATCH with no body, as fetch does", async () => {
+    const seen: unknown[] = [];
+    const site = await listen((req, res) => {
+      seen.push([req.method, req.headers["content-length"]]);
+      res.end();
+    });
+    for (const connectionOpts of [{}, { request: { openTimeout: 5 } }]) {
+      for (const verb of ["post", "put", "patch", "delete", "get"]) {
+        await over(site, connectionOpts).request(verb, "/");
+      }
+    }
+    const expected = [
+      ["POST", "0"],
+      ["PUT", "0"],
+      ["PATCH", "0"],
+      ["DELETE", undefined],
+      ["GET", undefined],
+    ];
+    expect(seen).toEqual([...expected, ...expected]);
+  });
+
+  it("verifies the server against the given CA unless verify is false", async () => {
+    const site = await listenTls();
+    const get = async (ssl: object) => (await over(site, { ssl }).request("get", "/")).body();
+    expect(await get({ certStore })).toBe("secure");
+    expect(await get({ verify: false })).toBe("secure");
+    await expect(get({ verify: true })).rejects.toThrow(OpenSSL.SSL.SSLError);
+  });
+
+  it("verifies the server against a caFile and a caPath", async () => {
+    const site = await listenTls();
+    const caPath = await mkdtemp(join(tmpdir(), "oauth2-ca-"));
+    try {
+      const caFile = join(caPath, "0a1b2c3d.0");
+      await writeFile(caFile, ca.cert.toPem());
+      for (const ssl of [{ caFile }, { caPath }]) {
+        expect((await over(site, { ssl }).request("get", "/")).body()).toBe("secure");
+      }
+    } finally {
+      await rm(caPath, { recursive: true });
+    }
+  });
+
+  it("presents the client certificate and key", async () => {
+    const site = await listenTls({
+      ca: ca.cert.toPem(),
+      requestCert: true,
+      rejectUnauthorized: true,
+      maxVersion: "TLSv1.2",
+    });
+    const ssl = { certStore, clientCert: clientCert.cert, clientKey: clientCert.key };
+    expect((await over(site, { ssl }).request("get", "/")).body()).toBe("secure");
+    await expect(over(site, { ssl: { certStore } }).request("get", "/")).rejects.toThrow();
+  });
+
+  it("refuses an ssl option it does not know", async () => {
+    for (const site of ["https://localhost:1", "http://localhost:1"]) {
+      await expect(over(site, { ssl: { ca: "pem" } }).request("get", "/")).rejects.toThrow(
+        "ca is not an ssl option",
+      );
+    }
+  });
+
+  it("sends a request through the proxy", async () => {
+    const seen: unknown[] = [];
+    const proxy = await listen((req, res) => {
+      seen.push(req.url, req.headers.host, req.headers["proxy-authorization"]);
+      res.end("proxied");
+    });
+    const client = over("http://provider.invalid", { proxy });
+    expect((await client.request("get", "/a?b=1")).body()).toBe("proxied");
+    expect(seen).toEqual(["http://provider.invalid/a?b=1", "provider.invalid", undefined]);
+
+    const schemeless = over("http://provider.invalid", { proxy: proxy.slice(7) });
+    expect((await schemeless.request("get", "/")).body()).toBe("proxied");
+
+    const bare = over("http://provider.invalid", {
+      proxy: { uri: proxy, user: "u", password: "p" },
+    });
+    expect((await bare.request("get", "/")).body()).toBe("proxied");
+    expect(seen.at(-1)).toBe(`Basic ${btoa("u:p")}`);
+  });
+
+  it("tunnels an https request through the proxy with its credentials", async () => {
+    const site = await listenTls();
+    const seen: unknown[] = [];
+    const server = createServer();
+    server.on("connect", (req, socket) => {
+      seen.push(req.url, req.headers["proxy-authorization"]);
+      const upstream = connect(Number(new URL(site).port), "127.0.0.1", () => {
+        socket.write("HTTP/1.1 200 OK\r\n\r\n");
+        upstream.pipe(socket).pipe(upstream);
+      });
+      upstream.on("error", () => socket.destroy());
+      socket.on("error", () => upstream.destroy());
+    });
+    const proxy = `http://u:p%40s+s@127.0.0.1:${await start(server)}`;
+    const client = over(site, { proxy, ssl: { certStore } });
+    expect((await client.request("get", "/")).body()).toBe("secure");
+    expect(seen).toEqual([new URL(site).host, `Basic ${btoa("u:p@s+s")}`]);
+  });
+
+  it("refuses a proxy it cannot speak to", async () => {
+    await expect(
+      over("http://provider.invalid", { proxy: "https://proxy.invalid" }).request("get", "/"),
+    ).rejects.toThrow(NotImplementedError);
   });
 });

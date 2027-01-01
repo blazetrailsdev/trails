@@ -666,8 +666,10 @@ export class HTTP extends Protocol {
             `CONNECT ${this.connAddress()}:${this.port} HTTP/${HTTP.HTTPVersion}\r\n` +
             `Host: ${this.address}:${this.port}\r\n`;
           const proxyUser = await this.proxyUser();
-          if (proxyUser) {
-            const credential = Base64.strictEncode64(`${proxyUser}:${await this.proxyPass()}`);
+          if (proxyUser != null) {
+            const credential = Base64.strictEncode64(
+              `${proxyUser}:${(await this.proxyPass()) ?? ""}`,
+            );
             buf += `Proxy-Authorization: Basic ${credential}\r\n`;
           }
           buf += "\r\n";
@@ -804,6 +806,10 @@ export class HTTP extends Protocol {
         if (req.get("connection") == null) req.set("connection", "close");
         return this.request(req, body, block);
       })) as HTTPResponse;
+    }
+    const proxyUser = await this.proxyUser();
+    if (proxyUser != null) {
+      if (!this.isUseSsl()) req.proxyBasicAuth(proxyUser, await this.proxyPass());
     }
     req.setBodyInternal(body);
     return this.transportRequest(req, block);
