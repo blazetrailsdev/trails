@@ -40,6 +40,14 @@ describe("HMAC keys that hold public key material", () => {
   });
 });
 
+describe("JWT.decode with a Symbol issuer", () => {
+  it("matches it by its name", () => {
+    const token = JWT.encode({ iss: "me" }, "secret", "HS256");
+    const iss = Symbol.for("me");
+    expect(JWT.decode(token, "secret", true, { verifyIss: true, iss })[0]).toEqual({ iss: "me" });
+  });
+});
+
 describe("JWT.encode with a Symbol in the payload", () => {
   it("writes it by its name", () => {
     const admin = Symbol.for("admin");

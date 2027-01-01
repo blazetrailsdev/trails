@@ -33,6 +33,8 @@ const testPkey = <T = InstanceType<typeof OpenSSL.PKey.RSA>>(name: string): T =>
 
 const raisedWith = (klass: new (message: string) => Error, message: RegExp) =>
   expect.toSatisfy((e) => e instanceof klass && message.test(e.message));
+const missingIss = raisedWith(InvalidIssuerError, /received <none>/);
+const missingJti = new InvalidJtiError("Missing jti");
 const startsWithMe = (iss: string) => iss.startsWith("me");
 
 describe("JWT", () => {
@@ -658,22 +660,18 @@ describe("JWT", () => {
           });
 
           it("raises JWT::InvalidJtiError when the jti is verified", () => {
-            expect(() => decode(payload, { verifyJti: true })).toThrow(
-              new InvalidJtiError("Missing jti"),
-            );
+            expect(() => decode(payload, { verifyJti: true })).toThrow(missingJti);
           });
 
           it("raises JWT::InvalidIssuerError without calling an issuer Proc", () => {
             expect(() => decode(payload, { verifyIss: true, iss: startsWithMe })).toThrow(
-              raisedWith(InvalidIssuerError, /received <none>/),
+              missingIss,
             );
           });
 
           it("raises JWT::InvalidJtiError without calling a jti validator that takes the payload", () => {
             const verifyJti = (_jti: unknown, payload: Payload) => payload["iat"];
-            expect(() => decode(payload, { verifyJti })).toThrow(
-              new InvalidJtiError("Missing jti"),
-            );
+            expect(() => decode(payload, { verifyJti })).toThrow(missingJti);
           });
 
           it("raises JWT::MissingRequiredClaim when a claim is required", () => {
@@ -713,9 +711,7 @@ describe("JWT", () => {
       });
 
       it("raises JWT::InvalidIssuerError without calling an issuer Proc", () => {
-        expect(() => decode({ verifyIss: true, iss: startsWithMe })).toThrow(
-          raisedWith(InvalidIssuerError, /received <none>/),
-        );
+        expect(() => decode({ verifyIss: true, iss: startsWithMe })).toThrow(missingIss);
       });
 
       it("raises JWT::InvalidSubError when the expected subject is blank", () => {

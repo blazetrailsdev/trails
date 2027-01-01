@@ -10,7 +10,9 @@ export class Issuer {
   private _issuers: unknown[];
 
   constructor({ issuers }: { issuers: unknown }) {
-    this._issuers = rbFArray(issuers);
+    this._issuers = rbFArray(issuers).map((item) =>
+      typeof item === "symbol" ? rbObjAsString(item) : item,
+    );
   }
 
   verifyBang({ context }: { context: { payload: unknown }; [arg: string]: unknown }): null {

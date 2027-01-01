@@ -1,3 +1,4 @@
+import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { describe, expect, it } from "vitest";
 import { Issuer } from "../../lib/claims/issuer.js";
@@ -193,9 +194,7 @@ describe("JWT::Claims::Issuer", () => {
   });
 
   describe("when issuer is given as a Method instance", () => {
-    function issuerStartWithRuby(issuer: string) {
-      return issuer.startsWith("ruby");
-    }
+    const issuerStartWithRuby = rbObjMethod({ startsWithRuby }, "startsWithRuby");
 
     it("passes validation", () => {
       verifyBang(issuerStartWithRuby);
