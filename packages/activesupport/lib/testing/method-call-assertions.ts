@@ -112,12 +112,11 @@ export class Mock {
       );
     }
 
-    const matchedArgs = this.#match(
-      expectedArgs,
-      args,
-      `mocked method ${muPp(sym)} called with unexpected arguments`,
-      [args],
-    );
+    const zippedArgs = expectedArgs.map((mod, i) => [mod, args[i]] as const);
+    const unexpectedArgs = `mocked method ${muPp(sym)} called with unexpected arguments`;
+    const argsMatched = this.#isFullyMatched(zippedArgs, unexpectedArgs, [args]);
+
+    if (!argsMatched) throw new MockExpectationError(`${unexpectedArgs} ${muPp(args)}`);
 
     if (Object.keys(expectedKwargs).sort().join("\0") !== Object.keys(kwargs).sort().join("\0")) {
       throw new MockExpectationError(
@@ -125,42 +124,49 @@ export class Mock {
       );
     }
 
-    const keys = Object.keys(expectedKwargs);
-    const matchedKwargs = this.#match(
-      Object.values(expectedKwargs),
-      keys.map((ek) => kwargs[ek]),
-      `mocked method ${muPp(sym)} called with unexpected keyword arguments`,
+    const zippedKwargs = Object.entries(expectedKwargs).map(
+      ([ek, ev]) => [ek, [ev, kwargs[ek]]] as const,
+    );
+    const unexpectedKwargs = `mocked method ${muPp(sym)} called with unexpected keyword arguments`;
+    const kwargsMatched = this.#isFullyMatched(
+      zippedKwargs.map(([, pair]) => pair),
+      unexpectedKwargs,
       [expectedKwargs, kwargs],
     );
 
+    if (!kwargsMatched) {
+      throw new MockExpectationError(
+        `${unexpectedKwargs} ${muPp(expectedKwargs)} vs ${muPp(kwargs)}`,
+      );
+    }
+
+    const recorded = ([e, a]: readonly [unknown, unknown]) =>
+      isRecords(e) || isRecords(a) || rtest(caseEqual(e, a)) ? e : a;
     actualCalls.push({
       retval,
-      args: matchedArgs,
-      kwargs: Object.fromEntries(keys.map((k, i) => [k, matchedKwargs[i]])),
+      args: zippedArgs.map(recorded),
+      kwargs: Object.fromEntries(zippedKwargs.map(([k, pair]) => [k, recorded(pair)])),
     });
     this.#actualCalls.set("call", actualCalls);
 
     return retval;
   }
 
-  #match(mods: unknown[], actual: unknown[], unexpected: string, shown: unknown[]): unknown[] {
+  #isFullyMatched(
+    zipped: (readonly [unknown, unknown])[],
+    unexpected: string,
+    shown: unknown[],
+  ): boolean {
     const answers: Promise<unknown>[] = [];
-    const matched: unknown[] = [];
-    const fullyMatched = mods.every((mod, i) => {
-      const answer = caseEqual(mod, actual[i]);
+    const fullyMatched = zipped.every(([mod, a]) => {
+      const answer = caseEqual(mod, a);
       if (answer instanceof Promise) answers.push(answer);
-      matched.push(rtest(answer) ? mod : actual[i]);
-      return rtest(answer) || rbEqual(mod, actual[i]);
+      return rtest(answer) || rbEqual(mod, a);
     });
-
     if (answers.length > 0) {
       this.#comparisons.push({ answers: Promise.allSettled(answers), unexpected, shown });
     }
-
-    if (!fullyMatched) {
-      throw new MockExpectationError(`${unexpected} ${shown.map((obj) => muPp(obj)).join(" vs ")}`);
-    }
-    return matched;
+    return fullyMatched;
   }
 
   /** @noRailsEquivalent PERMANENT */
