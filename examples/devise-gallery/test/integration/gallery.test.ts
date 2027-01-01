@@ -91,7 +91,7 @@ describe("GalleryTest", () => {
   it("gives a plugin page the same four parts", async () => {
     await t.get("/letter-opener");
     expect(t.response.status).toBe(200);
-    expect(texts("title")).toEqual(["How mail opens"]);
+    expect(texts("title")).toEqual(["How mail opens · Devise gallery"]);
     expect(texts("h1")).toEqual(["How mail opens"]);
     expect(texts("h2")).toEqual(["What it adds", "Try it", "Demo buttons", "Files to read"]);
     expect(texts(".demo button, .demo input[type=submit]").length).toBe(1);

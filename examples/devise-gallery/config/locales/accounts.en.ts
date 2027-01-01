@@ -1,9 +1,19 @@
 export const en = {
+  activerecord: {
+    models: { everything: { one: "Everything account", other: "Everything accounts" } },
+  },
   devise: {
+    failure: {
+      everything: {
+        second_factor_required:
+          "Sign in with your password and your second factor: this way in does not ask for it.",
+      },
+    },
     omniauth_callbacks: {
       no_email: "you gave no email",
       already_linked: "%{email} already signs in to another account",
       now_linked: "%{email} is now linked to this account.",
+      not_linked: "no account is linked to it",
     },
   },
   admins: {
@@ -45,15 +55,28 @@ export const en = {
     sessions: {
       new: { with_passkey: "Log in with a passkey", or_password: "Or use your password:" },
     },
+    "second-factor-webauthn-credentials": {
+      new: {
+        add: "Add a security key",
+        name_hint: "Something you will recognize, such as where you keep it.",
+      },
+    },
+    "two-factor-authentications": {
+      new: {
+        heading: "Use your security key",
+        hint: "Your password is right. Now use the security key or the passkey you added to this account.",
+        use: "Use the key",
+      },
+    },
     shared: {
       "prompt-messages": {
         cancelled:
           "Nothing happened: the browser's prompt was cancelled, or ran out of time. You can try again.",
-        exists: "This device already has a passkey for this account.",
+        exists: "This device or key is already on this account.",
         failed: "That did not work. Reload the page and try again.",
         insecure:
-          "Passkeys do not work at this address. They need HTTPS and a domain name, or localhost.",
-        unsupported: "This browser does not support passkeys.",
+          "Passkeys and security keys do not work at this address. They need HTTPS and a domain name, or localhost.",
+        unsupported: "This browser does not support passkeys or security keys.",
       },
     },
   },

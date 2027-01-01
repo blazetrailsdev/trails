@@ -1,7 +1,7 @@
 import { glob, readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { starterOf } from "@blazetrails/browser-runtime/app-image.ts";
-import { importSpecifiers, packageShim, transpile } from "@blazetrails/browser-runtime/modules.ts";
+import { packageShim } from "@blazetrails/browser-runtime/modules.ts";
 import { PACKAGE_NAMES } from "@blazetrails/browser-runtime/package-names.ts";
 import { leftOut } from "@blazetrails/browser-runtime/vite";
 import { starterDeclarations } from "../scripts/declarations.ts";
@@ -11,24 +11,6 @@ import { STARTERS } from "../scripts/images.ts";
 describe("PACKAGE_NAMES", () => {
   it("has a list for every starter", () => {
     expect(Object.keys(PACKAGE_NAMES).sort()).toEqual(Object.keys(STARTERS).sort());
-  });
-
-  it.each(Object.entries(STARTERS))("lists what %s imports", async (id, [root]) => {
-    const listed = [...PACKAGE_NAMES[id], ...(DECLARED_ONLY[id] ?? [])];
-    const missing = new Set<string>();
-    for await (const file of glob("{app,config,db,lib}/**/*.{ts,tse}", { cwd: root })) {
-      const text = await readFile(root + file, "utf8");
-      const found = file.endsWith(".ts")
-        ? importSpecifiers(transpile(text, `/${file}`, "")).map(({ spec }) =>
-            decodeURIComponent(spec),
-          )
-        : [...text.matchAll(/^import .*from "([^"]+)"|await import\("([^"]+)"/gm)].map(
-            ([, from, dynamic]) => from ?? dynamic,
-          );
-      for (const name of found)
-        if (name.startsWith("@blazetrails/") && !listed.includes(name)) missing.add(name);
-    }
-    expect([...missing]).toEqual([]);
   });
 });
 

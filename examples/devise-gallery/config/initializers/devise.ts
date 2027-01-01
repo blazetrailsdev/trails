@@ -1,5 +1,6 @@
 import { weeks } from "@blazetrails/activesupport";
 import { Devise } from "@blazetrails/devise";
+import { OmniAuth } from "@blazetrails/omniauth";
 import { Trails } from "@blazetrails/trailties";
 import "@blazetrails/devise/orm/active-record";
 
@@ -28,5 +29,12 @@ Devise.setup((config) => {
   config.responder.redirectStatus = ":see_other";
   config.passwordlessTokenizer = "SignedGlobalIDTokenizer";
 
-  if (!Trails.env.isProduction()) config.omniauth("developer");
+  if (!Trails.env.isProduction()) {
+    config.omniauth("developer");
+    config.omniauth("everything_developer", {
+      name: "everything_developer",
+      pathPrefix: "/everythings/auth",
+      strategyClass: OmniAuth.Strategies.Developer,
+    });
+  }
 });

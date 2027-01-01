@@ -31,9 +31,9 @@ development and in tests. For production, run `bin/trails vite:build` before you
 then wins. The package's own page has a passkey button, which fails for an account type without
 `passkeyAuthenticatable`.
 
-## Why there are six account types
+## Why there are seven account types
 
-One model cannot hold every module, so each page gets its own model and its own sign-in:
+Each plugin is easier to see alone, so each page gets its own model and its own sign-in:
 
 | Model           | Page                                    | Why it is separate                                                                                       |
 | --------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -41,8 +41,9 @@ One model cannot hold every module, so each page gets its own model and its own 
 | `Member`        | Magic link                              | Signs in with an emailed link, through a sessions controller that asks for no password                   |
 | `Teammate`      | Invitations                             | Has no sign-up: an account starts with an invitation                                                     |
 | `TwoFactorUser` | Two-factor account                      | Must not have `databaseAuthenticatable`, which signs in with a password alone                            |
-| `PasskeyUser`   | Passkeys                                | Has `databaseAuthenticatable`, which `devise-two-factor`'s modules must not be listed with               |
+| `PasskeyUser`   | Passkeys                                | Has `databaseAuthenticatable`, and a key as its second factor, not a code                                |
 | `Admin`         | Strict account                          | Has no sign-up, and `secureValidatable`, from devise-security, takes the place of Devise's `validatable` |
+| `Everything`    | None yet                                | Has a module from every plugin, and the [code that makes that safe](#the-everything-account)             |
 
 Every page shows who is signed in to each. On an account type's own page, its account is in "Try it",
 which then comes first. Signing out of one leaves the others signed in.
@@ -158,7 +159,7 @@ development, tests and the playground: they are public, so they protect nothing.
 
 ## Passkeys
 
-A `PasskeyUser` signs up with a password, adds a passkey, and from then on signs in with either.
+A `PasskeyUser` signs up with a password, adds a passkey, and from then on signs in with it alone.
 `devise-webauthn` brings the controllers and the browser's script, and `webauthn` checks the answers.
 
 Passkeys work only over HTTPS or on `localhost`, and never on an IP address: in development, open
@@ -182,7 +183,26 @@ authenticator in Chrome's developer tools. The page lists the steps.
   writes the reason under the button instead, in the visitor's language. It is imported before the
   gem's script, which reports a browser without passkeys as soon as it loads.
 - **The views are the app's own**, in `app/views/passkey-users/`, since the gem's are in English only.
-  `PasskeyUsers::PasskeysController` changes only where the visitor goes next.
+  The two controllers in `app/controllers/passkey-users/` change only where the visitor goes next.
+
+### The second factor
+
+`webauthnTwoFactorAuthenticatable` asks for a key after the password:
+
+| The account has                 | Its password                | Its passkey     |
+| ------------------------------- | --------------------------- | --------------- |
+| No key                          | Signs in                    |                 |
+| A security key, a passkey, both | Leads to a page for the key | Signs in, alone |
+
+- **Any key turns it on, a passkey included**, and removing the last one turns it off.
+- **A security key can become a passkey** if it kept the account (`discoverable`) and checked the visitor
+  when it was added (`uv_initialized`). The gem asks security keys not to keep the account, so most cannot.
+- **Only the password asks for the key.** A password reset would sign in without it, so the model sets
+  `signInAfterResetPassword` to false. It has no other way in that would.
+- **There are no backup codes**, unlike [two-factor sign-in](#two-factor-sign-in). Add a second key. To help
+  someone who lost them all, check who they are, and run
+  `await (await PasskeyUser.findByBang({ email })).webauthnCredentials.destroyAll()` in the console.
+- **Failed keys do not count towards a lock.** The step after the password lasts five minutes.
 
 ## The strict account
 
@@ -241,6 +261,47 @@ security question and answer.
   `SeededAdmin.restore`. A new record has no earlier passwords, so the first one is accepted
   again, and no code is pending. Production has neither the button nor the admin: create the first one in the console.
 
+## The everything account
+
+`Everything` has 21 modules, from every plugin. The plugins do not know about each other, so without
+more code a magic link, OmniAuth or an invitation signs in past the second factor, and any password is
+accepted. Ruby does the same. This is the code that fixes it:
+
+| Where                                     | What it does                                                                                                                                                                            |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `isPasswordRequired` on the model         | Puts back the password rules, which `magicLinkAuthenticatable` switches off                                                                                                             |
+| `isSecondFactorEnabled` on the model      | Asks for a code or a key, not both: with codes on, no key is asked for                                                                                                                  |
+| `signInAfterResetPassword: false`         | A password reset does not sign in                                                                                                                                                       |
+| `maximumAttempts: 10`                     | Locks after five bad passwords, since two strategies count each                                                                                                                         |
+| `config/initializers/everything.ts`       | Refuses a sign-in that did not ask for the second factor the account has, the app's own `signIn` included. It runs before the gems' hooks, one of which ends sessions in other browsers |
+| `endRememberMe`, on the model and the key | Turning on a second factor ends the "Remember me" cookies made before it                                                                                                                |
+| `config/initializers/devise.ts`           | Leaves Devise's order of strategies, so that a magic link is not counted as a bad password                                                                                              |
+
+What each way in does, which `test/integration/everything.test.ts` checks:
+
+| Way in            | With codes on | With a key        |
+| ----------------- | ------------- | ----------------- |
+| Password          | Refused       | Asked for the key |
+| Password and code | Signed in     | Asked for the key |
+| Backup code       | Signed in     | Asked for the key |
+| Passkey           | Signed in     | Signed in         |
+| "Remember me"     | Signed in     | Signed in         |
+| Magic link        | Refused       | Refused           |
+| OmniAuth          | Refused       | Refused           |
+| Invitation        | Refused       | Refused           |
+| Password reset    | Not signed in | Not signed in     |
+
+A locked, unconfirmed or expired account is refused whichever way it comes, except that accepting an
+invitation confirms it. An expired password signs in, and is then asked for a new one.
+
+**OmniAuth.** Devise draws OmniAuth's routes for one model, and here that is `User`. `Everything` is
+`omniauthable` too, but its `deviseFor` skips those routes. It has a provider of its own,
+`everything_developer`, whose two routes `config/routes.ts` writes out. They start with `/everythings`,
+set as the provider's `pathPrefix`, because Devise picks the controller for a failed sign-in from the path.
+
+It has no page yet, only Devise's own, such as `/everythings/sign-in`, which has no field for a code.
+`db/seeds.ts` creates `katherine@example.com` outside production.
+
 ## Languages
 
 The buttons at the top of each page switch between the five languages in
@@ -256,6 +317,9 @@ The buttons at the top of each page switch between the five languages in
   `config/locales/accounts.*.ts` has the rest: this app's own views, the account types' names, and three
   Spanish messages that `devise-i18n` leaves empty.
 - **A message keeps the language it was sent in.**
+- **Titles are translated too.** `deviseTitle` in `app/helpers/titles-helper.ts` gives each Devise page the
+  words of its heading and the account type, since most of those views come from a gem. Add a line there
+  for a new Devise controller. Every other page sets `contentFor("title")`.
 - **A missing translation falls back to English**, except in the tests, where it is an error. The
   gallery's own explanations are in English only.
 - **`app/views/admins/paranoid-verification-code/show.html.tse` replaces the gem's view**, whose heading
@@ -324,7 +388,7 @@ holds only the settings that differ from the defaults, so it is much shorter tha
 | `responder.errorStatus`              | A form with errors answers 422, not 200                                                    |
 | `responder.redirectStatus`           | A redirect after a `PUT` or `DELETE` answers 303, so that it is followed with a `GET`      |
 | `passwordlessTokenizer`              | devise-passwordless warns when this is unset, and falls back to its older tokenizer        |
-| `omniauth("developer")`              | Adds the strategy, outside production                                                      |
+| `omniauth("developer")`              | Adds the strategy, outside production, and again for the everything account                |
 
 Two more settings are in `config/initializers/webauthn.ts`, for [passkeys](#passkeys): `allowedOrigins`
 and `challengeStore`. `config/environments/test.ts` has a `":memory_store"` for the challenges, as they
@@ -360,8 +424,10 @@ without it. Two-factor also needs [its own keys](#two-factor-sign-in).
 | `app/helpers/demo/`                         | Finds that locked account for the page, only outside production            |
 | `app/models/seeded-teammate.ts`             | The first teammate's login, which the seeds and a demo button restore      |
 | `app/models/seeded-admin.ts`                | The admin's login, which the seeds and a demo button restore               |
+| `app/models/seeded-everything.ts`           | The login of the account with every module                                 |
 | `config/example-encryption-keys.ts`         | Public keys that encrypt `otp_secret`, in development, test and playground |
 | `app/javascript/passkey-prompts.js`         | Says why the browser's passkey prompt failed                               |
+| `app/helpers/titles-helper.ts`              | The titles of Devise's pages                                               |
 | `app/helpers/captcha-helper.ts`             | The sum on the admin's unlock form                                         |
 | `config/initializers/session-locale.ts`     | Answers each request in the language chosen for the session                |
 | `config/locales/`                           | The words that no package translates                                       |

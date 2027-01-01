@@ -276,6 +276,9 @@ jobs:
       - name: Examples type check
         if: ${{ !cancelled() && steps.build.outcome == 'success' && (fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.examples || (fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps['examples-on-types'] && steps.types.outputs.changed == 'true')) }}
         run: pnpm examples:typecheck
+      - name: The playground lists every package its apps import
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.examples }}
+        run: pnpm vitest run packages/website/playground/test/starter-imports.test.ts
       - name: Devise gallery tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.examples }}
         run: pnpm --filter @blazetrails/example-devise-gallery test

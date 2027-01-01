@@ -1,10 +1,11 @@
-import { I18n } from "@blazetrails/activesupport";
+import { I18n, minutes } from "@blazetrails/activesupport";
 import { en } from "@blazetrails/devise-webauthn/config/locales/en.js";
 import { FakeAuthenticator } from "@blazetrails/webauthn/fake-authenticator.js";
 import { FakeClient } from "@blazetrails/webauthn/fake-client.js";
 import { WebAuthn } from "@blazetrails/webauthn";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ApplicationIntegrationTest } from "../test-helper.ts";
+import { clearMessages, lastMessage } from "../test-helpers/letter-opener-helper.ts";
 import { pageOf } from "../test-helpers/page-helper.ts";
 
 const { PasskeyUser } = await import("../../app/models/passkey-user.ts");
@@ -19,6 +20,10 @@ const EMAIL = "ada@example.com";
 const PASSWORD = "analytical";
 const NOT_FOUND = "Your passkey doesn't exist or is not valid.";
 const UNVERIFIED = "Passkey verification failed.";
+const KEYS = "/passkey-users/second_factor_webauthn_credentials";
+const SECOND_STEP = "/passkey-users/two_factor_authentication";
+const KEY_NEEDED = "Two-factor authentication is required to sign in.";
+const KEY_UNKNOWN = "Your WebAuthn credential doesn't exist or is not valid.";
 
 describe("PasskeysTest", () => {
   let t: ApplicationIntegrationTest;
@@ -55,6 +60,35 @@ describe("PasskeysTest", () => {
     const userHandle = await accountHandle();
     return JSON.stringify(client.get({ challenge, userVerified: true, userHandle, signCount }));
   };
+
+  /** A security key reports whether it kept the account (`rk`), and whether it checked the visitor. */
+  const addKey = async (
+    name = "My key",
+    { client = device, rk = false, userVerified = true } = {},
+  ) => {
+    const challenge = await challengeFrom("/passkey-users/security_key_registration_options");
+    const publicKeyCredential = JSON.stringify(
+      client.create({ challenge, userVerified, extensions: { credProps: { rk } } }),
+    );
+    await t.post(KEYS, { params: { name, publicKeyCredential } });
+  };
+
+  const signInWithPassword = () =>
+    t.post("/passkey-users/sign-in", {
+      params: { passkey_user: { email: EMAIL, password: PASSWORD } },
+    });
+
+  const useKey = async (client = device) => {
+    const challenge = await challengeFrom("/passkey-users/security_key_authentication_options");
+    const allowCredentials = client === device ? await keyIds() : undefined;
+    const publicKeyCredential = JSON.stringify(client.get({ challenge, allowCredentials }));
+    await t.post(SECOND_STEP, { params: { publicKeyCredential } });
+  };
+
+  const keyIds = async () =>
+    (await (await account()).webauthnCredentials.toArray()).map(({ external_id }) => external_id);
+
+  const signedIn = async () => (await t.get("/passkeys"), page.accounts());
 
   const signInWith = async (publicKeyCredential: string, scope = "passkey-users") => {
     await t.post(`/${scope}/sign-in`, { params: { publicKeyCredential } });
@@ -158,9 +192,8 @@ describe("PasskeysTest", () => {
     expect(await signInWith(await answer())).toBe(UNVERIFIED);
   });
 
-  it("still signs in with the password, and refuses a wrong one", async () => {
+  it("signs in with the password before there is a key, and refuses a wrong one", async () => {
     await signUp();
-    await addPasskey();
     await signOut();
     const signIn = (password: string) =>
       t.post("/passkey-users/sign-in", { params: { passkey_user: { email: EMAIL, password } } });
@@ -168,6 +201,137 @@ describe("PasskeysTest", () => {
     expect(page.texts("main > .flash.alert")).toEqual(["Invalid email or password."]);
     await signIn(PASSWORD);
     expect(t.response.location).toBe(`${ORIGIN}/passkeys`);
+  });
+
+  it("asks for the security key after the password, and the password alone does not sign in", async () => {
+    await signUp();
+    await addKey();
+    expect(t.response.location).toBe(`${ORIGIN}/passkeys`);
+    await t.followRedirectBang();
+    expect(page.texts(".flash")).toEqual(["Security Key created successfully."]);
+    expect(page.texts(".security-keys li span")).toEqual(["My key"]);
+    expect(page.texts(".status")[0]).toContain("your password also needs a key");
+
+    await signOut();
+    await signInWithPassword();
+    expect(t.response.location).toBe(`${SECOND_STEP}/new`);
+    await t.followRedirectBang();
+    expect(page.texts("main > .flash")).toEqual([KEY_NEEDED]);
+    expect(
+      page.nodes(`form[action='${SECOND_STEP}'] webauthn-get input[type=submit]`),
+    ).toHaveLength(1);
+    expect(await signedIn()).toEqual([]);
+
+    await useKey();
+    expect(await signedIn()).toEqual([`passkey_user: ${EMAIL}`]);
+  });
+
+  it("refuses another account's key, a wrong key and a key with no password before it", async () => {
+    await signUp();
+    await addKey();
+    await signOut();
+    await t.post(SECOND_STEP, { params: { publicKeyCredential: "{}" } });
+    expect(t.response.location).toBe(`${ORIGIN}/passkey-users/sign-in`);
+    expect(await page.flash("alert")).toBe("Sign in was not initiated.");
+    expect(await signedIn()).toEqual([]);
+
+    const stranger = new FakeClient(ORIGIN);
+    const other = new ApplicationIntegrationTest("stranger");
+    const passwords = { password: PASSWORD, passwordConfirmation: PASSWORD };
+    const passkey_user = { email: "grace@example.com", ...passwords };
+    await other.post("/passkey-users", { params: { passkey_user } });
+    const mine = t;
+    t = other;
+    await addKey("Stranger's key", { client: stranger });
+    t = mine;
+    expect(await WebauthnCredential.count()).toBe(2);
+
+    await signInWithPassword();
+    await useKey(stranger);
+    expect(t.response.status).toBe(422);
+    expect(page.texts("main > .flash.alert")).toEqual([KEY_UNKNOWN]);
+    expect(await signedIn()).toEqual([]);
+
+    await signInWithPassword();
+    await (await (await account()).webauthnCredentials.first())!.updateBang({ sign_count: 100 });
+    await useKey();
+    expect(page.texts("main > .flash.alert")).toEqual(["Webauthn credential verification failed."]);
+    expect(await signedIn()).toEqual([]);
+  });
+
+  it("ends the second step after five minutes", async () => {
+    await signUp();
+    await addKey();
+    await signOut();
+    await signInWithPassword();
+    await new ApplicationIntegrationTest("clock").travel(minutes(6), {}, async () => {
+      await t.get(`${SECOND_STEP}/new`);
+      expect(t.response.location).toBe(`${ORIGIN}/passkey-users/sign-in`);
+      expect(await page.flash("alert")).toBe("Sign in was not initiated.");
+    });
+  });
+
+  it("makes a passkey of a key that can be one, and says so of one that cannot", async () => {
+    await signUp();
+    await addKey("Plain", { client: new FakeClient(ORIGIN) });
+    await addKey("No PIN", { client: new FakeClient(ORIGIN), rk: true, userVerified: false });
+    await addKey("Full", { rk: true });
+    await t.followRedirectBang();
+    const rows = page.texts(".security-keys li").map((row) => row.replace(/\s+/g, " "));
+    expect(rows).toEqual([
+      "Plain Cannot be a passkey Remove",
+      "No PIN Cannot be a passkey Remove",
+      "Full Make it a passkey Remove",
+    ]);
+
+    const keys = (await account()).secondFactorWebauthnCredentials;
+    const plain = (await keys.findBy({ name: "Plain" }))!;
+    await t.patch(`${KEYS}/${plain.id}`);
+    expect(await page.flash("alert")).toBe("Security Key promotion to passkey failed.");
+    const full = (await keys.findBy({ name: "Full" }))!;
+    await t.patch(`${KEYS}/${full.id}`);
+    expect(await page.flash("notice")).toBe("Security Key promoted to passkey successfully.");
+    expect(t.response.location).toBe(`${ORIGIN}/passkeys`);
+    await t.followRedirectBang();
+    expect(page.texts("ul.passkeys:not(.security-keys) span")).toEqual(["Full"]);
+
+    await signOut();
+    expect(await signInWith(await answer())).toBe(`passkey_user: ${EMAIL}`);
+  });
+
+  it("turns the second step on with a passkey, and off with the last key removed", async () => {
+    await signUp();
+    await addPasskey();
+    await signOut();
+    await signInWithPassword();
+    expect(t.response.location).toBe(`${SECOND_STEP}/new`);
+    await useKey();
+    expect(await signedIn()).toEqual([`passkey_user: ${EMAIL}`]);
+
+    const passkey = (await (await account()).passkeys.first())!;
+    await t.delete(`/passkey-users/passkeys/${passkey.id}`);
+    await signOut();
+    await signInWithPassword();
+    expect(t.response.location).toBe(`${ORIGIN}/passkeys`);
+  });
+
+  it("does not sign in with a password reset", async () => {
+    await signUp();
+    await addKey();
+    await signOut();
+    await clearMessages();
+    await t.post("/passkey-users/password", { params: { passkey_user: { email: EMAIL } } });
+    await t.get((await lastMessage()).links[0]);
+    const [token] = page.nodes("input[name='passkey_user[reset_password_token]']");
+    const password = "difference engine";
+    const passwords = { password, passwordConfirmation: password };
+    const reset_password_token = token.get("value");
+    await t.put("/passkey-users/password", {
+      params: { passkey_user: { reset_password_token, ...passwords } },
+    });
+    expect(t.response.location).toBe(`${ORIGIN}/passkey-users/sign-in`);
+    expect(await signedIn()).toEqual([]);
+    expect(await (await account()).isValidPassword(password)).toBe(true);
   });
 
   it("leaves the other account types with their passwords, and gives them no passkey", async () => {

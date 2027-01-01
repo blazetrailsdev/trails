@@ -264,7 +264,7 @@ Object.assign(globalThis, {
     vfs.mkdirp(dirname);
     return dirname;
   },
-  [SEAT_FRAMEWORK_FILE]: (path: string, data: string) => vfs.write(path, data, false),
+  [SEAT_FRAMEWORK_FILE]: (path: string, data: string | Uint8Array) => vfs.write(path, data, false),
 });
 const host = await load(import("./host.ts"));
 host.installHost(

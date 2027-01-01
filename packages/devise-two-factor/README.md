@@ -15,6 +15,14 @@ Authenticator and other TOTP apps, and with backup codes.
   if you use `recoverable`. Otherwise a password reset signs the user in without a
   code. Any other way in that does not run these strategies, such as `omniauthable`,
   `rememberable` or your own `signIn(user)`, skips the code too.
+- **With magic links on the same model, leave both strategies out of
+  `config/initializers/devise.ts`.** The generator, like the gem's README, puts them
+  first. They then see each magic link before its own strategy does, count it as a
+  failed sign-in, and with `lockable` a user one or two failures short of the limit is
+  locked by a link that is good. Devise's own order tries the magic link first, and
+  still asks for a code after a password. A magic link itself never asks for one:
+  [refuse it](../devise-passwordless/README.md#refuse-a-link-for-a-user-with-a-second-factor)
+  for a user who has a second factor.
 - **Await `rbCallSuper` in an override of `isValidForAuthentication`.** It returns a
   promise, which is always true. `super.isValidForAuthentication` does not exist, since
   the method comes from a module:

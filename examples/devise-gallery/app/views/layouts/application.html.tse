@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <title><%= contentFor("title") ?? "Devise gallery" %></title>
+    <% const isDevise = isDeviseController(); %>
+    <% const title = isDevise ? deviseTitle() : contentFor("title"); %>
+    <title lang="<%= isDevise ? I18n!.locale() : "en" %>"><%= title %><%= title == null ? "" : " · " %>Devise gallery</title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <%= csrfMetaTags() %>
@@ -35,7 +37,7 @@
         <%= await render("layouts/account", { account }) %>
       <% } %>
 
-      <div lang="<%= isDeviseController() ? I18n!.locale() : "en" %>">
+      <div lang="<%= isDevise ? I18n!.locale() : "en" %>">
         <%= isPluginPage ? yield("content") : yield %>
       </div>
     </main>
