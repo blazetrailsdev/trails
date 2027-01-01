@@ -676,6 +676,9 @@ importers:
       '@blazetrails/devise-two-factor':
         specifier: workspace:*
         version: link:../../packages/devise-two-factor
+      '@blazetrails/devise-webauthn':
+        specifier: workspace:*
+        version: link:../../packages/devise-webauthn
       '@blazetrails/email-validator':
         specifier: workspace:*
         version: link:../../packages/email-validator
@@ -739,9 +742,18 @@ importers:
       '@blazetrails/trailties':
         specifier: workspace:*
         version: link:../../packages/trailties
+      '@blazetrails/vite-assets':
+        specifier: workspace:*
+        version: link:../../packages/vite-assets
+      '@blazetrails/vite-trails':
+        specifier: workspace:*
+        version: link:../../packages/vite-trails
       '@blazetrails/warden':
         specifier: workspace:*
         version: link:../../packages/warden
+      '@blazetrails/webauthn':
+        specifier: workspace:*
+        version: link:../../packages/webauthn
       better-sqlite3:
         specifier: ^13.0.3
         version: 13.2.0
@@ -761,6 +773,9 @@ importers:
       vite:
         specifier: ^8.4.6
         version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.6.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
+      vite-plugin-ruby:
+        specifier: ^5.2.6
+        version: 5.2.6(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.6.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))
       vitest:
         specifier: ^5.0.0
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1(@noble/hashes@2.5.1))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.6.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))
@@ -5480,6 +5495,9 @@ importers:
       '@blazetrails/turbo':
         specifier: workspace:*
         version: link:../turbo
+      '@blazetrails/webauthn':
+        specifier: workspace:*
+        version: link:../webauthn
       '@fontsource-variable/fira-code':
         specifier: 5.3.1
         version: 5.3.1

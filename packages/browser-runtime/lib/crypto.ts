@@ -1,3 +1,4 @@
+import { ed25519PublicKey, verifyEd25519 } from "./ed25519.ts";
 import { latin1 } from "./latin1.ts";
 import { cbc, gcm } from "@noble/ciphers/aes.js";
 import { hmac } from "@noble/hashes/hmac.js";
@@ -10,6 +11,7 @@ import {
   type CryptoAdapter,
   type HashAdapter,
 } from "@blazetrails/ruby-compat/crypto-adapter";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import type { Bytes } from "@blazetrails/ruby-compat/fs-adapter";
 
 const HASHES = { md5, sha1, sha256, sha384, sha512 } as const;
@@ -179,6 +181,11 @@ export function installCrypto(): void {
       let diff = 0;
       for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
       return diff === 0;
+    },
+    verify(algorithm, data, publicKeyDer, signature) {
+      const key = algorithm === null ? ed25519PublicKey(publicKeyDer) : null;
+      if (!key) throw new NotImplementedError("the browser verifies only Ed25519 signatures");
+      return verifyEd25519(key, data, signature);
     },
     opensslVersion: () => "3.0.0",
     getCipherInfo: (name) => {

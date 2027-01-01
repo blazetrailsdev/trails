@@ -46,24 +46,32 @@ export const STARTERS: Record<string, [string, string[], Flags?]> = {
   devise: [
     new URL("../../../../examples/devise-gallery/", import.meta.url).pathname,
     ["app", "config", "db", "providers", "public", "config.ts", "tsconfig.json", "package.json"],
-    { playground: true },
+    { playground: true, assets: true },
   ],
 };
 
-let assets: Promise<unknown> | null = null;
+const builds = new Map<string, Promise<void>>();
 
 /**
- * Runs chat's Vite build for its `playground` entry, once per process, so its
- * image and its template files hold `public/vite-playground`.
+ * Runs the Vite build of each starter with `assets` for its `playground` entry, once
+ * per process, so its image holds `public/vite-playground`.
  */
-export function starterAssets(): Promise<unknown> {
-  return (assets ??= run(
-    { RAILS_ENV: "playground" },
-    `cd ${shell(STARTERS.chat[0])} && pnpm exec vite build --mode playground`,
-  ).catch((e: unknown) => {
-    assets = null;
-    throw e;
-  }));
+export async function starterAssets(names: string[] = Object.keys(STARTERS)): Promise<void> {
+  await Promise.all(
+    names.map((name) => {
+      const [root, , flags] = STARTERS[name];
+      if (!flags?.assets) return;
+      if (!builds.has(name)) {
+        const build = run(
+          { RAILS_ENV: "playground" },
+          `cd ${shell(root)} && pnpm exec vite build --mode playground`,
+        );
+        builds.set(name, build);
+        build.catch(() => builds.delete(name));
+      }
+      return builds.get(name);
+    }),
+  );
 }
 
 const shell = (s: string) => `'${s.replaceAll("'", "'\\''")}'`;
@@ -82,6 +90,7 @@ async function appFiles(root: string, entries: string[]): Promise<Record<string,
       for (const name of (await fs.readdir!(root + rel)).sort()) {
         if (
           !/^(node_modules|dist|dist-test|.*\.tsbuildinfo)$/.test(name) &&
+          !/^public\/vite(-(dev|test))?$/.test(`${rel}/${name}`) &&
           !/^app\/javascript\/.*\.(mp3|gif|webp|png|jpe?g)$/.test(`${rel}/${name}`)
         )
           await walk(`${rel}/${name}`);
@@ -98,7 +107,7 @@ async function starterImage(name: string, version: string): Promise<Uint8Array> 
   const fs = getFs();
   const [root, entries, { playground, assets, storage } = {}] = STARTERS[name];
   const open = EXAMPLES[name].open.slice(1);
-  if (assets) await starterAssets();
+  if (assets) await starterAssets([name]);
   const dir = await fs.mkdtemp!(`${Dir.tmpdir()}/trails-image-`);
   const app = await fs.mkdtemp!(`${root}.trails-image-`);
   const database = `${dir}/${name}.sqlite`;

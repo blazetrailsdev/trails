@@ -14,6 +14,7 @@ import "@blazetrails/trailties/trailties/action-mailer";
 import "@blazetrails/trailties/trailties/action-view";
 import "@blazetrails/trailties/test-unit/trailtie";
 import "@blazetrails/devise";
+import "@blazetrails/devise-webauthn";
 import "@blazetrails/devise-i18n";
 import "@blazetrails/devise-invitable";
 import "@blazetrails/devise-passwordless";
@@ -24,6 +25,7 @@ import "@blazetrails/letter-opener";
 import "@blazetrails/omniauth";
 import "@blazetrails/omniauth-rails-csrf-protection";
 import "@blazetrails/trails-i18n";
+import "@blazetrails/vite-trails";
 
 import { EXAMPLE_ENCRYPTION_KEYS } from "./example-encryption-keys.ts";
 

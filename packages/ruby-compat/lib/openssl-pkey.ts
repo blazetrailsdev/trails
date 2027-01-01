@@ -227,7 +227,8 @@ export class PKey {
     const der = this.publicToDer();
     try {
       return crypto.verify(null, bytes(data), der, bytes(signature));
-    } catch {
+    } catch (e) {
+      if (e instanceof NotImplementedError) throw e;
       throw new PKeyError("EVP_DigestVerifyInit");
     }
   }

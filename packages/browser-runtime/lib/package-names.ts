@@ -137,6 +137,7 @@ const DEVISE_PACKAGES = [
   "@blazetrails/devise-passwordless",
   "@blazetrails/devise-security",
   "@blazetrails/devise-two-factor",
+  "@blazetrails/devise-webauthn",
   "@blazetrails/email-validator",
   "@blazetrails/letter-opener",
   "@blazetrails/omniauth",
@@ -160,7 +161,10 @@ const DEVISE_PACKAGES = [
   "@blazetrails/trailties/trailties/action-view",
   "@blazetrails/trailties/trailties/active-model",
   "@blazetrails/trailties/trailties/active-record",
+  "@blazetrails/vite-assets",
+  "@blazetrails/vite-trails",
   "@blazetrails/warden",
+  "@blazetrails/webauthn",
 ] as const;
 
 export const PACKAGE_NAMES: Readonly<Record<string, readonly string[]>> = {

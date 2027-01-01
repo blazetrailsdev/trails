@@ -144,7 +144,11 @@ Chat exercises:
 The Devise gallery exercises:
 
 - **Engines**: Devise, OmniAuth, devise-invitable, devise-passwordless, devise-security,
-  devise-two-factor and devise-i18n load together, with their controllers, views, mailers and locales
+  devise-two-factor, devise-webauthn and devise-i18n load together, with their controllers, views,
+  mailers and locales
+- **WebAuthn**: `pnpm playground:smoke` verifies a credential and a sign-in with it in the tab, for
+  ES256, RS256 and Ed25519. The app loads the browser script of devise-webauthn, which Vite builds
+  ahead into `public/vite-playground`, as it does for chat
 - **Accounts**: sign-up, confirmation, sign-in, password reset, locking and timeouts, on
   [one page](../../../examples/devise-gallery/README.md#the-classic-account). Others have
   [magic links](../../../examples/devise-gallery/README.md#magic-links),
@@ -228,7 +232,7 @@ trails:
 | Breakpoint                                                                                                                                      | Handled by                                                                                                                                                           |
 | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | No filesystem, process, OS or YAML backend                                                                                                      | `src/runtime/host.ts` registers a VFS, a single-process adapter, an OS adapter, and the npm `yaml` package as Psych's backend                                        |
-| Web Crypto is async-only, but `KeyGenerator`'s `pbkdf2Sync` and the cookie jar's AES-256-GCM are synchronous                                    | `src/runtime/crypto.ts`, a crypto adapter on `@noble/hashes` and `@noble/ciphers`                                                                                    |
+| Web Crypto is async-only, but `KeyGenerator`'s `pbkdf2Sync` and the cookie jar's AES-256-GCM are synchronous                                    | `packages/browser-runtime/lib/crypto.ts`, a crypto adapter on `@noble/hashes` and `@noble/ciphers`, and `ed25519.ts` beside it for Ed25519 signatures                |
 | Packages import Node built-ins at module scope (`zlib` in encryption, `net` and nodemailer in `mail`)                                           | `vite.config.ts` gives each built-in a module with the same export names that throws only when called; nodemailer's SMTP client is a stub                            |
 | A tab cannot look up DNS, which `email-validator` does to check that an email's domain takes mail                                               | the `node:dns/promises` shim, which says that every domain does                                                                                                      |
 | `@blazetrails/sqlite3` reaches expo-sqlite through `createRequire(import.meta.url)` and, in its engine, a computed `import()`                   | the `node:module` shim's `createRequire`, and `runtime.html`'s import map                                                                                            |
