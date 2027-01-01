@@ -403,7 +403,7 @@ describe("virtualize — state machines", () => {
   test("a nameless call with an unread option reopens the first machine", () => {
     const src = model(
       machine(`"status", (m) => { m.event("e"); }`) +
-        machine(`{ namespace: NS }, (m) => { m.event("f"); }`),
+        machine(`{ ...OPTS }, (m) => { m.event("f"); }`),
       parentLine(`state: "a"; event: "e"`),
     );
     expect(shapes(virtualize(src, "vehicle.ts").text)).toEqual([

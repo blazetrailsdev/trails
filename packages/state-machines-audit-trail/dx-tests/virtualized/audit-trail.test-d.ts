@@ -1,6 +1,6 @@
 import { type AssociationProxy, Base } from "@blazetrails/activerecord";
 import { extend, include } from "@blazetrails/ruby-compat/include";
-import { MacroMethods } from "@blazetrails/state-machines";
+import { MacroMethods, type StateMachineMethods } from "@blazetrails/state-machines";
 import "@blazetrails/state-machines-audit-trail";
 import { describe, expectTypeOf, it } from "vitest";
 import Renamed, { RefundAudit } from "./refund-audit.js";
@@ -91,6 +91,22 @@ class Lease extends Contract {
 
 class ContractStateTransition extends Base {}
 
+const MACHINE_NAMES = ["status"];
+
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+interface Settlement extends StateMachineMethods<{
+  name: "status";
+  state: "open";
+  event: "close";
+}> {}
+class Settlement extends Base {
+  static {
+    extend(this, MacroMethods).stateMachine(MACHINE_NAMES[0], (machine) => machine.auditTrail());
+  }
+}
+
+class SettlementStatusTransition extends Base {}
+
 describe("auditTrail", () => {
   it("adds the association to the default transition class", async () => {
     const subscription = new Subscription();
@@ -113,6 +129,12 @@ describe("auditTrail", () => {
   it("names the default transition class after the base class and the attribute", () => {
     expectTypeOf(new ProformaInvoice().invoiceReviewStatusTransitions).toEqualTypeOf<
       AssociationProxy<InvoiceReviewStatusTransition>
+    >();
+  });
+
+  it("names the default transition class after the hand-written line of a machine whose name is not a literal", () => {
+    expectTypeOf(new Settlement().settlementStatusTransitions).toEqualTypeOf<
+      AssociationProxy<SettlementStatusTransition>
     >();
   });
 
