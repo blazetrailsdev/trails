@@ -111,6 +111,7 @@ jobs:
               bash new/scripts/bench/conduit/run.sh
           done
       - name: Paired difference
+        shell: bash
         env:
           GATE: alloc_bytes_per_req
           ROUNDS: "2"
@@ -119,7 +120,9 @@ jobs:
         if: always()
         with:
           name: release-perf-alloc-${{ github.run_id }}
-          path: perf-out
+          path: |
+            perf-out
+            !perf-out/*/run/feed.db*
 
   chat-alloc:
     needs: refs
