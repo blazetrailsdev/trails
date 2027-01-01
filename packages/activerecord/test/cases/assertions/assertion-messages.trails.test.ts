@@ -403,6 +403,11 @@ describe("an assertion that compares a relation", () => {
     }
     await assertEqual(new Either(1, Post.all()), new Either(1, Post.limit(1)));
     await assertNotEqual(new Either(1, Post.all()), new Either(2, Post.limit(1)));
+
+    const post = (await Post.first())!;
+    const pending = (id: number) => [Post.where({ id: post.id }), new Either(id, Post.all())];
+    expect(await assertEqual(pending(1), [[post], new Either(1, Post.limit(1))])).toBe(true);
+    expect(await assertNotEqual(pending(1), [[post], new Either(2, Post.limit(1))])).toBe(true);
   });
 
   it("awaits a nested relation in assertChanges and assertNoChanges", async () => {
@@ -781,6 +786,64 @@ describe("assertCalledWith on a relation", () => {
         expect(isPreloaded((await read(relation)) as Author[])).toBe(true);
       });
     }
+  });
+
+  it("shows the rows that were compared after the block deletes them", async () => {
+    const author = (await Author.first())!;
+    const post = await Post.find(1);
+    for (const [relation, shown] of [
+      [Post.where({ id: 1 }), "Relation"],
+      [Post.where({ id: 1 }).includes("comments"), "Relation"],
+      [author.posts, "Associations::CollectionProxy"],
+      [author.postsWithComments, "Associations::CollectionProxy"],
+    ] as const) {
+      await expect(
+        Post.transaction(
+          async () => {
+            await assertCalledWith(object, "foo", [[]], {}, async () => {
+              object.foo(relation);
+              await Post.deleteAll();
+            });
+          },
+          { requiresNew: true },
+        ),
+      ).rejects.toThrow(
+        `called with unexpected arguments [#<ActiveRecord::${shown} [${post.inspect()}`,
+      );
+    }
+  });
+
+  it("leaves a relation with nothing to preload loaded with the rows of the call", async () => {
+    const posts = [await Post.find(1)];
+    await assertCalledWith(object, "foo", [posts], {}, async () => {
+      const relation = Post.where({ id: 1 });
+      object.foo(relation);
+      await Post.deleteAll();
+      expect(await relation.records()).toHaveLength(1);
+    });
+  });
+
+  it("compares a relation that the block loads or changes while it waits", async () => {
+    const expected = [[await Post.find(1)], [await Post.find(2)]];
+    const call = (use: (relation: ReturnType<typeof Post.where>) => unknown) =>
+      assertCalledWith(object, "foo", [expected], {}, async () => {
+        const relation = Post.where({ id: 2 });
+        object.foo([Post.where({ id: 1 }), relation]);
+        await use(relation);
+      });
+
+    await call((relation) => relation.records());
+    await call((relation) => void relation.whereBang({ id: 1 }));
+  });
+
+  it("compares an association that the block is already loading", async () => {
+    const author = (await Author.first())!;
+    const posts = await Post.where({ author_id: author.id });
+    await assertCalledWith(object, "foo", [posts], {}, async () => {
+      const loading = author.posts.load();
+      object.foo(author.posts);
+      await loading;
+    });
   });
 
   it("compares an association whose scope preloads with the rows as they were", async () => {

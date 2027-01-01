@@ -1296,7 +1296,11 @@ export interface AsyncRelation {
     };
   };
   loaded: boolean;
+  _loadResult: unknown;
   _isRecordsSynchronous: boolean;
+  _values: Record<string, unknown>;
+  includesValues: unknown[];
+  preloadValues: unknown[];
   whereClause: { predicates: DeferredIds[] };
   target?: { isPersisted(): boolean }[];
   proxyAssociation?: { isViolatesStrictLoading(): boolean };
@@ -1305,6 +1309,7 @@ export interface AsyncRelation {
   skipPreloadingBang(): AsyncRelation;
   toAry(): unknown[] | null;
   records(): Promise<unknown[]>;
+  inspect(): unknown;
 }
 
 type Records = AsyncEquals & AsyncRelation;
@@ -1351,9 +1356,8 @@ export function equal(
       "equals",
       (self, equals, [other]) => {
         const operand = Array.isArray(other) ? [...(other as unknown[])] : other;
-        const queried = isQueried(self as Records, operand);
-        if (comparisons.length === 0 && !queried) return equals.call(self, operand);
-        if (load && queried) {
+        if (!isQueried(self as Records, operand)) return equals.call(self, operand);
+        if (load) {
           const loads = Promise.allSettled([
             load(self as Records),
             isRecords(operand) ? load(operand) : operand,
