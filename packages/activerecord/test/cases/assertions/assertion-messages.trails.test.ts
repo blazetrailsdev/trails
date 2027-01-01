@@ -25,8 +25,10 @@ import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { Data, Struct } from "@blazetrails/ruby-compat/struct";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
+import type { ConnectionPool } from "../../../lib/connection-adapters/abstract/connection-pool.js";
 import { Author } from "../../models/author.js";
 import { Course } from "../../models/course.js";
+import { Entrant } from "../../models/entrant.js";
 import { Post } from "../../models/post.js";
 import { fixtures } from "../../support/use-fixtures.js";
 
@@ -745,7 +747,7 @@ describe("assertCalledWith on a relation", () => {
   });
 
   describe("relations of two databases", () => {
-    fixtures(["courses"]);
+    fixtures(["courses", "entrants"]);
 
     const posts = () => Post.where({ id: 1 });
     const courses = () => Course.where({ id: 1 });
@@ -770,6 +772,63 @@ describe("assertCalledWith on a relation", () => {
         object.foo([posts(), courses()], [courses(), posts()]);
         await Course.deleteAll();
       });
+    });
+
+    it("compares a relation that preloads from the other database", async () => {
+      const entrant = [await Entrant.find(1)];
+      const course = [await Course.find(1)];
+      const entrants = () => Entrant.where({ id: 1 }).includes("course");
+
+      await assertCalledWith(object, "foo", [[entrant, course]], {}, async () => {
+        object.foo([entrants(), courses()]);
+        await Course.deleteAll();
+      });
+    });
+
+    it("compares arguments that preload from each other's database", async () => {
+      const entrant = [await Entrant.find(1)];
+      const course = [await Course.find(1)];
+      await assertCalledWith(object, "foo", [entrant, course], {}, async () => {
+        object.foo(
+          Entrant.where({ id: 1 }).includes("course"),
+          Course.where({ id: 1 }).includes("entrants"),
+        );
+        await Course.deleteAll();
+      });
+    });
+
+    it("compares a second call while the first still preloads", async () => {
+      const mock = new Mock();
+      mock.expect("call", null, [[await Entrant.find(1)]]);
+      mock.expect("call", null, [[await Course.find(1)]]);
+      mock.expect("call", null, [[await Entrant.find(2)]]);
+      mock.call(Entrant.where({ id: 1 }).includes("course"));
+      mock.call(Course.where({ id: 1 }).includes("entrants"));
+      mock.call(Entrant.where({ id: 2 }));
+      await Entrant.deleteAll();
+      await mock.awaitComparisons();
+      expect(mock.verify()).toBe(true);
+    });
+  });
+
+  describe("a pool with no connection to spare", () => {
+    fixtures(["courses"], { useTransactionalTests: false });
+
+    it("leaves the relation to check out its own connection", async () => {
+      const course = [await Course.find(1)];
+      const pool = Course.connectionPool() as ConnectionPool & { maxConnections: number | null };
+      await pool.releaseConnection();
+      const busy = await pool.checkout();
+      const { maxConnections } = pool;
+      pool.maxConnections = pool.connections.length;
+      try {
+        await assertCalledWith(object, "foo", [course], {}, async () => {
+          object.foo(Course.where({ id: 1 }));
+          pool.checkin(busy);
+        });
+      } finally {
+        pool.maxConnections = maxConnections;
+      }
     });
   });
 

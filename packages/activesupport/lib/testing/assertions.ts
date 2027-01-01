@@ -1281,15 +1281,15 @@ function refute(test: unknown, msg: string | (() => string) | null = null): true
 
 const E = "";
 
-type Records = AsyncEquals & {
-  model: {
-    connectionPool(): {
-      withConnectionSync<T>(
-        block: (c: { lock: { synchronize(block: () => unknown): unknown } }) => T,
-      ): T;
-    };
-  };
-};
+/** @noRailsEquivalent PERMANENT */
+export interface LockedPool {
+  isActiveConnection(): unknown;
+  withConnectionSync<T>(
+    block: (c: { lock: { synchronize(block: () => unknown): unknown } }) => T,
+  ): T;
+}
+
+type Records = AsyncEquals & { model: { connectionPool(): LockedPool } };
 
 function isRecords(obj: unknown): obj is Records {
   return (
@@ -1323,9 +1323,9 @@ function isQueried(relation: Records, other: unknown): boolean {
 export function equal(
   exp: unknown,
   act: unknown,
-  { atCall = false }: { atCall?: boolean } = {},
+  { queue }: { queue?: (pool: LockedPool, compare: () => unknown) => Promise<unknown> } = {},
 ): boolean | undefined | Promise<boolean | undefined> {
-  const comparisons: { compare: () => unknown; locked?: Records }[] = [];
+  const comparisons: { compare: () => unknown; pool?: LockedPool }[] = [];
   let result = false;
   try {
     result = withMethod(
@@ -1336,7 +1336,7 @@ export function equal(
         const relation = self as Records;
         comparisons.push({
           compare: () => equals.call(relation, operand),
-          locked: atCall && isQueried(relation, operand) ? relation : undefined,
+          pool: queue && isQueried(relation, operand) ? relation.model.connectionPool() : undefined,
         });
         return true;
       },
@@ -1353,7 +1353,7 @@ export function equal(
   comparisons.push({ compare: () => result });
 
   let answer: unknown = true;
-  for (const { compare, locked } of comparisons) {
+  for (const { compare, pool } of comparisons) {
     const previous = answer;
     if (isFalsy(previous)) break;
     const settled = previous instanceof Promise ? Promise.allSettled([previous]) : null;
@@ -1364,11 +1364,7 @@ export function equal(
             return isFalsy(outcome.value) ? outcome.value : compare();
           })
         : compare();
-    if (locked) {
-      answer = locked.model.connectionPool().withConnectionSync((c) => c.lock.synchronize(next));
-    } else {
-      answer = next();
-    }
+    answer = queue && pool ? queue(pool, next) : next();
   }
   return answer as boolean | undefined | Promise<boolean | undefined>;
 }

@@ -5,7 +5,7 @@ import { rbAnyToS, rbModName, rtest } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import { assert, asyncInspects, equal, muPp } from "./assertions.js";
+import { assert, asyncInspects, equal, muPp, type LockedPool } from "./assertions.js";
 
 /** @noRailsEquivalent PERMANENT */
 export class MockExpectationError extends Error {
@@ -25,11 +25,51 @@ interface MockComparison {
   relations: Set<{ inspect(): unknown }>;
 }
 
+interface QueuedComparison {
+  pool: LockedPool;
+  start: () => unknown;
+}
+
+let running: { pools: Set<LockedPool>; queue: QueuedComparison[] } | null = null;
+
+function startComparisons(queue: QueuedComparison[]): void {
+  if (queue.length === 0) return;
+  const pools = new Set(queue.map(({ pool }) => pool));
+  if (running) {
+    const { pools: held } = running;
+    if ([...pools].every((pool) => held.has(pool))) running.queue.push(...queue);
+    else for (const { start } of queue) start();
+    return;
+  }
+  running = { pools, queue };
+  withLocks([...pools], async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) await next.start();
+    running = null;
+  });
+}
+
+function withLocks([pool, ...pools]: LockedPool[], block: () => Promise<void>): unknown {
+  if (!pool) return block();
+  let locked = false;
+  let result: unknown;
+  try {
+    result = pool.withConnectionSync((c) => {
+      if (pool.isActiveConnection() !== c) return;
+      locked = true;
+      return c.lock.synchronize(() => withLocks(pools, block));
+    });
+  } catch (error) {
+    if (locked) throw error;
+  }
+  return locked ? result : withLocks(pools, block);
+}
+
 /** @noRailsEquivalent PERMANENT */
 export class Mock {
   #expectedCalls = new Map<string, MockCall[]>();
   #actualCalls = new Map<string, MockCall[]>();
   #comparisons: MockComparison[] = [];
+  #queue: QueuedComparison[] = [];
 
   /** @noRailsEquivalent PERMANENT */
   expect(
@@ -115,48 +155,61 @@ export class Mock {
       );
     }
 
-    const zippedArgs = expectedArgs.map((mod, i) => [mod, args[i]] as const);
-    let fmt = `mocked method ${muPp(sym)} called with unexpected arguments`;
-    let fullyMatched = zippedArgs.every(
-      (pair) => this.#caseEqual(pair, fmt, [args]) || rbEqual(...pair),
-    );
-
-    if (!fullyMatched) throw new MockExpectationError(`${fmt} ${muPp(args)}`);
-
-    if (Object.keys(expectedKwargs).sort().join("\0") !== Object.keys(kwargs).sort().join("\0")) {
-      throw new MockExpectationError(
-        `mocked method ${muPp(sym)} called with unexpected keywords ${muPp(Object.keys(expectedKwargs))} vs ${muPp(Object.keys(kwargs))}`,
+    try {
+      const zippedArgs = expectedArgs.map((mod, i) => [mod, args[i]] as const);
+      let fmt = `mocked method ${muPp(sym)} called with unexpected arguments`;
+      let fullyMatched = zippedArgs.every(
+        (pair) => this.#caseEqual(pair, fmt, [args]) || rbEqual(...pair),
       );
+
+      if (!fullyMatched) throw new MockExpectationError(`${fmt} ${muPp(args)}`);
+
+      if (Object.keys(expectedKwargs).sort().join("\0") !== Object.keys(kwargs).sort().join("\0")) {
+        throw new MockExpectationError(
+          `mocked method ${muPp(sym)} called with unexpected keywords ${muPp(Object.keys(expectedKwargs))} vs ${muPp(Object.keys(kwargs))}`,
+        );
+      }
+
+      const zippedKwargs = Object.entries(expectedKwargs).map(
+        ([ek, ev]) => [ek, [ev, kwargs[ek]] as const] as const,
+      );
+      fmt = `mocked method ${muPp(sym)} called with unexpected keyword arguments`;
+      fullyMatched = zippedKwargs.every(
+        ([, pair]) => this.#caseEqual(pair, fmt, [expectedKwargs, kwargs]) || rbEqual(...pair),
+      );
+
+      if (!fullyMatched) {
+        throw new MockExpectationError(`${fmt} ${muPp(expectedKwargs)} vs ${muPp(kwargs)}`);
+      }
+
+      actualCalls.push({
+        retval,
+        args: zippedArgs.map((pair) => (this.#caseEqual(pair) ? pair[0] : pair[1])),
+        kwargs: Object.fromEntries(
+          zippedKwargs.map(([k, pair]) => [k, this.#caseEqual(pair) ? pair[0] : pair[1]]),
+        ),
+      });
+      this.#actualCalls.set("call", actualCalls);
+
+      return retval;
+    } finally {
+      startComparisons(this.#queue.splice(0));
     }
-
-    const zippedKwargs = Object.entries(expectedKwargs).map(
-      ([ek, ev]) => [ek, [ev, kwargs[ek]] as const] as const,
-    );
-    fmt = `mocked method ${muPp(sym)} called with unexpected keyword arguments`;
-    fullyMatched = zippedKwargs.every(
-      ([, pair]) => this.#caseEqual(pair, fmt, [expectedKwargs, kwargs]) || rbEqual(...pair),
-    );
-
-    if (!fullyMatched) {
-      throw new MockExpectationError(`${fmt} ${muPp(expectedKwargs)} vs ${muPp(kwargs)}`);
-    }
-
-    actualCalls.push({
-      retval,
-      args: zippedArgs.map((pair) => (this.#caseEqual(pair) ? pair[0] : pair[1])),
-      kwargs: Object.fromEntries(
-        zippedKwargs.map(([k, pair]) => [k, this.#caseEqual(pair) ? pair[0] : pair[1]]),
-      ),
-    });
-    this.#actualCalls.set("call", actualCalls);
-
-    return retval;
   }
 
   #caseEqual(pair: readonly [unknown, unknown], fmt = "", shown: unknown[] = []): boolean {
     if (pair[0] === pair[1]) return true;
     if (this.#comparisons.some((comparison) => comparison.pair === pair)) return true;
-    const answer = caseEqual(...pair);
+    const queue = (pool: LockedPool, compare: () => unknown) =>
+      new Promise((resolve) => {
+        const start = () => {
+          const compared = (async () => compare())();
+          resolve(compared);
+          return Promise.allSettled([compared]);
+        };
+        this.#queue.push({ pool, start });
+      });
+    const answer = caseEqual(...pair, queue);
     if (answer instanceof Promise) {
       this.#comparisons.push({
         pair,
@@ -444,7 +497,11 @@ export function assertMock(mock: Mock): void {
   }
 }
 
-function caseEqual(expected: unknown, actual: unknown): unknown {
+function caseEqual(
+  expected: unknown,
+  actual: unknown,
+  queue: (pool: LockedPool, compare: () => unknown) => Promise<unknown>,
+): unknown {
   const matcher = expected as { caseEquals?: unknown } | null | undefined;
   if (typeof matcher?.caseEquals === "function") {
     return (matcher as { caseEquals(value: unknown): unknown }).caseEquals(actual);
@@ -454,7 +511,7 @@ function caseEqual(expected: unknown, actual: unknown): unknown {
     if (expected.prototype === undefined) return expected(actual) as unknown;
     return actual instanceof expected;
   }
-  return equal(expected, actual, { atCall: true });
+  return equal(expected, actual, { queue });
 }
 
 function assertEqual(expected: unknown, actual: unknown, message: string): void {
