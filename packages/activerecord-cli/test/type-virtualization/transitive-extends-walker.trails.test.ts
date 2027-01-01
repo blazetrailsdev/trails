@@ -1198,6 +1198,38 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
         "a WeakMap",
         `class K { model(k: any) { k.x = []; } }\nconst w = new WeakMap();\nw.set(new K(), Post);`,
       ],
+      [
+        "a typed Map",
+        `class K { model(k: any) { k.x = []; } }\nconst w: Map<any, any> = new Map();\nw.set(new K(), Post);`,
+      ],
+      [
+        "a typed Map from a call",
+        `class K { model(k: any) { k.x = []; } }\nconst w: Map<any, any> = make();\nw.set(new K(), Post);`,
+      ],
+      [
+        "a typed Map field",
+        `class K { model(k: any) { k.x = []; } }\nclass R { private m: Map<any, any> = new Map(); add() { this.m.set(new K(), Post); } }\nnew R().add();`,
+      ],
+      [
+        "a typed Map parameter",
+        `class K { model(k: any) { k.x = []; } }\nexport function add(m: Map<any, any>) { m.set(new K(), Post); }`,
+      ],
+      [
+        "a typed Set",
+        `class K { model(k: any) { k.x = []; } }\nconst w: Set<any> = new Set();\n(w as any).add(new K(), Post);`,
+      ],
+      [
+        "an Array type",
+        `class K { model(k: any) { k.x = []; } }\nconst w: Array<any> = [];\nw.push(new K(), Post);`,
+      ],
+      [
+        "an Array object",
+        `class K { model(k: any) { k.x = []; } }\nconst w = new Array();\nw.push(new K(), Post);`,
+      ],
+      [
+        "an array made from a list",
+        `class K { model(k: any) { k.x = []; } }\nconst w = Array.from([1]) as any[];\nw.push(new K(), Post);`,
+      ],
       ["a model beside an instance that reads", `app.fill(new Logs(), Post);`],
       ["a static field a third file reads", `Fills.add(Post.x);`, `Fills.get().join();`],
     ])("%s in a linked file that only reads changes no column", (_, write, third = "") => {

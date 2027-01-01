@@ -1403,6 +1403,51 @@ function isBuiltIn(root: ts.Node, ...names: readonly RegExp[]): boolean {
   return isGlobal && names.some((name) => name.test(root.getText()));
 }
 
+const LIST = /^Array$/;
+const COLLECTION_TYPE = /^(Readonly)?((Weak)?(Map|Set)|Array)$/;
+
+function isCollectionType(type: ts.Node | undefined): boolean {
+  if (!type) return false;
+  const { types } = type as Partial<ts.UnionTypeNode>;
+  const kind = ts.SyntaxKind[type.kind];
+  if (kind === "UnionType") {
+    const present = types!.filter((own) => !/^(null|undefined)$/.test(own.getText()));
+    return present.length > 0 && present.every(isCollectionType);
+  }
+  if (kind === "ParenthesizedType" || kind === "TypeOperator")
+    return isCollectionType((type as ts.ParenthesizedTypeNode).type);
+  if (ts.isTypeReferenceNode(type)) return isBuiltIn(type.typeName, COLLECTION_TYPE);
+  return kind === "ArrayType" || kind === "TupleType";
+}
+
+function isCollection(value: ts.Node): boolean {
+  for (let type = value; /Type/.test(ts.SyntaxKind[type.kind]); type = type.parent)
+    if (isCollectionType(type)) return true;
+  if (ts.isNewExpression(value)) return isBuiltIn(value.expression, COLLECTION, LIST);
+  if (!ts.isCallExpression(value)) return false;
+  const callee = unwrapped(value.expression);
+  const isMade = isAccess(callee) && /^(from|of)$/.test(accessName(callee) ?? "");
+  return isMade && isBuiltIn(callee.expression, LIST);
+}
+
+function isCollectionHeld(node: ts.Node, link: Link): boolean {
+  if (isWrapped(node)) {
+    const { type } = node as Partial<ts.AsExpression>;
+    return isCollectionType(type) || isCollectionHeld(node.expression, link);
+  }
+  const name = ts.isIdentifier(node) ? bindingOf(node) : undefined;
+  if (name) return isCollectionType((name.parent as Partial<ts.VariableDeclaration>).type);
+  if (!isAccess(node)) return false;
+  const key = accessName(node);
+  const members = instanceClasses(valuesOf(link)(node.expression), link).flatMap((cls) => {
+    const all = [...ancestorsOf(cls, link)];
+    const own: ts.Node[] = nearest(all, key, false);
+    return own.length > 0 ? own : all.flatMap((c) => propertiesIn(c, key));
+  });
+  const types = members.map((member) => (member as Partial<ts.PropertyDeclaration>).type);
+  return types.length > 0 && types.every(isCollectionType);
+}
+
 function isUnreadCall({ expression }: Called, link: Link): boolean {
   const callee = unwrapped(expression);
   let root: ts.Node = callee;
@@ -1410,8 +1455,9 @@ function isUnreadCall({ expression }: Called, link: Link): boolean {
   if (isBuiltIn(root, BUILT_IN, BUILT_IN_HOLDER)) return false;
   const values = valuesOf(link)(callee);
   if (values.some((value) => isFunction(value) || isClass(value) || isSelf(value))) return false;
+  if (isAccess(callee) && isCollectionHeld(callee.expression, link)) return false;
   const holder = isAccess(callee) ? valuesOf(link)(callee.expression) : values;
-  return holder.some((value) => isUnread(value, link));
+  return holder.some((value) => !isCollection(value) && isUnread(value, link));
 }
 
 type Called = ts.CallExpression | ts.NewExpression;
