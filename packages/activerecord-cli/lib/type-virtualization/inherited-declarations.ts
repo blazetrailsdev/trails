@@ -19,6 +19,8 @@ export interface InheritedDeclarations {
   ancestors?: readonly SkippingAncestor[];
   skipTimeZoneConversionForAttributes?: SkippedAttributes;
   includedCalls?: readonly RuntimeCall[];
+  calledAt?: ReadonlyMap<RuntimeCall, number>;
+  constants?: ReadonlyMap<string, string | undefined>;
 }
 
 type SkipListKeys = "skipTimeZoneConversionForAttributes" | "mutatesInheritedList";
@@ -70,10 +72,14 @@ export function isAssociationCall(call: ClassInfo["calls"][number]): call is Ass
 }
 
 /** @noRailsEquivalent PERMANENT */
+export function callsMacro(text: string, macros: ModelMacros | undefined): boolean {
+  return [...(macros?.keys() ?? [])].some((name) => text.includes(`.${name}(`));
+}
+
+/** @noRailsEquivalent PERMANENT */
 export function declaresInherited(text: string, macros: ModelMacros | undefined): boolean {
   return (
-    /through|\binclude\(|skipTimeZoneConversionForAttributes/.test(text) ||
-    [...(macros?.keys() ?? [])].some((name) => text.includes(`.${name}(`))
+    /through|\binclude\(|skipTimeZoneConversionForAttributes/.test(text) || callsMacro(text, macros)
   );
 }
 
@@ -87,6 +93,8 @@ export function declaringClasses(sf: ts.SourceFile, link?: Link): DeclaringClass
     const declared = {
       ...inheritDeclarations(undefined, info),
       includedCalls: info.includedCalls,
+      calledAt: info.calledAt,
+      constants: info.constants,
       reflections: info.calls
         .filter(isAssociationCall)
         .map((call) => ({ fileName, className: info.name, call })),
@@ -184,8 +192,10 @@ export function inheritedDeclarations(
     );
     const list = listOf(key);
     const includedCalls = declaredBy(key)?.includedCalls ?? [];
+    const constants = declaredBy(key)?.constants ?? new Map();
     const own = {
-      ...(includedCalls.length > 0 && { includedCalls }),
+      ...(constants.size > 0 && { constants }),
+      ...(includedCalls.length > 0 && { includedCalls, calledAt: declaredBy(key)?.calledAt }),
       ...((flagged.has(key) || list) && {
         skipTimeZoneConversionForAttributes: flagged.has(key) ? dynamicSkippedAttributes() : list,
       }),

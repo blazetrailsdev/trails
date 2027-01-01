@@ -17,14 +17,8 @@ pnpm add @blazetrails/state-machines @blazetrails/state-machines-activerecord
 ```ts
 import { Base } from "@blazetrails/activerecord";
 import { extend } from "@blazetrails/ruby-compat/include";
-import { MacroMethods, type StateMachineMethods } from "@blazetrails/state-machines";
+import { MacroMethods } from "@blazetrails/state-machines";
 import "@blazetrails/state-machines-activerecord";
-
-interface Vehicle extends StateMachineMethods<{
-  state: "parked" | "idling";
-  event: "ignite" | "park";
-  action: "save";
-}> {}
 
 class Vehicle extends Base {
   static {
@@ -73,8 +67,8 @@ For Active Record:
 
 ## Types
 
-A model checked with `trails-tsc` does not need the `StateMachineMethods` line. List both
-`@blazetrails/state-machines` and `@blazetrails/state-machines-activerecord` in the app's
+A model checked with `trails-tsc` declares nothing. List both `@blazetrails/state-machines` and
+`@blazetrails/state-machines-activerecord` in the app's
 `package.json`: each registers its part. `trails-tsc` reads the state and event names from the
 string literals in the block and types:
 
@@ -83,8 +77,9 @@ string literals in the block and types:
 - the scopes `withState`, `withStates`, `withoutState` and `withoutStates`, on the class and on a
   relation. They take the machine's state names, and follow its `plural`.
 
-It does not declare a member the model already has. It skips a name that is not a literal. Write the
-line yourself for a machine that has one, and `trails-tsc` keeps your line. Name
+It does not declare a member the model already has. It skips a name that is not a literal. For
+a machine that has one, write `interface Vehicle extends StateMachineMethods<{ state: …; event: … }>`
+yourself, as in the [core README](../state-machines/README.md), and `trails-tsc` keeps it. Name
 `StateMachineMethods` in the model's own file: a line that extends a type imported from another file
 is not recognised, and the model gets a second line that may conflict with it.
 

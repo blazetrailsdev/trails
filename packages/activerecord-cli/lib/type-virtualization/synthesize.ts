@@ -157,6 +157,14 @@ export function synthesizeDeclares(
       call.kind === "macro" ? [] : lines.filter((l) => l.isStatic).map((l) => l.declaredName),
     ),
   ]);
+  const definedScopes = new Map<string, RenderedLine>();
+  const calledAt = ({ call }: (typeof rendered)[number]) => info.calledAt.get(call) ?? Infinity;
+  const inOrder = [...rendered].sort((a, b) => calledAt(a) - calledAt(b) || 0);
+  for (const line of inOrder.flatMap(({ lines }) => lines)) {
+    if (!line.relationScope) continue;
+    if (line.unlessDefined && definedScopes.has(line.declaredName)) continue;
+    definedScopes.set(line.declaredName, line);
+  }
   for (const { call, lines } of rendered) {
     if (
       (call.kind === "belongsTo" || call.kind === "hasOne") &&
@@ -174,6 +182,7 @@ export function synthesizeDeclares(
       if (line.unlessDefined && writtenStaticNames.has(line.declaredName)) {
         continue;
       }
+      if (line.relationScope && definedScopes.get(line.declaredName) !== line) continue;
       generateRelationMethod(line);
       const emitted = line.isStatic ? declaredStaticNames : synthesizedInstanceNames;
       if (emitted.has(line.declaredName)) continue;

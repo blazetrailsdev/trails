@@ -15,8 +15,14 @@ import {
   type ModelMacro,
 } from "../../lib/type-virtualization/model-macros.js";
 import { createArModelsPlugin } from "../../lib/tsc-wrapper/ar-models-plugin.js";
-import type { InheritedDeclarations } from "../../lib/type-virtualization/inherited-declarations.js";
+import {
+  declaringClasses,
+  inheritedDeclarations,
+  type InheritedDeclarations,
+} from "../../lib/type-virtualization/inherited-declarations.js";
 import { virtualize } from "../../lib/type-virtualization/virtualize.js";
+import { collectImportedBaseDescendants } from "../../lib/type-virtualization/import-extends-walker.js";
+import { collectBaseDescendants } from "../../lib/type-virtualization/transitive-extends-walker.js";
 
 const hasPaperTrail: ModelMacro = ([options]) => {
   const { versions = "versions" } =
@@ -151,17 +157,44 @@ describe("a registered class macro", () => {
     ]);
   });
 
-  test("is given the name of a class the file declares or imports", () => {
+  test("is given the file and name of a class the file declares or imports", () => {
     let seen: MacroModel | undefined;
     const machine: ModelMacro = (_args, given) => {
       seen = given;
       return {};
     };
-    const imports = `import Log, { Audit, Trail as Renamed } from "./audit.js";\n`;
-    generated(model(`this.machine(Post, Log, Audit, Renamed, other);`, imports), { machine });
-    expect(seen!.calls).toEqual([[UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN]]);
+    const imports = `import Log, { Audit, Trail as Renamed } from "./audit.js";\nconst other = Audit;\n`;
+    const post = model(`this.machine(Post, Log, Audit, Renamed, other, Missing);`, imports);
+    const audit = `export class Audit {}\nexport class Trail {}\nexport default class Entry {}\n`;
+    const files = new Map([
+      ["/app/post.ts", post.replace("{ Audit", "{ Base, Audit")],
+      ["/app/audit.ts", `export { Base } from "@blazetrails/activerecord";\n${audit}`],
+    ]);
+    const { link, superKeys } = collectImportedBaseDescendants(ts5, files);
+    const source = (file: string) => link.sources.find((s) => s.fileName === file)?.sourceFile;
+    const inherited = inheritedDeclarations(
+      superKeys,
+      (file) => source(file) && declaringClasses(source(file)!, link),
+      undefined,
+      link,
+      modelMacros([{ machine }]),
+    );
+    virtualize(files.get("/app/post.ts")!, "/app/post.ts", {
+      isModelClass: () => true,
+      inheritedDeclarations: inherited,
+      modelMacros: modelMacros([{ machine }]),
+    });
+    const constant = (key: string) => ({ [CONSTANT]: key });
+    expect(seen!.calls).toEqual([[UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN]]);
     expect(seen!.partialCalls).toEqual([
-      [{ [CONSTANT]: "Post" }, UNKNOWN, { [CONSTANT]: "Audit" }, UNKNOWN, UNKNOWN],
+      [
+        constant("/app/post.ts#Post"),
+        constant("/app/audit.ts#Entry"),
+        constant("/app/audit.ts#Audit"),
+        constant("/app/audit.ts#Trail"),
+        UNKNOWN,
+        UNKNOWN,
+      ],
     ]);
   });
 
@@ -197,9 +230,11 @@ describe("a registered class macro", () => {
     const registry = new Set(
       [...constantTable.values()].map((r) => `${r.fileName}#${r.exportName}`),
     );
-    const given = (className: string, inScope = false): ModelMacro => {
-      return () => ({ associations: [{ kind: "hasMany", name: "audits", className, inScope }] });
+    const given = (className: string | { [CONSTANT]: string }): ModelMacro => {
+      return () => ({ associations: [{ kind: "hasMany", name: "audits", className }] });
     };
+    const constant = (key: string) => ({ [CONSTANT]: key });
+    const AUDIT = constant("/app/models/audit.ts#Audit");
 
     function typed(
       text: string,
@@ -227,23 +262,28 @@ describe("a registered class macro", () => {
         expect(typed(text, given("Audit"), {}, table)).toMatch(/declare audits: .*Audit/);
         expect(typed(text, given("Missing"), {}, table)).not.toContain("declare audits");
       }
-      expect(typed(text, given("Audit", true))).toContain("AssociationProxy<Audit>");
-      expect(typed(text, given("AUDIT", true))).not.toContain("declare audits");
+      for (const table of [constantTable, undefined]) {
+        expect(typed(text, given(AUDIT), {}, table)).toContain('import("./audit.js").Audit');
+        const missing = given(constant("/app/models/audit.ts#Missing"));
+        expect(typed(text, missing, {}, table)).not.toContain("declare audits");
+      }
+      const own = given(constant("/app/models/post.ts#Post"));
+      expect(typed(text, own)).toContain("AssociationProxy<Post>");
     });
 
     test("leaves one the model declares or inherits to that", () => {
       const own = model(`this.audited(); this.hasMany("audits", { className: "InvoiceAudit" });`);
-      expect(typed(own, given("Audit", true))).toMatch(/declare audits: .*InvoiceAudit/);
+      expect(typed(own, given(AUDIT))).toMatch(/declare audits: .*InvoiceAudit/);
       const call = { kind: "hasMany" as const, name: "audits", options: {} };
       const reflections = [{ fileName: BILLING, className: "Invoice", call }];
-      expect(typed(model(`this.audited();`), given("Audit", true), { reflections })).not.toContain(
+      expect(typed(model(`this.audited();`), given(AUDIT), { reflections })).not.toContain(
         "declare audits",
       );
     });
 
     test("leaves one the model writes a declare for to that", () => {
       const own = model(`this.audited();`, "", "declare audits: 1;\n  ");
-      expect(typed(own, given("Audit", true))).not.toContain("AssociationProxy");
+      expect(typed(own, given(AUDIT))).not.toContain("AssociationProxy");
     });
 
     test("types one a concern's included hook adds", () => {
@@ -251,20 +291,8 @@ describe("a registered class macro", () => {
       const included = { includedCalls: [{ ...call, extended: false }] };
       const text = (audited: ModelMacro): string => typed(model(""), audited, included);
       expect(text(given("Audit"))).toContain('import("./audit.js").Audit');
-      expect(text(given("Audit", true))).toContain('import("./audit.js").Audit');
-      expect(text(given("InvoiceAudit", true))).not.toContain("declare audits");
-    });
-
-    test("imports the class of a concern's beside a call of the model's own", () => {
-      const call = { kind: "macro" as const, name: "audited", args: ["concern"], partialArgs: [] };
-      const included = { includedCalls: [{ ...call, extended: false }] };
-      const audited: ModelMacro = ([from]) => {
-        const name = from === "concern" ? "trails" : "audits";
-        return { associations: [{ kind: "hasMany", name, className: "Audit", inScope: true }] };
-      };
-      const text = typed(model(`this.audited();`), audited, included);
-      expect(text).toContain("AssociationProxy<Audit>");
-      expect(text).toMatch(/declare trails: .*import\("\.\/audit\.js"\)\.Audit/);
+      expect(text(given(AUDIT))).toContain('import("./audit.js").Audit');
+      expect(text(given(constant(`${BILLING}#InvoiceLine`)))).not.toContain("declare audits");
     });
 
     test("is a target that a subclass goes through", () => {
@@ -283,15 +311,9 @@ describe("a registered class macro", () => {
         options: { className: '"::Post"' },
       };
       const reflections = [{ fileName: "/app/models/audit.ts", className: "Audit", call: owner }];
-      const text = typed(
-        model(through),
-        given("Audit", true),
-        { superclasses: [invoice] },
-        constantTable,
-        {
-          "/app/models/audit.ts#Audit": { reflections },
-        },
-      );
+      const text = typed(model(through), given(AUDIT), { superclasses: [invoice] }, constantTable, {
+        "/app/models/audit.ts#Audit": { reflections },
+      });
       expect(text).toMatch(/declare writers: .*AssociationProxy<(import\(".*"\)\.)?Post>/);
     });
 
@@ -323,18 +345,18 @@ describe("a registered class macro", () => {
           },
         ],
       };
-      const text = typed(own, given("Audit", true), declared, constantTable, {
+      const text = typed(own, given(AUDIT), declared, constantTable, {
         "/app/models/audit.ts#Audit": { reflections },
       });
       expect(text).toMatch(/declare owners: .*AssociationProxy<(import\(".*"\)\.)?Post>/);
     });
 
     describe("whose class shares its name with another model", () => {
-      const AUDIT = "/app/models/audit.ts";
+      const TOP_AUDIT = "/app/models/audit.ts";
       const BILLING_AUDIT = "/app/models/billing/audit.ts";
       const two = new Map([
         ["Post", { fileName: "/app/models/post.ts", exportName: "Post" }],
-        ["Audit", { fileName: AUDIT, exportName: "Audit" }],
+        ["Audit", { fileName: TOP_AUDIT, exportName: "Audit" }],
         ["Billing::Audit", { fileName: BILLING_AUDIT, exportName: "Audit" }],
         ["User", { fileName: "/app/models/user.ts", exportName: "User" }],
         ["Robot", { fileName: "/app/models/robot.ts", exportName: "Robot" }],
@@ -369,23 +391,11 @@ describe("a registered class macro", () => {
           modelMacros: modelMacros([{ audited }]),
           inheritedDeclarations: new Map([
             ["/app/models/post.ts#Post", declared],
-            [`${AUDIT}#Audit`, owner(AUDIT, "User")],
+            [`${TOP_AUDIT}#Audit`, owner(TOP_AUDIT, "User")],
             [`${BILLING_AUDIT}#Audit`, owner(BILLING_AUDIT, "Robot")],
           ]),
         }).virtualize("/app/models/post.ts", text)!.ts;
       const through = `this.hasMany("owners", { through: "audits", source: "owner" });`;
-
-      test("goes through the class the file imports", () => {
-        const imported = `import { Audit } from "./billing/audit.js";\n`;
-        const declaring = [calling("Post", "/app/models/post.ts", "")];
-        const text = owners(
-          given("Audit", true),
-          { superclasses: [], declaring },
-          model(`this.audited(); ${through}`, imported),
-        );
-        expect(text).toMatch(/declare owners: .*Audit\["owner"\]/);
-        expect(text).not.toContain("user.js");
-      });
 
       test("goes through the one the superclass adds first", () => {
         const audited: ModelMacro = (args, macroModel) =>
@@ -404,7 +414,7 @@ describe("a registered class macro", () => {
 
     test("is a target that hasMany goes through", () => {
       const through = `this.hasMany("authors", { through: "audits", source: "author" });`;
-      const text = typed(model(`this.audited(); ${through}`), given("Audit", true));
+      const text = typed(model(`this.audited(); ${through}`), given(AUDIT));
       expect(text).toMatch(/declare authors: .*Audit\["author"\]/);
     });
 
@@ -618,6 +628,253 @@ describe("registered packages", () => {
     const text = plugin.virtualize(post, files.get(post)!)!.ts;
     expect(text).toContain('import type { PostAudit } from "./post-audit.js";');
     expect(text).toContain(".AssociationProxy<PostAudit>;");
+  });
+
+  describe("that take a class", () => {
+    const BASE = 'import { Base } from "@blazetrails/activerecord";\n';
+    const klass = (name: string, body = "", superclass = "Base"): string =>
+      `export class ${name} extends ${superclass} {\n  static {\n    ${body}\n  }\n}\n`;
+    const THROUGH = `this.hasMany("owners", { through: "audits" });`;
+    const AUDITED = `this.audited({ class: Audit }); ${THROUGH}`;
+    const SOURCES: Record<string, string> = {
+      "user.ts": BASE + klass("User"),
+      "robot.ts": BASE + klass("Robot"),
+      "audit.ts": BASE + klass("Audit", `this.belongsTo("owner", { className: "User" });`),
+      "billing/audit.ts":
+        BASE +
+        klass("Audit", `this.belongsTo("owner", { className: "Robot" });`) +
+        "export default Audit;\n",
+      "barrel.ts": `export { Audit } from "./billing/audit.js";\n`,
+      "plain.ts": "export class Audit {}\n",
+      "named.ts": `${BASE}import { Audit } from "./billing/audit.js";\n` + klass("Named", AUDITED),
+      "top.ts": `${BASE}import { Audit } from "./audit.js";\n` + klass("Top", AUDITED),
+      "renamed.ts":
+        `${BASE}import { Audit as Renamed } from "./billing/audit.js";\n` +
+        klass("Renamed1", AUDITED.replace("Audit", "Renamed")),
+      "defaulted.ts":
+        `${BASE}import Trail from "./billing/audit.js";\n` +
+        klass("Defaulted", AUDITED.replace("Audit", "Trail")),
+      "barreled.ts": `${BASE}import { Audit } from "./barrel.js";\n` + klass("Barreled", AUDITED),
+      "sub.ts": `import { Named } from "./named.js";\n` + klass("Sub", THROUGH, "Named"),
+      "concerns/audited.ts":
+        `import { defineModule, included } from "@blazetrails/ruby-compat/include";\n` +
+        `import { Audit } from "../billing/audit.js";\n` +
+        `export const Audited = defineModule({\n  [included](base) {\n    base.audited({ class: Audit });\n  },\n});\n`,
+      "concerned.ts":
+        `${BASE}import { include } from "@blazetrails/activesupport";\n` +
+        `import { Audited } from "./concerns/audited.js";\n` +
+        klass("Concerned", `include(this, Audited); ${THROUGH}`),
+      "unmodeled.ts": `${BASE}import { Audit } from "./plain.js";\n` + klass("Unmodeled", AUDITED),
+    };
+    const CPATHS: Record<string, string> = {
+      User: "user",
+      Robot: "robot",
+      Audit: "audit",
+      "Billing::Audit": "billing/audit",
+      Named: "named",
+      Top: "top",
+      Renamed1: "renamed",
+      Defaulted: "defaulted",
+      Barreled: "barreled",
+      Sub: "sub",
+      Concerned: "concerned",
+      Unmodeled: "unmodeled",
+    };
+
+    function writeModels(): { app: string; files: Map<string, string> } {
+      const { app } = writeApp();
+      write(
+        path.join(app, "node_modules/own/macros.js"),
+        `const CONSTANT = Symbol.for("@blazetrails/constant");
+export const audited = (args, { calls, partialCalls }) => {
+  const className = partialCalls[calls.indexOf(args)][0].class;
+  return CONSTANT in Object(className)
+    ? { associations: [{ kind: "hasMany", name: "audits", className }] }
+    : {};
+};\n`,
+      );
+      const activerecord = path.join(app, "node_modules/@blazetrails/activerecord");
+      const exported = { name: "@blazetrails/activerecord", types: "dist/index.d.ts" };
+      write(path.join(activerecord, "package.json"), JSON.stringify(exported));
+      write(path.join(activerecord, "dist/base.d.ts"), "export declare class Base {}\n");
+      write(path.join(activerecord, "dist/index.d.ts"), 'export { Base } from "./base.js";\n');
+      const rows = Object.entries(CPATHS).map(
+        ([cpath, file]) =>
+          `    "${cpath}": typeof import("../../../app/models/${file}.js").${cpath.split("::").at(-1)};`,
+      );
+      const table = path.join(app, ".trails/autoload/main/constants.generated.d.ts");
+      const files = new Map([
+        [
+          table,
+          `declare module "@blazetrails/ruby-compat/object" {\n  interface ConstantTable {\n${rows.join("\n")}\n  }\n}\n\nexport {};\n`,
+        ],
+        ...Object.entries(SOURCES).map(
+          ([file, text]) => [path.join(app, "app/models", file), text] as const,
+        ),
+      ]);
+      for (const [file, text] of files) write(file, text);
+      write(
+        path.join(app, "tsconfig.json"),
+        JSON.stringify({
+          compilerOptions: { module: "nodenext", noEmit: true, types: [] },
+          include: ["app", ".trails/autoload/*/constants.generated.d.ts"],
+        }),
+      );
+      return { app, files };
+    }
+
+    function inProgram(app: string) {
+      const macros = registeredMacros(app);
+      const { superKeys, ...collected } = collectBaseDescendants(
+        path.join(app, "tsconfig.json"),
+        macros,
+      );
+      return createArModelsPlugin({
+        ...collected,
+        modelKeys: new Set(superKeys.keys()),
+        modelSuperKeys: superKeys,
+        modelMacros: macros,
+        root: app,
+      });
+    }
+
+    test.each(["a program", "the editor"])("type the one the file imports, in %s", (where) => {
+      const { app, files } = writeModels();
+      const plugin =
+        where === "the editor"
+          ? appModelsPlugin(ts5, files, undefined, undefined, { root: app })
+          : inProgram(app);
+      const targets = (file: string): (string | undefined)[] => {
+        const model = path.join(app, "app/models", file);
+        const text = plugin.virtualize(model, files.get(model)!)!.ts;
+        return ["audits", "owners"].map(
+          (name) => new RegExp(`declare ${name}: .*AssociationProxy<(.*)>;`).exec(text)?.[1],
+        );
+      };
+      const billing = ['import("./billing/audit.js").default', 'import("./robot.js").Robot'];
+      expect(targets("top.ts")).toEqual(['import("./audit.js").Audit', 'import("./user.js").User']);
+      for (const file of ["named", "renamed", "defaulted", "barreled", "concerned"])
+        expect([file, ...targets(`${file}.ts`)]).toEqual([file, ...billing]);
+      expect(targets("sub.ts")).toEqual([undefined, billing[1]]);
+      expect(targets("unmodeled.ts")[0]).toBeUndefined();
+    });
+
+    test("type the one a barrel exports once it is changed in the editor", () => {
+      const { app, files } = writeModels();
+      const caches = { extends: new Map() };
+      const [barrel, model] = ["barrel.ts", "barreled.ts"].map((file) =>
+        path.join(app, "app/models", file),
+      );
+      const typed = (): string =>
+        appModelsPlugin(ts5, files, undefined, caches, { root: app }).virtualize(
+          model,
+          files.get(model)!,
+        )!.ts;
+      expect(typed()).toContain('import("./billing/audit.js").default');
+      files.set(barrel, `export { Audit } from "./audit.js";\n`);
+      expect(typed()).toContain('import("./audit.js").Audit');
+    });
+
+    test.each([
+      ["before its file is there", []],
+      ["before its file exports it", ["export {};\n"]],
+    ])("type a class imported %s once it is added in the editor", (_, before) => {
+      const { app, files } = writeModels();
+      const caches = { extends: new Map() };
+      const [audit, top] = ["audit.ts", "top.ts"].map((file) => path.join(app, "app/models", file));
+      const text = files.get(audit)!;
+      const typed = (): string | undefined =>
+        appModelsPlugin(ts5, files, undefined, caches, { root: app }).virtualize(
+          top,
+          files.get(top)!,
+        )?.ts;
+      files.delete(audit);
+      for (const exported of before) files.set(audit, exported);
+      expect(typed() ?? "").not.toContain("declare audits");
+      files.set(audit, text);
+      expect(typed()).toContain('import("./audit.js").Audit');
+    });
+
+    test("re-type in the editor only the files an edit can change", () => {
+      const { app, files } = writeModels();
+      const [barrel, barreled, concerned, top] = [
+        "barrel.ts",
+        "barreled.ts",
+        "concerned.ts",
+        "top.ts",
+      ].map((file) => path.join(app, "app/models", file));
+      const versions = new Map<string, number>();
+      let edits = 0;
+      const edit = (file: string, text: string): void => {
+        files.set(file, text);
+        versions.set(file, ++edits);
+      };
+      const host = {
+        getScriptFileNames: () => [...files.keys()],
+        getScriptVersion: (file: string) => String(versions.get(file) ?? 0),
+        getProjectVersion: () => String(edits),
+        getScriptSnapshot: (file: string) =>
+          files.has(file) ? ts5.ScriptSnapshot.fromString(files.get(file)!) : undefined,
+        readFile: (file: string) => files.get(file),
+      } as unknown as ts5.LanguageServiceHost;
+      init({ typescript: ts5 }).create({
+        languageService: {} as ts5.LanguageService,
+        languageServiceHost: host,
+        project: { getCurrentDirectory: () => app },
+        config: {},
+      });
+      const typed = (file: string): string => {
+        const snapshot = host.getScriptSnapshot(file)!;
+        return snapshot.getText(0, snapshot.getLength());
+      };
+      const before = [barreled, concerned, top].map((file) => host.getScriptVersion(file));
+      edit(concerned, files.get(concerned)!.replace("  static {", "  foo() {}\n  static {"));
+      expect(host.getScriptVersion(concerned)).not.toBe(before[1]);
+      expect([barreled, top].map((file) => host.getScriptVersion(file))).toEqual([
+        before[0],
+        before[2],
+      ]);
+      expect(typed(barreled)).toContain('import("./billing/audit.js").default');
+      edit(barrel, `export { Audit } from "./audit.js";\n`);
+      expect(host.getScriptVersion(barreled)).not.toBe(before[0]);
+      expect(typed(barreled)).toContain('import("./audit.js").Audit');
+    });
+
+    test.each([
+      ["a macro", AUDITED, false],
+      ["no macro", `this.validates("name", { inclusion: { in: Audit } });`, true],
+    ])("read a file that gives an import to %s again only as needed", (_, body, isKept) => {
+      const { app, files } = writeModels();
+      const top = path.join(app, "app/models/top.ts");
+      files.set(top, `${BASE}import { Audit } from "./audit.js";\n${klass("Top", body)}`);
+      const caches: NonNullable<Parameters<typeof appModelsPlugin>[3]> = { extends: new Map() };
+      const read = () => {
+        appModelsPlugin(ts5, files, undefined, caches, { root: app });
+        return caches.declaringClasses!.get(top);
+      };
+      const first = read();
+      expect(first).toBeDefined();
+      expect(read() === first).toBe(isKept);
+    });
+
+    test.each(["a program", "the editor"])("add nothing for a local variable, in %s", (where) => {
+      const { app, files } = writeModels();
+      const top = path.join(app, "app/models/top.ts");
+      const typed = (body: string): string => {
+        const text = `${BASE}import { Audit } from "./audit.js";\ndeclare function pick(): typeof Audit;\n${klass("Top", body)}`;
+        files.set(top, text);
+        write(top, text);
+        const plugin =
+          where === "the editor"
+            ? appModelsPlugin(ts5, files, undefined, undefined, { root: app })
+            : inProgram(app);
+        return plugin.virtualize(top, text)?.ts ?? "";
+      };
+      const local = `{ const Audit = pick(); ${AUDITED} }`;
+      expect(typed(`const Audit = pick(); ${AUDITED}`)).not.toContain("declare audits");
+      expect(typed(AUDITED)).toContain('import("./audit.js").Audit');
+      expect(typed(`${AUDITED} ${local}`)).toContain('import("./audit.js").Audit');
+    });
   });
 
   test("type a model in the editor", () => {

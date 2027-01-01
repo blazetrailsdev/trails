@@ -29,6 +29,9 @@ export const METHOD_CALL: unique symbol = Symbol.for("@blazetrails/method-call")
 export const CONSTANT: unique symbol = Symbol.for("@blazetrails/constant");
 
 /** @noRailsEquivalent PERMANENT */
+export type ConstantOf = (name: ts.Identifier) => string | undefined;
+
+/** @noRailsEquivalent PERMANENT */
 export type PartialArgument =
   | string
   | number
@@ -74,8 +77,7 @@ export interface MacroMembers {
   associations?: readonly {
     kind: AssociationCall["kind"];
     name: string;
-    className: string;
-    inScope?: boolean;
+    className: string | { readonly [CONSTANT]: string };
   }[];
   imports?: readonly string[];
   unlessDefined?: boolean;
@@ -194,12 +196,17 @@ export function stringAttributes(
 }
 
 /** @noRailsEquivalent PERMANENT */
-export function readMacroCall(name: string, call: ts.CallExpression, extended = false): MacroCall {
+export function readMacroCall(
+  name: string,
+  call: ts.CallExpression,
+  constantOf: ConstantOf,
+  extended = false,
+): MacroCall {
   return {
     kind: "macro",
     name,
     args: readArguments(call.arguments, readArgument),
-    partialArgs: readArguments(call.arguments, readPartialArgument),
+    partialArgs: readArguments(call.arguments, (arg) => readPartialArgument(arg, constantOf)),
     extended,
   };
 }
@@ -217,45 +224,32 @@ function readArguments<Argument>(
   });
 }
 
-function readPartialArgument(expression: ts.Expression): PartialArgument {
+function readPartialArgument(expression: ts.Expression, constantOf: ConstantOf): PartialArgument {
+  const read = (arg: ts.Expression): PartialArgument => readPartialArgument(arg, constantOf);
   const node = unwrapped(expression);
-  if (ts.isArrayLiteralExpression(node)) return node.elements.map(readPartialArgument);
+  if (ts.isArrayLiteralExpression(node)) return node.elements.map(read);
   if (ts.isNewExpression(node)) {
-    const args = readArguments(node.arguments ?? [], readPartialArgument);
+    const args = readArguments(node.arguments ?? [], read);
     return { [METHOD_CALL]: { name: node.expression.getText(), args } };
   }
   if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
     const { text } = node.expression.name;
-    const args = readArguments(node.arguments, readPartialArgument);
+    const args = readArguments(node.arguments, read);
     return { [METHOD_CALL]: { name: text, args } };
   }
-  if (ts.isIdentifier(node) && isConstant(node)) return { [CONSTANT]: node.text };
+  const constant = ts.isIdentifier(node) ? constantOf(node) : undefined;
+  if (constant !== undefined) return { [CONSTANT]: constant };
   if (!ts.isObjectLiteralExpression(node)) return readArgument(node);
   const options: Record<string, PartialArgument> = {};
   const unnamed: PartialArgument[][] = [];
   for (const property of node.properties) {
     const { name } = property as Partial<ts.PropertyAssignment>;
-    const value = ts.isPropertyAssignment(property)
-      ? readPartialArgument(property.initializer)
-      : UNKNOWN;
+    const value = ts.isPropertyAssignment(property) ? read(property.initializer) : UNKNOWN;
     if (name && (ts.isIdentifier(name) || ts.isStringLiteralLikeNode(name)))
       options[name.text] = value;
     else unnamed.push(name ? [value] : []);
   }
   return unnamed.length > 0 ? { ...options, [UNKNOWN]: unnamed } : options;
-}
-
-function isConstant(name: ts.Identifier): boolean {
-  return name.getSourceFile().statements.some((statement) => {
-    if (ts.isClassDeclaration(statement)) return statement.name?.text === name.text;
-    if (!ts.isImportDeclaration(statement)) return false;
-    const namedBindings = statement.importClause?.namedBindings;
-    return (
-      namedBindings !== undefined &&
-      ts.isNamedImports(namedBindings) &&
-      namedBindings.elements.some((el) => el.name.text === name.text && !el.propertyName)
-    );
-  });
 }
 
 function readArgument(expression: ts.Expression): MacroArgument {

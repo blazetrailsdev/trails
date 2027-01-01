@@ -1416,6 +1416,29 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
       expect(readers(app, "user", SENT_AT)).toEqual([TWZ, TWZ]);
     });
 
+    test.each([
+      ["before", "include(this, Acc); OWN", "this: __Class, id: number"],
+      ["after", "OWN include(this, Acc);", "this: __Class, name: string"],
+    ])(
+      "types the last of two scopes with the hook included %s the class's",
+      (_, body, expected) => {
+        const own = `this.scope("recent", function (id: number) { return this; });`;
+        const app = concern(
+          `base.scope("recent", function (name: string) { return this; });`,
+          "",
+          `\n  static { ${body.replace("OWN", own)} }\n`,
+        );
+        const found = readers(
+          app,
+          "post",
+          /declare static recent: .*?\((this: __Class.*?)\): import/,
+        );
+        expect(
+          found.map((text) => text?.replace(/__Class\w*( extends [^,]*)?/, "__Class")),
+        ).toEqual([expected, expected]);
+      },
+    );
+
     test("orders an included hook's skip list with the class's own", () => {
       const sentAt = (body: string) =>
         readers(concern(`base.x = ["sent_at"];`, "", body), "post", SENT_AT);

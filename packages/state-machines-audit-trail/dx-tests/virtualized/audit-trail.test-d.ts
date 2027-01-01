@@ -3,7 +3,9 @@ import { extend, include } from "@blazetrails/ruby-compat/include";
 import { MacroMethods, type StateMachineMethods } from "@blazetrails/state-machines";
 import "@blazetrails/state-machines-audit-trail";
 import { describe, expectTypeOf, it } from "vitest";
-import Renamed, { RefundAudit } from "./refund-audit.js";
+import { RefundAudit as BillingRefundAudit } from "./billing/refund-audit.js";
+import { Refundable as BillingRefundable } from "./billing/refundable.js";
+import Defaulted, { RefundAudit } from "./refund-audit.js";
 import { Refundable } from "./refundable.js";
 import type { SubscriptionStateTransition } from "./subscription-state-transition.js";
 
@@ -64,10 +66,24 @@ class Order extends Base {
   }
 }
 
+class BillingRefund extends Base {
+  static {
+    extend(this, MacroMethods).stateMachine("status", (machine) => {
+      machine.auditTrail({ class: BillingRefundAudit });
+    });
+  }
+}
+
+class BillingOrder extends Base {
+  static {
+    include(this, BillingRefundable);
+  }
+}
+
 class Chargeback extends Base {
   static {
     extend(this, MacroMethods).stateMachine("status", (machine) => {
-      machine.auditTrail({ class: Renamed });
+      machine.auditTrail({ class: Defaulted });
     });
     extend(this, MacroMethods).stateMachine("state", (machine) => {
       machine.auditTrail({ ownerClass: Refund });
@@ -146,10 +162,22 @@ describe("auditTrail", () => {
     expectTypeOf(new Order().refundAudits).toEqualTypeOf<AssociationProxy<RefundAudit>>();
   });
 
-  it("adds nothing for a default import or an ownerClass", () => {
+  it("adds the association to the class the file imports when two share a name", () => {
+    expectTypeOf(new BillingRefund().refundAudits).toEqualTypeOf<
+      AssociationProxy<BillingRefundAudit>
+    >();
+    expectTypeOf(new BillingOrder().refundAudits).toEqualTypeOf<
+      AssociationProxy<BillingRefundAudit>
+    >();
+    expectTypeOf<BillingRefundAudit>().not.toEqualTypeOf<RefundAudit>();
+  });
+
+  it("names the association after the class of a default import", () => {
+    expectTypeOf(new Chargeback().refundAudits).toEqualTypeOf<AssociationProxy<RefundAudit>>();
+  });
+
+  it("adds nothing for an ownerClass", () => {
     const chargeback = new Chargeback();
-    // @ts-expect-error the import names the class, so the association is declared by hand
-    void chargeback.renameds;
     // @ts-expect-error the association is added to the ownerClass
     void chargeback.chargebackStateTransitions;
     expectTypeOf<ChargebackStateTransition>().toExtend<Base>();

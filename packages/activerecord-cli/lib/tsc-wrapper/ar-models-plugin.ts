@@ -33,6 +33,7 @@ import {
 import * as ts from "../type-virtualization/ts-ast.js";
 import { walk } from "../type-virtualization/walker.js";
 import {
+  CONSTANT,
   membersOf,
   type CallingClass,
   type ModelMacros,
@@ -90,31 +91,23 @@ function macroReflectionsOf(
       const isIncluded = info.includedCalls?.includes(macro) ?? false;
       return membersOf(macro, info, superclasses, modelMacros, undefined, constantTable)
         .flatMap(({ associations = [] }) => associations)
-        .flatMap(({ kind, name, className, inScope = false }) => {
-          const call = (named: string, isInScope = false): AssociationCall => {
-            return {
-              kind,
-              name,
-              options: { className: JSON.stringify(named) },
-              inScope: isInScope,
-            };
+        .flatMap(({ kind, name, className }) => {
+          const reflection = (named: string, klass?: string): Reflection => {
+            const options = { className: JSON.stringify(named) };
+            return { fileName, className: owner, call: { kind, name, options, klass } };
           };
-          const reflection = { fileName, className: owner };
-          if (!isIncluded && isModel(fileName, className)) {
-            return [{ ...reflection, call: call(className, true) }];
+          const isOwn = typeof className === "string" && !isIncluded;
+          const klass = isOwn ? classKey(fileName, className) : Object(className)[CONSTANT];
+          if (
+            modelKeys.has(klass) &&
+            (modelRegistry.has(klass) || classKeyFile(klass) === fileName)
+          ) {
+            const cpath = cpathOf(constantTable, classKeyFile(klass), classKeyName(klass));
+            return [reflection(cpath === undefined ? classKeyName(klass) : `::${cpath}`, klass)];
           }
-          if (!inScope) {
-            return isResolved(call(className), className)
-              ? [{ ...reflection, call: call(className) }]
-              : [];
-          }
-          const keys = [...modelRegistry].filter((key) => classKeyName(key) === className);
-          if (!isIncluded)
-            return keys.length > 0 ? [{ ...reflection, call: call(className, true) }] : [];
-          if (keys.length !== 1) return [];
-          const cpath = cpathOf(constantTable, classKeyFile(keys[0]), className);
-          const named = cpath === undefined ? className : `::${cpath}`;
-          return isResolved(call(named), named) ? [{ ...reflection, call: call(named) }] : [];
+          if (typeof className !== "string") return [];
+          const { call } = reflection(className);
+          return isResolved(call, className) ? [reflection(className)] : [];
         });
     });
 }
@@ -180,26 +173,25 @@ export function associationTargetsOf(
     inheritedDeclarations,
     macroAssociations,
   });
-  if (constantTable === undefined) {
-    return selfNamedTargets(classes, filePath, modelRegistry, defaultModels, { root });
+  const targets = new Map<string, string>();
+  for (const { name, calls } of classes) {
+    for (const call of calls.filter(isAssociationCall)) {
+      if (call.klass === undefined) continue;
+      const [file, klass] = [classKeyFile(call.klass), classKeyName(call.klass)];
+      const from = JSON.stringify(computeRelativeImport(filePath, file));
+      const exported = defaultModels?.has(call.klass) ? "default" : klass;
+      targets.set(
+        `${name}#${call.name}`,
+        file === filePath ? klass : `import(${from}).${exported}`,
+      );
+    }
   }
-  const ofConstant = (reflection: Reflection): Reflection[] => {
-    const { fileName, call } = reflection;
-    if (!call.inScope) return [reflection];
-    const name: string = JSON.parse(call.options.className);
-    const keys = modelKeys.has(classKey(fileName, name))
-      ? [classKey(fileName, name)]
-      : [...modelRegistry].filter((key) => classKeyName(key) === name);
-    const cpath =
-      keys.length === 1 ? cpathOf(constantTable, classKeyFile(keys[0]), name) : undefined;
-    if (cpath === undefined) return [];
-    return [
-      {
-        ...reflection,
-        call: { ...call, options: { className: JSON.stringify(`::${cpath}`) } },
-      },
-    ];
-  };
+  if (constantTable === undefined) {
+    const named = selfNamedTargets(classes, filePath, modelRegistry, defaultModels, { root });
+    return new Map([...named, ...targets]);
+  }
+  const isNamed = ({ call: { klass, options } }: Reflection): boolean =>
+    klass === undefined || options.className.startsWith('"::');
   return constantTableTargets(
     constantTable,
     filePath,
@@ -212,8 +204,9 @@ export function associationTargetsOf(
       const options = { modelKeys, modelRegistry, modelMacros, constantTable, root };
       const added = macroReflections([...superclasses, ...declaring], options);
       const first = new Map(added.map((r) => [r.call.name, r] as const).reverse());
-      return [...reflections, ...[...first.values()].flatMap(ofConstant)];
+      return [...reflections, ...[...first.values()].filter(isNamed)];
     },
+    targets,
   );
 }
 
