@@ -400,6 +400,17 @@ describe("virtualize — state machines", () => {
     expect(text.match(/declare static stateMachine:/g)).toHaveLength(1);
   });
 
+  test("a nameless call with an unread option reopens the first machine", () => {
+    const src = model(
+      machine(`"status", (m) => { m.event("e"); }`) +
+        machine(`{ namespace: NS }, (m) => { m.event("f"); }`),
+      parentLine(`state: "a"; event: "e"`),
+    );
+    expect(shapes(virtualize(src, "vehicle.ts").text)).toEqual([
+      `name: "status"; action: "save"; state: never; event: "e" | "f"`,
+    ]);
+  });
+
   test("a subclass that reopens a machine gets only its own names", () => {
     const src =
       model(machine(`"status", { namespace: "n" }, (m) => { m.event("e"); }`)) +

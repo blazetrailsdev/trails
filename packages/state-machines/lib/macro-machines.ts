@@ -41,7 +41,7 @@ export interface MacroMachine extends Call {
   readonly ownStates: readonly string[];
   readonly ownEvents: readonly string[];
   readonly isWritten: boolean;
-  readonly openedBy?: Args;
+  readonly calls: readonly Args[];
 }
 
 const ANY = "*";
@@ -225,7 +225,7 @@ export function machinesOf(model: MacroModel): MacroMachine[] {
       const { name, attribute, namespace, action, isUnread } = line;
       return {
         ...call,
-        name,
+        name: call.name === undefined ? undefined : name,
         attribute: attribute ?? call.attribute,
         namespace: namespace ?? call.namespace,
         action: action ?? call.action,
@@ -236,10 +236,10 @@ export function machinesOf(model: MacroModel): MacroMachine[] {
 
   const machines = new Map<string, MacroMachine>();
   const written = writtenMachines(model);
-  const open = (call: Call, openedBy?: Args): void => {
+  const open = (call: Call, args?: Args): void => {
     const name = call.name ?? [...machines.keys()][0] ?? "state";
     const machine = machines.get(name);
-    const own = (names: ReadonlySet<string>) => (openedBy ? names : []);
+    const own = (names: ReadonlySet<string>) => (args ? names : []);
     machines.set(name, {
       ...(machine ?? call),
       name,
@@ -248,7 +248,7 @@ export function machinesOf(model: MacroModel): MacroMachine[] {
       ownStates: [...new Set([...(machine?.ownStates ?? []), ...own(call.states)])],
       ownEvents: [...new Set([...(machine?.ownEvents ?? []), ...own(call.events)])],
       isWritten: written.has(name) || written.has(ANY),
-      openedBy: machine?.openedBy ?? openedBy,
+      calls: [...(machine?.calls ?? []), ...(args ? [args] : [])],
     });
   };
   for (const klass of model.superclasses) {
@@ -295,7 +295,7 @@ export function classMethodNames(
 
 /** @noRailsEquivalent PERMANENT */
 export function openedMachine(args: Args, model: MacroModel): MacroMachine | undefined {
-  const machine = machinesOf(model).find(({ openedBy }) => openedBy === args);
+  const machine = machinesOf(model).find(({ calls }) => calls[0] === args);
   if (!machine || machine.name === ANY) return undefined;
   const { isWritten, ownStates, ownEvents } = machine;
   return isWritten || ownStates.length + ownEvents.length > 0 ? machine : undefined;
