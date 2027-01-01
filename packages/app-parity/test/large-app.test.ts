@@ -404,6 +404,24 @@ end`,
     expect(line).toContain("super({ position, label, crates, tariff, cleared });");
   });
 
+  it("names a constant by its Ruby class path, and lists the root modules", async () => {
+    const file = path.join(ROOT, "packages/app-parity/lib/ported-constants.json");
+    const table = JSON.parse(await readFile(file, "utf8")) as Record<string, object>;
+    const constants: Record<string, string> = Object.assign({}, ...Object.values(table));
+    expect(constants).toMatchObject({
+      "TPM::KeyAttestation::Error": "#TPM.KeyAttestation.Error",
+      "Nokogiri::CSS::Tokenizer": expect.any(String),
+      "Sanitize::Config::BASIC": "/config/basic#BASIC",
+      WebAuthn: "#WebAuthn",
+      COSE: "#COSE",
+      TPM: "#TPM",
+      AndroidKeyAttestation: "#AndroidKeyAttestation",
+      ViteRuby: "#ViteAssets",
+    });
+    const locals = /^(KeyAttestation|CSS|XML|Config|TypeCaster|Integrations|QueueAdapters|Event)::/;
+    expect(Object.keys(constants).filter((name) => locals.test(name))).toEqual([]);
+  });
+
   it.runIf(isBuilt)(
     "names only constants their package exports",
     async () => {

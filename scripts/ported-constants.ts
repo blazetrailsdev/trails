@@ -1,7 +1,9 @@
+import { once } from "node:events";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { Worker } from "node:worker_threads";
 import ts from "typescript-5";
 import { ActionController } from "../packages/actionpack/dist/index.js";
 import { Base } from "../packages/activerecord/dist/index.js";
@@ -12,12 +14,13 @@ import {
   splitKey,
   tableRows,
 } from "../packages/parity/lib/api-compare/class-paths.js";
+import type { Receiver } from "./ported-constants-owners.js";
 
 /**
  * Writes packages/app-parity/lib/ported-constants.json: for each package that ports a gem of
  * gem-registry.json, the export that holds each Ruby class or module, as `<subpath>#<name>`. The
- * constants come from the class-path tables and `const_set` calls of the sources, and each export is
- * found in the built package, so `pnpm build` comes first. `--check` fails if the file is out of date.
+ * constants come from the class-path tables, the `const_set` calls and the `TopLevel` seats of the
+ * sources, and each export is found in the built package, so `pnpm build` comes first. `--check` fails if the file is out of date.
  */
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -26,7 +29,9 @@ const TABLE = path.join(LIB, "ported-constants.json");
 
 const RUBY_WORDS: readonly (readonly [RegExp, string])[] = [
   [/\bTrailtie(?=s?\b)/g, "Railtie"],
-  [/\bTrails\b/g, "Rails"],
+  [/\bTrails(?=[A-Z]|\b)/g, "Rails"],
+  [/^ViteTrails\b/g, "ViteRails"],
+  [/^ViteAssets\b/g, "ViteRuby"],
   [/(?<![A-Za-z])TSE(?![a-z])/g, "ERB"],
   [/(?<![A-Za-z])Tse(?![a-z])/g, "Erb"],
 ];
@@ -35,6 +40,10 @@ const RUBY_WORDS: readonly (readonly [RegExp, string])[] = [
 const UNLOADED = /^inertia\/(generators\/|rspec$)/;
 
 const CONST_SET = /^constSet\(\s*([\w.]+),\s*"(\w+)",\s*(\w+),?\s*\);/gm;
+
+const TOP_LEVEL = /^TopLevel\.(\w+) = (\w+);/gm;
+
+const IMPORT = /^import \{([^}]*)\} from "([^"]+)";/gm;
 
 type Resolve = (subpath: string) => string | undefined;
 
@@ -58,21 +67,69 @@ const read = (space: unknown, name: string): unknown =>
 const isModule = (value: unknown): boolean =>
   typeof value === "function" || (typeof value === "object" && value !== null);
 
-async function rowsOf(lib: string): Promise<Map<string, readonly [file: string, name: string]>> {
+type ConstSet = { file: string; name: string; value: string; space: string; receiver: Receiver };
+
+function receiverOf(space: string, text: string, built: string): Receiver {
+  const [local, ...rest] = space.split(".");
+  for (const [, names, from] of text.matchAll(IMPORT)) {
+    for (const name of names.split(",")) {
+      const [exported, as = exported] = name.trim().split(" as ");
+      if (as === local) return { built, from, name: [exported, ...rest].join(".") };
+    }
+  }
+  return { built, from: null, name: space };
+}
+
+type Sources = readonly { file: string; text: string }[];
+
+async function sourcesOf(lib: string): Promise<Sources> {
   const found = await readdir(lib, { recursive: true }).catch(() => []);
   const files = found.filter((f) => f.endsWith(".ts")).sort();
   const texts = await Promise.all(files.map((file) => readFile(path.join(lib, file), "utf8")));
-  const sources = files.map((file, i) => ({ file, text: texts[i] }));
+  return files.map((file, i) => ({ file, text: texts[i] }));
+}
+
+const constSetsOf = (dir: string, sources: Sources): ConstSet[] =>
+  sources.flatMap(({ file, text }) =>
+    [...text.matchAll(CONST_SET)].map(([, space, name, value]) => {
+      const built = path.join(dir, "dist", file.replace(/\.ts$/, ".js"));
+      return { file, name, value, space, receiver: receiverOf(space, text, built) };
+    }),
+  );
+
+async function ownersOf(constSets: readonly ConstSet[]): Promise<(string | null)[]> {
+  const workerData = constSets.map(({ receiver }) => receiver);
+  const worker = new Worker(new URL("./ported-constants-owners.ts", import.meta.url), {
+    workerData,
+  });
+  const [owners] = (await once(worker, "message")) as [(string | null)[]];
+  await worker.terminate();
+  return owners;
+}
+
+function rowsOf(
+  dir: string,
+  sources: Sources,
+  constSets: readonly (ConstSet & { owner: string | null })[],
+): Map<string, readonly [file: string, name: string]> {
   const rows = new Map<string, readonly [string, string]>();
-  for (const { file, text } of sources) {
-    for (const [, space, name, value] of text.matchAll(CONST_SET)) {
-      const owner = space === "TopLevel" ? "" : `${space.replaceAll(".", "::")}::`;
-      rows.set(`${owner}${name}`, [file, value]);
-    }
+  const isCore = path.basename(dir) === "ruby-compat";
+  const roots = new Set([
+    ...sources.flatMap(({ text }) => [...text.matchAll(TOP_LEVEL)].map(([, name]) => name)),
+    ...constSets.flatMap(({ space, name }) => (space === "TopLevel" ? [name] : [])),
+  ]);
+  for (const { file, text } of isCore ? [] : sources) {
+    for (const [, name, value] of text.matchAll(TOP_LEVEL)) rows.set(name, [file, value]);
+  }
+  for (const { file, name, value, space, owner } of constSets) {
+    const isRoot = space === "TopLevel" || roots.has(space.split(".")[0]);
+    if (owner === null && !isRoot) throw new Error(`${file}: ${space} has no Ruby class path`);
+    const path = space === "TopLevel" ? [] : [owner ?? space.replaceAll(".", "::")];
+    rows.set([...path, name].join("::"), [file, value]);
   }
   const seated = sources.filter(({ text }) => text.includes("defineConstants"));
   for (const [key, constant] of tableRows(seated)) rows.set(constant, splitKey(key));
-  if (path.basename(path.dirname(lib)) === "ruby-compat") {
+  if (isCore) {
     for (const [constant, file, name] of CORE_CLASSES) {
       if (file !== null && constant.includes("::")) rows.set(constant, [file, name]);
     }
@@ -82,7 +139,7 @@ async function rowsOf(lib: string): Promise<Map<string, readonly [file: string, 
 
 const load = (file: string): Promise<object> => import(pathToFileURL(file).href) as Promise<object>;
 
-type Rows = Awaited<ReturnType<typeof rowsOf>>;
+type Rows = ReturnType<typeof rowsOf>;
 
 /** What the package's own entry seats, read before a deep module can seat more on its namespaces. */
 const seatsOf = (root: object, rows: Rows): Map<string, unknown> =>
@@ -163,7 +220,10 @@ async function portedConstants(): Promise<string> {
   const table: Record<string, Record<string, string>> = {};
   const mains = new Map<string, string>();
   const packages: [name: string, ...rest: Parameters<typeof constantsOf>][] = [];
-  for (const name of names) {
+  const sources = await Promise.all(names.map((name) => sourcesOf(path.join(dirOf(name), "lib"))));
+  const constSets = names.map((name, i) => constSetsOf(dirOf(name), sources[i]));
+  const owners = await ownersOf(constSets.flat());
+  for (const [i, name] of names.entries()) {
     const dir = dirOf(name);
     const manifest = await jsonOf<Manifest>(path.join(dir, "package.json"));
     const exports = Object.keys(manifest.exports ?? {});
@@ -172,7 +232,8 @@ async function portedConstants(): Promise<string> {
     const main = resolve("") ?? (manifest.main && path.join(dir, manifest.main));
     if (main) mains.set(name, main);
     const root = main ? await load(main) : {};
-    const rows = await rowsOf(path.join(dir, "lib"));
+    const owned = constSets[i].map((constSet) => ({ ...constSet, owner: owners.shift()! }));
+    const rows = rowsOf(dir, sources[i], owned);
     packages.push([name, dir, subpaths, resolve, root, rows, seatsOf(root, rows)]);
   }
   for (const [name, ...rest] of packages) table[name] = await constantsOf(...rest);

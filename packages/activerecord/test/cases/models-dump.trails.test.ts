@@ -85,6 +85,25 @@ describe("models that ar models:dump writes", () => {
     expect(await joinCounts(models)).toEqual(joined);
   });
 
+  it("have a belongsTo that loads and joins where Active Record defines the column's name", async () => {
+    const source = generateModels([
+      table("authors"),
+      table("author_favorites", { transaction_id: "authors" }),
+    ]);
+    await writeFile(join(dir, "models.ts"), source);
+    const models = (await import(pathToFileURL(join(dir, "models.ts")).href)) as Record<
+      string,
+      typeof Base
+    >;
+    Object.assign(constants, models);
+    const { AuthorFavorite } = models;
+    const [{ name }] = AuthorFavorite.reflectOnAllAssociations();
+    expect(name).toBe("transactionAuthor");
+    expect((await AuthorFavorite.joins(`:${name}`).toSql()).replace(/[`"]/g, "")).toContain(
+      "INNER JOIN authors ON authors.id = author_favorites.transaction_id",
+    );
+  });
+
   it("have associations that load and join from one file each, through the manifest", async () => {
     const modelsDir = join(dir, "app", "models");
     await mkdir(modelsDir, { recursive: true });

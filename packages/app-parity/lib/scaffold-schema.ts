@@ -1,7 +1,7 @@
 import type { SchemaStatement } from "@blazetrails/activerecord-cli/schema-ts-parser";
 import { snakeToCamel } from "./conventions.js";
 import type { Lockfile } from "./deps.js";
-import { CURRENT_VERSION, camelizeKeys, isOptions, type RubySchema } from "./schema.js";
+import { CURRENT_VERSION, camelizeKeys, isOptions, rangeOf, type RubySchema } from "./schema.js";
 import { File } from "./sibling.js";
 
 export interface RubyMigration {
@@ -39,9 +39,22 @@ function render(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(render).join(", ")}]`;
   if (!isOptions(value)) return JSON.stringify(value);
   if (Object.hasOwn(value, "$code")) return String(value.$code).replace(/\d$/, "$&n");
+  if (Array.isArray(value.$range)) {
+    const [from, to, isExclusive] = rangeOf(value.$range);
+    const bounds = [from, to].map(render);
+    const isBig = bounds.some((bound) => /^-?\d+n$/.test(bound));
+    const [begin, end] = bounds.map((bound) => (isBig ? bound.replace(/^-?\d+$/, "$&n") : bound));
+    return `new Range(${begin}, ${end}${isExclusive ? ", true" : ""})`;
+  }
+  if (Array.isArray(value.$bytes)) return `new Uint8Array(${render(value.$bytes)})`;
   if (Object.hasOwn(value, "$lambda")) return `() => ${render(value.$lambda)}`;
   const entries = Object.entries(value).map(([key, v]) => `${keyOf(key)}: ${render(v)}`);
   return entries.length === 0 ? "{}" : `{ ${entries.join(", ")} }`;
+}
+
+function writesRange({ call, args, body = [] }: SchemaStatement): boolean {
+  if (call === null || !isWritable(args)) return false;
+  return /"\$range":/.test(JSON.stringify(args)) || body.some(writesRange);
 }
 
 function withPrecision(call: string, args: unknown[]): unknown[] {
@@ -129,10 +142,12 @@ export function renderMigration(
   const directions = Object.entries(bodies);
   if (directions.length === 0 && line) directions.push(["change", { line, statements: [] }]);
   let isRaised = false;
+  let isRange = false;
   const methods = directions.map(([direction, body]) => {
     const isTranslated =
       line === undefined && body.statements.every((s) => isRead(s, MIGRATION_CALL));
     isRaised ||= !isTranslated;
+    isRange ||= isTranslated && body.statements.some(writesRange);
     const written = isTranslated
       ? body.statements.flatMap((s) => renderStatement(s, "this", "    ", rubyFile))
       : [`    throw new NotImplementedError("${rubyFile}:${body.line}");`];
@@ -147,7 +162,7 @@ export function renderMigration(
   const compatible = Number.isNaN(parsed) ? LATEST_MIGRATION : Math.min(parsed, LATEST_MIGRATION);
   const parent = `Migration.get(${compatible.toFixed(1)})${isAdapterOnly ? `<${adapter}>` : ""}`;
   return [
-    `import { Migration } from "@blazetrails/activerecord";`,
+    `import { Migration${isRange ? ", Range" : ""} } from "@blazetrails/activerecord";`,
     ...(isAdapterOnly ? [type] : []),
     ...(isRaised ? [`import { NotImplementedError } from "@blazetrails/ruby-compat";`] : []),
     "",
@@ -168,7 +183,7 @@ export function renderSchema(schema: RubySchema, gems: Lockfile["gems"], rubyFil
   return [
     `// Written from ${rubyFile} by \`trails-parity scaffold\`. \`ar db:schema:dump\` replaces it.`,
     "",
-    `import { Schema } from "@blazetrails/activerecord";`,
+    `import { ${schema.statements.some(writesRange) ? "Range, " : ""}Schema } from "@blazetrails/activerecord";`,
     ...(adapter ? [type] : []),
     "",
     `await Schema.get(${CURRENT_VERSION}).define${adapter ? `<${adapter}>` : ""}(${info}async (ctx) => {`,

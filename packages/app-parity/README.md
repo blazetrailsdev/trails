@@ -175,6 +175,15 @@ pnpm trails-parity scaffold
   since nothing can follow a rest parameter. A method takes `..._rest: unknown[]` if an override of it
   needs more arguments than it has parameters. Each method throws `NotImplementedError("<ruby file>:<line>")`,
   as does each lambda, condition or constant a macro is given.
+- A method that replaces a property or accessor of a class trails ports, such as `message` of `StandardError`, is
+  written as a getter, with a setter when the class also defines the Ruby writer. When it does not, and the member can
+  be assigned, the setter passes the value to the superclass, since a getter alone would take the inherited writer
+  away. A controller action, a method with parameters, or one that replaces a private member or a property that holds
+  a function stays a method, under a `// @ts-expect-error` line that names the member if TypeScript refuses it. That
+  line is above the class where TypeScript reports the class, as it does for a static method. An instance property
+  that the superclass's constructor sets, such as `params` of `ActionCable::Channel::Base`, hides a getter of that
+  name: redeclare the field (`override readonly params = …`) or pass the value to `super(…)` instead. This is read
+  from the types of the packages installed in the port, so install them before you run `scaffold`.
 - A macro that a concern calls on the block parameter of `included do |base|`, or on the parameter of
   `def self.included(base)`, is one of its macros.
 - A concern is written with `extend(Taggable, Concern)`, and includes its own dependencies after it

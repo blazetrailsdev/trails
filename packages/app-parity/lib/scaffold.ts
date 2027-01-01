@@ -15,6 +15,8 @@ import {
 import { plain, rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
 import { DATABASE_YML, schemaLevelOf } from "./databases.js";
 import { loadGemRegistry, parseLockfile, type Lockfile } from "./deps.js";
+import { inheritedMembers, overrideKey } from "./inherited-members.js";
+import type { InheritedMember, Override, Setter } from "./inherited-members.js";
 import { disabledFor, isPathMatch, levelOf, roleOf, type ResolvedLevels } from "./levels.js";
 import { jsRegexp } from "./js-regexp.js";
 import type { App } from "./load-config.js";
@@ -349,6 +351,16 @@ class Ancestry {
   }
 }
 
+interface Form {
+  isGetter: boolean;
+  setter?: Setter | null;
+  writer?: RubyMethod;
+  described?: string;
+  isRefusedWriter?: boolean;
+  refusal?: string;
+  isOnClass?: boolean;
+}
+
 class ScaffoldedFile {
   readonly #imports = new Map<string, Set<string>>();
   readonly #sources = new Map<string, string>();
@@ -370,6 +382,7 @@ class ScaffoldedFile {
     private readonly ancestry: Ancestry,
     private readonly overrides: Map<string, [RubyMethod, RubyMethod[]][]>,
     private readonly ports: Ports,
+    private readonly inherited: Map<string, InheritedMember>,
     private readonly appMacros: object = {},
   ) {
     const info = (this.info = code[rubyFile]);
@@ -408,10 +421,12 @@ class ScaffoldedFile {
     if (isStatic) {
       const type = this.ancestry.isLoose(name) ? ": any" : "";
       const body = this.classBody(name, owner).replace(/\n(?=[^\n])/g, "\n  ");
-      blocks.push(`  static ${shortName(name)}${type} = class${body};`);
+      const note = this.classNote(name).replace(/^(?=.)/, "  ");
+      blocks.push(`${note}  static ${shortName(name)}${type} = class${body};`);
     } else if (owner.values) blocks.push(this.enumFor(name, owner.values));
     else if (owner.class) {
-      blocks.push(`export class ${this.#names.get(name)}${this.classBody(name, owner)}`);
+      const body = this.classBody(name, owner);
+      blocks.push(`${this.classNote(name)}export class ${this.#names.get(name)}${body}`);
     } else blocks.push(this.moduleFor(name));
   }
 
@@ -676,6 +691,83 @@ class ScaffoldedFile {
     return found;
   }
 
+  ownOverrides(info: RubyFile): Override[] {
+    return info.methods.flatMap((method) => {
+      const port = this.portedSuperclass(method.owner, info);
+      if (port === undefined || method.scope || method.name === "initialize") return [];
+      const names = candidatesFor(method).filter((name) => /^[A-Za-z]\w*$/.test(name));
+      return names.map((name) => ({ base: port.base, isStatic: method.singleton, name }));
+    });
+  }
+
+  private portedSuperclass(owner: string, info: RubyFile) {
+    for (const seen = new Set<string>(); !seen.has(owner);) {
+      seen.add(owner);
+      const superclass = info.owners?.[owner]?.superclass;
+      if (superclass == null || !isConstant(superclass)) return undefined;
+      const home = homeOf(superclass, owner, this.homes, true);
+      if (home === undefined) {
+        const base = this.portOf(superclass);
+        return base && { base, constant: superclass.replace(/^::/, "") };
+      }
+      [owner, info] = [home.owner, this.code[home.file!]];
+    }
+    return undefined;
+  }
+
+  private formOf(method: RubyMethod, name: string, info = this.info): Form {
+    const isMethod = { isGetter: false };
+    const port = this.portedSuperclass(method.owner, info);
+    if (port === undefined || name === "constructor") return isMethod;
+    const { base, constant } = port;
+    const member = this.inherited.get(overrideKey({ base, isStatic: method.singleton, name }));
+    if (member === undefined) return isMethod;
+    if (method.name.endsWith("=")) return { isGetter: false, isRefusedWriter: true };
+    const isAction = member.isController && method.action === true && !method.singleton;
+    const isCalled = member.isCallable || isAction || (method.params ?? []).length > 0;
+    const siblings = this.methodsOf(method.owner, method.singleton, info);
+    const writer = siblings.filter((m) => m.name === `${method.name}=`).at(-1);
+    const isPaired = writer?.params?.map((p) => p.kind).join() === "req";
+    const [above] = this.overridden(method, info);
+    if (above) {
+      const { file } = this.homes.get(above.owner)!;
+      const form = this.formOf(above, name, this.code[file]);
+      if (!form.isGetter) return isMethod;
+      const setter = form.writer || form.setter ? "super" : null;
+      if (!isCalled) return { isGetter: true, setter, writer: isPaired ? writer : undefined };
+      const refusal = `${name} is an accessor of ${above.owner}`;
+      return { isGetter: false, refusal, isOnClass: method.singleton };
+    }
+    const kind = member.isAccessor ? "an accessor" : "a property";
+    const described = `${name} is ${member.isPrivate ? "private in" : `${kind} of`} ${constant}`;
+    const isGetter =
+      !isCalled && !member.isPrivate && !(method.singleton && member.isGetterRefused);
+    const isRefused = isGetter ? member.isGetterRefused : member.isMethodRefused;
+    return {
+      isGetter,
+      described,
+      refusal: isRefused ? described : undefined,
+      isOnClass: method.singleton || member.isPrivate,
+      setter: member.setter,
+      writer: isPaired ? writer : undefined,
+    };
+  }
+
+  private forwarding(name: string, { setter, described }: Form): string {
+    const note = setter === "refusedSuper" ? `    // @ts-expect-error ${described}\n` : "";
+    return `${note}    super.${name} = value;`;
+  }
+
+  private classNote(owner: string): string {
+    const refusals = [true, false].flatMap((isStatic) =>
+      this.named(this.methodsOf(owner, isStatic)).flatMap(([name, method]) => {
+        const { refusal, isOnClass } = this.formOf(method, name);
+        return refusal && isOnClass ? [refusal] : [];
+      }),
+    );
+    return refusals.length > 0 ? `// @ts-expect-error ${refusals.join(", ")}\n` : "";
+  }
+
   private hasOverride(method: RubyMethod, test: (override: RubyMethod) => boolean): boolean {
     const overrides = this.overrides.get(method.name) ?? [];
     return overrides.some(([m, overridden]) => overridden.includes(method) && test(m));
@@ -783,13 +875,33 @@ class ScaffoldedFile {
   }
 
   private members(methods: readonly RubyMethod[], prefix: string, end: string, superCall = "") {
-    return this.named(methods).map(([name, method]) => {
+    const named = this.named(methods);
+    const isTaken = (name: string): boolean => named.some(([own]) => own === name);
+    const paired = new Set<RubyMethod>();
+    const members = named.map(([name, method]) => {
       const isConstructor = name === "constructor" && prefix === "";
       const lead = isConstructor && superCall !== "" ? `${superCall}\n    ` : "";
       const type = isConstructor ? "" : ": never";
-      const signature = `${prefix}${name}(${this.parameters(method)})${type}`;
-      return `  ${signature} {\n    ${lead}${this.raise(method.line)}\n  }${end}`;
+      const body = (line: number) => `{\n    ${lead}${this.raise(line)}\n  }${end}`;
+      const form = this.formOf(method, name);
+      const { isGetter, isRefusedWriter, refusal, isOnClass, writer } = form;
+      const note = refusal && !isOnClass ? `  // @ts-expect-error ${refusal}\n` : "";
+      if (!isGetter) {
+        const setter = candidatesFor(method).find((c) => c.startsWith("set") && !isTaken(c));
+        const written = (isRefusedWriter && setter) || name;
+        const signature = `${prefix}${written}(${this.parameters(method)})${type}`;
+        return { method, text: `${note}  ${signature} ${body(method.line)}` };
+      }
+      const getter = `${note}  ${prefix}get ${name}()${type} ${body(method.line)}`;
+      if (writer === undefined) {
+        const forward = `  ${prefix}set ${name}(value: any) {\n${this.forwarding(name, form)}\n  }${end}`;
+        return { method, text: form.setter ? `${getter}\n\n${forward}` : getter };
+      }
+      paired.add(writer);
+      const signature = `${prefix}set ${name}(${this.parameters(writer)})`;
+      return { method, text: `${getter}\n\n  ${signature} ${body(writer.line)}` };
     });
+    return members.filter(({ method }) => !paired.has(method)).map(({ text }) => text);
   }
 
   private functions(methods: readonly RubyMethod[]): string[] {
@@ -1098,8 +1210,9 @@ export async function scaffoldFiles(
   const overrides = new Map<string, [RubyMethod, RubyMethod[]][]>();
   const ports = await loadPorts();
   const { macros } = levels.models;
+  const inherited = new Map<string, InheritedMember>();
   const stubs = planned.map((rubyFile) => {
-    return new ScaffoldedFile(rubyFile, code, homes, ancestry, overrides, ports, macros);
+    return new ScaffoldedFile(rubyFile, code, homes, ancestry, overrides, ports, inherited, macros);
   });
   for (const info of stubs.length > 0 ? Object.values(code) : []) {
     for (const method of info.methods) {
@@ -1108,6 +1221,8 @@ export async function scaffoldFiles(
         overrides.set(method.name, [...(overrides.get(method.name) ?? []), row]);
     }
   }
+  const overriding = planned.flatMap((rubyFile, i) => stubs[i].ownOverrides(code[rubyFile]));
+  for (const row of inheritedMembers(tsRoot, overriding)) inherited.set(...row);
   for (const [i, rubyFile] of planned.entries()) files[rubyFileToTs(rubyFile)] = stubs[i].render();
   const { databases } = rubyFiles[DATABASE_YML] ?? {};
   const gems = await readGems(rubyRoot);

@@ -46,6 +46,30 @@ export function isOptions(value: unknown): value is Options {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+export function rangeOf([from, to, isExclusive]: readonly unknown[]): readonly unknown[] {
+  const isQuoted = typeof from === "string" || typeof to === "string";
+  const [begin, end] = [from, to].map((bound) => {
+    const isInfinite = isOptions(bound) && /^-?Infinity$/.test(String(bound.$code));
+    return isQuoted && isInfinite ? null : bound;
+  });
+  return [begin, end, isExclusive];
+}
+
+function comparableBytes(bytes: readonly number[]): unknown {
+  const isText = bytes.every((byte) => byte >= 0x20 && byte < 0x7f);
+  return isText ? String.fromCharCode(...bytes) : { $bytes: bytes };
+}
+
+function comparableDefault(value: unknown, isBinary: boolean): unknown {
+  if (Array.isArray(value)) return value.map((v) => comparableDefault(v, isBinary));
+  if (typeof value === "string" && isBinary) {
+    return comparableBytes([...new TextEncoder().encode(value)]);
+  }
+  if (!isOptions(value)) return value;
+  if (Array.isArray(value.$bytes)) return comparableBytes(value.$bytes as number[]);
+  return Array.isArray(value.$range) ? { $range: rangeOf(value.$range) } : value;
+}
+
 export function camelizeKeys(options: Options): Options {
   return Object.fromEntries(
     Object.entries(options).map(([key, value]) => {
@@ -127,10 +151,13 @@ export function schemaItems(schema: SchemaDefinition, inflector: Inflector): Sch
     if (type === "datetime" && rest.precision === undefined && version >= 7) {
       rest.precision = 6;
     }
+    const read = TYPE_ALIASES[typeName] ?? typeName;
+    const isBinary = /^binary$|blob$/i.test(read);
     add(`${table}.${column}`, line, {
-      type: TYPE_ALIASES[typeName] ?? typeName,
+      type: read,
       null: true,
       ...rest,
+      default: comparableDefault(rest.default, isBinary),
       ...(rest.primaryKey ? { null: false } : {}),
     });
     if (index) addIndex(table, line, column, optionsOf(index));
