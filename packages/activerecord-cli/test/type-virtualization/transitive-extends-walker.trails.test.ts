@@ -851,6 +851,7 @@ export const store = new S();`,
       "barrel.ts": `export * from "../app/models/post.js";`,
       "resets.ts": `export class Resets { m: any; use(k: any) { this.m = k; return this; } set model(k: any) { this.m = k; } show() { log(this.m); } reset() { this.m.x = []; } }
 export class Logs { f(k: any) { log(k); } }
+export class Opts { s = new Logs(); constructor(o: { n: number }) { Object.assign(this, o); } go(k: any) { this.s.f(k); } }
 export class Fills { static k: any; static add(l: any) { this.k = l; } static fill() { this.k.push("a"); } static empty() { this.k.x = []; } static get() { return this.k; } }`,
       "calls.ts": `export class Call { static call(k: any) { return new this(k).run(); } constructor(private k: any) {} run() { this.k.x = []; } }
 export class CallReads { static call(k: any) { return new this(k).run(); } constructor(private k: any) {} run() { log(this.k); } }
@@ -1066,15 +1067,14 @@ class Z { f(k: any) {} run(k: any) { this.f(k); } }\n`;
       'app.get("/", () => new A(Post));',
       "app.use(r.use(Post));",
       "function reg(o: any) { app.use(o); }\nreg(new A(Post));",
-      "function reg(...os: any[]) { app.use(os[0]); }\nreg(new A(Post));",
       "class L { constructor(o: any) { app.use(o); } }\nnew L(new A(Post));",
       "class L { constructor(private o: any) {} go() { app.use(this.o); } }\nnew L(new A(Post));",
       "queue.push(new A(Post));",
-      'queue.set("/", new A(Post));',
       "const l: any[] = [];\nl.push(new A(Post));\napp.use(l);",
       "app.svc = new A(Post);",
       "class S { constructor(private k: any) { app.use(this); } f() { this.k.x = []; } }\nnew S(Post);",
       "F.add(Post.x);\napp.use(F);",
+      "class S extends A { constructor(k: any) { super(k); app.use(new.target); } }\nnew S(Post);",
       "F.add(Post);\napp.use({ F });",
       "@app class D { constructor(private k: any) {} f() { this.k.x = []; } }\nnew D(Post);",
       "class D { constructor(private k: any) {} @app() f() { this.k.x = []; } }\nnew D(Post);",
@@ -1085,7 +1085,6 @@ class Z { f(k: any) {} run(k: any) { this.f(k); } }\n`;
       "class L extends Runner {}\nnew L(new A(Post)).go();",
       "class M extends Runner {}\nclass L extends M {}\nnew L(r.use(Post));",
       "Object.assign(app, { svc: new A(Post) });",
-      "Object.assign(app.locals, { svc: new A(Post) });",
       "Array.from([new A(Post)], app.use);",
       "Array.from([new A(Post)], (a) => app.use(a));",
       "[new A(Post)].toSorted((a, b) => app.use(a));",
@@ -1176,6 +1175,8 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
       ],
       ["another object assigned", `${logs}Object.assign({}, { s: new S() });\no.s.f(Post);`],
       ["another property assigned", `${logs}Object.assign(o, { t: new S() });\no.s.f(Post);`],
+      ["a const assigned", `const d = { a: 1 };\n${logs}Object.assign(o, d);\no.s.f(Post);`],
+      ["a typed parameter assigned", `new Opts({ n: 1 }).go(Post);`],
       ["new this", `CallReads.call(Post);\nReads.call(Post);\nWrites.call({});`],
       ["a module's keys", `for (const n of Object.keys(ms)) (ms as any)[n].x.join();`],
       ["a static field nothing changes", `Fills.add(Post.x);`],

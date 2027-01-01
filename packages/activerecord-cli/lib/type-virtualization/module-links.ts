@@ -571,18 +571,26 @@ const membersAssigned = bySource((link: Link) =>
     });
     const called = assignsIn(link).flatMap((call) => {
       const [holder, ...sources] = call.arguments;
-      const isOther = (source: ts.Node): boolean =>
-        ts.isStringLiteral(source)
-          ? source.text !== name
-          : ts.isObjectLiteralExpression(source) &&
-            source.properties.every((own) => ![name, undefined].includes(lastName(own)));
-      const isAssign = /assign$/.test(call.expression.getText());
-      const isSkipped = isAssign ? sources.every(isOther) : sources.slice(0, 1).some(isOther);
+      const [key] = sources;
+      const isOther = (own: ts.Node): boolean => ![name, undefined].includes(lastName(own));
+      const isSkipped =
+        key && ts.isStringLiteral(key)
+          ? key.text !== name
+          : sources.every((source) => shapeOf(source)?.every(isOther));
       return isSkipped ? [] : [{ holder, value: call }];
     });
     return [...assigned, ...called];
   }),
 );
+
+function shapeOf(source: ts.Node): readonly ts.Node[] | undefined {
+  if (ts.isObjectLiteralExpression(source)) return source.properties;
+  const { parent } = (ts.isIdentifier(source) && bindingOf(source)) || ({} as Partial<ts.Node>);
+  const { type, initializer } = (parent ?? {}) as Partial<ts.VariableDeclaration>;
+  if (type?.kind === ts.SyntaxKind.TypeLiteral) return (type as ts.TypeLiteralNode).members;
+  const isConst = !type && /^const\b/.test(parent?.parent.getText() ?? "");
+  return isConst && initializer ? shapeOf(unwrapped(initializer)) : undefined;
+}
 
 const ASSIGNS = /^(Object\.(assign|definePropert(y|ies))|Reflect\.(set|defineProperty))$/;
 
@@ -924,7 +932,9 @@ const isOpen = bySource((link: Link) =>
 
 function instancesOf(cls: ClassNode, link: Link): ts.Node[] {
   const members = [...ancestorsOf(cls, link)].flatMap((from) => [...from.members]);
-  const selves = members.flatMap(nodesOf(link)).filter(isSelf);
+  const isOwn = (node: ts.Node): boolean =>
+    isSelf(node) || node.kind === ts.SyntaxKind.MetaProperty;
+  const selves = members.flatMap(nodesOf(link)).filter(isOwn);
   return [...(makersOf(link).get(cls) ?? []), ...selves, cls];
 }
 
@@ -1018,8 +1028,7 @@ function isEscaping(starts: readonly ts.Node[], link: Link): boolean {
     if (ts.isNewExpression(parent)) return expression !== at;
     if (ts.isCallExpression(parent)) return at.kind !== ts.SyntaxKind.SuperKeyword;
     if (parent.kind === ts.SyntaxKind.ReturnStatement) return followReturned(parent);
-    const isNamed = parent.kind === ts.SyntaxKind.VariableDeclaration && initializer === at;
-    if (isNamed) return followName(name);
+    if (initializer === at && /^Variable/.test(ts.SyntaxKind[parent.kind])) return followName(name);
     if (!ts.isExportAssignment(parent)) return true;
     return follow(usersOf({ sourceFile: parent.getSourceFile(), name: "default" }, link));
   };
