@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
-# Waits until npm serves a version of every public package: its metadata and
-# its tarball, which the registry can answer 404 for after the metadata is up.
-# Usage: scripts/release/await-published.sh <version>
 set -euo pipefail
 
 VERSION=${1:?usage: await-published.sh <version>}
-TRAILS=${TRAILS:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}
+TRAILS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 WAIT=${WAIT:-600}
 
 unserved() {
@@ -18,7 +15,9 @@ unserved() {
         echo "{} (tarball)"
       fi' _ "$VERSION"
 }
-while missing=$(unserved) && [ -n "$missing" ]; do
+while true; do
+  missing=$(unserved)
+  [ -n "$missing" ] || break
   if [ "$SECONDS" -ge "$WAIT" ]; then
     echo "npm does not serve $VERSION of:" >&2
     echo "$missing" >&2

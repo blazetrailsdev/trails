@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,7 +10,7 @@ import { loadFailures } from "./release/registry-load.mjs";
 const RELEASE = fileURLToPath(new URL("release", import.meta.url));
 const run = promisify(execFile);
 const release = (script: string, args: string[], env: Record<string, string> = {}) =>
-  run("bash", [path.join(RELEASE, script), ...args], { env: { ...process.env, ...env } }).then(
+  run("bash", [path.resolve(RELEASE, script), ...args], { env: { ...process.env, ...env } }).then(
     ({ stdout, stderr }) => ({ code: 0, stdout, stderr }),
     ({ code, stdout, stderr }) => ({ code, stdout, stderr }),
   );
@@ -108,16 +108,19 @@ echo "$*" >> "$LOG"
         "packages/a/package.json": JSON.stringify({ name: "@x/a" }),
         "packages/b/package.json": JSON.stringify({ name: "@x/b", private: true }),
       },
-      (dir) =>
-        release(script, [version], {
+      async (dir) => {
+        const copy = path.join(dir, "scripts/release", script);
+        await cp(path.join(RELEASE, script), copy);
+        if (env.MANIFEST) await writeFile(path.join(dir, "packages/a/package.json"), env.MANIFEST);
+        return release(copy, [version], {
           PATH: `${path.join(dir, "bin")}:${process.env.PATH}`,
           LOG: path.join(dir, "log"),
-          TRAILS: dir,
           WAIT: "0",
           METADATA: "",
           TARBALL: "",
           ...env,
-        }),
+        });
+      },
     );
 
   it("await-published.sh passes once metadata and tarball are served", async () => {
@@ -137,6 +140,13 @@ echo "$*" >> "$LOG"
     expect(code).toBe(1);
     expect(stderr).toBe(`npm does not serve 1.0.0 of:\n@x/a (${what})\n`);
   });
+
+  it.each(["await-published.sh", "dist-tags-check.sh"])(
+    "%s fails when the packages cannot be listed",
+    async (script) => {
+      expect((await check(script, "1.0.0-alpha2", { MANIFEST: "{" })).code).not.toBe(0);
+    },
+  );
 
   it("dist-tags-check.sh passes when the tag names the version", async () => {
     expect(await check("dist-tags-check.sh", "1.0.0-alpha2")).toMatchObject({ code: 0 });

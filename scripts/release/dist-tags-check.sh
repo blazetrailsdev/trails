@@ -2,7 +2,7 @@
 set -euo pipefail
 
 VERSION=${1:?usage: dist-tags-check.sh <version>}
-TRAILS=${TRAILS:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}
+TRAILS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 WAIT=${WAIT:-600}
 
 case "$VERSION" in
@@ -18,7 +18,9 @@ astray() {
       [ "$at" = "$1" ] || echo "{} $tag is ${at:-unset}"
     done' _ "$VERSION" "$tags"
 }
-while strays=$(astray) && [ -n "$strays" ]; do
+while true; do
+  strays=$(astray)
+  [ -n "$strays" ] || break
   if [ "$SECONDS" -ge "$WAIT" ]; then
     echo "dist-tags that are not $VERSION (docs/releasing.md, \"Dist-tags\"):" >&2
     echo "$strays" >&2
