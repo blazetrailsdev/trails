@@ -1693,4 +1693,18 @@ describe("Node.run listening", () => {
       }
     },
   );
+
+  it("looks up loopback addresses only for localhost, and never binds every interface", async () => {
+    const ipAddressList = vi.spyOn(Socket, "ipAddressList").mockReturnValue([]);
+    try {
+      for (const Host of ["127.0.0.1", "localhost"]) {
+        const server = await Node.start(async () => [200, {}, ["ok"]], { Port: 0, Host });
+        expect(["127.0.0.1", "::1"]).toContain((server.address() as { address: string }).address);
+        expect(ipAddressList).toHaveBeenCalledTimes(Host === "localhost" ? 1 : 0);
+        await Node.shutdown();
+      }
+    } finally {
+      ipAddressList.mockRestore();
+    }
+  });
 });

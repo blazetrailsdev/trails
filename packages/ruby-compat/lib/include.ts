@@ -1199,50 +1199,69 @@ export function rbModAppendFeaturesBelow(
   const tableOf = (m: object): object => (typeof m === "function" ? (m as AnyClass).prototype : m);
   const ancestry = (proto as Record<symbol, unknown>)[includedModulesKey] as Set<object>;
   const order = [...ancestry];
-  const below = [
-    ...order.slice(0, order.indexOf(mod)).map(tableOf),
-    ..._superclassPrototypes(proto),
-  ];
+  const below = order.slice(0, order.indexOf(mod)).map(tableOf);
+  const superclasses: object[] = [];
+  for (let link: object | null = proto; (link = Object.getPrototypeOf(link) as object | null);)
+    superclasses.push(link);
   const halves = ["value", "get", "set"] as const;
-  const previous = Object.getOwnPropertyDescriptors(proto);
-  const slotOf = (fn: AnyFunction, name: string): symbol => {
-    const { slot } = superSlotFor(fn, name);
-    return Object.hasOwn(previous, slot) ? slot : (displacedSlotFor(fn) ?? slot);
+  type Half = (typeof halves)[number];
+  const isIn = (tables: object[], name: string, half: Half, fn: unknown): boolean =>
+    tables.some((table) => Object.getOwnPropertyDescriptor(table, name)?.[half] === fn);
+  const seatOf = (table: object, fn: AnyFunction): symbol | undefined =>
+    [superSlots.get(fn)?.slot, displacedSlotFor(fn)].find(
+      (slot) => slot !== undefined && Object.hasOwn(table, slot),
+    );
+  const chainOf = (table: PropertyDescriptorMap, name: string, half: Half): AnyFunction[] => {
+    const links: AnyFunction[] = [];
+    let next = table[name]?.[half] as unknown;
+    while (
+      typeof next === "function" &&
+      !links.includes(next as AnyFunction) &&
+      !isIn(superclasses, name, half, next)
+    ) {
+      links.push(next as AnyFunction);
+      next = table[seatOf(table, next as AnyFunction)!]?.value;
+    }
+    return links;
   };
+  const previous = Object.getOwnPropertyDescriptors(proto) as PropertyDescriptorMap;
 
   rbModAppendFeatures(klass, other);
 
+  const current = Object.getOwnPropertyDescriptors(proto) as PropertyDescriptorMap;
   for (const [name, desc] of Object.entries(previous)) {
-    const appended = Object.getOwnPropertyDescriptor(proto, name)!;
-    const isBelow = (half: (typeof halves)[number], fn: unknown): boolean =>
-      below.some((table) => Object.getOwnPropertyDescriptor(table, name)?.[half] === fn);
+    const appended = { ...current[name] };
     if ("value" in desc !== "value" in appended) {
-      const isNearer = halves.some((half) => desc[half] != null && !isBelow(half, desc[half]));
+      const isNearer = halves.some(
+        (half) => desc[half] != null && !isIn([...below, ...superclasses], name, half, desc[half]),
+      );
       if (isNearer) Object.defineProperty(proto, name, desc);
       continue;
     }
     for (const half of halves) {
-      const method = appended[half] as unknown;
-      if (typeof method !== "function" || method === desc[half]) continue;
-      let last: AnyFunction | null = null;
-      let next = desc[half] as unknown;
-      while (typeof next === "function" && !isBelow(half, next)) {
-        last = next as AnyFunction;
-        next = previous[slotOf(last, name) as unknown as string]?.value as unknown;
+      const chain = chainOf(previous, name, half);
+      const links = chainOf(current, name, half).filter((link) => !chain.includes(link));
+      if (links.length === 0 || chain.length === 0) continue;
+      const at = chain.findIndex((link) => isIn(below, name, half, link));
+      chain.splice(at === -1 ? chain.length : at, 0, ...links);
+      const above = superclasses
+        .map((table) => Object.getOwnPropertyDescriptor(table, name))
+        .find((found) => found && (half === "value" || found[half] !== undefined))?.[half];
+      for (const [i, link] of chain.entries()) {
+        const next = (chain[i + 1] ?? above) as unknown;
+        let slot = seatOf(current, link);
+        if (typeof next === "function") {
+          if (slot === undefined) {
+            const entry = superSlotFor(link, name);
+            entry.seats = (entry.seats ?? 0) + 1;
+            slot = entry.slot;
+          }
+          Object.defineProperty(proto, slot, { value: next, configurable: true });
+        } else if (slot !== undefined) {
+          delete (proto as Record<symbol, unknown>)[slot];
+        }
       }
-      if (last === null) continue;
-      const entry = superSlotFor(last, name);
-      const slot = slotOf(last, name);
-      if (slot === entry.slot && !Object.hasOwn(previous, slot))
-        entry.seats = (entry.seats ?? 0) + 1;
-      Object.defineProperty(proto, slot, { value: method, configurable: true });
-      const seat = superSlotFor(method as AnyFunction, name).slot;
-      if (typeof next === "function") {
-        Object.defineProperty(proto, seat, { value: next, configurable: true });
-      } else {
-        delete (proto as Record<symbol, unknown>)[seat];
-      }
-      appended[half] = desc[half] as never;
+      appended[half] = chain[0] as never;
     }
     Object.defineProperty(proto, name, appended);
   }
@@ -1254,21 +1273,6 @@ export function rbModAppendFeaturesBelow(
     ancestry.add(m);
   }
   rbClearMethodCache();
-}
-
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
-function _superclassPrototypes(proto: object): object[] {
-  const result: object[] = [];
-  for (
-    let link = Object.getPrototypeOf(proto) as object | null;
-    link;
-    link = Object.getPrototypeOf(link) as object | null
-  )
-    result.push(link);
-  return result;
 }
 
 /**

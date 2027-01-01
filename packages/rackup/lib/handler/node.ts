@@ -299,10 +299,14 @@ export class Node {
     if (isPlugged || Cluster.workerIndex() !== null) trap("TERM", stop);
     if (isPlugged) trap("INT", stop);
     const host = options.Host ?? "localhost";
-    const loopback = Socket.ipAddressList()
-      .filter((addrinfo) => addrinfo.isIpv6Loopback() || addrinfo.isIpv4Loopback())
-      .map((addrinfo) => addrinfo.ipAddress);
-    const [address0, ...addresses] = host === "localhost" ? new Set(loopback) : [host];
+    const [address0 = host, ...addresses] =
+      host === "localhost"
+        ? new Set(
+            Socket.ipAddressList()
+              .filter((addrinfo) => addrinfo.isIpv6Loopback() || addrinfo.isIpv4Loopback())
+              .map((addrinfo) => addrinfo.ipAddress),
+          )
+        : [host];
     const ios: HttpServer[] = [];
     const closeAll = (error: unknown): never => {
       for (const io of ios) io.close();

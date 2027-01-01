@@ -2627,22 +2627,23 @@ describe("include() of a reopenable module", () => {
     expect(Object.keys(mod)).toContain("wave");
   });
 
-  it("puts a module a reopen includes right below it in the ancestry", () => {
-    const named = (name: string) => {
-      const mod = {
-        greet(this: object): string {
-          return `${name}+${String(rbCallSuper(this, mod.greet))}`;
-        },
-      };
-      return mod;
+  const named = (name: string) => {
+    const mod = {
+      greet(this: object): string {
+        return `${name}+${String(rbCallSuper(this, mod.greet))}`;
+      },
     };
+    return mod;
+  };
+  class Root {
+    greet(): string {
+      return "root";
+    }
+  }
+
+  it("puts a module a reopen includes right below it in the ancestry", () => {
     const [before, mod, after, other] = ["before", "mod", "after", "other"].map(named);
     Object.defineProperty(mod, reopenable, { value: true });
-    class Root {
-      greet(): string {
-        return "root";
-      }
-    }
     class Klass extends Root {}
     class Alone extends Root {}
     for (const m of [before, mod, after]) include(Klass, m);
@@ -2651,6 +2652,23 @@ describe("include() of a reopenable module", () => {
     expect(new Klass().greet()).toBe("after+mod+other+before+root");
     expect(new Alone().greet()).toBe("mod+other+root");
     expect(includedModules(Klass).slice(0, 4)).toEqual([after, mod, other, before]);
+  });
+
+  it("keeps an includer's own method and a nested module's super in that order", () => {
+    const [before, mod, other, inner] = ["before", "mod", "other", "inner"].map(named);
+    Object.defineProperty(mod, reopenable, { value: true });
+    class Own extends Root {
+      override greet(): string {
+        return `own+${String(rbCallSuper(this, Own.prototype.greet))}`;
+      }
+    }
+    class Klass extends Root {}
+    include(other, inner);
+    include(Own, mod);
+    for (const m of [before, mod]) include(Klass, m);
+    include(mod, other);
+    expect(new Own().greet()).toBe("own+mod+other+inner+root");
+    expect(new Klass().greet()).toBe("mod+other+inner+before+root");
   });
 
   it("declares a later ivar's field on an existing includer", () => {

@@ -40,18 +40,12 @@ export class NameError extends StandardError {
 
   #receiver: unknown;
   #hasReceiver: boolean;
-  #localVariables: string[];
 
-  constructor(
-    message?: string,
-    constantName?: string,
-    options: { receiver?: unknown; localVariables?: string[] } = {},
-  ) {
+  constructor(message?: string, constantName?: string, options: { receiver?: unknown } = {}) {
     super(message);
     hiddenIvarSet(this, "name", constantName == null ? null : Symbol.for(constantName));
     this.#hasReceiver = "receiver" in options;
     this.#receiver = options.receiver;
-    this.#localVariables = options.localVariables ?? [];
   }
 
   /**
@@ -62,16 +56,6 @@ export class NameError extends StandardError {
   receiver(): unknown {
     if (this.#hasReceiver) return this.#receiver;
     throw new ArgumentError("no receiver is available");
-  }
-
-  /**
-   * Ruby's `NameError#local_variables` (`vendor/ruby/v3.3.11/error.c:2148` `name_err_local_variables`).
-   *
-   * @noRailsEquivalent PERMANENT — a JS frame exposes no locals, so the raiser
-   * passes their names as the `localVariables` option.
-   */
-  localVariables(): string[] {
-    return this.#localVariables;
   }
 }
 

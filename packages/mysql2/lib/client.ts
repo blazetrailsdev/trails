@@ -232,6 +232,7 @@ function clientSideError(e: Error, code: unknown): [number, string] | null {
 }
 
 const CR_ERRNOS: Record<string, number> = {
+  EAI_AGAIN: CR_UNKNOWN_HOST,
   ENOTFOUND: CR_UNKNOWN_HOST,
   ECONNREFUSED: CR_CONN_HOST_ERROR,
   EHOSTUNREACH: CR_CONN_HOST_ERROR,
@@ -250,7 +251,7 @@ const CR_ERRNOS: Record<string, number> = {
 
 const CONNECT_ERRNOS: Record<string, number> = { ...CR_ERRNOS, ENOENT: CR_CONNECTION_ERROR };
 
-const GAI_ERRNOS: Record<number, number> = { [-3007]: -5, [-3008]: -2 };
+const GAI_ERRNOS: Record<number, number> = { [-3001]: -3, [-3007]: -5, [-3008]: -2 };
 
 const CLIENT_FLAGS: Record<string, number> = {
   LONG_PASSWORD: 0x00000001,
@@ -1534,6 +1535,7 @@ export class Client {
           "%d",
           String(typeof errno === "number" ? (GAI_ERRNOS[errno] ?? Math.abs(errno)) : 0),
         );
+      if (errorNumber === CR_CONN_HOST_ERROR) errorNumber = CR_CONNECTION_ERROR;
     }
     const error = Mysql2Error.newWithArgs(
       message,

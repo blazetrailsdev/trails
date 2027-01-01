@@ -346,7 +346,6 @@ export class Client {
     return await this.casCore(key, true, ttl, reqOptions, block!);
   }
 
-  /** @inventedArm fork — PERMANENT */
   /** @inventedArm forkLocal — PERMANENT */
   async quiet<T>(block: () => T | Promise<T>): Promise<T> {
     return await Thread.forkLocal(QUIET, async () => {

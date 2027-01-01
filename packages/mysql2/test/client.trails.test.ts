@@ -124,6 +124,11 @@ describe("Mysql2::Client error boundary", () => {
     });
     expect(await connect({ code: "ECONNREFUSED", errno: -111, port: 1 }, { host })).toMatchObject({
       message: `Can't connect to server on '${host.slice(0, 64)}' (111)`,
+      errorNumber: 2002,
+    });
+    expect(await connect({ code: "EAI_AGAIN", errno: -3001 }, { host })).toMatchObject({
+      message: `Unknown server host '${host.slice(0, 100)}' (-3)`,
+      errorNumber: 2005,
     });
     expect(await connect({ code: "ENOTFOUND", errno: -3008 }, { host })).toMatchObject({
       message: `Unknown server host '${host.slice(0, 100)}' (-2)`,

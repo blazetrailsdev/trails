@@ -1129,8 +1129,6 @@ export async function writeSeatBlocks(
   return wrote;
 }
 
-const LOADER_ROOTS: Record<string, string> = { actionmailbox: "app/controllers" };
-
 /**
  * Imports the package's built entry in a fresh `node`, as the entry-import TDZ
  * tests do, and reds on a generated path that disagrees with the one a
@@ -1157,6 +1155,7 @@ async function checkSeatedPaths(
   const errors: string[] = [];
   const cwd = packageDirPath(dir);
   const distDir = path.dirname(await entryFile(cwd));
+  const loaderRoot = parityConfig.packages.find((p) => p.name === dir)?.loaderRoot;
   const rows = await Promise.all(
     paths.map(async (p) => {
       if (typeof p === "string") return [p, null, null];
@@ -1171,11 +1170,11 @@ async function checkSeatedPaths(
     `await import(${JSON.stringify(await entryFile(cwd))});`,
     ...requires.map((file) => `await import(${JSON.stringify(file)});`),
     'const { classPathMismatches, constGet } = await import("@blazetrails/ruby-compat");',
-    ...(Object.hasOwn(LOADER_ROOTS, dir)
+    ...(loaderRoot !== undefined
       ? [
           'const { Loader } = await import("@blazetrails/zeitwerk");',
           "const loader = new Loader();",
-          `await loader.pushDir(${JSON.stringify(path.join(cwd, distDir, LOADER_ROOTS[dir]))});`,
+          `await loader.pushDir(${JSON.stringify(path.join(cwd, distDir, loaderRoot))});`,
           "await loader.setup();",
           "await loader.eagerLoad();",
         ]
