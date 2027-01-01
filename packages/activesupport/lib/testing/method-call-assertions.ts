@@ -31,6 +31,7 @@ interface MockComparison {
 interface RelationLoad {
   copy: AsyncRelation | null;
   locked: boolean;
+  isLate: boolean;
   rows: unknown[];
   records: Promise<unknown[]>;
   inspected: Promise<string>;
@@ -45,6 +46,11 @@ type Predicate = AsyncRelation["whereClause"]["predicates"][number];
 type InnerRelation = NonNullable<Predicate["innerRelations"]>[number];
 type DeferredPluck = Extract<InnerRelation, { columnNames: unknown }>;
 type RecordLike = NonNullable<AsyncRelation["target"]>[number];
+type RecordState = {
+  record: RecordLike;
+  attributes: Record<string, unknown>;
+  changed: string[];
+};
 type Result = Awaited<ReturnType<AsyncRelation["execMainQuery"]>>;
 
 const inFlight = new WeakMap<object, RelationLoad>();
@@ -219,8 +225,15 @@ function queryAtCall(
   load: RelationLoad,
 ): { locked: boolean; result: Promise<unknown[]> } {
   const records = () => recordsAtCall(copy, load);
-  if (isLoadedByPool(copy, copy.model.connectionPool())) return withLock(copy, records);
-  if (!isFilterable(copy)) return { locked: false, result: records() };
+  if (isLoadedByPool(copy, copy.model.connectionPool())) {
+    const query = withLock(copy, records);
+    load.isLate = !query.locked;
+    return query;
+  }
+  if (!isFilterable(copy)) {
+    load.isLate = true;
+    return { locked: false, result: records() };
+  }
   const result = filterAtCall(copy).then((rows) => {
     Object.defineProperty(copy, "execMainQuery", { value: () => rows });
     return records();
@@ -241,16 +254,21 @@ function associationOf(relation: AsyncRelation): AsyncAssociation | null {
 }
 
 function readAtCall(relation: AsyncRelation): RelationLoad {
-  const load = { copy: null, locked: false, settle: null } as RelationLoad;
+  const load = { copy: null, locked: false, isLate: false, settle: null } as RelationLoad;
+  const association = associationOf(relation);
+  const isLoaded = relation._isRecordsSynchronous || relation.loaded;
+  let shown: unknown[] | null = null;
+  const inspectLoaded = async () =>
+    association ? withRecords(relation, relation.target!).inspect() : relation.inspect();
+  const inspected = isLoaded ? inspectLoaded() : null;
   load.records = (async () => {
     if (relation._isRecordsSynchronous) return relation.toAry()!;
     if (relation.loaded) return [...(await relation.records())];
-    const association = associationOf(relation);
     if (association?.isViolatesStrictLoading()) return relation.records();
     const memory = association ? relation.target! : [];
-    const persisted = memory.filter((record) => record.isPersisted());
+    const persisted = memory.filter((record) => record.isPersisted()).map(stateAtCall);
     const built = memory.filter((record) => !record.isPersisted());
-    const attributes = persisted.map((record) => record.attributes);
+    const builtAtCall = built.map(inspectAtCall);
     const copy = (association ? relation.scope!() : relation).clone().skipPreloadingBang();
     load.copy = copy;
     const { locked, result } = queryAtCall(copy, load);
@@ -258,33 +276,75 @@ function readAtCall(relation: AsyncRelation): RelationLoad {
     const records = [...(await result)];
     if (!association) return records;
     load.rows = records;
-    return [...mergeAtCall(association, records as RecordLike[], persisted, attributes), ...built];
+    shown = [...records, ...builtAtCall];
+    return [...mergeAtCall(association, records as RecordLike[], persisted), ...built];
   })();
-  load.inspected = load.records.then((records) => withRecords(relation, records).inspect());
+  load.inspected =
+    inspected ?? load.records.then((records) => withRecords(relation, shown ?? records).inspect());
   load.read = Promise.allSettled([load.records, load.inspected]);
   return load;
+}
+
+function stateAtCall(record: RecordLike): RecordState {
+  return {
+    record,
+    attributes: record.attributes,
+    changed: record.changedAttributeNamesToSave,
+  };
+}
+
+function inspectAtCall(record: RecordLike): { inspect(): string } {
+  try {
+    const inspected = record.inspect();
+    return { inspect: () => inspected };
+  } catch {
+    return record;
+  }
 }
 
 function mergeAtCall(
   association: AsyncAssociation,
   rows: RecordLike[],
-  persisted: RecordLike[],
-  attributes: Record<string, unknown>[],
+  persisted: RecordState[],
 ): RecordLike[] {
-  const destroyed = persisted.filter((record) => !record.isPersisted());
-  persisted.forEach((record, i) => {
+  const destroyed: RecordLike[] = [];
+  const memory: RecordLike[] = [];
+  const shown: [RecordLike, Record<string, unknown>][] = [];
+  for (const { record, attributes, changed } of persisted) {
+    (record.isPersisted() ? memory : destroyed).push(record);
     const row = rows.find((row) => rbEqual(row, record));
-    if (!row || destroyed.includes(record)) return;
-    for (const [name, value] of Object.entries(record.attributes)) {
-      if (!rbEqual(value, attributes[i][name])) row._writeAttribute(name, value);
-    }
-  });
-  return association
-    .mergeTargetLists(
-      rows,
-      persisted.filter((record) => !destroyed.includes(record)),
-    )
+    if (!row) continue;
+    const names = Object.keys(row.attributes).filter((name) => Object.hasOwn(attributes, name));
+    const pick = (values: Record<string, unknown>, names: string[]) =>
+      Object.fromEntries(names.map((name) => [name, values[name]]));
+    shown.push([
+      row,
+      {
+        ...row.attributes,
+        ...pick(
+          attributes,
+          changed.filter((name) => names.includes(name)),
+        ),
+      },
+    ]);
+    const live = record.attributes;
+    writeAttributes(
+      row,
+      pick(
+        live,
+        names.filter((name) => changed.includes(name) || !rbEqual(live[name], attributes[name])),
+      ),
+    );
+  }
+  const merged = association
+    .mergeTargetLists(rows, memory)
     .map((record) => destroyed.find((other) => rbEqual(other, record)) ?? record);
+  for (const [row, attributes] of shown) writeAttributes(row, attributes);
+  return merged;
+}
+
+function writeAttributes(record: RecordLike, attributes: Record<string, unknown>): void {
+  for (const [name, value] of Object.entries(attributes)) record._writeAttribute(name, value);
 }
 
 function loadAtCall(relation: AsyncRelation, loads: Loads): Promise<unknown[]> {
@@ -412,12 +472,12 @@ function seatTarget(
       await rows();
       const records = (await load.records) as RecordLike[];
       if (!isPending() || association.isLoaded()) return;
-      const kept = records.filter((record) => !removed.some((other) => rbEqual(other, record)));
       const added = association.target.filter(
         (record) =>
-          (!persisted.includes(record) || removed.includes(record)) &&
-          !kept.some((other) => rbEqual(other, record)),
+          (!persisted.includes(record) || removed.includes(record)) && !records.includes(record),
       );
+      const dropped = load.isLate ? [...removed, ...added] : removed;
+      const kept = records.filter((record) => !dropped.some((other) => rbEqual(other, record)));
       association.target = [...kept, ...added];
     } finally {
       if (isPending()) unhook();

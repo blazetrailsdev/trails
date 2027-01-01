@@ -1294,6 +1294,8 @@ interface DeferredIds {
 
 interface RecordLike {
   attributes: Record<string, unknown>;
+  changedAttributeNamesToSave: string[];
+  inspect(): string;
   isPersisted(): boolean;
   _writeAttribute(name: string, value: unknown): unknown;
 }

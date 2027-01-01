@@ -986,6 +986,25 @@ describe("assertCalledWith on a relation", () => {
     await mock.awaitComparisons();
   });
 
+  it("shows a record of an association as it was at the call", async () => {
+    const author = (await Author.first())!;
+    const posts = author.posts;
+    const rows = await Post.where({ author_id: author.id });
+    const record = await Post.find(rows[0].id);
+    posts.target.push(record);
+    const built = posts.build({ title: "Built", body: "Built" });
+    const shown = [...rows, built].map((post) => post.inspect()).join(", ");
+    await expect(
+      assertCalledWith(object, "foo", [[]], {}, async () => {
+        object.foo(posts);
+        record.title = "changed";
+        built.title = "changed";
+      }),
+    ).rejects.toThrow(`[${shown}]`);
+    expect((await posts.records())[0]).toBe(record);
+    expect(record.title).toBe("changed");
+  });
+
   it("shows a relation that the comparison never reached as it was at the call", async () => {
     const [first, second] = [await Post.find(1), await Post.find(2)];
     const shown = `[[#<ActiveRecord::Relation [${first.inspect()}]>, 1, #<ActiveRecord::Relation [${second.inspect()}]>]]`;
@@ -1106,6 +1125,13 @@ describe("assertCalledWith on a relation", () => {
       static {
         this.tableName = "colleges";
         this.hasMany("courses", { foreignKey: "college_id" });
+        this.hasMany(
+          "otherEntrants",
+          function () {
+            return this.excluding(Entrant.where({ id: 3 }));
+          },
+          { through: "courses", source: "entrants", disableJoins: true },
+        );
         this.hasMany("entrants", { through: "courses", disableJoins: true });
         this.hasMany("entrantCourses", {
           through: "entrants",
@@ -1300,6 +1326,94 @@ describe("assertCalledWith on a relation", () => {
           expect((await association.records())[0]).toBe(record);
         });
       }
+
+      describe("while the other database is held", () => {
+        const whileHeld = async (block: (release: () => void) => Promise<void>) =>
+          Course.connectionPool().withConnection(async (c) => {
+            let release!: () => void;
+            const released = new Promise<void>((resolve) => (release = resolve));
+            await new Promise<void>((resolve, reject) => {
+              const held = c.lock.synchronize(async () => {
+                resolve();
+                await released;
+              });
+              Promise.resolve(held).catch(reject);
+            });
+            await block(release);
+          });
+
+        it("shows a record of the target as it was at the call", async () => {
+          const association = held(await associations[1][2](), "entrants");
+          const record = (await Entrant.find(1)) as unknown as Post & Entrant;
+          association.target.push(record);
+          const built = new Entrant({ name: "Built" });
+          association.target.push(built as unknown as Post);
+          const other = await Entrant.find(2);
+          const shown = [record, other, built].map((entrant) => entrant.inspect()).join(", ");
+          await whileHeld((release) =>
+            expect(
+              compares(association, [], async () => {
+                await record.update({ name: "changed" });
+                built.name = "changed";
+                release();
+              }),
+            ).rejects.toThrow(`[${shown}]`),
+          );
+          expect(record.name).toBe("changed");
+        });
+
+        it("keeps a change made before the call that the block saves", async () => {
+          const association = held(await associations[1][2](), "entrants");
+          const record = (await Entrant.find(1)) as unknown as Post & Entrant;
+          association.target.push(record);
+          const expected = [await Entrant.find(1), await Entrant.find(2)];
+          record.name = "changed";
+          await whileHeld((release) =>
+            compares(association, expected, async () => {
+              await record.save();
+              release();
+            }),
+          );
+          expect((await association.records())[0]).toBe(record);
+          expect(record.name).toBe("changed");
+          expect(record.isChanged).toBe(false);
+        });
+      });
+
+      it("shows a loaded association as it was at the call", async () => {
+        const course = (await CourseWithEntrants.find(1)) as unknown as Held;
+        const association = course.entrantsWithCourse;
+        const [record] = (await association.records()) as unknown as Entrant[];
+        const shown = record.inspect();
+        await expect(compares(association, [], () => (record.name = "changed"))).rejects.toThrow(
+          shown,
+        );
+      });
+
+      it("adds a record of a row that the association already holds", async () => {
+        const course = (await CourseWithEntrants.find(1)) as unknown as Held;
+        const association = course.entrantsWithCourse;
+        const expected = [await Entrant.find(1), await Entrant.find(2)];
+        const record = (await Entrant.find(1)) as unknown as Post & Entrant;
+        await compares(association, expected, async () => {
+          await association.concat(record);
+          await record.update({ name: "changed" });
+        });
+        expect(await ids(association)).toEqual([1, 2, 1]);
+        expect((await association.records())[2]).toBe(record);
+        expect(record.name).toBe("changed");
+      });
+
+      it("holds a record that the block adds once where its query runs late", async () => {
+        await Course.where({ id: 1 }).updateAll({ college_id: 1 });
+        const college = (await CollegeWithEntrants.find(1)) as unknown as Held;
+        const association = college.otherEntrants;
+        const expected = [await Entrant.find(1), await Entrant.find(2)];
+        const record = (await Entrant.find(1)) as unknown as Post;
+        await compares(association, expected, () => association.target.push(record));
+        expect([...(await ids(association))].sort()).toEqual([1, 2]);
+        expect(await association.records()).toContain(record);
+      });
 
       it("leaves out a record that the block destroys through the association", async () => {
         for (const inTarget of [false, true]) {
