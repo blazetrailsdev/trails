@@ -373,10 +373,10 @@ describe("an assertion that compares a relation", () => {
     const invalid = () => Post.where("no_such_column = 1");
 
     expect(await assertNotEqual([relation(), invalid()], [[], []])).toBe(true);
+    expect(await assertNotEqual([relation(), Post.all()], [[post], Post.limit(1)])).toBe(true);
     await expect(
       (async () => assertNotEqual([relation(), invalid()], [[post], []]))(),
     ).rejects.toThrow("no_such_column");
-    expect(await assertNotEqual([relation(), Post.all()], [[post], Post.limit(1)])).toBe(true);
   });
 
   it("awaits a nested relation in assertChanges and assertNoChanges", async () => {

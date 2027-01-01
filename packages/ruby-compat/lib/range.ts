@@ -40,7 +40,7 @@ import {
 import { ArithmeticSequence, Enumerator } from "./enumerator.js";
 import { rbCNumeric } from "./numeric-class.js";
 import { Thread } from "./thread.js";
-import { TypeError } from "./type-error.js";
+import { TypeError as RbTypeError } from "./type-error.js";
 
 const inspectRecursing = new Set<object>();
 
@@ -346,7 +346,7 @@ export class Range<T = unknown> {
     const begin: unknown = rbEqual(this.begin, other.begin);
     /** @inventedArm if — PERMANENT */
     if (begin instanceof Promise) {
-      throw new TypeError("== answered a promise for the begin of a Range: await its equals", {
+      throw new RbTypeError("== answered a promise for the begin of a Range: await its equals", {
         cause: new Thread(() => begin),
       });
     }
@@ -354,7 +354,7 @@ export class Range<T = unknown> {
     const end: unknown = rbEqual(this.end, other.end);
     /** @inventedArm if — PERMANENT */
     if (end instanceof Promise) {
-      throw new TypeError("== answered a promise for the end of a Range: await its equals", {
+      throw new RbTypeError("== answered a promise for the end of a Range: await its equals", {
         cause: new Thread(() => end),
       });
     }
