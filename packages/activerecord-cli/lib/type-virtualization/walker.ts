@@ -1095,7 +1095,8 @@ function skipListWritesIn(sourceFile: ts.SourceFile, link: Link | undefined): Sk
     const assigned = writtenFrom(target) !== undefined;
     const access = unwrapped(target as ts.Expression);
     const called = ts.isCallExpression(write) && write.expression === target && isMutation(access);
-    if (!assigned && !called && !(isRead(node) ? isListValue(node) : isChanged(node))) return;
+    const kept = isRead(node) ? isListValue(node) : isChanged(node);
+    if (!assigned && !called && !kept) return;
     const value =
       ts.isBinaryExpression(write) &&
       write.left === target &&

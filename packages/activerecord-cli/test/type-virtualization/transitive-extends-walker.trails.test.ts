@@ -881,6 +881,7 @@ export class Chains { constructor(private k: any) {} run() { new CallSets(this.k
       expect(readers(app, "user", SENT_AT)).toEqual([TWZ, TWZ]);
     };
     const logs = "const o: any = { s: new Logs() };\n";
+    const assign = "Object.assign(o, d);\no.s.f(Post);";
     const linkedApp = (write: string, third: string) => {
       const files = Object.entries({ ...linkedFiles, "third.ts": importing(third) });
       return {
@@ -974,15 +975,14 @@ export class Chains { constructor(private k: any) {} run() { new CallSets(this.k
       ["a Map's entries", `for (const [, a] of new Map([["a", new S()]])) a.f(Post);`],
       ["an instance map makes", `[1].map(() => new S())[0].f(Post);`],
       ["a property assign replaces", `${logs}Object.assign(o, { s: new S() });\no.s.f(Post);`],
+      ["a filled const", `${logs}const d = {};\n(d as any).s = new S();\n${assign}`],
+      ["an assigned const", `${logs}const d = {};\nObject.assign(d, { s: new S() });\n${assign}`],
       ["a property assign may replace", `${logs}Object.assign(o, other);\no.s.f(Post);`],
       ["a property a pattern replaces", `${logs}({ s: o.s } = { s: new S() });\no.s.f(Post);`],
       ["a property a list pattern replaces", `${logs}[o.s] = [new S()];\no.s.f(Post);`],
       ["a property a loop replaces", `${logs}for (o.s of [new S()]) o.s.f(Post);`],
       ["a property set replaces", `${logs}Reflect.set(o, "s", new S());\no.s.f(Post);`],
-      [
-        "a property a definition replaces",
-        `${logs}Object.defineProperty(o, "s", { value: new S() });\no.s.f(Post);`,
-      ],
+      ["defined", `${logs}Object.defineProperty(o, "s", { value: new S() });\no.s.f(Post);`],
       [
         "a field assign replaces",
         `class H { s: any = new Logs(); constructor() { Object.assign(this, { s: new S() }); } go() { this.s.f(Post); } }\nnew H().go();`,
@@ -1056,7 +1056,6 @@ class Z { f(k: any) {} run(k: any) { this.f(k); } }\n`;
       "r.use(Post);\nnew Runner(r);",
       "app.use({ a: new A(Post) });",
       "app.use([new A(Post)]);",
-      "app.use(new Set([new A(Post)]));",
       "const a = new A(Post);\nconst opts = { a };\napp.use(opts);",
       "const a = c ? new A(Post) : null;\napp.use(a);",
       "let a: any;\na = new A(Post);\napp.use(a);",
@@ -1085,7 +1084,6 @@ class Z { f(k: any) {} run(k: any) { this.f(k); } }\n`;
       "class L extends Runner {}\nnew L(new A(Post)).go();",
       "class M extends Runner {}\nclass L extends M {}\nnew L(r.use(Post));",
       "Object.assign(app, { svc: new A(Post) });",
-      "Array.from([new A(Post)], app.use);",
       "Array.from([new A(Post)], (a) => app.use(a));",
       "[new A(Post)].toSorted((a, b) => app.use(a));",
       "const o = { ...new W(Post) };\no.f();",

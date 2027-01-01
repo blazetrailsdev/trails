@@ -525,7 +525,6 @@ function itemsAdded(list: ts.Node, link: Link): ts.Node[] {
     const callee = isAccess(used) ? used : used.parent;
     const { parent: call } = wrapping(callee);
     if (!isAccess(callee) || !ts.isCallExpression(call)) return [];
-    if (!ADDS_ITEM.includes(accessName(callee) ?? "")) return [];
     return valuesOf(link)(callee.expression).includes(list) ? [...call.arguments] : [];
   });
 }
@@ -576,20 +575,27 @@ const membersAssigned = bySource((link: Link) =>
       const isSkipped =
         key && ts.isStringLiteral(key)
           ? key.text !== name
-          : sources.every((source) => shapeOf(source)?.every(isOther));
+          : sources.every((source) => shapeOf(source, link)?.every(isOther));
       return isSkipped ? [] : [{ holder, value: call }];
     });
     return [...assigned, ...called];
   }),
 );
 
-function shapeOf(source: ts.Node): readonly ts.Node[] | undefined {
+function shapeOf(source: ts.Node, link: Link): readonly ts.Node[] | undefined {
   if (ts.isObjectLiteralExpression(source)) return source.properties;
-  const { parent } = (ts.isIdentifier(source) && bindingOf(source)) || ({} as Partial<ts.Node>);
-  const { type, initializer } = (parent ?? {}) as Partial<ts.VariableDeclaration>;
+  const name = ts.isIdentifier(source) ? bindingOf(source) : undefined;
+  const isRead = (use: ts.Node): boolean => {
+    const at = wrapping(use);
+    if (isAccess(at.parent)) return !writtenFrom(at.parent);
+    const { expression, arguments: args } = at.parent as Partial<ts.CallExpression>;
+    return ASSIGNS.test(expression?.getText() ?? "") && args?.[0] !== at;
+  };
+  if (!name || !usesOf(name, link).every(isRead)) return undefined;
+  const { type, initializer, parent } = name.parent as ts.VariableDeclaration;
   if (type?.kind === ts.SyntaxKind.TypeLiteral) return (type as ts.TypeLiteralNode).members;
-  const isConst = !type && /^const\b/.test(parent?.parent.getText() ?? "");
-  return isConst && initializer ? shapeOf(unwrapped(initializer)) : undefined;
+  const isConst = !type && initializer && /^const\b/.test(parent.getText());
+  return isConst ? shapeOf(unwrapped(initializer), link) : undefined;
 }
 
 const ASSIGNS = /^(Object\.(assign|definePropert(y|ies))|Reflect\.(set|defineProperty))$/;
@@ -739,8 +745,8 @@ interface Holder {
   isMade?: boolean;
 }
 
-const LOADED_BY_NAME = /(Controller|Job|Mailer|Channel|Mailbox)$/;
-const LOADED_FROM = /\/app\/(controllers|jobs|mailers|channels|mailboxes)\//;
+const LOADED =
+  /\/app\/(controller|job|mailer|channel|mailboxe)s\/|(Controller|Job|Mailer|Channel|Mailbox)$/;
 
 const extendsImported = bySource((link: Link) =>
   memo((cls: ClassNode): boolean => {
@@ -762,9 +768,8 @@ const isLoadedByName = bySource((link: Link) =>
       modifiers?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword) ||
       (name && exportedNames(cls.getSourceFile()).has(name.text));
     if (!isExported) return false;
-    const isFramework =
-      LOADED_BY_NAME.test(name?.text ?? "") || LOADED_FROM.test(cls.getSourceFile().fileName);
-    return isFramework || hasImportedBase(cls, link);
+    const { fileName } = cls.getSourceFile();
+    return LOADED.test(`${fileName}#${name?.text}`) || hasImportedBase(cls, link);
   }),
 );
 
