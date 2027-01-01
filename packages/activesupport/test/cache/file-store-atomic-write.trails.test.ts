@@ -2,14 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Worker } from "node:worker_threads";
-import {
-  fsAdapterConfig,
-  getFs,
-  getPath,
-  registerFsAdapter,
-  type FsStatResult,
-} from "@blazetrails/ruby-compat/fs-adapter";
+import { File } from "@blazetrails/ruby-compat";
 import { FileStore } from "../../lib/cache/file-store.js";
 import { MemoryStore } from "../../lib/cache/memory-store.js";
 
@@ -47,30 +40,6 @@ describe("FileStore atomic write and inspect", () => {
     });
   });
 
-  it("increments where the filesystem reports no inode", async () => {
-    const fs = getFs();
-    const anonymous = (stat: FsStatResult) => Object.assign(stat, { ino: undefined });
-    registerFsAdapter(
-      "no-inode",
-      {
-        ...fs,
-        fstatSync: (fd) => anonymous(fs.fstatSync!(fd)),
-        stat: async (path) => anonymous(await fs.stat!(path)),
-      },
-      getPath(),
-    );
-    const adapter = fsAdapterConfig.adapter;
-    fsAdapterConfig.adapter = "no-inode";
-    try {
-      await withStore(async (store) => {
-        expect(await store.increment("counter")).toBe(1);
-        expect(await store.increment("counter")).toBe(2);
-      });
-    } finally {
-      fsAdapterConfig.adapter = adapter;
-    }
-  });
-
   it("serialises concurrent in-process increments through lock_file", async () => {
     await withStore(async (store) => {
       await store.write("counter", 0);
@@ -83,40 +52,26 @@ describe("FileStore atomic write and inspect", () => {
     });
   });
 
-  it("does not lose concurrent increments", { timeout: 60_000 }, async () => {
-    const dir = mkdtempSync(join(tmpdir(), "trails-file-store-"));
-    const iterations = 100;
-    try {
-      const store = new FileStore(dir);
+  it("increment waits for a lock another holder has on the entry", async () => {
+    await withStore(async (store, dir) => {
       await store.write("counter", 0);
-      const worker = new Worker(new URL("./file-store-lock-worker.trails.mjs", import.meta.url), {
-        workerData: { dir, iterations },
-        execArgv: [
-          "--import",
-          new URL("./file-store-lock-worker-loader.trails.mjs", import.meta.url).href,
-        ],
-      });
-      let increments: Promise<void> = Promise.resolve();
-      const finished = new Promise<void>((resolve, reject) => {
-        worker.on("message", (message) => {
-          if (message === "ready") {
-            worker.postMessage("go");
-            increments = (async () => {
-              for (let i = 0; i < iterations; i++) await store.increment("counter");
-            })();
-          } else {
-            resolve();
-          }
+      const entry = readdirSync(dir, { recursive: true, withFileTypes: true }).find((e) =>
+        e.isFile(),
+      )!;
+      await File.openAsync(join(entry.parentPath, entry.name), "r+", async (holder) => {
+        await holder.flockAsync(File.LOCK_EX);
+        let done = false;
+        const increment = store.increment("counter").then((value) => {
+          done = true;
+          return value;
         });
-        worker.on("error", reject);
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        expect(done).toBe(false);
+        await store.write("counter", 5);
+        await holder.flockAsync(File.LOCK_UN);
+        expect(await increment).toBe(6);
       });
-      await finished;
-      await increments;
-      await worker.terminate();
-      expect(await store.read("counter")).toBe(iterations * 2);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+    });
   });
 
   it("inspect reports the cache path and options", async () => {

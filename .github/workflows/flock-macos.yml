@@ -3,6 +3,7 @@ name: File#flock on macOS
 on:
   pull_request:
     paths:
+      - packages/ruby-compat/lib/file.ts
       - packages/ruby-compat/lib/fs-adapter.ts
       - packages/ruby-compat/test/file-flock.trails.test.ts
       - .github/workflows/flock-macos.yml

@@ -21,6 +21,7 @@ import { File } from "../lib/file.js";
 import { PStore } from "../lib/pstore.js";
 
 const lib = JSON.stringify(new URL("../lib/file.ts", import.meta.url).pathname);
+const errno = JSON.stringify(new URL("../lib/errno.ts", import.meta.url).pathname);
 
 function which(program: string): string | null {
   for (const dir of (process.env.PATH ?? "").split(delimiter)) {
@@ -74,6 +75,7 @@ afterEach(async () => {
 function start(body: string, env: Record<string, string> = {}) {
   const script = `
     import { File } from ${lib};
+    import { SystemCallError } from ${errno};
     const f = File.open(${JSON.stringify(path)}, "r");
     ${body}
   `;
@@ -188,11 +190,31 @@ for (const { route, program, missing } of routes) {
 
     it("locks a file opened for writing only", async () => {
       const [out] = await run(
-        `console.log(File.open(${JSON.stringify(path)}, "w").flock(${EXNB}));`,
+        `const w = File.open(${JSON.stringify(path)}, "w"); console.log(w.flock(${EXNB}), w.flock(File.LOCK_UN), f.flock(${EXNB}));`,
         env,
       );
 
-      expect(out).toBe("0\n");
+      expect(out).toBe("0 0 0\n");
+    });
+
+    it("raises when the file is closed while it waits", async () => {
+      const [out] = await run(
+        `
+          const g = File.open(${JSON.stringify(path)}, "r");
+          f.flock(File.LOCK_EX);
+          const waiter = g.flockAsync(File.LOCK_EX).catch((error) => error);
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          g.close();
+          const reused = File.open(${JSON.stringify(path)}, "r");
+          f.close();
+          const error = await waiter;
+          console.log(error.name, error.message);
+          console.log(File.open(${JSON.stringify(path)}, "r").flock(${EXNB}), reused.isClosed());
+        `,
+        env,
+      );
+
+      expect(out).toBe("IOError closed stream\n0 false\n");
     });
 
     it("warns once where it has no program", async () => {
@@ -214,17 +236,40 @@ describe("File#flock", { timeout: 60_000 }, () => {
     async (call) => {
       const bin = join(dir, "bin");
       mkdirSync(bin);
-      writeFileSync(join(bin, "flock"), "#!/bin/sh\necho 'flock: 3: broken' >&2\nexit 1\n", {
-        mode: 0o755,
-      });
+      writeFileSync(
+        join(bin, "flock"),
+        "#!/bin/sh\necho 'flock: 3: No locks available' >&2\nexit 1\n",
+        {
+          mode: 0o755,
+        },
+      );
       const [out] = await run(
-        `try { ${call}(${EXNB}); } catch (error) { console.log(error.message); }`,
+        `try { ${call}(${EXNB}); } catch (error) { console.log(error instanceof SystemCallError, error.code, error.message); }`,
         { PATH: bin },
       );
 
-      expect(out).toBe("flock: flock: 3: broken\n");
+      expect(out).toBe(`true ENOLCK No locks available @ rb_file_flock - ${path}\n`);
     },
   );
+
+  it("raises EINVAL for an operation flock(2) refuses, and IOError once closed", async () => {
+    const f = File.open(path, "r");
+    const message = `Invalid argument @ rb_file_flock - ${path}`;
+    for (const operation of [
+      0,
+      File.LOCK_NB,
+      File.LOCK_SH | File.LOCK_EX,
+      File.LOCK_UN | File.LOCK_SH,
+    ]) {
+      expect(() => f.flock(operation)).toThrow(message);
+      await expect(f.flockAsync(operation)).rejects.toThrow(message);
+    }
+    expect(f.flock(File.LOCK_UN | File.LOCK_NB)).toBe(0);
+    f.close();
+
+    expect(() => f.flock(File.LOCK_EX)).toThrow("closed stream");
+    await expect(f.flockAsync(File.LOCK_EX)).rejects.toThrow("closed stream");
+  });
 
   it("does not break the lock of a holder that has been held for a while", async () => {
     await hold("File.LOCK_EX");

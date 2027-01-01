@@ -3,6 +3,7 @@ import { TopLevel } from "./object.js";
 import { env, getProcessAdapter } from "./process-adapter.js";
 import { ArgumentError } from "./argument-error.js";
 import { Encoding } from "./encoding.js";
+import { Errno } from "./errno.js";
 import { getFs, getPath } from "./fs-adapter.js";
 import type { FsStatResult } from "./fs-adapter.js";
 import { getOs } from "./os-adapter.js";
@@ -10,6 +11,15 @@ import { FMODE_WRITABLE, IO } from "./io.js";
 import { IOError } from "./io-error.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { rbGetPath, type PathLike } from "./get-path.js";
+
+const FLOCK_OPERATIONS: Record<number, "ex" | "exnb" | "sh" | "shnb" | "un"> = {
+  1: "sh",
+  2: "ex",
+  5: "shnb",
+  6: "exnb",
+  8: "un",
+  12: "un",
+};
 
 /** `FMODE_SETENC_BY_BOM` (`vendor/ruby/v3.3.11/include/ruby/io.h:368`). */
 const FMODE_SETENC_BY_BOM = 0x00100000;
@@ -1290,9 +1300,10 @@ export class File extends IO {
    * (`vendor/ruby/v3.3.11/file.c:5301`).
    */
   flock(operation: number): number | false {
-    const op = operation & File.LOCK_UN ? "un" : operation & File.LOCK_SH ? "sh" : "ex";
-    const nb = op !== "un" && operation & File.LOCK_NB;
-    if (getFs().flockSync?.(this.fd, nb ? `${op}nb` : op) === false) return false;
+    if (this.fd < 0) throw new IOError("closed stream");
+    const op = FLOCK_OPERATIONS[operation];
+    if (op == null) throw new Errno.EINVAL(this.pathv ?? "", "rb_file_flock");
+    if (getFs().flockSync?.(this.fd, op) === false) return false;
     return 0;
   }
 
@@ -1306,17 +1317,17 @@ export class File extends IO {
    */
   async flockAsync(operation: number): Promise<number | false> {
     const fs = getFs();
-    const op = operation & File.LOCK_UN ? "un" : operation & File.LOCK_SH ? "sh" : "ex";
-    const nb = op !== "un" && operation & File.LOCK_NB;
-    if (fs.flock) {
-      if ((await fs.flock(this.fd, nb ? `${op}nb` : op)) === false) return false;
+    const op = FLOCK_OPERATIONS[operation];
+    if (!fs.flock || this.fd < 0 || op == null) {
+      if (op !== "ex" && op !== "sh") return this.flock(operation);
+      while (this.flock(operation | File.LOCK_NB) === false) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
       return 0;
     }
-    if (op === "un" || nb) return this.flock(operation);
-    while (fs.flockSync?.(this.fd, `${op}nb`) === false) {
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    }
-    return 0;
+    const locked = await fs.flock(this.fd, op);
+    if (this.fd < 0) throw new IOError("closed stream");
+    return locked === false ? false : 0;
   }
 
   /**

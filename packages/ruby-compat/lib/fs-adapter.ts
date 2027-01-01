@@ -223,7 +223,7 @@ const LOCK_RETRY_MS = 5;
 const PROGRAM_RETRY_MS = 100;
 let sleepBuffer: Int32Array | null = null;
 
-const flockPaths = new Map<number, string>();
+const flockPaths = new Map<number, { path: string }>();
 const flockHeld = new Map<number, string>();
 
 interface FlockableAsyncFs {
@@ -288,6 +288,14 @@ const FLOCK_PROGRAMS: FlockProgram[] = [
   },
 ];
 
+const FLOCK_ERRORS: Record<string, string> = {
+  "Bad file descriptor": "EBADF",
+  "Input/output error": "EIO",
+  "Invalid argument": "EINVAL",
+  "No locks available": "ENOLCK",
+  "Operation not supported": "EOPNOTSUPP",
+};
+
 const NO_PROGRAM = new Set([
   "ENOENT",
   "EACCES",
@@ -305,6 +313,7 @@ function withFlock<T extends FlockableFs>(
 ): Partial<FsAdapter> {
   const flockAnswer = (
     program: FlockProgram,
+    fd: number,
     operation: FlockOperation,
     { status, signal, stderr, error }: FlockExit,
   ): boolean | null => {
@@ -320,7 +329,14 @@ function withFlock<T extends FlockableFs>(
     if (status === 0) return true;
     const message = String(stderr).trim();
     if (program.isHeld(status, message)) return operation === "un";
-    throw new Error(`${program.command}: ${message || (signal ?? `exit status ${status}`)}`);
+    const strerror = message.split(": ").at(-1)!;
+    const code = FLOCK_ERRORS[strerror];
+    throw Object.assign(
+      new Error(
+        `${code ? strerror : `${program.command}: ${message || (signal ?? `exit status ${status}`)}`} @ rb_file_flock - ${flockPaths.get(fd)?.path ?? ""}`,
+      ),
+      { code: code ?? "ENOLCK" },
+    );
   };
 
   const sleepSync = (ms: number): void => {
@@ -379,12 +395,15 @@ function withFlock<T extends FlockableFs>(
   };
 
   const flock = async (fd: number, operation: FlockOperation): Promise<boolean | void> => {
+    const opened = flockPaths.get(fd);
     for (const program of flockPrograms()) {
       for (;;) {
-        const locked = flockAnswer(program, operation, await run(program, fd, operation));
+        const locked = flockAnswer(program, fd, operation, await run(program, fd, operation));
+        if (flockPaths.get(fd) !== opened) return;
         if (locked === null) break;
         if (locked || operation.endsWith("nb")) return locked;
         await new Promise((resolve) => setTimeout(resolve, PROGRAM_RETRY_MS));
+        if (flockPaths.get(fd) !== opened) return;
       }
     }
     useLockFile();
@@ -397,18 +416,19 @@ function withFlock<T extends FlockableFs>(
       return;
     }
 
-    const path = flockPaths.get(fd);
-    if (path == null) return;
-    const lockPath = `${path}.lock`;
+    if (opened == null) return;
+    const lockPath = `${opened.path}.lock`;
     for (;;) {
       try {
         await nodeAsyncFs.writeFile(lockPath, "", { flag: "wx" });
+        if (flockPaths.get(fd) !== opened) return await nodeAsyncFs.unlink(lockPath);
         flockHeld.set(fd, lockPath);
         return true;
       } catch (error) {
         if ((error as { code?: string }).code !== "EEXIST") throw error;
         if (operation.endsWith("nb")) return false;
         await new Promise((resolve) => setTimeout(resolve, LOCK_RETRY_MS));
+        if (flockPaths.get(fd) !== opened) return;
       }
     }
   };
@@ -416,7 +436,7 @@ function withFlock<T extends FlockableFs>(
   const flockSync = (fd: number, operation: FlockOperation): boolean | void => {
     for (const program of flockPrograms()) {
       for (;;) {
-        const locked = flockAnswer(program, operation, runSync(program, fd, operation));
+        const locked = flockAnswer(program, fd, operation, runSync(program, fd, operation));
         if (locked === null) break;
         if (locked || operation.endsWith("nb")) return locked;
         sleepSync(PROGRAM_RETRY_MS);
@@ -436,7 +456,7 @@ function withFlock<T extends FlockableFs>(
       return;
     }
 
-    const path = flockPaths.get(fd);
+    const path = flockPaths.get(fd)?.path;
     if (path == null) return;
     const lockPath = `${path}.lock`;
     for (;;) {
@@ -455,7 +475,7 @@ function withFlock<T extends FlockableFs>(
   return {
     openSync: (path: string, flags: string | number, mode?: number) => {
       const fd = nodeFs.openSync(path, flags, mode);
-      flockPaths.set(fd, path);
+      flockPaths.set(fd, { path });
       return fd;
     },
     closeSync: (fd: number) => {
@@ -627,7 +647,7 @@ function tryAutoRegisterNode(): boolean {
         new Promise<number>((resolve, reject) => {
           nodeCallbackFs.open(p, flags, mode, (error, fd) => {
             if (error) return reject(error);
-            flockPaths.set(fd, p);
+            flockPaths.set(fd, { path: p });
             resolve(fd);
           });
         }),
