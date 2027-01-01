@@ -1,13 +1,20 @@
 <% contentFor("content", async () => { %>
   <h1><%= yield("title") %></h1>
 
-  <section aria-labelledby="adds">
-    <h2 id="adds">What it adds</h2>
-    <%= yield("adds") %>
-  </section>
+  <% const account = (await signedInAccounts()).find(({ pagePath }) => pagePath === request.path); %>
+
+  <% if (account == null) { %>
+    <section aria-labelledby="adds">
+      <h2 id="adds">What it adds</h2>
+      <%= yield("adds") %>
+    </section>
+  <% } %>
 
   <section aria-labelledby="flow">
     <h2 id="flow">Try it</h2>
+    <% if (account != null) { %>
+      <%= await render("layouts/account", { account }) %>
+    <% } %>
     <%= yield("flow") %>
     <%= yield %>
   </section>
@@ -16,6 +23,13 @@
     <section class="demo" aria-labelledby="demo">
       <h2 id="demo">Demo buttons</h2>
       <%= yield("demo") %>
+    </section>
+  <% } %>
+
+  <% if (account != null) { %>
+    <section aria-labelledby="adds">
+      <h2 id="adds">What it adds</h2>
+      <%= yield("adds") %>
     </section>
   <% } %>
 

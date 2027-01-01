@@ -54,8 +54,12 @@ main {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 0.25rem 0.75rem;
-  min-width: 0;
+  margin-block: 1rem;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--panel);
   color: var(--muted);
   font-size: 0.9rem;
 }
@@ -174,6 +178,36 @@ input[type="submit"] {
 .flash.alert {
   border-color: var(--alert);
   color: var(--alert);
+}
+
+.flash:empty {
+  display: none;
+}
+
+button:disabled,
+input[type="submit"]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.passkeys {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.passkeys li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.passkeys span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .tracked {

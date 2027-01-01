@@ -4,8 +4,8 @@ One app with a page for each ported Devise plugin. A page explains what its
 plugin adds and lets you go through the whole flow.
 
 The index lists every plugin the gallery covers. The pages are the classic account, with ten of
-Devise's modules, sign in with Developer, magic links, invitations, two-factor sign-in, the strict
-account, the language switcher, how mail opens, and the setup code for ten OmniAuth packages.
+Devise's modules, sign in with Developer, magic links, invitations, two-factor sign-in, passkeys, the
+strict account, the language switcher, how mail opens, and the setup code for ten OmniAuth packages.
 
 It also runs in the [playground](https://blazetrails.dev/playground/#app=devise), with nothing to
 install.
@@ -31,7 +31,7 @@ development and in tests. For production, run `bin/trails vite:build` before you
 then wins. The package's own page has a passkey button, which fails for an account type without
 `passkeyAuthenticatable`.
 
-## Why there are five account types
+## Why there are six account types
 
 One model cannot hold every module, so each page gets its own model and its own sign-in:
 
@@ -41,10 +41,11 @@ One model cannot hold every module, so each page gets its own model and its own 
 | `Member`        | Magic link                              | Signs in with an emailed link, through a sessions controller that asks for no password                   |
 | `Teammate`      | Invitations                             | Has no sign-up: an account starts with an invitation                                                     |
 | `TwoFactorUser` | Two-factor account                      | Must not have `databaseAuthenticatable`, which signs in with a password alone                            |
+| `PasskeyUser`   | Passkeys                                | Has `databaseAuthenticatable`, which `devise-two-factor`'s modules must not be listed with               |
 | `Admin`         | Strict account                          | Has no sign-up, and `secureValidatable`, from devise-security, takes the place of Devise's `validatable` |
 
-The top of every page shows who is signed in to each, and
-signing out of one leaves the others signed in.
+Every page shows who is signed in to each. On an account type's own page, its account is in "Try it",
+which then comes first. Signing out of one leaves the others signed in.
 
 ## The classic account
 
@@ -155,6 +156,34 @@ development, tests and the playground: they are public, so they protect nothing.
 `bin/trails db:encryption:init`, and put the keys it prints in the app's credentials with
 `bin/trails credentials:edit`. Without them, setting up two-factor fails.
 
+## Passkeys
+
+A `PasskeyUser` signs up with a password, adds a passkey, and from then on signs in with either.
+`devise-webauthn` brings the controllers and the browser's script, and `webauthn` checks the answers.
+
+Passkeys work only over HTTPS or on `localhost`, and never on an IP address: in development, open
+`http://localhost:3000`. To try them without a fingerprint reader or a security key, use the virtual
+authenticator in Chrome's developer tools. The page lists the steps.
+
+- **The origin must match exactly.** `config/initializers/webauthn.ts` builds it from
+  `actionMailer.defaultUrlOptions`, the address that links in messages lead to. If you serve the app
+  on another port or domain, change it there. In the playground it is the playground's own address,
+  so passkeys do not work for a guest of a shared app, who has another one.
+- **Challenges are in the cache, not the session.** The session is a cookie, and the server cannot make a
+  cookie work only once: whoever steals it and the browser's answer could send both again. The cache deletes
+  a challenge when it is used. Every server process must share that cache. Development and the playground
+  have one process, with a `":memory_store"`. Production has the default file store, which is enough on one machine.
+- **Sign counts do not replace that.** Most synced passkeys always send 0, which turns the check off.
+- **A passkey outlives its account.** Removing it here, deleting the account or resetting the playground
+  leaves it on the visitor's device, where signing in with it is refused. The page says where to delete it.
+- **The gem replaces Devise's password strategy**, for every account type. The others sign in as before, which
+  `test/integration/passkeys.test.ts` checks for each that has a password.
+- **When the browser's prompt fails**, the gem calls `alert()`. `app/javascript/passkey-prompts.js`
+  writes the reason under the button instead, in the visitor's language. It is imported before the
+  gem's script, which reports a browser without passkeys as soon as it loads.
+- **The views are the app's own**, in `app/views/passkey-users/`, since the gem's are in English only.
+  `PasskeyUsers::PasskeysController` changes only where the visitor goes next.
+
 ## The strict account
 
 `Admin` uses all seven `devise-security` modules:
@@ -222,7 +251,8 @@ The buttons at the top of each page switch between the five languages in
   runs, and Warden answers after it, so some refusals would be in English.
 - **Where the words come from.** `devise-i18n`, `devise-invitable` and `devise-security` bring their
   own, and `trails-i18n` has the general validation messages, dates and durations.
-  `config/locales/devise-passwordless.*.ts` translates that gem, which has English only.
+  `config/locales/devise-passwordless.*.ts` and `config/locales/devise-webauthn.*.ts` translate those
+  gems, which have English only.
   `config/locales/accounts.*.ts` has the rest: this app's own views, the account types' names, and three
   Spanish messages that `devise-i18n` leaves empty.
 - **A message keeps the language it was sent in.**
@@ -289,12 +319,16 @@ holds only the settings that differ from the defaults, so it is much shorter tha
 | `validateOnInvite`                   | An address that is not one is refused instead of mailed                                    |
 | `resendInvitation`                   | Inviting an invited address again is refused, since the page has its own resend            |
 | `createResourceOnInvitation`         | Saves the teammate with the invitation, so that the page can list who was invited          |
-| `scopedViews`                        | Members, admins and two-factor users have views of their own                               |
+| `scopedViews`                        | Members, admins, two-factor users and passkey users have views of their own                |
 | `signOutAllScopes`                   | Signing out of one account type leaves the others signed in                                |
 | `responder.errorStatus`              | A form with errors answers 422, not 200                                                    |
 | `responder.redirectStatus`           | A redirect after a `PUT` or `DELETE` answers 303, so that it is followed with a `GET`      |
 | `passwordlessTokenizer`              | devise-passwordless warns when this is unset, and falls back to its older tokenizer        |
 | `omniauth("developer")`              | Adds the strategy, outside production                                                      |
+
+Two more settings are in `config/initializers/webauthn.ts`, for [passkeys](#passkeys): `allowedOrigins`
+and `challengeStore`. `config/environments/test.ts` has a `":memory_store"` for the challenges, as they
+would be lost in the `":null_store"` that a new app's tests have.
 
 `devise-security:install` adds an initializer and 17 locale files. The app has neither: the two of its settings that
 the app changes are in `config/initializers/devise.ts`, and the package loads its own locales. devise-passwordless ships no locale, so its strings are in
@@ -327,11 +361,12 @@ without it. Two-factor also needs [its own keys](#two-factor-sign-in).
 | `app/models/seeded-teammate.ts`             | The first teammate's login, which the seeds and a demo button restore      |
 | `app/models/seeded-admin.ts`                | The admin's login, which the seeds and a demo button restore               |
 | `config/example-encryption-keys.ts`         | Public keys that encrypt `otp_secret`, in development, test and playground |
+| `app/javascript/passkey-prompts.js`         | Says why the browser's passkey prompt failed                               |
 | `app/helpers/captcha-helper.ts`             | The sum on the admin's unlock form                                         |
 | `config/initializers/session-locale.ts`     | Answers each request in the language chosen for the session                |
 | `config/locales/`                           | The words that no package translates                                       |
 | `config/initializers/demo.ts`               | Remembers the account you just locked, for a demo button                   |
-| `app/helpers/application-helper.ts`         | `linkToSource`, and `signedInAccounts` for the top of every page           |
+| `app/helpers/application-helper.ts`         | `linkToSource`, and `signedInAccounts` for the layouts                     |
 | `public/gallery.css`                        | The styles, served as they are, with no asset build                        |
 | `config/environments/development.ts`        | The `letterOpener` delivery method                                         |
 | `test/test-helpers/letter-opener-helper.ts` | Reads the last message letter_opener wrote, so a test can follow links     |

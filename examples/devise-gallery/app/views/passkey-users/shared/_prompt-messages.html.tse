@@ -1,0 +1,12 @@
+<%= tag().p("", {
+  class: "flash alert",
+  role: "alert",
+  data: {
+    passkeyPrompt: "",
+    cancelled: t(".cancelled"),
+    exists: t(".exists"),
+    failed: t(".failed"),
+    insecure: t(".insecure"),
+    unsupported: t(".unsupported"),
+  },
+}) %>

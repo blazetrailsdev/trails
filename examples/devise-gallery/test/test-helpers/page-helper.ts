@@ -7,8 +7,8 @@ export function pageOf(t: ApplicationIntegrationTest) {
   return {
     nodes,
     texts: (selector: string) => nodes(selector).map((node) => node.text()!.trim()),
-    /** Who the top of the page says is signed in, such as `user: ada@example.com`. */
-    accounts: () => nodes(".site .account span").map((node) => node.text()!.trim()),
+    /** Who the page says is signed in, such as `user: ada@example.com`. */
+    accounts: () => nodes(".account span").map((node) => node.text()!.trim()),
     flash: async (key: string) => (await t.flash()).get(key),
   };
 }

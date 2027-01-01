@@ -26,7 +26,7 @@ describe("InvitationsTest", () => {
       ),
     ].map((node) => node.get("value") ?? node.text()!.trim());
 
-  const accounts = () => texts(".site .account span");
+  const accounts = () => texts(".account span");
 
   const flash = async (key: string) => (await t.flash()).get(key);
 
@@ -270,8 +270,9 @@ describe("InvitationsTest", () => {
     expect(t.response.location).toBe("http://www.example.com/invitations");
     await t.followRedirectBang();
     expect(texts(".flash.alert")[0]).toMatch(
-      /already signed in as a teammate.*If you followed the link in an invitation, sign out/,
+      /already signed in as a teammate.*If you followed the link in an invitation, sign out below/,
     );
+    expect(texts("section[aria-labelledby=flow] .account button")).toEqual(["Sign out"]);
     expect(accounts()).toEqual([`teammate: ${SeededTeammate.EMAIL}`]);
 
     await signOut();

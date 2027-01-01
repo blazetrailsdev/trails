@@ -49,6 +49,8 @@ export async function smokeDeviseWebauthn({
   requestedUrls,
   evaluate,
   imported,
+  visit,
+  flash,
 }) {
   const loaded = [...requestedUrls].filter((url) => !/\/editor-|declarations/.test(url));
   const found = await webauthnIn(loaded, dist);
@@ -154,10 +156,10 @@ export async function smokeDeviseWebauthn({
       throw new Error(`a wrong signature from ${where} was ${refused}`);
   };
   const authenticator = async (target) => {
-    if (engine !== "chromium") return;
+    if (engine !== "chromium") return null;
     const cdp = await context.newCDPSession(target);
     await cdp.send("WebAuthn.enable");
-    await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
       options: {
         protocol: "ctap2",
         transport: "internal",
@@ -166,8 +168,9 @@ export async function smokeDeviseWebauthn({
         isUserVerified: true,
       },
     });
+    return (method, params = {}) => cdp.send(`WebAuthn.${method}`, { authenticatorId, ...params });
   };
-  await authenticator(page);
+  const device = await authenticator(page);
   await ceremony(app, "the preview");
   const [popout] = await Promise.all([
     context.waitForEvent("page"),
@@ -181,5 +184,79 @@ export async function smokeDeviseWebauthn({
     engine === "chromium"
       ? "webauthn.js and navigator.credentials work in the preview and in a new tab"
       : "webauthn.js runs in the preview and in a new tab",
+  );
+
+  await smokePasskeys({ app, device, visit, flash });
+}
+
+async function smokePasskeys({ app, device, visit, flash }) {
+  const email = "ada@example.com";
+  const open = async (path, selector) => {
+    await visit(path);
+    await app.locator(selector).first().waitFor();
+  };
+  await open("/passkeys", "h1:text-is('Passkeys')");
+  await app.locator("section a", { hasText: "Sign up" }).click();
+  const form = app.locator("form#new_passkey_user");
+  for (const [name, value] of Object.entries({
+    email,
+    password: "analytical",
+    passwordConfirmation: "analytical",
+  })) {
+    await form.locator(`input[name='passkey_user[${name}]']`).fill(value);
+  }
+  await form.locator("input[type=submit]").click();
+  await app.locator(".status", { hasText: "no passkey yet" }).waitFor();
+  await app.locator("a", { hasText: "Add a passkey" }).click();
+  const add = app.locator("webauthn-create input[type=submit]");
+  const prompt = app.locator("[data-passkey-prompt]");
+  await add.waitFor();
+  const signOut = async () => {
+    await app.locator(".account", { hasText: "passkey_user" }).locator("button").click();
+    await flash("Signed out successfully");
+  };
+
+  if (!device) {
+    const supported = await app.locator("body").evaluate(async () => {
+      await globalThis.customElements.whenDefined("webauthn-create");
+      const { navigator, PublicKeyCredential } = globalThis;
+      return !!(navigator.credentials && PublicKeyCredential?.parseCreationOptionsFromJSON);
+    });
+    if (!supported) await prompt.filter({ hasText: "does not support passkeys" }).waitFor();
+    if ((await add.isEnabled()) !== supported)
+      throw new Error(`the button to add a passkey is wrong for supported = ${supported}`);
+    await signOut();
+    console.log(`the passkeys page opens, and its script finds passkeys supported: ${supported}`);
+    return;
+  }
+
+  const cancelled = async (button) => {
+    await device("setUserVerified", { isUserVerified: false });
+    await button.click();
+    await prompt.filter({ hasText: "prompt was cancelled" }).waitFor();
+    await device("setUserVerified", { isUserVerified: true });
+  };
+  await app.locator("input[name=name]").fill("Smoke laptop");
+  await cancelled(add);
+  await add.click();
+  await flash("Passkey created successfully.");
+  await app.locator(".passkeys span", { hasText: "Smoke laptop" }).waitFor();
+
+  const signIn = app.locator("webauthn-get input[type=submit]");
+  await signOut();
+  await open("/passkey-users/sign-in", "webauthn-get");
+  await cancelled(signIn);
+  await signIn.click();
+  await flash("Signed in successfully");
+  await app.locator(".account", { hasText: `passkey_user: ${email}` }).waitFor();
+
+  await app.locator(".passkeys button", { hasText: "Remove" }).click();
+  await flash("Passkey deleted successfully.");
+  await signOut();
+  await open("/passkey-users/sign-in", "webauthn-get");
+  await signIn.click();
+  await flash("Your passkey doesn't exist or is not valid.");
+  console.log(
+    "a passkey is added, signs in alone, and is refused once removed; cancelling is safe",
   );
 }

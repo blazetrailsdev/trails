@@ -34,6 +34,29 @@ export const en = {
       },
     },
   },
+  "passkey-users": {
+    passkeys: {
+      new: {
+        add: "Add a passkey",
+        name: "Name",
+        name_hint: "Something you will recognize, such as the device it is on.",
+      },
+    },
+    sessions: {
+      new: { with_passkey: "Log in with a passkey", or_password: "Or use your password:" },
+    },
+    shared: {
+      "prompt-messages": {
+        cancelled:
+          "Nothing happened: the browser's prompt was cancelled, or ran out of time. You can try again.",
+        exists: "This device already has a passkey for this account.",
+        failed: "That did not work. Reload the page and try again.",
+        insecure:
+          "Passkeys do not work at this address. They need HTTPS and a domain name, or localhost.",
+        unsupported: "This browser does not support passkeys.",
+      },
+    },
+  },
   "two-factor-users": {
     sessions: {
       new: {

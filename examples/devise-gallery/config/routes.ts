@@ -34,6 +34,12 @@ Trails.application.routes().draw(function () {
     only: ["create", "update", "destroy"],
   });
 
+  this.deviseFor("passkey_users", {
+    path: "passkey-users",
+    controllers: { passkeys: "passkey_users/passkeys" },
+  });
+  this.get("passkeys", { to: "passkeys#show", as: "passkey_user_root" });
+
   this.deviseFor("admins");
   this.get("strict-account", { to: "strict_account#show", as: "admin_root" });
 

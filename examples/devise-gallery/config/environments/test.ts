@@ -10,7 +10,7 @@ Trails.application.configure(function () {
   this.config.eagerLoad = isPresent(env.CI);
   this.config.publicFileServer.headers = { "cache-control": "public, max-age=3600" };
   this.config.considerAllRequestsLocal = true;
-  this.config.cacheStore = ":null_store";
+  this.config.cacheStore = ":memory_store";
   this.config.actionDispatch.showExceptions = "rescuable";
   this.config.actionController.allowForgeryProtection = false;
 

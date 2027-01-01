@@ -138,6 +138,7 @@ const DEVISE_PACKAGES = [
   "@blazetrails/devise-security",
   "@blazetrails/devise-two-factor",
   "@blazetrails/devise-webauthn",
+  "@blazetrails/devise-webauthn/app/controllers/devise/passkeys-controller.js",
   "@blazetrails/email-validator",
   "@blazetrails/letter-opener",
   "@blazetrails/omniauth",

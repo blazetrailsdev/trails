@@ -9,11 +9,14 @@ export interface SignedInAccount {
   scope: string;
   email: string;
   signOutPath: string;
+  /** The gallery page of this account type. */
+  pagePath: string;
 }
 
 interface DeviseHelpers {
   destroySessionPath(scope: string): string;
   isSignedIn(scope: string): Promise<boolean>;
+  signedInRootPath(scope: string): string;
   warden: { user(scope: string): Promise<unknown> };
 }
 
@@ -45,7 +48,8 @@ export const ApplicationHelper = {
     for (const scope of Object.keys(Devise.mappings)) {
       if (!(await this.isSignedIn(scope))) continue;
       const { email } = (await this.warden.user(scope)) as { email: string };
-      accounts.push({ scope, email, signOutPath: this.destroySessionPath(scope) });
+      const pagePath = this.signedInRootPath(scope);
+      accounts.push({ scope, email, signOutPath: this.destroySessionPath(scope), pagePath });
     }
     return accounts;
   },

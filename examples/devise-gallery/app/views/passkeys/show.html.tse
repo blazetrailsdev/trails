@@ -1,0 +1,113 @@
+<% contentFor("title", "Passkeys"); %>
+
+<% contentFor("adds", async () => { %>
+  <p>
+    A passkey replaces the password. It is a key pair: the private half stays with the visitor, in
+    their device or password manager, and the site keeps only the public half. The browser answers only
+    on the site that made the passkey, so a fake site gets nothing from it.
+  </p>
+  <p>
+    <code>devise-webauthn</code> adds this to Devise, as <code>passkeyAuthenticatable</code>.
+    <code>webauthn</code>, which it is built on, makes the challenges and checks the answers.
+  </p>
+
+  <h3>Before you use it</h3>
+  <ul class="warnings">
+    <li>
+      <strong>Passkeys need HTTPS, or <code>localhost</code>.</strong> An IP address never works, so
+      open <code>http://localhost:3000</code> and not <code>http://127.0.0.1:3000</code>.
+    </li>
+    <li>
+      <strong>The address must match exactly.</strong> <code>allowedOrigins</code> has the scheme, host
+      and port that browsers see. Passkeys made for one domain do not work on another.
+    </li>
+    <li>
+      <strong>In a cookie session, a challenge can be used again.</strong> Someone who steals the cookie and
+      the browser's answer can send both again. So this app keeps challenges in the cache
+      instead, which deletes each when it is used. Every server process must share that cache.
+    </li>
+    <li>
+      <strong>Sign counts do not fill that gap.</strong> Some security keys count their
+      sign-ins, and a count that does not go up is refused. Most synced passkeys always send 0, which turns
+      the check off.
+    </li>
+    <li>
+      <strong>The gem replaces Devise's password step for every account type</strong>, and its
+      sign-in page too. Keep <code>devise-two-factor</code>'s modules on a model of their own.
+    </li>
+    <li>
+      <strong>Keep another way in.</strong> A lost device can take its passkeys with it. Here the
+      password still works.
+    </li>
+  </ul>
+<% }); %>
+
+<% contentFor("flow", async () => { %>
+  <% if (account == null) { %>
+    <ol>
+      <li><%= linkTo("Sign up", newPasskeyUserRegistrationPath()) %> with a password, and add a passkey here.</li>
+      <li>
+        Sign out, and <%= linkTo("sign in", newPasskeyUserSessionPath()) %> with the passkey alone: no
+        email, no password.
+      </li>
+      <li>Cancel the browser's prompt once. The page says so, and you can try again.</li>
+      <li>Remove the passkey here, sign out, and try it again: it is refused.</li>
+    </ol>
+  <% } else { %>
+    <% const passkeys = await account.passkeys.order("id"); %>
+    <% if (passkeys.length === 0) { %>
+      <p class="status">You have no passkey yet: only your password signs you in.</p>
+    <% } else { %>
+      <p class="status">Sign out above, then sign in with a passkey.</p>
+      <ul class="passkeys">
+        <% for (const passkey of passkeys) { %>
+          <li>
+            <span><%= passkey.name %></span>
+            <%= buttonTo("Remove", passkeyPath("passkey_user", passkey), { method: "delete", "aria-label": `Remove ${passkey.name}` }) %>
+          </li>
+        <% } %>
+      </ul>
+    <% } %>
+    <p><%= linkTo("Add a passkey", newPasskeyPath("passkey_user")) %></p>
+  <% } %>
+
+  <h3>Without a fingerprint reader or a security key</h3>
+  <p>Chrome and Edge can stand in for one:</p>
+  <ol>
+    <li>Open the developer tools, then More tools, then WebAuthn.</li>
+    <li>Tick "Enable virtual authenticator environment".</li>
+    <li>
+      Add an authenticator with protocol <code>ctap2</code> and transport <code>internal</code>, and tick
+      "Supports resident keys" and "Supports user verification".
+    </li>
+    <li>Keep the tools open. The passkeys in it are gone when you close them.</li>
+  </ol>
+
+  <h3>The passkey stays on your device</h3>
+  <p>
+    Removing a passkey here, or deleting the account, deletes only this site's half. So does resetting
+    the app in the playground. Your device still offers the passkey, and signing in with it is then refused.
+    To delete it, find this site in the list where the browser saved it:
+  </p>
+  <ul>
+    <li>Chrome, with Google Password Manager: Settings, then Google Password Manager.</li>
+    <li>iPhone, iPad and Mac: the Passwords app.</li>
+    <li>Windows: Settings, then Accounts, then Passkeys.</li>
+    <li>Another password manager: its own list.</li>
+    <li>A security key: its maker's app, or Chrome's Settings, then Security, then Manage security keys.</li>
+  </ul>
+<% }); %>
+
+<% contentFor("files", async () => { %>
+  <ul>
+    <li><%= linkToSource("app/models/passkey-user.ts") %></li>
+    <li><%= linkToSource("app/models/webauthn-credential.ts") %></li>
+    <li><%= linkToSource("app/controllers/passkey-users/passkeys-controller.ts") %></li>
+    <li><%= linkToSource("app/views/passkey-users/passkeys/new.html.tse") %></li>
+    <li><%= linkToSource("app/views/passkey-users/sessions/new.html.tse") %></li>
+    <li><%= linkToSource("app/javascript/passkey-prompts.js") %></li>
+    <li><%= linkToSource("config/initializers/webauthn.ts") %></li>
+    <li><%= linkToSource("config/routes.ts") %></li>
+    <li><%= linkToReadme("The gem's README", "devise-webauthn") %></li>
+  </ul>
+<% }); %>
