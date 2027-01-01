@@ -394,7 +394,7 @@ export function checkbox(
   options: CheckboxOptions = {},
   checkedValue: unknown = "1",
   uncheckedValue: unknown = "0",
-): SafeBuffer {
+): unknown {
   return new CheckBox(objectName, method, this, checkedValue, uncheckedValue, options).render();
 }
 export const checkBox = checkbox;
@@ -603,30 +603,49 @@ interface SubmitModel {
 }
 
 export interface FormBuilder {
-  textField(method: unknown, options?: TextFieldOptions): SafeBuffer;
-  passwordField(method: unknown, options?: TextFieldOptions): SafeBuffer;
-  textarea(method: unknown, options?: TextFieldOptions): SafeBuffer;
-  textArea(method: unknown, options?: TextFieldOptions): SafeBuffer;
-  colorField(method: unknown, options?: TextFieldOptions): SafeBuffer;
-  searchField(method: unknown, options?: SearchFieldOptions): SafeBuffer;
-  telephoneField(method: unknown, options?: TextFieldOptions): SafeBuffer;
-  phoneField(method: unknown, options?: TextFieldOptions): SafeBuffer;
-  dateField(method: unknown, options?: DateFieldOptions): SafeBuffer;
-  timeField(method: unknown, options?: DatetimeFieldOptions): SafeBuffer;
-  datetimeField(method: unknown, options?: DatetimeFieldOptions): SafeBuffer;
-  datetimeLocalField(method: unknown, options?: DatetimeFieldOptions): SafeBuffer;
-  monthField(method: unknown, options?: DateFieldOptions): SafeBuffer;
-  weekField(method: unknown, options?: DateFieldOptions): SafeBuffer;
-  urlField(method: unknown, options?: TextFieldOptions): SafeBuffer;
-  emailField(method: unknown, options?: TextFieldOptions): SafeBuffer;
-  numberField(method: unknown, options?: NumberFieldOptions): SafeBuffer;
-  rangeField(method: unknown, options?: NumberFieldOptions): SafeBuffer;
+  /** @returnsUnknown PERMANENT */
+  textField(method: unknown, options?: TextFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  passwordField(method: unknown, options?: TextFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  textarea(method: unknown, options?: TextFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  textArea(method: unknown, options?: TextFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  colorField(method: unknown, options?: TextFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  searchField(method: unknown, options?: SearchFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  telephoneField(method: unknown, options?: TextFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  phoneField(method: unknown, options?: TextFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  dateField(method: unknown, options?: DateFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  timeField(method: unknown, options?: DatetimeFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  datetimeField(method: unknown, options?: DatetimeFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  datetimeLocalField(method: unknown, options?: DatetimeFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  monthField(method: unknown, options?: DateFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  weekField(method: unknown, options?: DateFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  urlField(method: unknown, options?: TextFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  emailField(method: unknown, options?: TextFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  numberField(method: unknown, options?: NumberFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
+  rangeField(method: unknown, options?: NumberFieldOptions): unknown;
+  /** @returnsUnknown PERMANENT */
   checkBox(
     method: unknown,
     options?: CheckboxOptions,
     checkedValue?: unknown,
     uncheckedValue?: unknown,
-  ): SafeBuffer;
+  ): unknown;
 }
 
 export class FormBuilder {
@@ -913,7 +932,7 @@ export class FormBuilder {
     options: CheckboxOptions = {},
     checkedValue: unknown = "1",
     uncheckedValue: unknown = "0",
-  ): SafeBuffer {
+  ): unknown {
     return this._template.checkbox(
       this.objectName,
       method,
