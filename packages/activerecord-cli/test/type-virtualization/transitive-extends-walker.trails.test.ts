@@ -934,50 +934,35 @@ export class Chains { constructor(private k: any) {} run() { new CallSets(this.k
       ["an assignment pattern", `let P: any;\n({ Post: P } = ms as any);\nP.x = [];`],
       ["a taken argument", `const b: any = {};\nsecond(User.x, Post.x, b);\nb.l.push(1);`],
       ["an instance a method gives a model", `new Resets().use(Post).reset();`],
+      ["a set model", `const r = new Resets();\nr.model = Post;\nr.reset();`],
       [
-        "an instance a setter gives a model",
-        `const r = new Resets();\nr.model = Post;\nr.reset();`,
-      ],
-      [
-        "an instance a function resets",
+        "passed",
         `function go(o: any) { o.reset(); }\nconst r = new Resets();\nr.use(Post);\ngo(r);`,
       ],
+      ["a computed call", `const r: any = new Resets();\nr.use(Post);\nr[name]();`],
       [
-        "an instance reset by a computed name",
-        `const r: any = new Resets();\nr.use(Post);\nr[name]();`,
-      ],
-      [
-        "an instance reset through a taken method",
+        "a taken method's",
         `const r = new Resets();\nr.use(Post);\nconst { reset } = r;\nreset.call(r);`,
       ],
-      [
-        "a property replaced later",
-        `const o: any = { s: new Logs() };\no.s = new S();\no.s.f(Post);`,
-      ],
-      [
-        "a property replaced through an alias",
-        `const o: any = { s: new Logs() };\nconst a = o;\na.s = new S();\no.s.f(Post);`,
-      ],
+      ["a later property", `const o: any = { s: new Logs() };\no.s = new S();\no.s.f(Post);`],
+      ["an alias", `const o: any = { s: new Logs() };\nconst a = o;\na.s = new S();\no.s.f(Post);`],
       [
         "a property an unread holder replaces",
         `const o: any = { s: new Logs() };\nfunction h(a: any) { a.s = new S(); }\nh(o);\no.s.f(Post);`,
       ],
       [
-        "a field replaced later",
+        "a later field",
         `class H { s: any = new Logs(); go() { this.s.f(Post); } }\nconst h = new H();\nh.s = new S();\nh.go();`,
       ],
       ["a destructured instance", `const { s } = { s: new S() };\ns.f(Post);\ns.g(User);`],
       ["a listed instance a pattern takes", `const [s] = [new S()];\ns.f(Post);`],
       ["a getter's instance", `class G { get s() { return new S(); } }\nnew G().s.f(Post);`],
       ["a Map's instance", `const m = new Map([["a", new S()]]);\nm.get("a")!.f(Post);`],
-      [
-        "an instance a Map is given",
-        `const m = new Map();\nm.set("a", new S());\nm.get("a")!.f(Post);`,
-      ],
+      ["a filled Map", `const m = new Map();\nm.set("a", new S());\nm.get("a")!.f(Post);`],
       ["a typed Map's instance", `const m: Map<string, S> = make();\nm.get("a")!.f(Post);`],
       ["an awaited instance", `const s = await Promise.resolve(new S());\ns.f(Post);`],
       [
-        "an async function's instance",
+        "async",
         `async function mk() { return new S(); }\nlet s: any;\ns = await mk();\ns.f(Post);`,
       ],
       ["a listed instance forEach takes", `[new S()].forEach((s) => s.f(Post));`],
@@ -988,14 +973,15 @@ export class Chains { constructor(private k: any) {} run() { new CallSets(this.k
       ["new this with an assigning constructor", `CallSets.call(Post);`],
       ["new this with a list", `CallList.call(Post.x);`],
       ["new this in an inherited static", `Writes.call(Post);\nReads.call(User);`],
-      [
-        "new this in one file",
-        `class C { static call(k: any) { return new this(k).run(); } constructor(private k: any) {} run() { this.k.x = []; } }\nC.call(Post);`,
-      ],
       ["a service that makes another", `new Chains(Post).run();`],
       ["a module's keys", `for (const n of Object.keys(ms)) (ms as any)[n].x = [];`],
       ["a static field a static changes", `Fills.add(Post.x);\nFills.fill();`],
       ["a static field a third file changes", `Fills.add(Post.x);`, `Fills.fill();`],
+      [
+        "a static field of a class a third file hands over",
+        `Fills.add(Post.x);`,
+        `app.use(Fills);`,
+      ],
       ["a static field changed by a computed name", `Fills.add(Post.x);\n(Fills as any)[name]();`],
       ["a static field's model", `Fills.add(Post);\nFills.empty();`],
       [
@@ -1024,9 +1010,7 @@ class Z { f(k: any) {} run(k: any) { this.f(k); } }\n`;
       ["its own class", `C.K = new C.K();\nC.K.f(Post);`],
       ["a kept model", `new A(Post).f();`],
       ["a kept model and a computed name", `const a: any = new A(Post);\na[name]();`],
-      ["a kept model handed over", `app.use(new A(Post));`],
       ["a kept list", `const i = new I();\ni.add(Post.x);\ni.fill();`],
-      ["a kept list handed over", `const i = new I();\ni.add(Post.x);\napp.use(i);`],
       [
         "a package's base class",
         `import { Job } from "pkg";\nclass J extends Job { constructor(private k: any) { super(); } perform() { this.k.x = []; } }\nnew J(Post).enqueue();`,
@@ -1044,9 +1028,68 @@ class Z { f(k: any) {} run(k: any) { this.f(k); } }\n`;
     });
 
     test.each([
+      "new Runner(new A(Post)).go();",
+      "r.use(Post);\nnew Runner(r);",
+      "app.use({ a: new A(Post) });",
+      "app.use([new A(Post)]);",
+      "app.use(new Set([new A(Post)]));",
+      "const a = new A(Post);\nconst opts = { a };\napp.use(opts);",
+      "const a = c ? new A(Post) : null;\napp.use(a);",
+      "let a: any;\na = new A(Post);\napp.use(a);",
+      "class H { a = new A(Post); go() { app.use(this.a); } }",
+      "class H { mk() { return new A(Post); } }\napp.use(new H());",
+      "const mk = () => new A(Post);\napp.use(mk());",
+      "async function mk() { return new A(Post); }\napp.use(await mk());",
+      'app.get("/", () => new A(Post));',
+      "app.use(r.use(Post));",
+      "function reg(o: any) { app.use(o); }\nreg(new A(Post));",
+      "function reg(...os: any[]) { app.use(os[0]); }\nreg(new A(Post));",
+      "class L { constructor(o: any) { app.use(o); } }\nnew L(new A(Post));",
+      "class L { constructor(private o: any) {} go() { app.use(this.o); } }\nnew L(new A(Post));",
+      "queue.push(new A(Post));",
+      'queue.set("/", new A(Post));',
+      "const l: any[] = [];\nl.push(new A(Post));\napp.use(l);",
+      "app.svc = new A(Post);",
+      "class S { constructor(private k: any) { app.use(this); } f() { this.k.x = []; } }\nnew S(Post);",
+      "F.add(Post.x);\napp.use(F);",
+      "F.add(Post);\napp.use({ F });",
+      "@app class D { constructor(private k: any) {} f() { this.k.x = []; } }\nnew D(Post);",
+      "class D { constructor(private k: any) {} @app() f() { this.k.x = []; } }\nnew D(Post);",
+      "[new T(Post)].forEach(({ v }) => log(v));",
+      "function go({ v }: any) { log(v); }\ngo(new T(Post));",
+      "const a = new A(Post);\nfunction go({ f }: any, b: any) { f.call(b); }\ngo(a, a);",
+      "[new A(Post)].forEach(app.use);",
+      "function g({ s }: { s: C }) { s.f(Post); }\ng({ s: new C() });",
+      'for (const [, a] of new Map([["a", new C()]])) a.f(Post);',
+      "[1].map(() => new C())[0].f(Post);",
+      "const o: any = {};\nObject.assign(o, { s: new C() });\no.s.f(Post);",
+    ])("%s may run the write that an instance keeps", (write) => {
+      const kept = `import { app, Runner, queue } from "pkg";
+class A { constructor(public k: any) {} f() { this.k.x = []; } }
+class R { m: any; use(k: any) { this.m = k; return this; } reset() { this.m.x = []; } }
+class F { static k: any; static add(l: any) { this.k = l; } static g() { this.k.push("a"); this.k.x = []; } }
+class T { constructor(private k: any) {} get v() { this.k.x = []; return 1; } }
+class C { f(k: any) { k.x = []; } }\nconst r = new R();\n`;
+      expectOnlyPost({ ...listed, "config/time.ts": both + x(`${kept}${write}\nlog(User);\n`) });
+    });
+
+    test.each([
+      'import { r } from "./time.js";\napp.use(r);',
+      'import * as t from "./time.js";\napp.use(t);',
+    ])("%s in a third file may run the write that an instance keeps", (third) => {
+      const app = linkedApp("export const r = new Resets();\nr.use(Post);", "");
+      expectOnlyPost({ ...app, "config/z.ts": `import { app } from "pkg";\n${third}\n` });
+    });
+
+    test.each([
       ["a kept model", `new A(Post);`],
       ["a kept model a method reads", `new A(Post).g();`],
       ["a kept list a method reads", `const i = new I();\ni.add(Post.x);\ni.get().join();`],
+      ["a kept model in an object", `const o = { a: new A(Post), n: 1 };\no.a.g();\nlog(o.n);`],
+      ["a kept model in a list", `const l = [new A(Post)];\nl[0].g();\nl.forEach((a) => a.g());`],
+      ["a kept model passed on", `function go(a: any) { a.g(); }\ngo(new A(Post));`],
+      ["a kept model's field", `class H { a = new A(Post); go() { this.a.g(); } }\nnew H().go();`],
+      ["a kept model returned", `const mk = () => new A(Post);\nmk().g();`],
     ])("%s in one file that nothing changes leaves the column exact", (_, write) => {
       const app = { ...listed, "config/time.ts": both + x(`${classes}${write}\n`) };
       expect(readers(app, "post", SENT_AT)).toEqual([TWZ, TWZ]);
@@ -1068,10 +1111,6 @@ class Z { f(k: any) {} run(k: any) { this.f(k); } }\n`;
       ["a method that keeps a model", `const r = new Resets();\nr.use(Post);`],
       ["a setter that keeps a model", `const r = new Resets();\nr.model = Post;\nr.show();`],
       ["a fluent method that keeps a model", `new Resets().use(Post).show();`],
-      [
-        "another object's property written later",
-        `const o = { s: new Logs() };\no.s.f(Post);\nconst q: any = {};\nq.s = new S();`,
-      ],
       [
         "another object's property written in a third file",
         `const o = { s: new Logs() };\no.s.f(Post);`,

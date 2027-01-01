@@ -230,8 +230,9 @@ const bindingsOf = bySource((sourceFile) => {
 
 /** @noRailsEquivalent PERMANENT */
 export function bindingOf(name: ts.Identifier): ts.Identifier | undefined {
-  const named = bindingsOf(name.getSourceFile()).get(name.text);
-  const around = named?.filter(({ scope }) => isWithin(name, scope));
+  const around = bindingsOf(name.getSourceFile())
+    .get(name.text)
+    ?.filter(({ scope }) => isWithin(name, scope));
   return around?.sort((a, b) => (isWithin(b.scope, a.scope) ? 1 : -1))[0]?.name;
 }
 
@@ -352,8 +353,8 @@ export function usersOf({ sourceFile, name }: Linked, link: Link): ts.Identifier
 }
 
 function unitAt(node: ts.Node): Unit[] {
-  const unit = unitsOf(node.getSourceFile()).find(({ root }) => isWithin(node, root));
-  return unit ? [unit] : [];
+  const units = unitsOf(node.getSourceFile());
+  return units.filter(({ root }) => isWithin(node, root)).slice(0, 1);
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -387,15 +388,14 @@ function valuesIn(node: ts.Node, link: Link, seen = new Set<ts.Node>()): ts.Node
   const itemsIn = (holders: readonly ts.Node[], at?: number): ts.Node[] =>
     holders.flatMap((held): ts.Node[] => {
       if (held.kind === ts.SyntaxKind.TypeReference) return [held];
-      const isMap = ts.isNewExpression(held) && /^(Weak)?Map$/.test(held.expression.getText());
-      const isSet = ts.isNewExpression(held) && /^(Weak)?Set$/.test(held.expression.getText());
-      const isList = ts.isArrayLiteralExpression(held);
-      if (!isList && !isMap && !isSet) return [];
-      const added = through(itemsAdded(held, link));
-      if (!isList) {
+      const made = ts.isNewExpression(held) ? held.expression.getText() : "";
+      const isKnown = /^(Weak)?(Map|Set)$/.test(made);
+      const added = isKnown ? through(itemsAdded(held, link)) : [];
+      if (ts.isNewExpression(held) && isKnown) {
         const listed = itemsIn(through(held.arguments ?? []));
-        return [...(isMap ? itemsIn(listed, 1) : listed), ...added];
+        return [...(made.endsWith("Map") ? itemsIn(listed, 1) : listed), ...added];
       }
+      if (!ts.isArrayLiteralExpression(held)) return [];
       const { elements } = held;
       const isSpread = elements.some(({ kind }) => kind === ts.SyntaxKind.SpreadElement);
       const taken = at === undefined || isSpread ? [...elements] : elements.slice(at, at + 1);
@@ -404,17 +404,15 @@ function valuesIn(node: ts.Node, link: Link, seen = new Set<ts.Node>()): ts.Node
           ? itemsIn(through([(item as ts.SpreadElement).expression]))
           : through([item]),
       );
-      return [...own, ...added];
+      return [...own, ...through(itemsAdded(held, link))];
     });
   const passedTo = (param: ts.Node): ts.Node[] => {
     const fn = param.parent as ts.FunctionExpression;
     const { parent: call } = wrapping(fn);
     const callee = ts.isCallExpression(call) ? unwrapped(call.expression) : undefined;
     if (!callee || callee === fn || !isAccess(callee)) return [];
-    const [at, name] = [
-      [...fn.parameters].findIndex((own) => own === param),
-      accessName(callee) ?? "",
-    ];
+    const at = [...fn.parameters].findIndex((own) => own === param);
+    const name = accessName(callee) ?? "";
     if (name === "then") return at === 0 ? through([callee.expression]) : [];
     const isItem = name === "sort" ? at < 2 : at === (/^reduce/.test(name) ? 1 : 0);
     return isItem && ITERATES.test(name) ? itemsIn(through([callee.expression])) : [];
@@ -432,7 +430,10 @@ function valuesIn(node: ts.Node, link: Link, seen = new Set<ts.Node>()): ts.Node
     const held = [...taken, ...through(initializer ? [initializer] : [])];
     return held.length > 0 ? held : [element];
   };
-  const heldIn = (declaration: ts.Node, isSame?: (access: ts.Node) => boolean): ts.Node[] => {
+  const heldIn = (
+    declaration: ts.Node,
+    isSame?: (holder: ts.Expression | undefined) => boolean,
+  ): ts.Node[] => {
     const { name, initializer, type } = declaration as Partial<ts.VariableDeclaration>;
     const kind = ts.SyntaxKind[declaration.kind];
     if (kind === "BindingElement") return takenBy(declaration as ts.BindingElement);
@@ -441,7 +442,7 @@ function valuesIn(node: ts.Node, link: Link, seen = new Set<ts.Node>()): ts.Node
     if (!/^(Var|Param|Property[DA])/.test(kind)) return [declaration];
     const written = name && ts.isIdentifier(name) && isBinding(name) ? assignmentsTo(name) : [];
     const assigned = isSame ? membersAssigned(link)(lastName(name) ?? "") : [];
-    const own = assigned.filter(({ access }) => isSame!(access)).map(({ value }) => value);
+    const own = assigned.filter(({ holder }) => isSame!(holder)).map(({ value }) => value);
     const loop = declaration.parent.parent as Partial<ts.ForOfStatement> | undefined;
     const isLooped = loop?.kind === ts.SyntaxKind.ForOfStatement && !initializer;
     const items = isLooped ? itemsIn(through([loop.expression!])) : [];
@@ -460,7 +461,8 @@ function valuesIn(node: ts.Node, link: Link, seen = new Set<ts.Node>()): ts.Node
         return names.filter(isOwn).flatMap(({ parent }) => heldIn(parent));
       }
       if (ts.isObjectLiteralExpression(held)) {
-        const isSame = (access: ts.Node): boolean => mayHold(access, held, undefined, link);
+        const isSame = (holder: ts.Expression | undefined): boolean =>
+          mayHold(holder, held, undefined, link);
         const own = held.properties.filter((property) => lastName(property) === key);
         return own.flatMap((property) => heldIn(property, isSame));
       }
@@ -472,7 +474,8 @@ function valuesIn(node: ts.Node, link: Link, seen = new Set<ts.Node>()): ts.Node
         const own = nearest(all, key, isStaticHeld);
         const members =
           own.length > 0 || isStaticHeld ? own : all.flatMap((c) => propertiesIn(c, key));
-        const isSame = (access: ts.Node): boolean => mayHold(access, from, isStaticHeld, link);
+        const isSame = (holder: ts.Expression | undefined): boolean =>
+          mayHold(holder, from, isStaticHeld, link);
         return members.flatMap((member) => heldIn(member, isSame));
       });
     });
@@ -527,13 +530,16 @@ function itemsAdded(list: ts.Node, link: Link): ts.Node[] {
   });
 }
 
+function heldAt(used: ts.Node): ts.Expression | undefined {
+  return isAccess(used) ? used.expression : holderOf(used);
+}
+
 function mayHold(
-  access: ts.Node,
+  holder: ts.Expression | undefined,
   held: ts.Node,
   isStaticHeld: boolean | undefined,
   link: Link,
 ): boolean {
-  const holder = isAccess(access) ? access.expression : holderOf(access);
   const values = holder ? valuesOf(link)(holder) : [];
   return (
     values.length === 0 ||
@@ -558,9 +564,9 @@ function isRelated(a: ClassNode, b: ClassNode, link: Link): boolean {
 const membersAssigned = bySource((link: Link) =>
   memo((name: string) =>
     accessesOf(name, link).flatMap((node) => {
-      const access = isAccess(node) ? node : node.parent;
-      const written = writtenFrom(access);
-      return written ? [{ access, value: written.nested ? node : written.value }] : [];
+      const holder = heldAt(node);
+      const written = holder && writtenFrom(isAccess(node) ? node : node.parent);
+      return written ? [{ holder, value: written.nested ? node : written.value }] : [];
     }),
   ),
 );
@@ -599,11 +605,8 @@ export function memberAround(node: ts.Node): ts.ClassElement | undefined {
 function classesMade(expression: ts.Node, link: Link): ClassNode[] {
   return valuesOf(link)(expression).flatMap((value) => {
     const around = isSelf(value) ? memberAround(value) : undefined;
-    return around && isStatic(around)
-      ? [around.parent as ClassNode]
-      : isClass(value)
-        ? [value]
-        : [];
+    const cls = around && isStatic(around) ? around.parent : value;
+    return isClass(cls) ? [cls] : [];
   });
 }
 
@@ -737,11 +740,10 @@ const exportedNames = bySource(({ statements }) => {
 
 const isUsed = bySource((link: Link) =>
   memo((cls: ClassNode): boolean => {
-    const { name, members, modifiers } = cls;
+    const { name, members } = cls;
     if (isLoadedByName(link)(cls)) return true;
-    const isDecorated = modifiers?.some(({ kind }) => kind === ts.SyntaxKind.Decorator);
     const statics = members.filter((m) => isStatic(m) || /Static/.test(ts.SyntaxKind[m.kind]));
-    if (isDecorated || statics.some((member) => nodesIn(member).some(isSelf))) return true;
+    if (isDecorated(cls) || statics.some((member) => nodesIn(member).some(isSelf))) return true;
     if (!name || !ts.isSourceFile(scopeOf(name))) return true;
     const sourceFile = name.getSourceFile();
     const own = unitsOf(sourceFile).flatMap(({ names }) => names);
@@ -765,8 +767,9 @@ function holdersOf(used: ts.Node, isStaticMember: boolean, link: Link): (Holder 
 function holdersIn(used: ts.Node, isStaticMember: boolean, link: Link): (Holder | undefined)[] {
   const access = isAccess(used) ? used : used.parent;
   const holder = isAccess(access) ? access.expression : holderOf(used);
-  const values = holder ? valuesOf(link)(holder) : [];
-  const isSuper = holder?.kind === ts.SyntaxKind.SuperKeyword;
+  if (!holder) return isStaticMember ? [] : [undefined];
+  const values = valuesOf(link)(holder);
+  const isSuper = holder.kind === ts.SyntaxKind.SuperKeyword;
   const around = values.filter(isSelf).map(memberAround);
   const own = around.flatMap((m) => (m && isStatic(m) ? [m.parent as ClassNode] : []));
   if (isStaticMember) return [...own, ...values.filter(isClass)].map((from) => ({ from, isSuper }));
@@ -777,23 +780,13 @@ function holdersIn(used: ts.Node, isStaticMember: boolean, link: Link): (Holder 
   return values.some((v) => isUnread(v, link)) ? [...named, undefined] : named;
 }
 
-const heirsIn = bySource((link: Link) => {
-  const heirs = new Map<ClassNode, ClassNode[]>();
-  for (const { text, sourceFile } of link.sources) {
-    for (const cls of /\bextends\b/.test(text) ? membersOf(sourceFile).classes : []) {
-      for (const owner of ancestorsOf(cls, link)) {
-        const own = heirs.get(owner) ?? [];
-        if (owner !== cls) own.push(cls);
-        heirs.set(owner, own);
-      }
-    }
-  }
-  return heirs;
-});
-
 /** @noRailsEquivalent PERMANENT */
 export const heirsOf = bySource((link: Link) =>
-  memo((owner: ClassNode): ClassNode[] => [owner, ...(heirsIn(link).get(owner) ?? [])]),
+  memo((owner: ClassNode): ClassNode[] => {
+    const files = link.sources.filter(({ text }) => /\bextends\b/.test(text));
+    const classes = files.flatMap((file) => membersOf(file.sourceFile).classes);
+    return [owner, ...classes.filter((cls) => cls !== owner && ancestorsOf(cls, link).has(owner))];
+  }),
 );
 
 function canReach(member: ts.ClassElement, holder: Holder, link: Link): boolean {
@@ -850,7 +843,7 @@ export function isRunOn(cls: ClassNode, member: ts.ClassElement, link: Link): bo
   const isAkin = [...ancestorsOf(cls, link)].some((ancestor) => ancestors.has(ancestor));
   if (!isMethod(member) || !isAkin) return true;
   if (!isRun(link)(member)) return false;
-  if (RUN_BY_LANGUAGE.test(lastName(member)!)) return true;
+  if (isDecorated(member) || RUN_BY_LANGUAGE.test(lastName(member)!)) return true;
   const classes = heirsOf(link)(cls).filter((heir) => heir === cls || isUsed(link)(heir));
   return classes.some((from) => {
     if (isOpen(link)(from)) return true;
@@ -876,32 +869,241 @@ const callsTo = bySource((link: Link) =>
 /** @noRailsEquivalent PERMANENT */
 export const isRun = bySource((link: Link) =>
   memo((member: ts.ClassElement): boolean => {
-    if (!isMethod(member) || RUN_BY_LANGUAGE.test(lastName(member)!)) return true;
+    if (!isMethod(member) || isDecorated(member) || RUN_BY_LANGUAGE.test(lastName(member)!))
+      return true;
     const heirs = heirsOf(link)(member.parent as ClassNode);
     if (heirs.some(isOpen(link))) return true;
     return callsTo(link)(member).calls.some((holder) => !holder || canReach(member, holder, link));
   }),
 );
 
+function isDecorated(node: ts.Node): boolean {
+  const { modifiers } = node as Partial<ts.ClassDeclaration>;
+  return modifiers?.some(({ kind }) => kind === ts.SyntaxKind.Decorator) ?? false;
+}
+
 const isOpen = bySource((link: Link) =>
   memo((cls: ClassNode): boolean => {
     if (isLoadedByName(link)(cls) || hasImportedBase(cls, link)) return true;
-    return (makersOf(link).get(cls) ?? []).some((made) => isHandedOver(made, link));
+    return (
+      [...ancestorsOf(cls, link)].some(isDecorated) || isEscaping(instancesOf(cls, link), link)
+    );
   }),
 );
 
-function isHandedOver(made: ts.NewExpression, link: Link): boolean {
-  const { name } = wrapping(made).parent as Partial<ts.VariableDeclaration>;
-  const names = name && ts.isIdentifier(name) ? unitsOf(made.getSourceFile()) : [];
-  const uses = names.flatMap((unit) => unit.names).filter((use) => bindingOf(use) === name);
-  return [made, ...uses].map(wrapping).some((use) => {
-    const { parent: call } = use;
-    if (!ts.isCallExpression(call) || wrapping(unwrapped(call.expression)) === use) return false;
+function instancesOf(cls: ClassNode, link: Link): ts.Node[] {
+  const members = [...ancestorsOf(cls, link)].flatMap((from) => [...from.members]);
+  const selves = members.flatMap(nodesOf(link)).filter(isSelf);
+  return [...(makersOf(link).get(cls) ?? []), ...selves, cls];
+}
+
+const modulesIn = bySource(({ sources }: Link) =>
+  sources.flatMap(({ text, sourceFile }) => {
+    const names = text.includes("* as") ? namesIn(ownNodes(sourceFile)) : [];
+    const isWhole = (name: ts.Identifier): boolean =>
+      importsOf(sourceFile).get(name.text)?.length === 1 && !bindingOf(name);
+    return names.filter((name) => isWhole(name) && !isAccess(wrapping(name).parent));
+  }),
+);
+
+function usesOf(name: ts.Identifier, link: Link): ts.Node[] {
+  const sourceFile = name.getSourceFile();
+  const uses = namesIn(ownNodes(sourceFile)).filter(
+    (used) => used !== name && used.text === name.text && bindingOf(used) === name,
+  );
+  if (ts.isSourceFile(scopeOf(name))) uses.push(...usersOf({ sourceFile, name: name.text }, link));
+  return uses.map((used) => (holderOf(used) ? used.parent : used));
+}
+
+const READS = /^(console\.\w+|JSON\.stringify|String|Boolean|Number|Array\.isArray|Object\.keys)$/;
+const WRAPS = /^(Promise\.\w+|Object\.(values|entries|freeze)|Array\.(from|of)|Map|Set)$/;
+const UNUSED =
+  /^(Type|Export(Sp|D)|Import|ExpressionW|ExpressionS|If|While|Do|Prefix|Void|Delete|ForIn)/;
+const KEEPS = /^(Conditional|Await|ArrayLiteral|Spread(Element|Assignment)$)/;
+
+function isEscaping(starts: readonly ts.Node[], link: Link): boolean {
+  const pending = starts.map((node): [ts.Node, isBox: boolean] => [node, false]);
+  const seen = [new Set<ts.Node>(), new Set<ts.Node>()];
+  const follow = (nodes: readonly ts.Node[], isBox: boolean): boolean => {
+    for (const node of nodes) pending.push([node, isBox]);
+    return false;
+  };
+  const followName = (name: ts.Node | undefined, isBox: boolean): boolean => {
+    if (!name) return true;
+    if (ts.isIdentifier(name)) {
+      const isExport = (module: ts.Node): boolean =>
+        link(name, module)?.sourceFile === name.getSourceFile();
+      if (ts.isSourceFile(scopeOf(name))) follow(modulesIn(link).filter(isExport), true);
+      return follow(usesOf(name, link), isBox);
+    }
+    const names = isBox ? namesIn(nodesIn(name)).filter(isBinding) : [];
+    return names.some((taken) => followName(taken, true));
+  };
+  const followMember = (
+    name: string | undefined,
+    holder: ts.Node,
+    isStaticHeld: boolean | undefined,
+    use: (access: ts.Node) => boolean,
+  ): boolean => {
+    follow(isClass(holder) ? instancesOf(holder, link) : [holder], false);
+    const isHeld = (used: ts.Node): boolean => mayHold(heldAt(used), holder, isStaticHeld, link);
+    return (
+      !name ||
+      accessesOf(name, link)
+        .filter(isHeld)
+        .some((n) => use(isAccess(n) ? n : n.parent))
+    );
+  };
+  const followDeclared = (member: ts.Node, use: (access: ts.Node) => boolean): boolean =>
+    followMember(
+      lastName(member),
+      member.parent,
+      isClass(member.parent) ? isStatic(member) : undefined,
+      use,
+    );
+  const held =
+    (isBox: boolean) =>
+    (access: ts.Node): boolean =>
+      isAccess(access)
+        ? follow([access], isBox)
+        : followName((access as Partial<ts.BindingElement>).name, isBox);
+  const called =
+    (isBox: boolean) =>
+    (use: ts.Node): boolean => {
+      const { parent } = wrapping(use);
+      if (!ts.isCallExpression(parent)) return !UNUSED.test(ts.SyntaxKind[parent.kind]);
+      return wrapping(parent.expression) !== wrapping(use) || follow([parent], isBox);
+    };
+  const followReturned = (fn: ts.Node, isBox: boolean): boolean => {
+    const node = wrapping(fn);
+    const { parent } = node;
+    const member = /^Property/.test(ts.SyntaxKind[parent.kind]) ? parent : fn;
+    const use = fn.kind === ts.SyntaxKind.GetAccessor ? held : called;
+    if (isClass(member.parent) || ts.isObjectLiteralExpression(member.parent))
+      return followDeclared(member, use(isBox));
+    if (ts.isCallExpression(parent)) {
+      const name = accessName(unwrapped(parent.expression)) ?? "";
+      if (parent.expression !== node && !ITERATES.test(name)) return true;
+      const isKept = parent.expression === node || /^(map|flatMap|then|catch|reduce)/.test(name);
+      return isKept && follow([parent], isBox || parent.expression !== node);
+    }
+    const { name = (parent as Partial<ts.VariableDeclaration>).name } =
+      fn as ts.FunctionDeclaration;
+    return !name || !ts.isIdentifier(name) || usesOf(name, link).some(called(isBox));
+  };
+  const followArgument = (call: ts.CallExpression, at: ts.Node, isBox: boolean): boolean => {
     const callee = unwrapped(call.expression);
-    if (/^console\./.test(callee.getText()) || ADDS_ITEM.includes(accessName(callee) ?? ""))
-      return false;
-    return !valuesOf(link)(callee).some((value) => isFunction(value) || isClass(value));
-  });
+    const args = [...call.arguments];
+    if (READS.test(callee.getText())) return false;
+    if (WRAPS.test(callee.getText())) return follow([call], true);
+    if (callee.getText() === "Object.assign")
+      return follow([call, ...valuesOf(link)(args[0])], true);
+    if (isAccess(callee) && ADDS_ITEM.includes(accessName(callee) ?? "")) {
+      const lists = valuesOf(link)(callee.expression).filter(
+        (v) => !/Type/.test(ts.SyntaxKind[v.kind]),
+      );
+      const isList = (list: ts.Node): boolean => /^(\[|new (Map|Set)\b)/.test(list.getText());
+      if (lists.length > 0 && lists.every(isList)) return follow([call, ...lists], true);
+    }
+    const made = ts.isNewExpression(call) ? classesMade(callee, link) : [];
+    const constructors = made.flatMap((cls) => {
+      const members = [...ancestorsOf(cls, link)].flatMap((from) => [...from.members]);
+      return members.find(({ kind }) => kind === ts.SyntaxKind.Constructor) ?? [];
+    });
+    const functions = made.length > 0 ? constructors : valuesOf(link)(callee);
+    if (made.length + functions.length === 0) return true;
+    return functions.some((fn) => {
+      if (!isFunction(fn) || !fn.body || /\barguments\b/.test(fn.body.getText())) return true;
+      const own = fn.parameters.filter(({ name }) => name.getText() !== "this");
+      const isMany =
+        own.some((param) => param.dotDotDotToken) ||
+        args.some(({ kind }) => kind === ts.SyntaxKind.SpreadElement);
+      const index = args.findIndex((arg) => arg === at);
+      return (isMany ? own : own.slice(index, index + 1)).some(
+        (param) =>
+          followName(param.name, isBox || isMany) ||
+          (param.modifiers &&
+            followMember(lastName(param), fn.parent, false, held(isBox || isMany))),
+      );
+    });
+  };
+  const followWrite = (target: ts.Expression, isBox: boolean): boolean => {
+    if (ts.isIdentifier(target))
+      return followName(bindingOf(target) ?? importedBinding(link)(target), isBox);
+    if (!isAccess(target)) return isBox;
+    return valuesOf(link)(target.expression).some((value) => {
+      const around = isSelf(value) ? memberAround(value) : undefined;
+      const isObject = ts.isObjectLiteralExpression(value);
+      const isStaticHeld = around ? isStatic(around) : isClass(value);
+      const own = around ? around.parent : value;
+      const holders = isObject || isClass(own) ? [own] : instanceClasses([value], link);
+      if (holders.length === 0 || (holders[0] !== own && isUnread(value, link))) return true;
+      return holders.some((holder) =>
+        followMember(accessName(target), holder, isObject ? undefined : isStaticHeld, held(isBox)),
+      );
+    });
+  };
+  const isUnreadUse = (node: ts.Node, isBox: boolean): boolean => {
+    if (ts.isClassDeclaration(node)) return followName(node.name ?? defaultName(node), false);
+    const at = wrapping(node);
+    const { parent } = at;
+    const { name, initializer } = parent as Partial<ts.VariableDeclaration>;
+    const { expression } = parent as Partial<ts.CallExpression>;
+    const kind = ts.SyntaxKind[parent.kind];
+    if (UNUSED.test(kind)) return false;
+    if (kind === "TemplateSpan") return /^Tagged/.test(ts.SyntaxKind[parent.parent.parent.kind]);
+    if (isAccess(parent)) {
+      const { parent: call } = wrapping(parent);
+      if (!isBox || expression !== at) return false;
+      if (!ts.isCallExpression(call) || unwrapped(call.expression) !== parent)
+        return follow([parent], true);
+      follow([call], true);
+      const isPassed = (fn: ts.Node): boolean =>
+        isFunction(fn)
+          ? fn.parameters.some((param) => followName(param.name, true))
+          : !/^(Num|Str|Null|Obj|Array)/.test(ts.SyntaxKind[fn.kind]);
+      const callbacks = ITERATES.test(accessName(parent) ?? "") ? call.arguments : [];
+      return callbacks.some((arg) => valuesOf(link)(arg).some(isPassed));
+    }
+    if (ts.isCallExpression(parent) || ts.isNewExpression(parent)) {
+      if (expression !== at) return followArgument(parent as ts.CallExpression, at, isBox);
+      return ts.isCallExpression(parent) && follow([parent], true);
+    }
+    if (ts.isBinaryExpression(parent)) {
+      const { left, operatorToken } = parent;
+      const isKept = /^(\|\||\?\?|&&|,)$/.test(operatorToken.getText());
+      if (!isKept && (!isWritten(left) || left === at)) return false;
+      follow([parent], isBox);
+      return !isKept && followWrite(unwrapped(left), isBox);
+    }
+    if (/^(Return|Yield|ArrowF)/.test(kind)) {
+      let fn = parent;
+      while (!isFunction(fn) && !ts.isSourceFile(fn)) fn = fn.parent;
+      return followReturned(fn, isBox || kind === "YieldExpression");
+    }
+    if (kind === "ForOfStatement") {
+      const { initializer: list } = parent as ts.ForOfStatement;
+      return followName((list as Partial<ts.VariableDeclarationList>).declarations?.[0].name, true);
+    }
+    if (KEEPS.test(kind))
+      return follow(
+        [kind === "SpreadAssignment" ? parent.parent : parent],
+        isBox || /^(Ar|Sp)/.test(kind),
+      );
+    if (/^(VariableD|Parameter|BindingE)/.test(kind))
+      return initializer === at && followName(name, isBox);
+    if (/^(Property|ShorthandProperty)/.test(kind))
+      return writtenFrom(parent.parent) === undefined && followDeclared(parent, held(isBox));
+    if (kind !== "ExportAssignment") return true;
+    return follow(usersOf({ sourceFile: parent.getSourceFile(), name: "default" }, link), isBox);
+  };
+  for (let next = pending.pop(); next; next = pending.pop()) {
+    const [node, isBox] = next;
+    if (seen[+isBox].has(node)) continue;
+    seen[+isBox].add(node);
+    if (isUnreadUse(node, isBox)) return true;
+  }
+  return false;
 }
 
 function isSelf(node: ts.Node): boolean {
@@ -951,6 +1153,15 @@ export function calledStatics(cls: ClassNode, name: ts.Node, link: Link): Set<ts
   return new Set(called.map(({ method }) => method));
 }
 
+function isTakenKey(node: ts.Node): boolean {
+  const { parent } = node;
+  const { propertyName, name } = parent as Partial<ts.BindingElement>;
+  const kind = ts.SyntaxKind[parent.kind];
+  if (kind === "BindingElement")
+    return ts.SyntaxKind[parent.parent.kind][0] === "O" && (propertyName ?? name) === node;
+  return /^(Shorthand)?PropertyA/.test(kind) && name === node && !!writtenFrom(parent.parent);
+}
+
 const membersOf = bySource((sourceFile) => {
   const members = new Map<string, ts.Node[]>();
   const news: ts.NewExpression[] = [];
@@ -960,7 +1171,8 @@ const membersOf = bySource((sourceFile) => {
     if (isClass(node)) classes.push(node);
     const { name } = node as Partial<ts.NamedMemberBase>;
     const isKeyed = isAccess(node) && !name;
-    const own = isKeyed ? accessName(node) : name || !holderOf(node) ? undefined : lastName(node);
+    const isNamed = !name && (holderOf(node) || isTakenKey(node));
+    const own = isKeyed ? accessName(node) : isNamed ? lastName(node) : undefined;
     const text = isComputed(node) ? "" : own;
     if (text === undefined) continue;
     const named = members.get(text) ?? [];
@@ -976,8 +1188,9 @@ const accessedAs = bySource(({ sources }: Link) =>
   memo((name: string) =>
     sources
       .filter(({ text }) => text.includes(name) || CALLS_COMPUTED.test(text))
-      .flatMap(({ sourceFile }) => [name, ""].map((key) => membersOf(sourceFile).members.get(key)))
-      .flatMap((used) => used ?? []),
+      .flatMap(({ sourceFile }) =>
+        [name, ""].flatMap((key) => membersOf(sourceFile).members.get(key) ?? []),
+      ),
   ),
 );
 
@@ -1005,38 +1218,14 @@ function usersOfMember(member: ts.ClassElement, link: Link): ts.Node[] {
     return makersOf(link).get(owner) ?? [];
   }
   if (name === undefined) return [];
-  const usedAs = usesByHolder(link)[+isStatic(member)];
-  const related = new Set([...ancestorsOf(owner, link), ...heirsOf(link)(owner)]);
-  const maySpell = ({ used }: { used: ts.Node }): boolean => {
-    const { text } = used.getSourceFile();
-    return !isComputed(used) || text.includes(name) || CALLS_COMPUTED.test(text);
-  };
-  const users = [name, ""]
-    .flatMap((key) => [...related].flatMap((cls) => usedAs(key).get(cls) ?? []))
-    .filter(maySpell);
-  return users.flatMap(({ used, holder }) =>
-    isComputed(used) || canReach(member, holder, link) ? used : [],
+  return accessesOf(name, link).filter((used) =>
+    holdersOf(used, isStatic(member), link).some((holder) => {
+      if (!holder) return false;
+      if (!isComputed(used)) return canReach(member, holder, link);
+      return isRelated(holder.from, owner, link);
+    }),
   );
 }
-
-const usesByHolder = bySource((link: Link) =>
-  [false, true].map((isStaticMember) =>
-    memo((name: string) => {
-      const uses = new Map<ClassNode, { used: ts.Node; holder: Holder }[]>();
-      const files = link.sources.filter(({ text }) => text.includes(name));
-      const accesses = files.flatMap((file) => membersOf(file.sourceFile).members.get(name) ?? []);
-      for (const used of accesses) {
-        for (const holder of holdersOf(used, isStaticMember, link)) {
-          if (!holder) continue;
-          const own = uses.get(holder.from) ?? [];
-          own.push({ used, holder });
-          uses.set(holder.from, own);
-        }
-      }
-      return uses;
-    }),
-  ),
-);
 
 const defaultNames = bySource((sourceFile) => {
   const names = new Map<ts.Node, ts.Identifier>();
@@ -1267,6 +1456,8 @@ function nodesFrom(
   };
   const enter = (method: ts.Node): void => {
     if (statics.has(method) || !statics.add(method)) return;
+    const { parent } = method;
+    if (isWhole && isClass(parent) && isOpen(link)(parent)) parent.members.forEach(enter);
     readAccesses(nodesOf(link)(method));
     selfMadeIn(link)(method).forEach(makeSelf);
     for (const other of unitsIn(method)) if (inStatics.add(other)) follow(other, false);
