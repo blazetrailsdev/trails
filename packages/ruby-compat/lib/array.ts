@@ -1959,28 +1959,35 @@ export const ARRAY_METHOD_TABLE: Record<string, ArrayMethod> = Object.assign(Obj
   index: (self, ...argv: unknown[]) => {
     if (argv.length === 0) return [...self];
     const [val] = argv;
-    const i = self.findIndex((e) => {
-      if (rbObjIsProc(val)) return rtest(val(e));
-      const result: unknown = rbEqual(e, val);
+    if (rbObjIsProc(val)) {
+      for (let i = 0; i < self.length; i++) {
+        if (rtest(val(self[i]))) return i;
+      }
+      return null;
+    }
+    for (let i = 0; i < self.length; i++) {
+      const result: unknown = rbEqual(self[i], val);
       /** @inventedArm if — PERMANENT */
       if (result instanceof Promise) {
         throw new TypeError("== answered a promise for an Array element: await its equals", {
           cause: new Thread(() => result),
         });
       }
-      return result as boolean;
-    });
-    return i < 0 ? null : i;
+      if (result) return i;
+    }
+    return null;
   },
   /** `rb_ary_rindex` (`vendor/ruby/v3.3.11/array.c:2087`). */
   rindex: (self, ...argv: unknown[]) => {
     if (argv.length === 0) return [...self].reverse();
     const [val] = argv;
-    for (let i = self.length; i--;) {
-      if (rbObjIsProc(val)) {
+    if (rbObjIsProc(val)) {
+      for (let i = self.length; i--;) {
         if (rtest(val(self[i]))) return i;
-        continue;
       }
+      return null;
+    }
+    for (let i = self.length; i--;) {
       const result: unknown = rbEqual(self[i], val);
       /** @inventedArm if — PERMANENT */
       if (result instanceof Promise) {
