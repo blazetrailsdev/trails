@@ -418,7 +418,6 @@ export const LANES = {
     },
   },
   lint: {
-    // An example app is docs to every other lane; its casts are counted here.
     run: (c) => !c.docs || (c.pr && /^examples\//m.test(c.out.lint_files ?? "")),
     shards: (c) => (c.out.lint_files === "__ALL__" ? LINT_ALL_SHARDS : ["rest"]),
   },

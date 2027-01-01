@@ -46,7 +46,6 @@ export const RULES = [
  */
 export const ZERO_BASELINE = new Set(["blazetrails/rails-error-parity::inventedMessage"]);
 
-/** The example apps' sources, their tests and nested packages excluded. */
 const EXAMPLE_SOURCES = ["app", "config", "lib", "electron"].flatMap((dir) =>
   ["ts", "tsx"].map((ext) => `:(glob)examples/*/${dir}/**/*.${ext}`),
 );
