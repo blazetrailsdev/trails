@@ -30,7 +30,7 @@ import {
   type WrittenInterface,
 } from "./model-macros.js";
 import { AR_BASE, isBaseType } from "./resolve-target.js";
-import type { InheritedDeclarations } from "./inherited-declarations.js";
+import { isAssociationCall, type InheritedDeclarations } from "./inherited-declarations.js";
 
 export type AssociationKind = "hasMany" | "hasAndBelongsToMany" | "belongsTo" | "hasOne";
 
@@ -444,12 +444,22 @@ function buildClassInfo(
       }
     }
   }
-  if (!info.skip)
-    info.calls.push(...info.includedCalls, ...(macroAssociations?.get(info.name) ?? []));
+  if (!info.skip) {
+    info.calls.push(...info.includedCalls);
+    info.calls = lastAssociations(info);
+    info.calls.push(...(macroAssociations?.get(info.name) ?? []));
+  }
   for (const call of info.calls)
     if (call.kind === "serialize") info.serializedColumns.add(call.name);
 
   return info;
+}
+
+function lastAssociations({ calls, calledAt }: ClassInfo): RuntimeCall[] {
+  const at = (call: RuntimeCall): number => calledAt.get(call) ?? Infinity;
+  const associations = calls.filter(isAssociationCall).sort((a, b) => at(a) - at(b) || 0);
+  const last = new Map(associations.map((call) => [call.name, call]));
+  return calls.filter((call) => !isAssociationCall(call) || last.get(call.name) === call);
 }
 
 function readSkippedMember(member: ts.ClassElement, info: ClassInfo, constantOf: ConstantOf): void {

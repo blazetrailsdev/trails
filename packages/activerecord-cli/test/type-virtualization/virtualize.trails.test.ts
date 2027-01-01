@@ -1451,6 +1451,24 @@ describe("virtualize — materializing-generator gaps", () => {
     );
   });
 
+  test.each([
+    ["hasMany", "hasMany", "declare owners: .*AssociationProxy<Robot>;"],
+    ["hasOne", "hasMany", "declare owners: .*AssociationProxy<Robot>;"],
+    ["hasMany", "belongsTo", "get owners\\(\\): Robot \\| null"],
+  ])("types the last of two associations of one name, %s then %s", (first, last, expected) => {
+    const src =
+      "class Post extends Base {\n" +
+      "  static {\n" +
+      `    this.${first}("owners", { className: "User" });\n` +
+      `    this.${last}("owners", { className: "Robot" });\n` +
+      "  }\n" +
+      "}\n";
+    const { text } = virtualize(src, "file.ts");
+    expect(text).toMatch(new RegExp(expected));
+    expect(text.match(/(declare owners:|get owners\()/g)).toHaveLength(1);
+    expect(text).not.toMatch(/\bUser\b(?!" \})/);
+  });
+
   test("classNameAliases resolves association targets registered under an alias", () => {
     const src =
       "class Virus extends Base {\n" +

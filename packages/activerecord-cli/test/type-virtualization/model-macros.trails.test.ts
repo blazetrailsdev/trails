@@ -772,6 +772,48 @@ export const include = ([], { partialCalls: [[module]] }) => ({
       expect(targets("unmodeled.ts")[0]).toBeUndefined();
     });
 
+    test.each(["a program", "the editor"])(
+      "give way to the last association the model declares, which a through reads, in %s",
+      (where) => {
+        const { app, files } = writeModels();
+        const edit = (file: string, text: string): string => {
+          const model = path.join(app, "app/models", file);
+          files.set(model, text);
+          write(model, text);
+          return model;
+        };
+        const audits = (className: string): string =>
+          `this.hasMany("audits", { className: "${className}" });`;
+        const owner = (className: string): string =>
+          `this.belongsTo("owner", { className: "${className}" });`;
+        edit("audit.ts", BASE + klass("Audit", owner("Robot") + owner("User")));
+        edit("billing/audit.ts", BASE + klass("Audit", owner("User") + owner("Robot")));
+        const targets = (first: string, last: string): (string | undefined)[] => {
+          const top = edit(
+            "top.ts",
+            `${BASE}import { Audit } from "./audit.js";\n` +
+              klass("Top", audits(first) + audits(last) + AUDITED),
+          );
+          const plugin =
+            where === "the editor"
+              ? appModelsPlugin(ts5, files, undefined, undefined, { root: app })
+              : inProgram(app);
+          const text = plugin.virtualize(top, files.get(top)!)!.ts;
+          return ["audits", "owners"].map(
+            (name) => new RegExp(`declare ${name}: .*AssociationProxy<(.*)>;`).exec(text)?.[1],
+          );
+        };
+        expect(targets("Audit", "Billing::Audit")).toEqual([
+          'import("./billing/audit.js").Audit',
+          'import("./robot.js").Robot',
+        ]);
+        expect(targets("Billing::Audit", "Audit")).toEqual([
+          'import("./audit.js").Audit',
+          'import("./user.js").User',
+        ]);
+      },
+    );
+
     test("type the one a barrel exports once it is changed in the editor", () => {
       const { app, files } = writeModels();
       const caches = { extends: new Map() };

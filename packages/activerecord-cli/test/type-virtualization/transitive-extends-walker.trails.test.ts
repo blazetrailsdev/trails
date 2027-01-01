@@ -1439,6 +1439,22 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
       },
     );
 
+    test.each([
+      ["before", "include(this, Acc); OWN", "ApplicationRecord"],
+      ["after", "OWN include(this, Acc);", "User"],
+    ])(
+      "types the last of two associations with the hook included %s the class's",
+      (_, body, expected) => {
+        const app = concern(
+          `base.hasMany("owners", { className: "User" });`,
+          "",
+          `\n  static { ${body.replace("OWN", `this.hasMany("owners", { className: "ApplicationRecord" });`)} }\n`,
+        );
+        const found = readers(app, "post", /declare owners: .*AssociationProxy<(.*)>;/);
+        expect(found).toEqual([expected, expected]);
+      },
+    );
+
     test("orders an included hook's skip list with the class's own", () => {
       const sentAt = (body: string) =>
         readers(concern(`base.x = ["sent_at"];`, "", body), "post", SENT_AT);
