@@ -45,7 +45,7 @@ describe("Flipper::Adapters::Sync::Synchronizer", () => {
     const exception = new StandardError();
     const getAll = vi.spyOn(remote, "getAll").mockRejectedValue(exception);
 
-    await expect(subject.call()).rejects.toBe(exception);
+    await expect(subject.call()).rejects.toThrow(exception);
     expect(getAll).toHaveBeenCalledOnce();
   });
 
@@ -62,7 +62,7 @@ describe("Flipper::Adapters::Sync::Synchronizer", () => {
       const exception = new StandardError();
       const getAll = vi.spyOn(remote, "getAll").mockRejectedValue(exception);
 
-      await subject.call();
+      await expect(subject.call()).resolves.not.toThrow();
       expect(getAll).toHaveBeenCalledOnce();
 
       const events = exceptionEvents();
@@ -159,7 +159,7 @@ describe("Flipper::Adapters::Sync::Synchronizer", () => {
     it("syncs actors even when remote has more actors than local limit", async () => {
       await enableRemoteActors();
 
-      await subject.call();
+      await expect(subject.call()).resolves.not.toThrow();
 
       expect((await limitedLocalFlipper.get("search").actorsValue()).size).toEqual(20);
     });
@@ -172,7 +172,7 @@ describe("Flipper::Adapters::Sync::Synchronizer", () => {
 
       await remoteFlipper.get("search").enableActor(new Flipper.Actor("User;20"));
 
-      await subject.call();
+      await expect(subject.call()).resolves.not.toThrow();
       const actorsValue = await limitedLocalFlipper.get("search").actorsValue();
       expect(actorsValue.size).toEqual(21);
       expect([...actorsValue]).toContain("User;20");

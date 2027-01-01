@@ -53,7 +53,7 @@ export class Redis {
     this.keyPrefix = keyPrefix;
     const klass = RedisClient as typeof RedisClient & { saddReturnsBoolean?: boolean };
     this._saddReturnsBoolean =
-      rbObjRespondTo(klass, "saddReturnsBoolean") && klass.saddReturnsBoolean === true;
+      rbObjRespondTo(klass, "saddReturnsBoolean") && Boolean(klass.saddReturnsBoolean);
   }
 
   async features(): Promise<globalThis.Set<string>> {

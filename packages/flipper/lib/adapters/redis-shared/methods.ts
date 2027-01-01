@@ -47,11 +47,10 @@ function isClientIsConnectionPool(this: RedisSharedHost): boolean {
 }
 
 function isClientIsRedisThatHasWith(this: RedisSharedHost): boolean {
+  if (!rbObjIsKindOf(this._client, Redis)) return false;
   const version = new Gem.Version(VERSION);
   const minimum = new Gem.Version("4.7.0");
-  return (
-    rbObjIsKindOf(this._client, Redis) && rbCmpint(version.compare(minimum), version, minimum) >= 0
-  );
+  return rbCmpint(version.compare(minimum), version, minimum) >= 0;
 }
 
 export const RedisShared = {

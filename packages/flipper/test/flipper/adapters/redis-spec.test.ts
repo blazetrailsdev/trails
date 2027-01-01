@@ -45,6 +45,7 @@ describe.runIf(ENV["REDIS_URL"])("Flipper::Adapters::Redis", () => {
 
     it("configures itself on load", () => {
       Flipper.configuration = configuration;
+      Flipper.instance = null;
 
       expect(Flipper.adapter.adapter).toBeInstanceOf(RedisAdapter);
     });
@@ -70,7 +71,7 @@ describe.runIf(ENV["REDIS_URL"])("Flipper::Adapters::Redis", () => {
         expect(await client.smembers("flipper_features")).toEqual([]);
         expect(await client.isExists("search")).toEqual(false);
         expect(await client.smembers("lockbox:flipper_features")).toEqual(["search"]);
-        expect(await client.hgetall("lockbox:search")).not.toBeNull();
+        expect(await client.hgetall("lockbox:search")).not.toEqual(null);
       });
 
       it("can remove namespaced keys", async () => {
@@ -116,7 +117,7 @@ describe.runIf(ENV["REDIS_URL"])("Flipper::Adapters::Redis", () => {
           expect(await conn.smembers("flipper_features")).toEqual([]);
           expect(await conn.isExists("search")).toEqual(false);
           expect(await conn.smembers("lockbox:flipper_features")).toEqual(["search"]);
-          expect(await conn.hgetall("lockbox:search")).not.toBeNull();
+          expect(await conn.hgetall("lockbox:search")).not.toEqual(null);
         });
       });
 

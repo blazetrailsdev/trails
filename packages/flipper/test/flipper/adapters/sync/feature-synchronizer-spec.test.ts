@@ -13,20 +13,20 @@ describe("Flipper::Adapters::Sync::FeatureSynchronizer", () => {
   let planExpression: Expression;
   let ageExpression: Expression;
 
-  const expectNoEnableOrDisable = () => {
+  function expectNoEnableOrDisable(): void {
     expect(adapter.count("enable")).toBe(0);
     expect(adapter.count("disable")).toBe(0);
-  };
+  }
 
-  const expectOnlyEnable = () => {
+  function expectOnlyEnable(): void {
     expect(adapter.count("enable")).toBe(1);
     expect(adapter.count("disable")).toBe(0);
-  };
+  }
 
-  const expectOnlyDisable = () => {
+  function expectOnlyDisable(): void {
     expect(adapter.count("enable")).toBe(0);
     expect(adapter.count("disable")).toBe(1);
-  };
+  }
 
   beforeEach(() => {
     adapter = new OperationLogger(new Flipper.Adapters.Memory());
@@ -150,7 +150,7 @@ describe("Flipper::Adapters::Sync::FeatureSynchronizer", () => {
 
       await new FeatureSynchronizer(feature, await feature.gateValues(), remote).call();
 
-      expect(await feature.expressionValue()).toBeNull();
+      expect(await feature.expressionValue()).toEqual(null);
       expectOnlyDisable();
     });
 
