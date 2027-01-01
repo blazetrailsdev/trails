@@ -36,7 +36,7 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { SignalException } from "@blazetrails/ruby-compat/signal-exception";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { rbStrRespondTo } from "@blazetrails/ruby-compat/string/method-table";
-import { Data, isStruct, rstructGet } from "@blazetrails/ruby-compat/struct";
+import { Data, isStruct, rstructGet, type StructInstance } from "@blazetrails/ruby-compat/struct";
 import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
@@ -443,6 +443,25 @@ type AsyncEquals =
   | { equals(other: unknown): Promise<unknown> }
   | { records(): Promise<unknown>; equals(other: unknown): unknown };
 type NotAny<T> = 0 extends 1 & T ? never : T;
+type KnownKeys<T> = keyof {
+  [K in keyof T as string extends K ? never : number extends K ? never : K]: never;
+};
+type HoldsAsyncEquals<T, Depth extends unknown[] = []> = 0 extends 1 & T
+  ? false
+  : Depth["length"] extends 5
+    ? false
+    : T extends AsyncEquals
+      ? true
+      : T extends readonly (infer E)[]
+        ? HoldsAsyncEquals<E, [...Depth, E]>
+        : T extends ReadonlyMap<infer K, infer V>
+          ? HoldsAsyncEquals<K | V, [...Depth, V]>
+          : T extends StructInstance | Data
+            ? HoldsAsyncEquals<T[KnownKeys<T> & keyof T], [...Depth, T]>
+            : T extends Record<string, unknown>
+              ? HoldsAsyncEquals<T[keyof T], [...Depth, T]>
+              : false;
+type EqualityResult<T> = true extends HoldsAsyncEquals<T> ? true | Promise<true> : true;
 
 export function assertNot(object: unknown, message?: string | (() => string) | null): true {
   message ||= () => `Expected ${muPp(object)} to be nil or false`;
@@ -1178,12 +1197,14 @@ function withMethod<T>(
 ): T {
   const protos = [...new Set(objs.map((obj) => Object.getPrototypeOf(obj) as object))];
   const originals = protos.map((proto) => Object.getOwnPropertyDescriptor(proto, name));
+  const methods = protos.map(
+    (proto) => (proto as Record<string, (...args: unknown[]) => unknown>)[name],
+  );
   try {
-    for (const proto of protos) {
-      const original = (proto as Record<string, (...args: unknown[]) => unknown>)[name];
+    for (const [i, proto] of protos.entries()) {
       Object.defineProperty(proto, name, {
         value(this: unknown, ...args: unknown[]) {
-          return method(this, original, args);
+          return method(this, methods[i], args);
         },
         configurable: true,
       });
@@ -1286,20 +1307,31 @@ export function equal(
   exp: unknown,
   act: unknown,
 ): boolean | undefined | Promise<boolean | undefined> {
-  const answers: Promise<unknown>[] = [];
+  const comparisons: (() => unknown)[] = [];
   const result = withMethod(
     [...nestedRecords([exp, act])],
     "equals",
     (self, equals, [other]) => {
-      const answer = equals.call(self, Array.isArray(other) ? [...(other as unknown[])] : other);
+      const operand = Array.isArray(other) ? [...(other as unknown[])] : other;
+      const compare = () => equals.call(self, operand);
+      if (comparisons.length > 0) {
+        comparisons.push(compare);
+        return true;
+      }
+      const answer = compare();
       if (!(answer instanceof Promise)) return answer;
-      answers.push(answer);
+      comparisons.push(() => answer);
       return true;
     },
     () => rbEqual(exp, act),
   );
-  if (answers.length === 0) return result;
-  return Promise.all(answers).then((all) => !all.some(isFalsy) && result);
+  if (comparisons.length === 0) return result;
+  return (async () => {
+    for (const compare of comparisons) {
+      if (isFalsy(await compare())) return false;
+    }
+    return result;
+  })();
 }
 
 function equalAsync(exp: unknown, act: unknown): unknown {
@@ -1317,7 +1349,11 @@ export function assertEqual<T extends AsyncEquals>(
   act: NotAny<T>,
   msg?: string | (() => string) | null,
 ): Promise<true>;
-export function assertEqual(exp: unknown, act: unknown, msg?: string | (() => string) | null): true;
+export function assertEqual<E, A>(
+  exp: E,
+  act: A,
+  msg?: string | (() => string) | null,
+): EqualityResult<E | A>;
 export function assertEqual(
   exp: unknown,
   act: unknown,
@@ -1378,11 +1414,11 @@ export function assertNotEqual<T extends AsyncEquals>(
   act: NotAny<T>,
   msg?: string | (() => string) | null,
 ): Promise<true>;
-export function assertNotEqual(
-  exp: unknown,
-  act: unknown,
+export function assertNotEqual<E, A>(
+  exp: E,
+  act: A,
   msg?: string | (() => string) | null,
-): true;
+): EqualityResult<E | A>;
 export function assertNotEqual(
   exp: unknown,
   act: unknown,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   assertChanges,
   assertEmpty,
@@ -365,6 +365,67 @@ describe("an assertion that compares a relation", () => {
     await expect(
       (async () => assertEqual([relation(), relation()], [[post], []]))(),
     ).rejects.toThrow(post.inspect());
+  });
+
+  it("stops at the first unequal element, before a later relation is queried", async () => {
+    const post = (await Post.first())!;
+    const relation = () => Post.where({ id: post.id });
+    const invalid = () => Post.where("no_such_column = 1");
+
+    expect(await assertNotEqual([relation(), invalid()], [[], []])).toBe(true);
+    await expect(
+      (async () => assertNotEqual([relation(), invalid()], [[post], []]))(),
+    ).rejects.toThrow("no_such_column");
+    expect(await assertNotEqual([relation(), Post.all()], [[post], Post.limit(1)])).toBe(true);
+  });
+
+  it("awaits a nested relation in assertChanges and assertNoChanges", async () => {
+    const post = (await Post.first())!;
+    const relation = () => Post.where({ id: post.id });
+    const run = (assertion: typeof assertChanges, from: unknown, to: unknown, options: object) => {
+      let value = from;
+      return assertion(
+        () => value,
+        null,
+        options,
+        () => {
+          value = to;
+        },
+      );
+    };
+
+    await run(assertChanges, [relation()], [[]], {});
+    await run(assertChanges, { posts: [post] }, {}, { from: { posts: relation() } });
+    await run(assertChanges, {}, { posts: [post] }, { to: { posts: relation() } });
+    await expect(run(assertChanges, [relation()], [[post]], {})).rejects.toThrow("didn't change");
+    await run(assertNoChanges, [relation()], [[post]], {});
+    await run(assertNoChanges, [[post]], [[post]], { from: [relation()] });
+    await expect(run(assertNoChanges, [relation()], [[]], {})).rejects.toThrow("changed");
+    await expect(run(assertNoChanges, [[]], [[]], { from: [relation()] })).rejects.toThrow(
+      "Expected initial value of",
+    );
+  });
+
+  it("types an assertion on a container of a relation as one to await", async () => {
+    const relation = () => Post.limit(1);
+    const posts = await relation();
+    const S = Struct.new<"posts", { posts: ReturnType<typeof relation> }>("posts");
+    type Awaited = true | Promise<true>;
+    const answers = [
+      assertEqual([relation()], [posts]),
+      assertEqual({ held: [relation()] }, { held: [posts] }),
+      assertEqual(new Map([["posts", posts]]), new Map([["posts", relation()]])),
+      assertEqual(new S(relation()), new S(posts)),
+      assertNotEqual([relation()], [[]]),
+    ] as const;
+    expectTypeOf(answers[0]).toEqualTypeOf<Awaited>();
+    expectTypeOf(answers[1]).toEqualTypeOf<Awaited>();
+    expectTypeOf(answers[2]).toEqualTypeOf<Awaited>();
+    expectTypeOf(answers[3]).toEqualTypeOf<Awaited>();
+    expectTypeOf(answers[4]).toEqualTypeOf<Awaited>();
+    for (const answer of answers) expect(await answer).toBe(true);
+    expectTypeOf(assertEqual([1, { a: "b" }], [1, { a: "b" }])).toEqualTypeOf<true>();
+    expectTypeOf(assertEqual(posts, [...posts])).toEqualTypeOf<true>();
   });
 
   it("leaves the equals of a relation's class as it was", async () => {
