@@ -51,6 +51,7 @@ afterAll(() => setEnv("PGHOST", pghost));
 afterEach(() => saved.splice(0).forEach(([name, value]) => setEnv(name, value)));
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   for (const socket of sockets) socket.destroy();
   sockets.clear();
   for (const server of servers.splice(0)) await new Promise((resolve) => server.close(resolve));
@@ -378,7 +379,7 @@ describe("PG::Connection TLS files", () => {
   );
 
   it("has no default files without a home directory", async () => {
-    const home = vi.spyOn(Dir, "home").mockImplementation(() => {
+    vi.spyOn(Dir, "home").mockImplementation(() => {
       throw new ArgumentError("couldn't find HOME environment -- expanding '~'");
     });
     const { port } = await serve(TRUST, { offersTls: true });
@@ -392,7 +393,6 @@ describe("PG::Connection TLS files", () => {
       `${at("127.0.0.1", port)}certificate does not match private key file "": ` +
         "no private key assigned\n",
     );
-    home.mockRestore();
   });
 
   it.each([
