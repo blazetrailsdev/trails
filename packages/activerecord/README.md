@@ -322,6 +322,12 @@ import { Base } from "@blazetrails/activerecord";
 // 4 models, 2 associations from 1 foreign key.
 // 4 more associations inferred from column names.
 
+export class Author extends Base {
+  static {
+    this.hasMany("posts"); // inferred from the column name
+  }
+}
+
 export class Comment extends Base {
   static {
     this.belongsTo("post");
@@ -333,6 +339,12 @@ export class Post extends Base {
     this.belongsTo("author", { optional: true }); // inferred from the column name
     this.hasMany("comments");
     this.hasAndBelongsToMany("tags"); // inferred from the column name
+  }
+}
+
+export class Tag extends Base {
+  static {
+    this.hasAndBelongsToMany("posts"); // inferred from the column name
   }
 }
 ```
