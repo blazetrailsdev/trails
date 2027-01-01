@@ -3,7 +3,7 @@ import { rbObjAsString, rtest } from "@blazetrails/ruby-compat/object";
 import { SafeBuffer, htmlSafe, isHtmlSafe, isPlainObject } from "@blazetrails/activesupport";
 
 import { capture } from "./capture-helper.js";
-import { cdataSection, contentTag, type TagHelperHost } from "./tag-helper.js";
+import { cdataSection, contentTag, type HtmlAttributes, type TagHelperHost } from "./tag-helper.js";
 
 export const JS_ESCAPE_MAP: Record<string, string> = {
   "\\": "\\\\",
@@ -45,10 +45,12 @@ export function setAutoIncludeNonce(value: boolean | null): void {
   autoIncludeNonce = value;
 }
 
+export type JavascriptTagOptions = { nonce?: string | boolean | null } & HtmlAttributes;
+
 export async function javascriptTag(
   this: TagHelperHost & { contentSecurityPolicyNonce(): string | null },
   contentOrOptionsWithBlock: unknown = null,
-  htmlOptions: Record<string, unknown> = {},
+  htmlOptions: JavascriptTagOptions = {},
   block?: () => unknown,
 ): Promise<SafeBuffer> {
   let content: unknown;

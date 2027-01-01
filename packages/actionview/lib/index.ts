@@ -105,7 +105,12 @@ export { deprecator, Deprecator } from "./deprecator.js";
 export type { TemplateRegistry, TemplateLocals } from "./template-registry.js";
 
 export type { DeriveLocalName, TseRenderContext, RenderOptions } from "./render-context.js";
-export { RoutingUrlFor, type RoutingUrlForHost } from "./routing-url-for.js";
+export {
+  RoutingUrlFor,
+  type RoutingUrlForHost,
+  type UrlForHashOptions,
+  type UrlForOptions,
+} from "./routing-url-for.js";
 export { VERSION, gemVersion } from "./gem-version.js";
 export { version } from "./version.js";
 

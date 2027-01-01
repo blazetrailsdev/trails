@@ -39,6 +39,7 @@ export interface Options {
   limitKey?: string;
   pageKey?: string;
   rootKey?: string | null;
+  jsonapi?: unknown;
   page?: unknown;
   count?: number | null;
   clientLimit?: number | null;

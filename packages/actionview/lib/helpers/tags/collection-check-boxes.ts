@@ -2,13 +2,14 @@ import { Tags } from "../../namespaces.js";
 import { type SafeBuffer } from "@blazetrails/activesupport";
 import { include } from "@blazetrails/ruby-compat/include";
 
+import type { CheckboxOptions } from "../form-helper.js";
 import { FormOptionsHelper } from "../form-options-helper.js";
 import { Base } from "./base.js";
 import { Builder, CollectionHelpers } from "./collection-helpers.js";
 
 export class CheckBoxBuilder extends Builder {
-  checkbox(extraHtmlOptions: Record<string, unknown> = {}): SafeBuffer {
-    const htmlOptions = { ...extraHtmlOptions, ...this._inputHtmlOptions };
+  checkbox(extraHtmlOptions: CheckboxOptions = {}): SafeBuffer {
+    const htmlOptions: CheckboxOptions = { ...extraHtmlOptions, ...this._inputHtmlOptions };
     htmlOptions["multiple"] = true;
     htmlOptions["skipDefaultIds"] = false;
     return this._templateObject.checkbox(

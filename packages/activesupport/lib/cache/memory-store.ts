@@ -4,9 +4,8 @@ import { ActiveSupport } from "../namespaces.js";
 import type { CacheOptions, CacheStore } from "./index.js";
 import { coder } from "./marshal-coder.js";
 import { Entry } from "./entry.js";
-import type { Duration } from "../duration.js";
 import { LocalCache } from "./strategy/local-cache.js";
-import { Store, inspectOptions, type StoreOptions } from "./store.js";
+import { Store, inspectOptions } from "./store.js";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { Process } from "@blazetrails/ruby-compat/process";
 
@@ -39,7 +38,7 @@ export class MemoryStore extends Store implements CacheStore {
     return true;
   }
 
-  declare protected normalizeKey: (key: unknown, options?: StoreOptions) => Promise<string>;
+  declare protected normalizeKey: (key: unknown, options?: CacheOptions) => Promise<string>;
 
   protected data: Map<string, Entry | string> = new Map();
   private maxSize: number;
@@ -48,17 +47,8 @@ export class MemoryStore extends Store implements CacheStore {
   private _pruning = false;
 
   /** @missingRailsCall new — PERMANENT */
-  constructor(options?: {
-    size?: number;
-    maxPruneTime?: number;
-    namespace?: string | (() => string);
-    expiresIn?: number | Duration;
-    compress?: boolean;
-    compressThreshold?: number;
-    coder?: unknown;
-    serializer?: unknown;
-  }) {
-    const opts: StoreOptions = { ...(options ?? {}) };
+  constructor(options?: CacheOptions & { size?: number; maxPruneTime?: number }) {
+    const opts: CacheOptions = { ...(options ?? {}) };
     if (!("coder" in opts) && !("serializer" in opts)) opts.coder = DupCoder;
     if (!opts.compress) opts.compress = false;
     super(opts);

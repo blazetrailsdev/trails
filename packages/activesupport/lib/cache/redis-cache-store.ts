@@ -1,3 +1,4 @@
+import type { CacheOptions } from "./index.js";
 import "../constants.redis-cache-store.generated.js";
 import { ConnectionPool, type Wrapper } from "@blazetrails/connection-pool";
 import * as RedisGem from "@blazetrails/redis";
@@ -18,7 +19,7 @@ import { Entry } from "./entry.js";
 import type { CacheStore } from "./index.js";
 import { DeserializationError } from "./deserialization-error.js";
 import { LocalCache } from "./strategy/local-cache.js";
-import { Store, UNIVERSAL_OPTIONS, inspectOptions, type StoreOptions } from "./store.js";
+import { Store, UNIVERSAL_OPTIONS, inspectOptions } from "./store.js";
 
 type RedisClient =
   Redis | Distributed | ConnectionPool<Redis | Distributed> | Wrapper<Redis | Distributed>;
@@ -28,7 +29,7 @@ type BuildRedisOptions = {
   url?: string | string[] | null;
 } & Omit<RedisOptions, "url">;
 
-type RedisCacheStoreOptions = { errorHandler?: ErrorHandler | null } & StoreOptions;
+type RedisCacheStoreOptions = { errorHandler?: ErrorHandler | null } & CacheOptions;
 
 type ErrorHandler = (args: { method: string; returning: unknown; exception: unknown }) => void;
 
@@ -124,7 +125,7 @@ export class RedisCacheStore extends Store implements CacheStore {
     return new Redis({ ...DEFAULT_REDIS_OPTIONS, ...redisOptions });
   }
 
-  declare protected normalizeKey: (key: unknown, options?: StoreOptions) => Promise<string>;
+  declare protected normalizeKey: (key: unknown, options?: CacheOptions) => Promise<string>;
 
   /** @internal */
   private _redis!: RedisClient;
@@ -161,7 +162,7 @@ export class RedisCacheStore extends Store implements CacheStore {
     errorHandler = DEFAULT_ERROR_HANDLER,
     ...redisOptions
   }: RedisCacheStoreOptions = {}) {
-    const universalOptions: StoreOptions = {};
+    const universalOptions: CacheOptions = {};
     for (const key of UNIVERSAL_OPTIONS) {
       if (Object.hasOwn(redisOptions, key)) {
         universalOptions[key] = redisOptions[key];
@@ -190,11 +191,9 @@ export class RedisCacheStore extends Store implements CacheStore {
     } else {
       const { redis = null, url, sentinels } = redisOptions as BuildRedisOptions;
       if (redis === null && Array.isArray(url) && url.length > 1 && sentinels !== undefined) {
-        this._sentinelOptions = redisOptions as BuildRedisOptions;
+        this._sentinelOptions = redisOptions;
       } else {
-        this._redis = (this.constructor as typeof RedisCacheStore).buildRedis(
-          redisOptions as BuildRedisOptions & { sentinels?: undefined },
-        );
+        this._redis = (this.constructor as typeof RedisCacheStore).buildRedis(redisOptions);
       }
     }
     this._errorHandler = errorHandler;
@@ -207,7 +206,7 @@ export class RedisCacheStore extends Store implements CacheStore {
   override async readMulti(...names: unknown[]): Promise<Map<unknown, unknown>> {
     if (names.length === 0) return new Map();
 
-    let options = extractOptionsBang(names) as StoreOptions;
+    let options = extractOptionsBang(names) as CacheOptions;
     options = this.mergedOptions(options);
     const keys = await Promise.all(names.map((name) => this.normalizeKey(name, options)));
 
@@ -220,7 +219,7 @@ export class RedisCacheStore extends Store implements CacheStore {
     });
   }
 
-  override async deleteMatched(matcher: unknown, options?: StoreOptions): Promise<void> {
+  override async deleteMatched(matcher: unknown, options?: CacheOptions): Promise<void> {
     if (typeof matcher !== "string") {
       throw new ArgumentError(`Only Redis glob strings are supported: ${rbInspect(matcher)}`);
     }
@@ -245,7 +244,7 @@ export class RedisCacheStore extends Store implements CacheStore {
   override async increment(
     name: string,
     amount = 1,
-    options?: StoreOptions,
+    options?: CacheOptions,
   ): Promise<number | null> {
     options = this.mergedOptions(options);
     const key = await this.normalizeKey(name, options);
@@ -257,7 +256,7 @@ export class RedisCacheStore extends Store implements CacheStore {
   override async decrement(
     name: string,
     amount = 1,
-    options?: StoreOptions,
+    options?: CacheOptions,
   ): Promise<number | null> {
     options = this.mergedOptions(options);
     const key = await this.normalizeKey(name, options);
@@ -266,11 +265,11 @@ export class RedisCacheStore extends Store implements CacheStore {
     });
   }
 
-  override async cleanup(options?: StoreOptions): Promise<void> {
+  override async cleanup(options?: CacheOptions): Promise<void> {
     await super.cleanup(options);
   }
 
-  override async clear(options?: StoreOptions): Promise<unknown> {
+  override async clear(options?: CacheOptions): Promise<unknown> {
     return await this.failsafe("clear", async () => {
       const namespace = this.mergedOptions(options).namespace;
       if (namespace != null && namespace !== false) {
@@ -307,19 +306,19 @@ export class RedisCacheStore extends Store implements CacheStore {
   }
 
   /** @internal */
-  protected async readEntry(key: string, options: StoreOptions): Promise<Entry | null> {
+  protected async readEntry(key: string, options: CacheOptions): Promise<Entry | null> {
     return this.deserializeEntry(await this.readSerializedEntry(key, options), options);
   }
 
   /** @internal */
-  protected async readSerializedEntry(key: string, _options?: StoreOptions): Promise<unknown> {
+  protected async readSerializedEntry(key: string, _options?: CacheOptions): Promise<unknown> {
     return await this.failsafe("read_entry", () => _then(this.redis, (c) => c.get(key)));
   }
 
   /** @internal */
   protected override async readMultiEntries(
     names: unknown[],
-    options: StoreOptions,
+    options: CacheOptions,
   ): Promise<Map<unknown, unknown>> {
     options = this.mergedOptions(options);
     const results = new Map<unknown, unknown>();
@@ -356,7 +355,7 @@ export class RedisCacheStore extends Store implements CacheStore {
   }
 
   /** @internal */
-  protected async writeEntry(key: string, entry: Entry, options: StoreOptions): Promise<boolean> {
+  protected async writeEntry(key: string, entry: Entry, options: CacheOptions): Promise<boolean> {
     const raw = options.raw ?? false;
     return await this.writeSerializedEntry(key, this.serializeEntry(entry, { ...options, raw }), {
       ...options,
@@ -374,7 +373,7 @@ export class RedisCacheStore extends Store implements CacheStore {
       expiresIn = null,
       raceConditionTtl = null,
       pipeline = null,
-    }: StoreOptions = {},
+    }: CacheOptions = {},
   ): Promise<boolean> {
     let ttl = expiresIn as number | null;
     if (raceConditionTtl != null && ttl != null && ttl > 0 && !raw) {
@@ -398,7 +397,7 @@ export class RedisCacheStore extends Store implements CacheStore {
   }
 
   /** @internal */
-  protected async deleteEntry(key: string, _options: StoreOptions): Promise<boolean> {
+  protected async deleteEntry(key: string, _options: CacheOptions): Promise<boolean> {
     return await this.failsafe("delete_entry", { returning: false }, () =>
       _then(this.redis, async (c) => (await c.unlink(key)) === 1),
     );
@@ -407,7 +406,7 @@ export class RedisCacheStore extends Store implements CacheStore {
   /** @internal */
   protected override async deleteMultiEntries(
     entries: string[],
-    _options: StoreOptions,
+    _options: CacheOptions,
   ): Promise<number> {
     if (entries.length === 0) return 0;
 
@@ -419,7 +418,7 @@ export class RedisCacheStore extends Store implements CacheStore {
   /** @internal */
   protected override async writeMultiEntries(
     entries: Hash<string | Uint8Array, Entry>,
-    options: StoreOptions,
+    options: CacheOptions,
   ): Promise<Hash<string | Uint8Array, Entry>> {
     if (entries.size === 0) return entries;
 
@@ -438,7 +437,7 @@ export class RedisCacheStore extends Store implements CacheStore {
   /** @internal */
   protected override deserializeEntry(
     payload: unknown,
-    { raw = false }: StoreOptions = {},
+    { raw = false }: CacheOptions = {},
   ): Entry | null {
     if (raw && payload != null) {
       return new Entry(payload);
@@ -449,7 +448,7 @@ export class RedisCacheStore extends Store implements CacheStore {
   }
 
   /** @internal */
-  protected override serializeEntry(entry: Entry, options: StoreOptions = {}): unknown {
+  protected override serializeEntry(entry: Entry, options: CacheOptions = {}): unknown {
     if (options.raw) {
       return String(entry.value);
     } else {
@@ -460,13 +459,13 @@ export class RedisCacheStore extends Store implements CacheStore {
   /** @internal */
   private serializeEntries(
     entries: Hash<string | Uint8Array, Entry>,
-    options: StoreOptions = {},
+    options: CacheOptions = {},
   ): Map<string | Uint8Array, unknown> {
     return new Map([...entries].map(([key, entry]) => [key, this.serializeEntry(entry, options)]));
   }
 
   /** @internal */
-  private async changeCounter(key: string, amount: number, options: StoreOptions): Promise<number> {
+  private async changeCounter(key: string, amount: number, options: CacheOptions): Promise<number> {
     return await _then(this.redis, async (c) => {
       if (c instanceof Distributed) c = c.nodeFor(key);
       const node = c;

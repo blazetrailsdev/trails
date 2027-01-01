@@ -23,10 +23,15 @@ type HeadHost = Pick<
   includeContent: typeof includeContent;
 };
 
+export type HeadOptions = {
+  location?: string | object | false | null;
+  contentType?: string | MimeType | false | null;
+} & Record<string, unknown>;
+
 export async function head(
   this: HeadHost,
   status: number | string | null | false,
-  options: Record<string, unknown> | null = null,
+  options: HeadOptions | null = null,
 ): Promise<true> {
   if (isPlainObject(status) || (status as unknown) instanceof Map) {
     throw new ArgumentError(`${rbInspect(status)} is not a valid value for \`status\`.`);

@@ -26,7 +26,15 @@ import {
 } from "./asset-url-helper.js";
 import { capture, type CaptureHelperHost } from "./capture-helper.js";
 import { safeJoin } from "./output-safety-helper.js";
-import { contentTag, tag, type TagBuilder, type TagHelperHost, TagHelper } from "./tag-helper.js";
+import {
+  contentTag,
+  tag,
+  type HtmlAttributes,
+  type TagBuilder,
+  type TagHelperHost,
+  TagHelper,
+} from "./tag-helper.js";
+import type { UrlForHashOptions } from "../routing-url-for.js";
 
 export let imageLoading: string | null = null;
 
@@ -86,6 +94,71 @@ export type AssetTagHelperHost = AssetUrlHelperHost &
     urlFor(options: unknown): string;
   };
 
+type SourcePathOptions = Pick<AssetPathOptions, "protocol" | "extname" | "host"> & {
+  skipPipeline?: boolean | null;
+};
+
+type PreloadOptions = {
+  preloadLinksHeader?: boolean | null;
+  nopush?: boolean | null;
+  crossorigin?: string | boolean | null;
+  integrity?: unknown;
+  nonce?: string | boolean | null;
+};
+
+export type JavascriptIncludeTagOptions = SourcePathOptions & PreloadOptions & HtmlAttributes;
+
+export type StylesheetLinkTagOptions = SourcePathOptions & PreloadOptions & HtmlAttributes;
+
+export type AutoDiscoveryLinkTagOptions = {
+  rel?: unknown;
+  type?: unknown;
+  title?: unknown;
+};
+
+export type FaviconLinkTagOptions = {
+  skipPipeline?: boolean | null;
+} & HtmlAttributes;
+
+export type PreloadLinkTagOptions = {
+  skipPipeline?: boolean | null;
+  type?: string | null;
+  as?: string | null;
+  crossorigin?: string | boolean | null;
+  integrity?: unknown;
+  fetchpriority?: unknown;
+  nopush?: boolean | null;
+} & HtmlAttributes;
+
+export type ImageTagOptions = {
+  skipPipeline?: boolean | null;
+  size?: string | number | false | null;
+  srcset?:
+    string | Record<string, unknown> | readonly (readonly [string, unknown])[] | false | null;
+  loading?: unknown;
+  decoding?: unknown;
+} & HtmlAttributes;
+
+export type PictureTagOptions = {
+  image?: ImageTagOptions | null;
+  skipPipeline?: boolean | null;
+} & HtmlAttributes;
+
+export type VideoTagOptions = {
+  skipPipeline?: boolean | null;
+  posterSkipPipeline?: boolean | null;
+  size?: string | number | false | null;
+} & HtmlAttributes;
+
+export type AudioTagOptions = {
+  skipPipeline?: boolean | null;
+} & HtmlAttributes;
+
+export function javascriptIncludeTag(
+  this: AssetTagHelperHost,
+  ...sources: [...sources: unknown[], options: JavascriptIncludeTagOptions]
+): SafeBuffer;
+export function javascriptIncludeTag(this: AssetTagHelperHost, ...sources: unknown[]): SafeBuffer;
 export function javascriptIncludeTag(this: AssetTagHelperHost, ...sources: unknown[]): SafeBuffer {
   const options = stringifyKeys(extractOptionsBang(sources));
   const pathOptions = extractBang(options, [
@@ -154,6 +227,11 @@ export function javascriptIncludeTag(this: AssetTagHelperHost, ...sources: unkno
   return sourcesTags;
 }
 
+export function stylesheetLinkTag(
+  this: AssetTagHelperHost,
+  ...sources: [...sources: unknown[], options: StylesheetLinkTagOptions]
+): SafeBuffer;
+export function stylesheetLinkTag(this: AssetTagHelperHost, ...sources: unknown[]): SafeBuffer;
 export function stylesheetLinkTag(this: AssetTagHelperHost, ...sources: unknown[]): SafeBuffer {
   const options = stringifyKeys(extractOptionsBang(sources));
   const pathOptions = extractBang(options, [
@@ -227,8 +305,8 @@ export function stylesheetLinkTag(this: AssetTagHelperHost, ...sources: unknown[
 export function autoDiscoveryLinkTag(
   this: AssetTagHelperHost,
   type: string | null = ":rss",
-  urlOptions: Record<string, unknown> | string = {},
-  tagOptions: Record<string, unknown> = {},
+  urlOptions: string | UrlForHashOptions = {},
+  tagOptions: AutoDiscoveryLinkTagOptions = {},
 ): SafeBuffer {
   if (!(type === ":rss" || type === ":atom" || type === ":json") && isBlank(tagOptions["type"])) {
     throw new ArgumentError(
@@ -251,7 +329,7 @@ export function autoDiscoveryLinkTag(
 export function faviconLinkTag(
   this: AssetTagHelperHost,
   source: string = "favicon.ico",
-  options: Record<string, unknown> = {},
+  options: FaviconLinkTagOptions = {},
 ): SafeBuffer {
   return tag.call(this, "link", {
     rel: "icon",
@@ -266,7 +344,7 @@ export function faviconLinkTag(
 export function preloadLinkTag(
   this: AssetTagHelperHost,
   source: string,
-  options: Record<string, unknown> = {},
+  options: PreloadLinkTagOptions = {},
 ): SafeBuffer {
   const href = pathToAsset.call(this, source, {
     skipPipeline: deleteKey(options, "skipPipeline") as boolean | undefined,
@@ -321,7 +399,7 @@ export function preloadLinkTag(
 export function imageTag(
   this: AssetTagHelperHost,
   source: unknown,
-  options: Record<string, unknown> = {},
+  options: ImageTagOptions = {},
 ): SafeBuffer {
   options = { ...options };
   checkForImageTagErrors.call(this, options);
@@ -357,6 +435,18 @@ export function imageTag(
   return tag.call(this, "img", options) as SafeBuffer;
 }
 
+export function pictureTag(
+  this: AssetTagHelperHost & CaptureHelperHost,
+  ...sources: [...sources: unknown[], options: PictureTagOptions]
+): Promise<SafeBuffer>;
+export function pictureTag(
+  this: AssetTagHelperHost & CaptureHelperHost,
+  ...sources: [...sources: unknown[], options: PictureTagOptions, block: () => unknown]
+): Promise<SafeBuffer>;
+export function pictureTag(
+  this: AssetTagHelperHost & CaptureHelperHost,
+  ...sources: [...unknown[], () => unknown] | unknown[]
+): Promise<SafeBuffer>;
 export async function pictureTag(
   this: AssetTagHelperHost & CaptureHelperHost,
   ...sources: [...unknown[], () => unknown] | unknown[]
@@ -391,6 +481,14 @@ export async function pictureTag(
 
 export function videoTag(
   this: AssetTagHelperHost,
+  ...sources: [...sources: unknown[], options: VideoTagOptions]
+): SafeBuffer | Promise<SafeBuffer>;
+export function videoTag(
+  this: AssetTagHelperHost,
+  ...sources: unknown[]
+): SafeBuffer | Promise<SafeBuffer>;
+export function videoTag(
+  this: AssetTagHelperHost,
   ...sources: unknown[]
 ): SafeBuffer | Promise<SafeBuffer> {
   const options = { ...extractOptionsBang(sources) };
@@ -410,6 +508,14 @@ export function videoTag(
   });
 }
 
+export function audioTag(
+  this: AssetTagHelperHost,
+  ...sources: [...sources: unknown[], options: AudioTagOptions]
+): SafeBuffer | Promise<SafeBuffer>;
+export function audioTag(
+  this: AssetTagHelperHost,
+  ...sources: unknown[]
+): SafeBuffer | Promise<SafeBuffer>;
 export function audioTag(
   this: AssetTagHelperHost,
   ...sources: unknown[]

@@ -11,7 +11,7 @@ import { cacheStoreCoderBehavior } from "../behaviors/cache-store-coder-behavior
 import { cacheStoreVersionBehavior } from "../behaviors/cache-store-version-behavior.js";
 import { cacheStoreCompressionBehavior } from "../behaviors/cache-store-compression-behavior.js";
 import { cacheStoreSerializerBehavior } from "../behaviors/cache-store-serializer-behavior.js";
-import type { StoreOptions } from "../../../lib/cache/store.js";
+import type { CacheOptions } from "../../../lib/cache/index.js";
 import { Entry } from "../../../lib/cache/entry.js";
 import { plusWithDuration } from "../../../lib/core-ext/time/calculations.js";
 import { minutes } from "../../../lib/duration.js";
@@ -113,34 +113,34 @@ describe("MemoryStoreTest", () => {
     expect(await store.write("1", "aaaaaaaaaa", { unlessExist: true })).toEqual(false);
   });
 
-  cacheStoreBehavior({ lookupStore: (options?: StoreOptions) => new MemoryStore(options) });
+  cacheStoreBehavior({ lookupStore: (options?: CacheOptions) => new MemoryStore(options) });
 
-  cacheStoreVersionBehavior({ lookupStore: (options?: StoreOptions) => new MemoryStore(options) });
+  cacheStoreVersionBehavior({ lookupStore: (options?: CacheOptions) => new MemoryStore(options) });
 
-  cacheStoreCoderBehavior({ lookupStore: (options?: StoreOptions) => new MemoryStore(options) });
+  cacheStoreCoderBehavior({ lookupStore: (options?: CacheOptions) => new MemoryStore(options) });
 
   cacheStoreCompressionBehavior({
-    lookupStore: (options?: StoreOptions) => new MemoryStore(options),
+    lookupStore: (options?: CacheOptions) => new MemoryStore(options),
     compressionAlwaysDisabledByDefault: true,
   });
 
   cacheStoreSerializerBehavior({
-    lookupStore: (options?: StoreOptions) => new MemoryStore(options),
+    lookupStore: (options?: CacheOptions) => new MemoryStore(options),
   });
 
-  cacheDeleteMatchedBehavior({ lookupStore: (options?: StoreOptions) => new MemoryStore(options) });
+  cacheDeleteMatchedBehavior({ lookupStore: (options?: CacheOptions) => new MemoryStore(options) });
 
   cacheIncrementDecrementBehavior({
-    lookupStore: (options?: StoreOptions) => new MemoryStore(options),
+    lookupStore: (options?: CacheOptions) => new MemoryStore(options),
   });
 
   cacheInstrumentationBehavior({
-    lookupStore: (options?: StoreOptions) => new MemoryStore(options),
+    lookupStore: (options?: CacheOptions) => new MemoryStore(options),
     storeName: rbModName(MemoryStore)!,
   });
 
   cacheLoggingBehavior({
-    lookupStore: (options?: StoreOptions) => new MemoryStore(options),
+    lookupStore: (options?: CacheOptions) => new MemoryStore(options),
   });
 });
 

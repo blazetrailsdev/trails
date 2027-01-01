@@ -255,6 +255,7 @@ export interface AbstractAdapter<RawResult = unknown>
           ((t: TableDefinition) => void) | undefined,
         ]
   ): Promise<unknown>;
+  /** @openOptions options PERMANENT */
   renameTable(tableName: string, newName: string, options?: Record<string, unknown>): Promise<void>;
   /** @internal */
   fetchTypeMetadata(

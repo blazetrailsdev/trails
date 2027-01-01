@@ -11,6 +11,7 @@ import { Kernel, classModule } from "@blazetrails/ruby-compat/include";
 import { rbInspect, rbObjAsString, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import type { SetOptions } from "./core.js";
 import { ActiveJob } from "./namespaces.js";
 
 type AfterDiscardProc = {
@@ -30,13 +31,13 @@ interface ExceptionsJob {
     payload?: Record<string, unknown>,
     block?: () => unknown,
   ): Promise<unknown>;
-  enqueue(options?: Record<string, unknown>): Promise<unknown>;
-  retryJob(options?: Record<string, unknown>): Promise<unknown>;
+  enqueue(options?: SetOptions): Promise<unknown>;
+  retryJob(options?: RetryJobOptions): Promise<unknown>;
   determineDelay(options: {
     secondsOrDurationOrAlgorithm: unknown;
     executions: number;
     jitter?: unknown;
-  }): unknown;
+  }): number | Duration;
   determineJitterForDelay(delay: number, jitter: number): number;
   executionsFor(exceptions: unknown): number | null;
   runAfterDiscardProcs(exception: unknown): Promise<void>;
@@ -51,8 +52,8 @@ interface ExceptionsClass {
 interface RetryOnOptions {
   wait?: unknown;
   attempts?: number | ":unlimited";
-  queue?: unknown;
-  priority?: unknown;
+  queue?: SetOptions["queue"];
+  priority?: SetOptions["priority"];
   jitter?: unknown;
   report?: boolean;
 }
@@ -142,12 +143,14 @@ export class ClassMethods {
   }
 }
 
+export type RetryJobOptions = SetOptions & { error?: unknown };
+
 export class Exceptions {
   static readonly [classModule] = true;
   declare static ClassMethods: typeof ClassMethods;
   declare afterDiscardProcs: AfterDiscardProc[];
 
-  async retryJob(this: ExceptionsJob, options: Record<string, unknown> = {}): Promise<unknown> {
+  async retryJob(this: ExceptionsJob, options: RetryJobOptions = {}): Promise<unknown> {
     return await this.instrument("enqueue_retry", slice(options, "error", "wait"), async () => {
       const [scheduledAt, queueName, priority] = [this.scheduledAt, this.queueName, this.priority];
       try {
@@ -170,7 +173,7 @@ export class Exceptions {
       executions: number;
       jitter?: unknown;
     },
-  ): unknown {
+  ): number | Duration {
     jitter =
       jitter === JITTER_DEFAULT
         ? (rbObjClass(this) as unknown as ExceptionsClass).retryJitter
@@ -193,7 +196,7 @@ export class Exceptions {
       const delayJitter = this.determineJitterForDelay(delay, jitter as number);
       return delay + delayJitter;
     } else if (typeof secondsOrDurationOrAlgorithm === "function") {
-      const algorithm = secondsOrDurationOrAlgorithm as (executions: number) => unknown;
+      const algorithm = secondsOrDurationOrAlgorithm as (executions: number) => number | Duration;
       return algorithm(executions);
     } else {
       throw new RuntimeError(

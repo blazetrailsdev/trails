@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { MemoryStore } from "../../lib/cache/memory-store.js";
-import { WriteOptions, type StoreOptions } from "../../lib/cache/store.js";
+import { WriteOptions } from "../../lib/cache/store.js";
+import type { CacheOptions } from "../../lib/cache/index.js";
 import { Notifications } from "../../lib/notifications.js";
 import type { Event } from "../../lib/notifications/instrumenter.js";
 
@@ -24,9 +25,9 @@ describe("Cache::Store instrumentation", () => {
     }
   }
 
-  const normalizedKey = (key: string, options?: StoreOptions): Promise<string> =>
+  const normalizedKey = (key: string, options?: CacheOptions): Promise<string> =>
     (
-      cache as unknown as { normalizeKey(key: string, options?: StoreOptions): Promise<string> }
+      cache as unknown as { normalizeKey(key: string, options?: CacheOptions): Promise<string> }
     ).normalizeKey(key, options);
 
   it("fetchMulti extracts a trailing options hash before instrumenting", async () => {

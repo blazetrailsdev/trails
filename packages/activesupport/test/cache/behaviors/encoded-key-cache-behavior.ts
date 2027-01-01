@@ -1,9 +1,10 @@
 import { beforeEach, expect, it as vitestIt } from "vitest";
-import type { Store, StoreOptions } from "../../../lib/cache/store.js";
+import type { Store } from "../../../lib/cache/store.js";
+import type { CacheOptions } from "../../../lib/cache/index.js";
 
 /** @internal */
 export interface EncodedKeyCacheBehaviorHost {
-  lookupStore(options?: StoreOptions): Store;
+  lookupStore(options?: CacheOptions): Store;
 }
 
 export function encodedKeyCacheBehavior(host?: EncodedKeyCacheBehaviorHost): void {

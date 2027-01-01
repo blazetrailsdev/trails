@@ -22,6 +22,16 @@ describe("Model", () => {
     expectTypeOf(person.errors.get("name")).toEqualTypeOf<string[]>();
     expectTypeOf(person.errors.fullMessages).toEqualTypeOf<string[]>();
     expectTypeOf(person.errors.isEmpty()).toEqualTypeOf<boolean>();
+    expectTypeOf(person.errors.added("name", ":too_short", { count: 3 })).toEqualTypeOf<boolean>();
+    person.errors.add("name", ":too_short", { count: 3, message: "is short", strict: true });
+    person.errors.asJson({ fullMessages: true });
+    person.errors.asJson(null);
+    // @ts-expect-error allowNil is a flag
+    person.errors.add("name", ":too_short", { allowNil: "yes" });
+    // @ts-expect-error allowNil is a flag
+    person.errors.added("name", ":too_short", { allowNil: "yes" });
+    // @ts-expect-error `fullMessage` is misspelt
+    person.errors.asJson({ fullMessage: true });
     // @ts-expect-error Ruby raises NoMethodError: undefined method 'to_sym' for an Integer
     person.errors.add(1, "invalid");
   });

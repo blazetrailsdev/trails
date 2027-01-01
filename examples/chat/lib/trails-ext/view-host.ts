@@ -1,11 +1,23 @@
 import type { SafeBuffer } from "@blazetrails/activesupport";
 import type { TagElement } from "@blazetrails/actionview/helpers/tag-helper";
+import type { LinkToOptions, UrlForTarget } from "@blazetrails/actionview/helpers/url-helper";
 
 /** The view-context methods Chat's helpers call, typed for these modules. */
 export interface ViewHost {
   tag(): Record<string, TagElement>;
   tag(name: string, options?: Record<string, unknown>): SafeBuffer;
-  linkTo: TagElement;
+  linkTo(
+    name: unknown,
+    options: LinkToOptions | UrlForTarget,
+    htmlOptions: LinkToOptions | null | undefined,
+    block: () => unknown,
+  ): Promise<SafeBuffer>;
+  linkTo(
+    name?: unknown,
+    options?: LinkToOptions | UrlForTarget,
+    htmlOptions?: LinkToOptions | null,
+    block?: () => unknown,
+  ): SafeBuffer;
   buttonTo(
     name?: unknown,
     options?: unknown,

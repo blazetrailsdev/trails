@@ -87,10 +87,19 @@ export async function isStale(
   return !this.request.fresh(this.response);
 }
 
+export type ExpiresInOptions = {
+  public?: boolean | null;
+  private?: boolean | null;
+  mustRevalidate?: boolean | null;
+  staleWhileRevalidate?: number | Duration | null;
+  staleIfError?: number | Duration | null;
+  immutable?: boolean | null;
+} & Record<string, unknown>;
+
 export function expiresIn(
   this: ConditionalGetHost,
   seconds: number | Duration,
-  options: Record<string, unknown> = {},
+  options: ExpiresInOptions = {},
 ): void {
   delete this.response.cacheControl.noStore;
   Object.assign(this.response.cacheControl, {

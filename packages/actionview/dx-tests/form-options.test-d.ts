@@ -5,18 +5,49 @@ import type {
   DatetimeFieldOptions,
   FieldOptions,
   FileFieldOptions,
+  FormForOptions,
+  FormTagOptions,
+  FormWithOptions,
   HtmlAttributes,
   LabelOptions,
   NumberFieldOptions,
   SearchFieldOptions,
+  SelectHtmlOptions,
+  SelectOptions,
+  SelectTagOptions,
   TextFieldOptions,
+  fields,
+  fieldsFor,
+  formFor,
+  formTag,
+  formWith,
+  imageSubmitTag,
+  numberFieldTag,
+  selectTag,
   textField,
+  textFieldTag,
+  textareaTag,
 } from "@blazetrails/actionview";
+import type { collectionSelect, select } from "@blazetrails/actionview/helpers/form-options-helper";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { describe, expectTypeOf, it } from "vitest";
 
 declare const f: FormBuilder;
-declare const view: { textField: OmitThisParameter<typeof textField> };
+declare const view: {
+  collectionSelect: OmitThisParameter<typeof collectionSelect>;
+  fields: OmitThisParameter<typeof fields>;
+  fieldsFor: OmitThisParameter<typeof fieldsFor>;
+  formFor: OmitThisParameter<typeof formFor>;
+  formTag: OmitThisParameter<typeof formTag>;
+  formWith: OmitThisParameter<typeof formWith>;
+  imageSubmitTag: OmitThisParameter<typeof imageSubmitTag>;
+  numberFieldTag: OmitThisParameter<typeof numberFieldTag>;
+  select: OmitThisParameter<typeof select>;
+  selectTag: OmitThisParameter<typeof selectTag>;
+  textField: OmitThisParameter<typeof textField>;
+  textFieldTag: OmitThisParameter<typeof textFieldTag>;
+  textareaTag: OmitThisParameter<typeof textareaTag>;
+};
 declare const untyped: Record<string, unknown>;
 
 describe("the options of a form field helper", () => {
@@ -83,6 +114,100 @@ describe("the options of a form field helper", () => {
       | DateFieldOptions
       | DatetimeFieldOptions
     >().toExtend<Record<string, unknown>>();
+  });
+});
+
+describe("the options of a select helper", () => {
+  it("takes the keys Rails reads, and any HTML attribute after them", () => {
+    view.select("post", "author", ["Ann"], { includeBlank: "None", prompt: true }, { index: 1 });
+    view.select("post", "author", ["Ann"], { selected: "Ann" }, { "hx-get": "/search" });
+    view.select("post", "author", ["Ann"], { prompt: { value: "", text: "Pick" } });
+    view.collectionSelect("post", "author", [], "id", "name", { includeBlank: true });
+    f.select("author", ["Ann"], { includeBlank: "None" }, { class: "wide", "hx-get": "/search" });
+    f.collectionSelect("author", [], "id", "name", { disabled: ["Ann"] }, { multiple: true });
+    f.timeZoneSelect("zone", null, { default: "UTC" }, { "hx-get": "/search" });
+  });
+
+  it("rejects a wrong value, and an attribute that belongs in htmlOptions", () => {
+    // @ts-expect-error includeBlank is a flag or a text
+    view.select("post", "author", ["Ann"], { includeBlank: 5 });
+    // @ts-expect-error includeBlank is a flag or a text
+    f.select("author", ["Ann"], { includeBlank: 5 });
+    // @ts-expect-error class belongs in htmlOptions, and is dropped here
+    view.select("post", "author", ["Ann"], { class: "wide" });
+    // @ts-expect-error class belongs in htmlOptions, and is dropped here
+    f.select("author", ["Ann"], { class: "wide" });
+  });
+
+  it("accepts a variable whose keys are not known", () => {
+    view.select("post", "author", ["Ann"], untyped, untyped);
+    f.select("author", ["Ann"], untyped, untyped);
+    expectTypeOf<SelectOptions | SelectHtmlOptions>().toExtend<Record<string, unknown>>();
+  });
+});
+
+describe("the options of a form", () => {
+  class TailwindFormBuilder extends FormBuilder {}
+
+  it("takes the keys Rails reads, and a custom builder's own", () => {
+    view.formWith({ model: {}, data: { turbo: false } }, () => "");
+    view.formWith({ model: {}, builder: TailwindFormBuilder, theme: "dark" }, () => "");
+    view.formWith({ url: "/posts", method: "patch", html: { "hx-get": "/search" } }, () => "");
+    view.formFor({}, { as: "post", remote: true, html: { multipart: true } }, () => "");
+    view.fields("post", { model: {}, skipDefaultIds: true }, () => "");
+    view.fieldsFor("post", {}, { index: 1, includeId: false }, () => "");
+    f.fieldsFor("author", {}, { childIndex: 1 }, () => "");
+  });
+
+  it("rejects a wrong value for a key Rails reads", () => {
+    // @ts-expect-error multipart is a flag
+    view.formWith({ multipart: "yes" }, () => "");
+    // @ts-expect-error multipart is a flag
+    view.formFor({}, { multipart: "yes" }, () => "");
+    // @ts-expect-error a builder is a FormBuilder
+    view.formWith({ builder: Date }, () => "");
+    // @ts-expect-error skipDefaultIds is a flag
+    view.fields("post", { skipDefaultIds: "no" }, () => "");
+  });
+
+  it("accepts a variable whose keys are not known", () => {
+    view.formWith(untyped, () => "");
+    view.formFor({}, untyped, () => "");
+    view.fields("post", untyped, () => "");
+    view.fieldsFor("post", {}, untyped, () => "");
+    expectTypeOf<FormWithOptions | FormForOptions>().toExtend<Record<string, unknown>>();
+  });
+});
+
+describe("the options of a form tag helper", () => {
+  it("takes the keys Rails reads and any HTML attribute", () => {
+    view.formTag("/posts", { multipart: true, method: "patch", "hx-get": "/search" });
+    view.formTag("/posts", { authenticityToken: false });
+    view.formTag("/posts", { authenticityToken: null });
+    view.formTag("/posts", { authenticityToken: "token" });
+    view.selectTag("author", "<option>", { includeBlank: "All", "hx-get": "/search" });
+    view.textFieldTag("q", null, { placeholder: "Search", "hx-get": "/search" });
+    view.textareaTag("body", null, { size: "10x20", escape: false, "hx-get": "/search" });
+    view.numberFieldTag("n", null, { in: new Range(1, 10), "hx-get": "/search" });
+    view.imageSubmitTag("go.png", { skipPipeline: true, "hx-get": "/search" });
+  });
+
+  it("rejects a wrong value for a key Rails reads", () => {
+    // @ts-expect-error multipart is a flag
+    view.formTag("/posts", { multipart: "yes" });
+    // @ts-expect-error authenticityToken is a token or a flag
+    view.formTag("/posts", { authenticityToken: 5 });
+    // @ts-expect-error includeBlank is a flag or a text
+    view.selectTag("author", "<option>", { includeBlank: 5 });
+    // @ts-expect-error skipPipeline is a flag
+    view.imageSubmitTag("go.png", { skipPipeline: "no" });
+  });
+
+  it("accepts a variable whose keys are not known", () => {
+    view.formTag("/posts", untyped);
+    view.selectTag("author", "<option>", untyped);
+    view.textFieldTag("q", null, untyped);
+    expectTypeOf<FormTagOptions | SelectTagOptions>().toExtend<Record<string, unknown>>();
   });
 });
 

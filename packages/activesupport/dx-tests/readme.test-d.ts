@@ -10,6 +10,7 @@ import {
   underscore,
   type DefineCallbacksOptions,
 } from "@blazetrails/activesupport";
+import { FileStore } from "@blazetrails/activesupport/cache/file-store";
 import { describe, expectTypeOf, it } from "vitest";
 
 describe("core extensions", () => {
@@ -130,5 +131,22 @@ describe("an object that answers call", () => {
     options.terminator = (target) => target.halted;
     // @ts-expect-error Ruby raises NoMethodError: undefined method 'stopped' for the target
     options.terminator = { call: (target) => target.stopped };
+  });
+});
+
+describe("a cache store's options", () => {
+  const store = new FileStore("/tmp/cache");
+
+  it("name the keys every store reads, and take a store's own", () => {
+    void store.increment("hits", 1, { expiresIn: Duration.minutes(5) });
+    void store.write("hits", 1, { expiresIn: 60, compress: false, myStoreKey: 1 });
+    void store.fetch("hits", { raceConditionTtl: 10, skipNil: true }, () => 1);
+  });
+
+  it("reject a wrong value", () => {
+    // @ts-expect-error compress is a flag
+    void store.write("hits", 1, { compress: "yes" });
+    // @ts-expect-error expiresIn is a duration
+    void store.increment("hits", 1, { expiresIn: "soon" });
   });
 });

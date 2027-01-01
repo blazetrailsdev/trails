@@ -17,7 +17,7 @@ import { chomp } from "@blazetrails/ruby-compat/string/chomp";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { regexpEscape, rbRegToS } from "@blazetrails/ruby-compat/regexp";
 import { include, defineModule, reopenable } from "@blazetrails/ruby-compat/include";
-import { TagHelper, contentTag, type TagHelperHost } from "./tag-helper.js";
+import { TagHelper, contentTag, type HtmlAttributes, type TagHelperHost } from "./tag-helper.js";
 import { SanitizeHelper, sanitize } from "./sanitize-helper.js";
 import { OutputSafetyHelper, raw } from "./output-safety-helper.js";
 
@@ -241,7 +241,7 @@ export interface SimpleFormatOptions {
 export function simpleFormat(
   this: TagHelperHost,
   text: string | SafeBuffer | null | undefined,
-  htmlOptions: Record<string, unknown> = {},
+  htmlOptions: HtmlAttributes = {},
   options: SimpleFormatOptions = {},
 ): SafeBuffer {
   const wrapperTag = options.wrapperTag ?? "p";

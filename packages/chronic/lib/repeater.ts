@@ -7,9 +7,10 @@ import { Chronic } from "./namespaces.js";
 import type { Span } from "./span.js";
 import { Tag } from "./tag.js";
 import type { Token } from "./token.js";
+import type { ParseOptions } from "./parser.js";
 
 export class Repeater<T = unknown> extends Tag<T> {
-  static scan(tokens: Token[], options: Record<string, unknown>): Token[] {
+  static scan(tokens: Token[], options: ParseOptions): Token[] {
     for (const token of tokens) {
       let t;
       if ((t = this.scanForSeasonNames(token, options))) {
@@ -40,7 +41,7 @@ export class Repeater<T = unknown> extends Tag<T> {
     return tokens;
   }
 
-  static scanForSeasonNames(token: Token, options: Record<string, unknown> = {}): Repeater | null {
+  static scanForSeasonNames(token: Token, options: ParseOptions = {}): Repeater | null {
     return this.scanFor(
       token,
       Chronic.RepeaterSeasonName,
@@ -53,7 +54,7 @@ export class Repeater<T = unknown> extends Tag<T> {
     );
   }
 
-  static scanForMonthNames(token: Token, options: Record<string, unknown> = {}): Repeater | null {
+  static scanForMonthNames(token: Token, options: ParseOptions = {}): Repeater | null {
     return this.scanFor(
       token,
       Chronic.RepeaterMonthName,
@@ -74,7 +75,7 @@ export class Repeater<T = unknown> extends Tag<T> {
     );
   }
 
-  static scanForDayNames(token: Token, options: Record<string, unknown> = {}): Repeater | null {
+  static scanForDayNames(token: Token, options: ParseOptions = {}): Repeater | null {
     return this.scanFor(
       token,
       Chronic.RepeaterDayName,
@@ -90,7 +91,7 @@ export class Repeater<T = unknown> extends Tag<T> {
     );
   }
 
-  static scanForDayPortions(token: Token, options: Record<string, unknown> = {}): Repeater | null {
+  static scanForDayPortions(token: Token, options: ParseOptions = {}): Repeater | null {
     return this.scanFor(
       token,
       Chronic.RepeaterDayPortion,
@@ -105,7 +106,7 @@ export class Repeater<T = unknown> extends Tag<T> {
     );
   }
 
-  static scanForTimes(token: Token, options: Record<string, unknown> = {}): Repeater | null {
+  static scanForTimes(token: Token, options: ParseOptions = {}): Repeater | null {
     return this.scanFor(
       token,
       Chronic.RepeaterTime,
@@ -114,7 +115,7 @@ export class Repeater<T = unknown> extends Tag<T> {
     );
   }
 
-  static scanForUnits(token: Token, options: Record<string, unknown> = {}): Repeater | null {
+  static scanForUnits(token: Token, options: ParseOptions = {}): Repeater | null {
     for (const [item, symbol] of new Hash<RegExp, string>()
       .set(/^years?$/m, "year")
       .set(/^seasons?$/m, "season")

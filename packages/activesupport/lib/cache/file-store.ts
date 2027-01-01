@@ -7,7 +7,7 @@ import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import type { CacheOptions, CacheStore } from "./index.js";
 import { Entry } from "./entry.js";
-import { ArgumentError, Store, inspectOptions, type StoreOptions } from "./store.js";
+import { ArgumentError, Store, inspectOptions } from "./store.js";
 import { atomicWrite } from "../core-ext/file/atomic.js";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { Digest } from "../digest.js";
@@ -85,7 +85,7 @@ export class FileStore extends Store implements CacheStore {
   override async increment(
     name: string,
     amount = 1,
-    options?: StoreOptions,
+    options?: CacheOptions,
   ): Promise<number | null> {
     options = this.mergedOptions(options);
     const key = await this.normalizeKey(name, options);
@@ -97,7 +97,7 @@ export class FileStore extends Store implements CacheStore {
   override async decrement(
     name: string,
     amount = 1,
-    options?: StoreOptions,
+    options?: CacheOptions,
   ): Promise<number | null> {
     options = this.mergedOptions(options);
     const key = await this.normalizeKey(name, options);
@@ -106,7 +106,7 @@ export class FileStore extends Store implements CacheStore {
     );
   }
 
-  override async deleteMatched(matcher: string | RegExp, options?: StoreOptions): Promise<void> {
+  override async deleteMatched(matcher: string | RegExp, options?: CacheOptions): Promise<void> {
     options = this.mergedOptions(options);
     if (typeof matcher === "string") matcher = new RegExp(matcher);
     matcher = this.keyMatcher(matcher, options);
@@ -125,7 +125,7 @@ export class FileStore extends Store implements CacheStore {
     )}>`;
   }
 
-  protected async readEntry(key: string, _options: StoreOptions): Promise<Entry | null> {
+  protected async readEntry(key: string, _options: CacheOptions): Promise<Entry | null> {
     const payload = await this.readSerializedEntry(key);
     if (payload != null) {
       const entry = this.deserializeEntry(payload);
@@ -147,7 +147,7 @@ export class FileStore extends Store implements CacheStore {
   protected async writeEntry(
     key: string,
     entry: Entry,
-    options: StoreOptions = {},
+    options: CacheOptions = {},
   ): Promise<boolean> {
     return await this.writeSerializedEntry(
       key,
@@ -159,7 +159,7 @@ export class FileStore extends Store implements CacheStore {
   protected async writeSerializedEntry(
     key: string,
     payload: string,
-    options: StoreOptions,
+    options: CacheOptions,
   ): Promise<boolean> {
     if (options.unlessExist && (await File.isExistAsync(key))) return false;
     await this.ensureCachePath(File.dirname(key));
@@ -171,7 +171,7 @@ export class FileStore extends Store implements CacheStore {
     return true;
   }
 
-  protected async deleteEntry(key: string, _options: StoreOptions): Promise<boolean> {
+  protected async deleteEntry(key: string, _options: CacheOptions): Promise<boolean> {
     if (await File.isExistAsync(key)) {
       try {
         await File.deleteAsync(key);
@@ -201,7 +201,7 @@ export class FileStore extends Store implements CacheStore {
     }
   }
 
-  protected override async normalizeKey(key: unknown, options?: StoreOptions): Promise<string> {
+  protected override async normalizeKey(key: unknown, options?: CacheOptions): Promise<string> {
     key = await super.normalizeKey(key, options);
     let fname = encodeWwwFormComponent(key as string);
 
@@ -261,7 +261,7 @@ export class FileStore extends Store implements CacheStore {
     }
   }
 
-  private async modifyValue(name: string, amount: number, options: StoreOptions): Promise<number> {
+  private async modifyValue(name: string, amount: number, options: CacheOptions): Promise<number> {
     options = this.mergedOptions(options);
     const key = await this.normalizeKey(name, options);
     const version = (await this.normalizeVersion(name, options)) ?? null;

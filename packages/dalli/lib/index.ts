@@ -17,7 +17,15 @@ export {
   ValueOverMaxSize,
 } from "./dalli.js";
 export { CacheResult } from "./cache-result.js";
-export { Client, type ClientOptions } from "./client.js";
+export {
+  Client,
+  type ClientOptions,
+  type DeleteOptions,
+  type MetadataOptions,
+  type ReadOptions,
+  type RoutingOptions,
+  type WriteOptions,
+} from "./client.js";
 export { Compressor, GzipCompressor } from "./compressor.js";
 export { Deadline } from "./deadline.js";
 export { Flags } from "./flags.js";

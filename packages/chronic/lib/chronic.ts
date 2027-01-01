@@ -43,7 +43,7 @@ import { RUBY_VERSION } from "@blazetrails/ruby-compat/ruby-platform";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Date } from "./date.js";
 import { Chronic, type TimeClass } from "./namespaces.js";
-import { Parser } from "./parser.js";
+import { Parser, type ParseOptions } from "./parser.js";
 import type { Span } from "./span.js";
 import { Time } from "./time.js";
 
@@ -71,7 +71,7 @@ export function setTimeClass(value: TimeClass): void {
 setDebug(false);
 setTimeClass(RubyTime as unknown as TimeClass);
 
-export function parse(text: string, options: Record<string, unknown> = {}): RubyTime | Span | null {
+export function parse(text: string, options: ParseOptions = {}): RubyTime | Span | null {
   return new Parser(options).parse(text);
 }
 

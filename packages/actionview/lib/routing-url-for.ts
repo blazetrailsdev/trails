@@ -14,7 +14,20 @@ export interface RoutingUrlForHost {
   controller: unknown;
 }
 
-export type UrlForOptions = string | null | undefined | object | ReadonlyArray<unknown>;
+export type UrlForHashOptions = {
+  controller?: string | null;
+  action?: string | null;
+  anchor?: unknown;
+  onlyPath?: boolean | null;
+  trailingSlash?: boolean | null;
+  host?: string | null;
+  protocol?: string | null;
+  user?: string | null;
+  password?: string | null;
+} & Record<string, unknown>;
+
+export type UrlForOptions =
+  string | null | undefined | UrlForHashOptions | object | ReadonlyArray<unknown>;
 
 type Host = RoutingUrlFor &
   RoutingUrlForHost &

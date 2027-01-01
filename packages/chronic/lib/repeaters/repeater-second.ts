@@ -2,6 +2,7 @@ import type { Time as RubyTime } from "@blazetrails/date";
 import { Chronic } from "../namespaces.js";
 import { Repeater } from "../repeater.js";
 import { Span } from "../span.js";
+import type { ParseOptions } from "../parser.js";
 
 export class RepeaterSecond extends Repeater {
   static SECOND_SECONDS = 1;
@@ -9,7 +10,7 @@ export class RepeaterSecond extends Repeater {
   /** @internal */
   secondStart: RubyTime | null;
 
-  constructor(type: unknown, options: Record<string, unknown> = {}) {
+  constructor(type: unknown, options: ParseOptions = {}) {
     super(type, options);
     this.secondStart = null;
   }

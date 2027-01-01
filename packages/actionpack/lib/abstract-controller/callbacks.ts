@@ -28,12 +28,16 @@ export interface CallbackOptions {
   except?: string | string[];
   if?:
     | `:${string}`
-    | ((controller: Base) => boolean)
-    | Array<`:${string}` | ((controller: Base) => boolean) | CallbackPredicateLike>;
+    | ((controller: Base) => boolean | null | undefined)
+    | Array<
+        `:${string}` | ((controller: Base) => boolean | null | undefined) | CallbackPredicateLike
+      >;
   unless?:
     | `:${string}`
-    | ((controller: Base) => boolean)
-    | Array<`:${string}` | ((controller: Base) => boolean) | CallbackPredicateLike>;
+    | ((controller: Base) => boolean | null | undefined)
+    | Array<
+        `:${string}` | ((controller: Base) => boolean | null | undefined) | CallbackPredicateLike
+      >;
   prepend?: boolean;
   raise?: boolean;
 }
@@ -133,7 +137,7 @@ export function _normalizeCallbackOption(
   fromValue = new ActionFilter(filters, from, fromValue);
 
   const existing = options[to];
-  const list: Array<`:${string}` | ((controller: Base) => boolean) | CallbackPredicateLike> =
+  const list: Extract<CallbackOptions["if"], unknown[]> =
     existing === undefined ? [] : Array.isArray(existing) ? existing.slice() : [existing];
   list.unshift(fromValue);
   options[to] = list;

@@ -10616,8 +10616,9 @@ function optionsParam(
  * parameter's object type — one named `options` / `opts`, the names
  * extract-ruby-api.rb `option_var_names` picks, else the trailing one — to its
  * property names. Returns: undefined (no options-shaped param), null (uncheckable — `any`/`unknown` or a
- * string-index bag like `Record<string, unknown>`, distinct from `[]`), or the
- * sorted/deduped property names. Only interface/type-literal/intersection
+ * string-index bag that names no key, like `Record<string, unknown>`, distinct
+ * from `[]`), or the sorted/deduped property names, an index signature beside
+ * them or not. Only interface/type-literal/intersection
  * trailing params are inspected. A trailing kwargs bag that carries the options
  * hash as its `options` / `opts` property (Ruby `def m(role, types:, options:)`,
  * delegated_type.rb:237) is read through to that property, since those are the
@@ -10633,27 +10634,29 @@ export function extractOptionKeys(
   if (!ts.isTypeLiteralNode(tn) && !ts.isIntersectionTypeNode(tn) && !ts.isTypeReferenceNode(tn)) {
     return undefined;
   }
-  // A string/number index signature accepts ANY key, so the named props aren't
-  // an enumerable contract — treat the param as uncheckable. Inline-literal index
-  // signatures don't survive `getTypeFromTypeNode`, so check syntax too.
-  if (hasSyntacticIndexSignature(tn)) return null;
   let type = checker.getTypeFromTypeNode(tn);
   if (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) return null;
-  const hasStringIndex = checker
-    .getIndexInfosOfType(type)
-    .some((i) => (i.keyType.flags & (ts.TypeFlags.String | ts.TypeFlags.Number)) !== 0);
-  if (hasStringIndex) return null;
+  // An index signature accepts ANY key, so a type that names none is not an
+  // enumerable contract. One that names some beside it is, for the keys it names.
+  // Inline-literal index signatures don't survive `getTypeFromTypeNode`, so
+  // check syntax too.
+  let isOpen =
+    hasSyntacticIndexSignature(tn) ||
+    checker
+      .getIndexInfosOfType(type)
+      .some((i) => (i.keyType.flags & (ts.TypeFlags.String | ts.TypeFlags.Number)) !== 0);
   const nested = type.getProperty("options") ?? type.getProperty("opts");
   if (nested) {
     const nestedType = checker.getNonNullableType(checker.getTypeOfSymbolAtLocation(nested, last));
     if (nestedType.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) return null;
-    if (checker.getIndexInfosOfType(nestedType).length > 0) return null;
+    isOpen = checker.getIndexInfosOfType(nestedType).length > 0;
     type = nestedType;
   }
   const names = checker
     .getPropertiesOfType(type)
     .map((s) => s.getName())
     .filter((n) => !n.startsWith("__"));
+  if (names.length === 0 && isOpen) return null;
   // No named props — e.g. `opts: {}` or a marker interface. Deliberately
   // `undefined` ("nothing to check"), NOT `[]`: an empty object type is
   // structurally "any object", so diffing it would flag every Ruby key as a

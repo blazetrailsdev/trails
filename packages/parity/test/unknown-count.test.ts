@@ -9,6 +9,7 @@ import {
   countUnknown,
   lockfileLost,
   neverCallbackExceedances,
+  openOptionsExceedances,
   unknownExceedances,
 } from "../lib/unknown-count.js";
 
@@ -279,6 +280,185 @@ describe("neverCallbackExceedances", () => {
     ]);
     const renamed = new Map([["dist/b.d.ts", "dist/a.d.ts"]]);
     expect(neverCallbackExceedances(planted, moved, renamed)).toEqual([]);
+  });
+});
+
+const open = (text: string, files?: Map<string, string>): string[] =>
+  countUnknown(text, "dist/index.d.ts", files).openOptions;
+const openFaults = (text: string): string[] => countUnknown(text, "dist/index.d.ts").faults;
+
+describe("countUnknown's open options", () => {
+  it("counts the parameters named options, opts and kwargs, in each kind of member", () => {
+    expect(
+      open(`
+        export declare function a(options: Record<string, unknown>, other: unknown): void;
+        export declare function b(opts: Record<string, unknown>, kwargs: object): void;
+        export declare const c: (htmlOptions?: Record<string, unknown>) => void;
+        export declare const Mod: { d(options: Record<string, unknown>): void; };
+        export declare class A {
+          constructor(pathOptions: Record<string, unknown>);
+          e(rescueOpts: Record<string, unknown>): void;
+          static f(reqKwargs: Record<string, unknown>): void;
+        }
+        export interface I { g(options: Record<string, unknown>): void; }
+        declare function hidden(options: Record<string, unknown>): void;
+        export declare function h(adoptions: Record<string, unknown>, env: object): void;
+      `),
+    ).toEqual([
+      "a(options)",
+      "b(opts)",
+      "b(kwargs)",
+      "c(htmlOptions)",
+      "Mod.d(options)",
+      "A.new(pathOptions)",
+      "A#e(rescueOpts)",
+      "A.f(reqKwargs)",
+      "I#g(options)",
+    ]);
+  });
+
+  it("counts every type that accepts any key and names none", () => {
+    for (const type of [
+      "Record<string, unknown>",
+      "Record<string, any>",
+      "{ [key: string]: unknown }",
+      "unknown",
+      "object",
+      "any",
+      "{}",
+      "Record<string, unknown> | null",
+      "Record<string, unknown> | (() => void)",
+      "Hash<string, unknown> | Record<string, unknown> | undefined",
+      "Partial<Record<string, unknown>>",
+      "Bag",
+      "Given<Bag>",
+    ]) {
+      const text = `
+        import { Hash } from "@blazetrails/ruby-compat/hash";
+        type Bag = Record<string, unknown>;
+        type Given<T = { a?: 1 }> = T | null;
+        export declare function a(options: ${type}): void;`;
+      expect([type, open(text)]).toEqual([type, ["a(options)"]]);
+    }
+  });
+
+  it("does not count a type that names a key", () => {
+    for (const type of [
+      "{ a?: number }",
+      "{ a?: number } & Record<string, unknown>",
+      "{ a?: number; [key: string]: unknown }",
+      "Record<'a' | 'b', unknown>",
+      "Named | null",
+      "Given",
+      "Imported & Record<string, unknown>",
+      "string",
+    ]) {
+      const text = `
+        import type { Imported } from "@blazetrails/other";
+        interface Base { a?: number }
+        interface Named extends Base { [key: string]: unknown }
+        type Given<T = { a?: 1 }> = T | null;
+        export declare function a(options: ${type}): void;`;
+      expect([type, open(text)]).toEqual([type, []]);
+    }
+  });
+
+  it("counts a destructured parameter, by its rest element", () => {
+    expect(
+      open(`
+        export declare function a({ ...options }: Record<string, unknown>): void;
+        export declare function b({ root }: Record<string, unknown>): void;
+        export declare function c({ root, ...rest }: { root?: string; [k: string]: unknown }): void;
+      `),
+    ).toEqual(["a(options)", "b({})"]);
+  });
+
+  it("does not count an @internal, private or protected member", () => {
+    expect(
+      open(`
+        /** @internal */
+        export declare function a(options: Record<string, unknown>): void;
+        export declare class A {
+          private b(options: Record<string, unknown>): void;
+          protected c(options: Record<string, unknown>): void;
+          /** @internal */
+          d(options: Record<string, unknown>): void;
+        }
+      `),
+    ).toEqual([]);
+  });
+
+  it("follows an alias of a function, as FormBuilder#textField is declared", () => {
+    const files = new Map([["dist/field.d.ts", "export type Bag = Record<string, unknown>;"]]);
+    expect(
+      open(
+        `
+        import type { Bag } from "./field.js";
+        type FieldHelper = (method: unknown, options?: Bag) => unknown;
+        export interface FormBuilder { textField: FieldHelper; }
+      `,
+        files,
+      ),
+    ).toEqual(["FormBuilder#textField(options)"]);
+  });
+
+  it("leaves out a parameter with a receipt", () => {
+    expect(
+      open(`
+        /** @openOptions options PERMANENT */
+        export declare function a(options: Record<string, unknown>, htmlOptions: object): void;
+        /** @openOptions rest CONVERGEABLE name-the-keys-here */
+        export declare function b({ ...rest }: Record<string, unknown>): void;
+      `),
+    ).toEqual(["a(htmlOptions)"]);
+  });
+
+  it("faults a receipt that is wrong", () => {
+    const receipted = (receipt: string, type = "Record<string, unknown>") =>
+      openFaults(
+        `/** @openOptions ${receipt} */\nexport declare function a(options: ${type}): void;`,
+      );
+    expect(receipted("options PERMANENT")).toEqual([]);
+    for (const shape of ["PERMANENT", "options", "options CONVERGEABLE", "options because"]) {
+      expect(receipted(shape)).toEqual([
+        `a: @openOptions takes <parameter> and PERMANENT or CONVERGEABLE <story-id>, not "${shape}"`,
+      ]);
+    }
+    const unfit = ["a: @openOptions options, which is not an option parameter that names no key"];
+    expect(receipted("options PERMANENT", "{ a?: 1 }")).toEqual(unfit);
+    expect(receipted("htmlOptions PERMANENT")).toEqual([
+      "a: @openOptions htmlOptions, which is not an option parameter that names no key",
+    ]);
+  });
+});
+
+describe("openOptionsExceedances", () => {
+  const user = `import { O } from "./o.js"; export declare function a(options: O): void;`;
+  const tree = (alias: string): Map<string, string> =>
+    new Map([
+      ["dist/a.d.ts", user],
+      ["dist/o.d.ts", `export type O = ${alias};`],
+    ]);
+
+  it("fails a file above its count, where only the alias it imports changed", () => {
+    const named = tree("{ a?: number }");
+    const planted = tree("Record<string, unknown>");
+    expect(openOptionsExceedances(named, planted)).toEqual(["  dist/a.d.ts: 0 → 1 (a(options))"]);
+    expect(openOptionsExceedances(new Map(), planted)).toEqual([
+      "  dist/a.d.ts: 0 → 1 (a(options))",
+    ]);
+    expect(openOptionsExceedances(planted, planted)).toEqual([]);
+    expect(openOptionsExceedances(planted, named)).toEqual([]);
+  });
+
+  it("compares a renamed file with the one it came from", () => {
+    const planted = tree("Record<string, unknown>");
+    const moved = new Map([
+      ["dist/b.d.ts", user],
+      ["dist/o.d.ts", planted.get("dist/o.d.ts")!],
+    ]);
+    const renamed = new Map([["dist/b.d.ts", "dist/a.d.ts"]]);
+    expect(openOptionsExceedances(planted, moved, renamed)).toEqual([]);
   });
 });
 

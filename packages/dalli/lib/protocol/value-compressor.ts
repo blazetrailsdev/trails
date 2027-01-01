@@ -4,7 +4,8 @@ import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { Compressor } from "../compressor.js";
 import { UnmarshalError, Dalli } from "../dalli.js";
 import { Flags } from "../flags.js";
-import type { RequestOptions } from "./value-serializer.js";
+import type { WriteOptions } from "./value-serializer.js";
+import type { ClientOptions } from "../client.js";
 
 type Bytes = Uint8Array;
 type CompressorLike = {
@@ -30,15 +31,20 @@ export class ValueCompressor {
   /** @internal */
   private _compressionOptions: typeof ValueCompressor.DEFAULTS;
 
-  constructor(clientOptions: { [key: string]: unknown }) {
+  constructor(clientOptions: ClientOptions) {
     const sliced: { [key: string]: unknown } = {};
     for (const name of ValueCompressor.OPTIONS) {
-      if (Object.hasOwn(clientOptions, name)) sliced[name] = clientOptions[name];
+      if (Object.hasOwn(clientOptions, name))
+        sliced[name] = (clientOptions as Record<string, unknown>)[name];
     }
     this._compressionOptions = { ...ValueCompressor.DEFAULTS, ...sliced };
   }
 
-  store(value: Bytes, reqOptions: RequestOptions, bitflags: number): [Bytes, number] {
+  store(
+    value: Bytes,
+    reqOptions: WriteOptions | null | undefined,
+    bitflags: number,
+  ): [Bytes, number] {
     const doCompress = this.isCompressValue(value, reqOptions);
     const storeValue = doCompress ? this.compressor().compress(value) : value;
     if (doCompress) bitflags |= Flags.COMPRESSED;
@@ -87,7 +93,7 @@ export class ValueCompressor {
     return this._compressionOptions.compressionMinSize;
   }
 
-  isCompressValue(value: Bytes, reqOptions: RequestOptions): boolean {
+  isCompressValue(value: Bytes, reqOptions: WriteOptions | null | undefined): boolean {
     if (reqOptions?.raw) return false;
     if (!(value.length >= this.compressionMinSize())) return false;
     if (!(reqOptions && reqOptions.compress != null)) return this.isCompressByDefault();

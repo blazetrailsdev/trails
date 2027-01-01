@@ -5,6 +5,7 @@ import { Span } from "../span.js";
 import { RepeaterDay } from "./repeater-day.js";
 import { RepeaterDayName } from "./repeater-day-name.js";
 import { RepeaterHour } from "./repeater-hour.js";
+import type { ParseOptions } from "../parser.js";
 
 export class RepeaterFortnight extends Repeater {
   static FORTNIGHT_SECONDS = 1_209_600;
@@ -12,7 +13,7 @@ export class RepeaterFortnight extends Repeater {
   /** @internal */
   currentFortnightStart: RubyTime | null;
 
-  constructor(type: unknown, options: Record<string, unknown> = {}) {
+  constructor(type: unknown, options: ParseOptions = {}) {
     super(type, options);
     this.currentFortnightStart = null;
   }

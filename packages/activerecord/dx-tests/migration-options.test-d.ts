@@ -77,4 +77,23 @@ describe("the options a migration passes to a schema method", () => {
       }
     };
   });
+
+  it("columnExists and indexExists take the keys they compare", () => {
+    void class extends Migration.get(8.1) {
+      async up(): Promise<void> {
+        await this.columnExists("users", "name", "string", { limit: 10, null: false });
+        await this.indexExists("users", "name", { unique: true, include: ["id"], valid: true });
+        await (await this.connection).columnExists("users", "name", "string", { limit: 10 });
+        await (await this.connection).indexExists("users", "name", { nullsNotDistinct: true });
+        // @ts-expect-error `limt` is misspelt
+        await this.columnExists("users", "name", "string", { limt: 10 });
+        // @ts-expect-error a limit is a number
+        await this.columnExists("users", "name", "string", { limit: "ten" });
+        // @ts-expect-error unique is a flag
+        await this.indexExists("users", "name", { unique: "yes" });
+        // @ts-expect-error `uniqe` is misspelt
+        await this.indexExists("users", "name", { uniqe: true });
+      }
+    };
+  });
 });

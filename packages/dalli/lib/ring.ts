@@ -5,6 +5,7 @@ import { Dalli, NetworkError, RingError } from "./dalli.js";
 import { Base } from "./protocol/base.js";
 import { extend } from "@blazetrails/ruby-compat/include";
 import { Threadsafe } from "./options.js";
+import type { ClientOptions } from "./client.js";
 
 export class Entry {
   readonly value: number;
@@ -33,7 +34,7 @@ export class Ring {
   /** @internal */
   private _failover: boolean;
 
-  constructor(serversArg: string[], options: { [key: string]: unknown }) {
+  constructor(serversArg: string[], options: ClientOptions & { deadlineKey?: string }) {
     this.servers = serversArg.map((s) => new Base(s, options));
     this.continuum = this.servers.length > 1 ? this.buildContinuum(this.servers) : null;
 

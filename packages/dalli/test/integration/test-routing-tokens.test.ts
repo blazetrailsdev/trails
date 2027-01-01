@@ -187,6 +187,7 @@ describe("routing tokens (p_token / l_token) passthrough", () => {
 
     it("rejects non-String tokens with ArgumentError", async () => {
       await memcachedPersistent({}, async (dc) => {
+        // @ts-expect-error raises ArgumentError
         await expect(dc.set("safe_key", "val", null, { pToken: 12_345 })).rejects.toThrow(
           ArgumentError,
         );
@@ -209,9 +210,11 @@ describe("routing tokens (p_token / l_token) passthrough", () => {
       await dc.set("rtk", "val");
       const connMgr = dc["ring"]().servers[0]["_connectionManager"];
 
+      // @ts-expect-error raises ArgumentError
       await expect(dc.get("rtk", { pToken: [] })).rejects.toThrow(ArgumentError);
       expect(connMgr.isConnected()).toBeTruthy();
 
+      // @ts-expect-error raises ArgumentError
       await expect(dc.get("rtk", { lToken: {} })).rejects.toThrow(ArgumentError);
       expect(connMgr.isConnected()).toBeTruthy();
     });

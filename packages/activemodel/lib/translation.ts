@@ -16,16 +16,14 @@ export class Translation {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
 
-  static raiseOnMissingTranslations: boolean | string | null = false;
+  static raiseOnMissingTranslations: boolean | ":strict" | null = false;
 
   get i18nScope(): string {
     return "activemodel";
   }
 
   lookupAncestors(): Array<{ new (...args: never[]): unknown; modelName: ModelName }> {
-    return rbModAncestors(this as unknown as { prototype: object }).filter(
-      (x) => "modelName" in x,
-    ) as Array<{
+    return rbModAncestors(this).filter((x) => "modelName" in x) as Array<{
       new (...args: never[]): unknown;
       modelName: ModelName;
     }>;

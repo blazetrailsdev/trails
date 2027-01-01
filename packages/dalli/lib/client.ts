@@ -33,14 +33,65 @@ import { CacheResult, type CacheResultHash } from "./cache-result.js";
 import { Deadline } from "./deadline.js";
 import { KeyGrouping } from "./key-grouping.js";
 import { Instrumentation } from "./instrumentation.js";
-import { KeyManager } from "./key-manager.js";
+import type { Compressor } from "./compressor.js";
+import { KeyManager, type KeyManagerOptions } from "./key-manager.js";
 import type { Base } from "./protocol/base.js";
 import { TtlSanitizer } from "./protocol/ttl-sanitizer.js";
-import type { RequestOptions } from "./protocol/value-serializer.js";
+import type {
+  DeleteOptions,
+  MetadataOptions,
+  ReadOptions,
+  RoutingOptions,
+  WriteOptions,
+  Serializer,
+} from "./protocol/value-serializer.js";
 import { Ring } from "./ring.js";
 import { ServersArgNormalizer } from "./servers-arg-normalizer.js";
 
-export type ClientOptions = { [key: string]: unknown };
+export type {
+  DeleteOptions,
+  MetadataOptions,
+  ReadOptions,
+  RoutingOptions,
+  WriteOptions,
+} from "./protocol/value-serializer.js";
+
+export type ClientOptions = KeyManagerOptions & {
+  failover?: boolean | null;
+  threadsafe?: boolean | null;
+  expiresIn?: number | bigint | string | { toI(): unknown } | false | null;
+  compress?: boolean | null;
+  compressor?: Partial<Compressor>;
+  compressionMinSize?: number;
+  decompressedMaxBytes?: number | null;
+  valueMaxBytes?: number | string;
+  maxResponseBytes?: number | string;
+  serializer?: Partial<Serializer>;
+  stringFastpath?: boolean | null;
+  silenceMarshalWarning?: boolean | null;
+  cacheNils?: boolean | null;
+  raw?: boolean | null;
+  otelDbStatement?: "include" | "obfuscate" | null;
+  otelPeerService?: string | false | null;
+  deferDrain?: boolean | null;
+  socketTimeout?: number | null;
+  connectTimeout?: number | null;
+  downRetryDelay?: number;
+  socketMaxFailures?: number | null;
+  socketFailureDelay?: number | false | null;
+  keepalive?: boolean | null;
+  keepaliveIdle?: number | false | null;
+  keepaliveInterval?: number | null;
+  keepaliveCount?: number | null;
+  sslContext?: unknown;
+  sndbuf?: number | null;
+  rcvbuf?: number | null;
+  enforceReadTimeout?: boolean | null;
+  verifyReplyKeys?: boolean | null;
+  protocol?: unknown;
+  username?: unknown;
+  password?: unknown;
+};
 
 const MAX_UINT64 = 2n ** 64n - 1n;
 
@@ -77,12 +128,16 @@ export class Client {
     this._deadlineKey = `dalli_deadline_${rbObjId(this)}`;
   }
 
-  async get(key: string, reqOptions: RequestOptions = null): Promise<unknown> {
+  async get(key: string, reqOptions: ReadOptions | null = null): Promise<unknown> {
     this.validateRoutingTokensBang(reqOptions);
     return await this.perform("get", key, reqOptions);
   }
 
-  async gat(key: string, ttl: unknown = null, reqOptions: RequestOptions = null): Promise<unknown> {
+  async gat(
+    key: string,
+    ttl: unknown = null,
+    reqOptions: ReadOptions | null = null,
+  ): Promise<unknown> {
     this.validateRoutingTokensBang(reqOptions);
     return await this.perform("gat", key, this.ttlOrDefault(ttl), reqOptions);
   }
@@ -94,7 +149,7 @@ export class Client {
 
   async getCas<T = [unknown, number]>(
     key: string,
-    reqOptions: RequestOptions = null,
+    reqOptions: ReadOptions | null = null,
     block?: (value: unknown, cas: number) => T | Promise<T>,
   ): Promise<T | [unknown, number]> {
     this.validateRoutingTokensBang(reqOptions);
@@ -105,10 +160,7 @@ export class Client {
   }
 
   /** @missingRailsArgs debug — PERMANENT */
-  async getWithMetadata(
-    key: string,
-    options: { [key: string]: unknown } = {},
-  ): Promise<CacheResultHash> {
+  async getWithMetadata(key: string, options: MetadataOptions = {}): Promise<CacheResultHash> {
     for (;;) {
       try {
         this.validateRoutingTokensBang(options);
@@ -130,10 +182,7 @@ export class Client {
     }
   }
 
-  async getWithMetadataResult(
-    key: string,
-    options: { [key: string]: unknown } = {},
-  ): Promise<CacheResult> {
+  async getWithMetadataResult(key: string, options: MetadataOptions = {}): Promise<CacheResult> {
     return new CacheResult(await this.getWithMetadata(key, options));
   }
 
@@ -144,7 +193,7 @@ export class Client {
     const last = args.at(-1);
     const { reqOptions = null } =
       last != null && typeof last === "object" && !Array.isArray(last)
-        ? (args.pop() as { reqOptions?: RequestOptions })
+        ? (args.pop() as { reqOptions?: ReadOptions | null })
         : {};
     const keys = (args.flat(Infinity) as unknown[]).filter((k) => k != null);
     if (keys.length === 0) return new Map();
@@ -166,7 +215,7 @@ export class Client {
     const last = args.at(-1);
     const { reqOptions = null } =
       last != null && typeof last === "object" && !Array.isArray(last)
-        ? (args.pop() as { reqOptions?: RequestOptions })
+        ? (args.pop() as { reqOptions?: ReadOptions | null })
         : {};
     const keys = (args.flat(Infinity) as string[]).filter((k) => k != null);
     if (keys.length === 0) return new Map();
@@ -205,7 +254,7 @@ export class Client {
     const last = args.at(-1);
     const { reqOptions = null } =
       last != null && typeof last === "object" && !Array.isArray(last)
-        ? (args.pop() as { reqOptions?: RequestOptions })
+        ? (args.pop() as { reqOptions?: ReadOptions | null })
         : {};
     this.validateRoutingTokensBang(reqOptions);
 
@@ -221,7 +270,7 @@ export class Client {
   async fetch(
     key: string,
     ttl: unknown = null,
-    reqOptions: RequestOptions = null,
+    reqOptions: (ReadOptions & WriteOptions) | null = null,
     block?: () => unknown,
   ): Promise<unknown> {
     if (this.cacheNils()) {
@@ -279,7 +328,7 @@ export class Client {
   async cas(
     key: string,
     ttl: unknown = null,
-    reqOptions: RequestOptions | CasBlock = null,
+    reqOptions: (ReadOptions & WriteOptions) | CasBlock | null = null,
     block?: CasBlock,
   ): Promise<number | false | null> {
     if (typeof ttl === "function") [ttl, reqOptions, block] = [null, null, ttl as CasBlock];
@@ -290,7 +339,7 @@ export class Client {
   async casBang(
     key: string,
     ttl: unknown = null,
-    reqOptions: RequestOptions | CasBlock = null,
+    reqOptions: (ReadOptions & WriteOptions) | CasBlock | null = null,
     block?: CasBlock,
   ): Promise<number | false | null> {
     if (typeof ttl === "function") [ttl, reqOptions, block] = [null, null, ttl as CasBlock];
@@ -345,7 +394,7 @@ export class Client {
     key: unknown,
     value: unknown,
     ttl: unknown = null,
-    reqOptions: RequestOptions = null,
+    reqOptions: WriteOptions | null = null,
   ): Promise<number | false | null> {
     this.validateRoutingTokensBang(reqOptions);
     return (await this.perform("set", key, value, this.ttlOrDefault(ttl), 0, reqOptions)) as
@@ -355,7 +404,7 @@ export class Client {
   async setMulti(
     hash: { [key: string]: unknown },
     ttl: unknown = null,
-    reqOptions: RequestOptions = null,
+    reqOptions: WriteOptions | null = null,
   ): Promise<void> {
     const keys = Object.keys(hash);
     if (keys.length === 0) return;
@@ -380,7 +429,7 @@ export class Client {
     value: unknown,
     cas: unknown,
     ttl: unknown = null,
-    reqOptions: RequestOptions = null,
+    reqOptions: WriteOptions | null = null,
   ): Promise<number | false | null> {
     cas = this.validateUint64Bang("cas", cas);
     this.validateRoutingTokensBang(reqOptions);
@@ -392,7 +441,7 @@ export class Client {
     key: string,
     value: unknown,
     ttl: unknown = null,
-    reqOptions: RequestOptions = null,
+    reqOptions: WriteOptions | null = null,
   ): Promise<number | false | null> {
     this.validateRoutingTokensBang(reqOptions);
     return (await this.perform("add", key, value, this.ttlOrDefault(ttl), reqOptions)) as
@@ -403,7 +452,7 @@ export class Client {
     key: string,
     value: unknown,
     ttl: unknown = null,
-    reqOptions: RequestOptions = null,
+    reqOptions: WriteOptions | null = null,
   ): Promise<number | false | null> {
     return await this.replaceCas(key, value, 0, ttl, reqOptions);
   }
@@ -413,7 +462,7 @@ export class Client {
     value: unknown,
     cas: unknown,
     ttl: unknown = null,
-    reqOptions: RequestOptions = null,
+    reqOptions: WriteOptions | null = null,
   ): Promise<number | false | null> {
     cas = this.validateUint64Bang("cas", cas);
     this.validateRoutingTokensBang(reqOptions);
@@ -424,7 +473,7 @@ export class Client {
   async deleteCas(
     key: string,
     cas: unknown = 0,
-    reqOptions: RequestOptions = null,
+    reqOptions: DeleteOptions | null = null,
   ): Promise<boolean | null> {
     cas = this.validateUint64Bang("cas", cas);
     this.validateDeleteOptionsBang(reqOptions);
@@ -432,11 +481,11 @@ export class Client {
     return (await this.perform("delete", key, cas, reqOptions)) as boolean | null;
   }
 
-  async delete(key: string, reqOptions: RequestOptions = null): Promise<boolean | null> {
+  async delete(key: string, reqOptions: DeleteOptions | null = null): Promise<boolean | null> {
     return await this.deleteCas(key, 0, reqOptions);
   }
 
-  async deleteMulti(keys: string[], reqOptions: RequestOptions = null): Promise<number> {
+  async deleteMulti(keys: string[], reqOptions: DeleteOptions | null = null): Promise<number> {
     if (keys.length === 0) return 0;
 
     this.validateDeleteOptionsBang(reqOptions);
@@ -458,7 +507,7 @@ export class Client {
   async append(
     key: string,
     value: unknown,
-    reqOptions: RequestOptions = null,
+    reqOptions: RoutingOptions | null = null,
   ): Promise<boolean | null> {
     this.validateRoutingTokensBang(reqOptions);
     return (await this.perform("append", key, toS(value), reqOptions)) as boolean | null;
@@ -467,7 +516,7 @@ export class Client {
   async prepend(
     key: string,
     value: unknown,
-    reqOptions: RequestOptions = null,
+    reqOptions: RoutingOptions | null = null,
   ): Promise<boolean | null> {
     this.validateRoutingTokensBang(reqOptions);
     return (await this.perform("prepend", key, toS(value), reqOptions)) as boolean | null;
@@ -478,7 +527,7 @@ export class Client {
     amt: unknown = 1,
     ttl: unknown = null,
     default_: unknown = null,
-    reqOptions: RequestOptions = null,
+    reqOptions: RoutingOptions | null = null,
   ): Promise<number | bigint | null> {
     amt = this.validateUint64Bang("amt", amt);
     default_ = this.validateUint64Bang("default", default_);
@@ -493,7 +542,7 @@ export class Client {
     amt: unknown = 1,
     ttl: unknown = null,
     default_: unknown = null,
-    reqOptions: RequestOptions = null,
+    reqOptions: RoutingOptions | null = null,
   ): Promise<number | bigint | null> {
     amt = this.validateUint64Bang("amt", amt);
     default_ = this.validateUint64Bang("default", default_);
@@ -584,7 +633,7 @@ export class Client {
   }
 
   /** @internal */
-  private validateDeleteOptionsBang(reqOptions: RequestOptions): void {
+  private validateDeleteOptionsBang(reqOptions: DeleteOptions | null | undefined): void {
     if (!isPlainHash(reqOptions)) return;
 
     const tombstoneTtl = reqOptions.tombstoneTtl;
@@ -614,7 +663,7 @@ export class Client {
   /** @internal */
   private async getMultiYielding(
     keys: string[],
-    reqOptions: RequestOptions = null,
+    reqOptions: ReadOptions | null = null,
     block: GetMultiBlock,
   ): Promise<null> {
     return await Instrumentation.traceWithResult(
@@ -635,7 +684,7 @@ export class Client {
   /** @internal */
   private async getMultiHash(
     keys: string[],
-    reqOptions: RequestOptions = null,
+    reqOptions: ReadOptions | null = null,
   ): Promise<Map<string, unknown>> {
     return await Instrumentation.traceWithResult(
       "get_multi",
@@ -675,7 +724,7 @@ export class Client {
    */
   private async singleServerGetMulti(
     keys: string[],
-    reqOptions: RequestOptions = null,
+    reqOptions: ReadOptions | null = null,
   ): Promise<Map<string, unknown>> {
     let retried = false;
     for (;;) {
@@ -714,7 +763,7 @@ export class Client {
    */
   private async singleServerGetMultiWithMetadata(
     keys: string[],
-    reqOptions: RequestOptions = null,
+    reqOptions: ReadOptions | null = null,
   ): Promise<Map<string, CacheResultHash>> {
     let retried = false;
     for (;;) {
@@ -769,7 +818,7 @@ export class Client {
   private async singleServerSetMulti(
     hash: { [key: string]: unknown },
     ttl: number,
-    reqOptions: RequestOptions,
+    reqOptions: WriteOptions | null | undefined,
   ): Promise<void> {
     let retried = false;
     for (;;) {
@@ -797,7 +846,7 @@ export class Client {
    */
   private async singleServerDeleteMulti(
     keys: string[],
-    reqOptions: RequestOptions = null,
+    reqOptions: DeleteOptions | null = null,
   ): Promise<number> {
     let retried = false;
     for (;;) {
@@ -896,7 +945,7 @@ export class Client {
   }
 
   /** @internal */
-  private validateRoutingTokensBang(reqOptions: RequestOptions): void {
+  private validateRoutingTokensBang(reqOptions: RoutingOptions | null | undefined): void {
     if (!isPlainHash(reqOptions)) return;
 
     this.validateRoutingTokenBang("p_token", reqOptions.pToken);
@@ -919,7 +968,7 @@ export class Client {
     key: string,
     alwaysSet: boolean,
     ttl: unknown,
-    reqOptions: RequestOptions,
+    reqOptions: (ReadOptions & WriteOptions) | null | undefined,
     block: (value: unknown) => unknown,
   ): Promise<number | false | null> {
     this.validateRoutingTokensBang(reqOptions);
@@ -947,15 +996,13 @@ export class Client {
   private async fetchWithLockRequest(
     key: string,
     ttl: unknown,
-    lockTtl: unknown,
-    recacheThreshold: unknown,
-    reqOptions: RequestOptions,
+    lockTtl: MetadataOptions["vivifyTtl"],
+    recacheThreshold: MetadataOptions["recacheTtl"],
+    reqOptions: (ReadOptions & WriteOptions) | null | undefined,
     block: () => unknown,
   ): Promise<unknown> {
     const server = await this.ring().serverForKey(key);
-    const metaOptions: { [key: string]: unknown } = isPlainHash(reqOptions)
-      ? { ...reqOptions }
-      : {};
+    const metaOptions: MetadataOptions = isPlainHash(reqOptions) ? { ...reqOptions } : {};
     metaOptions.vivifyTtl = lockTtl;
     metaOptions.recacheTtl = recacheThreshold;
     const result = (await server.request("metaGet", key, metaOptions)) as CacheResultHash;
@@ -1117,7 +1164,7 @@ export class Client {
    */
   async pipelinedGets(
     keys: unknown[],
-    reqOptions: RequestOptions,
+    reqOptions: ReadOptions | null | undefined,
     block: GetMultiCasBlock,
   ): Promise<Map<string, [unknown, number | bigint]> | null> {
     if (keys.length === 0) return new Map();
@@ -1189,7 +1236,7 @@ export class Client {
    */
   async pipelinedGetsWithMetadata(
     keys: string[],
-    reqOptions: RequestOptions,
+    reqOptions: ReadOptions | null | undefined,
   ): Promise<Map<string, CacheResultHash>> {
     if (keys.length === 0) return new Map();
 
@@ -1241,7 +1288,7 @@ export class Client {
   async pipelinedSets(
     hash: { [key: string]: unknown },
     ttl: number,
-    reqOptions: RequestOptions,
+    reqOptions: WriteOptions | null | undefined,
   ): Promise<void> {
     if (Object.keys(hash).length === 0) return;
     const grouping = this.keyGrouping();
@@ -1296,7 +1343,10 @@ export class Client {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  async pipelinedDeletes(keys: unknown[], reqOptions: RequestOptions): Promise<number> {
+  async pipelinedDeletes(
+    keys: unknown[],
+    reqOptions: DeleteOptions | null | undefined,
+  ): Promise<number> {
     if (keys.length === 0) return 0;
     const grouping = this.keyGrouping();
     for (;;) {
@@ -1347,9 +1397,9 @@ Dalli.Client = Client;
 
 type FetchWithLockOptions = {
   ttl?: unknown;
-  lockTtl?: unknown;
-  recacheThreshold?: unknown;
-  reqOptions?: RequestOptions;
+  lockTtl?: MetadataOptions["vivifyTtl"];
+  recacheThreshold?: MetadataOptions["recacheTtl"];
+  reqOptions?: (ReadOptions & WriteOptions) | null;
 };
 type CasBlock = (value: unknown) => unknown;
 type GetMultiBlock = (k: string, v: unknown) => unknown;

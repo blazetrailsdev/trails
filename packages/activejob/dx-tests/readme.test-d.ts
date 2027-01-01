@@ -1,4 +1,6 @@
 import { Base, ConfiguredJob } from "@blazetrails/activejob";
+import { Duration } from "@blazetrails/activesupport";
+import { Time } from "@blazetrails/date";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { describe, expectTypeOf, it } from "vitest";
 
@@ -161,5 +163,24 @@ describe("performNow", () => {
     void InvitationJob.performNow();
     // @ts-expect-error perform takes strings
     void GuestsCleanupJob.set({ queue: "low" }).performNow(1);
+  });
+});
+
+describe("the options of a delayed job", () => {
+  it("name when, where and with what priority it runs", () => {
+    void GuestsCleanupJob.set({ wait: 60, queue: "low", priority: 5 }).performLater("a");
+    void GuestsCleanupJob.set({ wait: Duration.weeks(1) }).performLater("a");
+    void GuestsCleanupJob.set({ waitUntil: Time.now() }).performLater("a");
+    void new GuestsCleanupJob("a").retryJob({ wait: 60, error: new Error("a") });
+    void new GuestsCleanupJob("a").enqueue({ wait: 60 });
+  });
+
+  it("reject a wrong value", () => {
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'seconds' for a String
+    GuestsCleanupJob.set({ wait: "soon" });
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'seconds' for a String
+    void new GuestsCleanupJob("a").enqueue({ wait: "soon" });
+    // @ts-expect-error `waitUntill` is misspelt
+    GuestsCleanupJob.set({ waitUntill: Time.now() });
   });
 });

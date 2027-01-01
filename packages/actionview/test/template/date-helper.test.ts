@@ -3192,7 +3192,7 @@ describe("DateHelperTest", () => {
     view.post.updated_at = Time.local(2008, 7, 16, 23, 30);
 
     const options = {
-      order: ["year", "month", "day"],
+      order: ["year", "month", "day"] as const,
       default: { year: 2008, month: 7, day: 16, hour: 23, minute: 30, second: 1 },
       discardType: false,
       includeBlank: false,
@@ -3202,7 +3202,7 @@ describe("DateHelperTest", () => {
     view.dateSelect(view.post, "updated_at", options);
 
     expect(options).toEqual({
-      order: ["year", "month", "day"],
+      order: ["year", "month", "day"] as const,
       default: { year: 2008, month: 7, day: 16, hour: 23, minute: 30, second: 1 },
       discardType: false,
       includeBlank: false,
@@ -3216,7 +3216,7 @@ describe("DateHelperTest", () => {
     view.post.updated_at = Time.local(2008, 7, 16, 23, 30);
 
     const options = {
-      order: ["year", "month", "day"],
+      order: ["year", "month", "day"] as const,
       default: { year: 2008, month: 7, day: 16, hour: 23, minute: 30, second: 1 },
       discardType: false,
       includeBlank: false,
@@ -3226,7 +3226,7 @@ describe("DateHelperTest", () => {
     view.datetimeSelect(view.post, "updated_at", options);
 
     expect(options).toEqual({
-      order: ["year", "month", "day"],
+      order: ["year", "month", "day"] as const,
       default: { year: 2008, month: 7, day: 16, hour: 23, minute: 30, second: 1 },
       discardType: false,
       includeBlank: false,
@@ -3240,7 +3240,7 @@ describe("DateHelperTest", () => {
     view.post.updated_at = Time.local(2008, 7, 16, 23, 30);
 
     const options = {
-      order: ["year", "month", "day"],
+      order: ["year", "month", "day"] as const,
       default: { year: 2008, month: 7, day: 16, hour: 23, minute: 30, second: 1 },
       discardType: false,
       includeBlank: false,
@@ -3250,7 +3250,7 @@ describe("DateHelperTest", () => {
     view.timeSelect(view.post, "updated_at", options);
 
     expect(options).toEqual({
-      order: ["year", "month", "day"],
+      order: ["year", "month", "day"] as const,
       default: { year: 2008, month: 7, day: 16, hour: 23, minute: 30, second: 1 },
       discardType: false,
       includeBlank: false,
@@ -3261,7 +3261,7 @@ describe("DateHelperTest", () => {
 
   it("select date should not change passed options hash", () => {
     const options = {
-      order: ["year", "month", "day"],
+      order: ["year", "month", "day"] as const,
       default: { year: 2008, month: 7, day: 16, hour: 23, minute: 30, second: 1 },
       discardType: false,
       includeBlank: false,
@@ -3271,7 +3271,7 @@ describe("DateHelperTest", () => {
     selectDate.call(view, RubyDate.today(), options);
 
     expect(options).toEqual({
-      order: ["year", "month", "day"],
+      order: ["year", "month", "day"] as const,
       default: { year: 2008, month: 7, day: 16, hour: 23, minute: 30, second: 1 },
       discardType: false,
       includeBlank: false,
@@ -3282,7 +3282,7 @@ describe("DateHelperTest", () => {
 
   it("select datetime should not change passed options hash", () => {
     const options = {
-      order: ["year", "month", "day"],
+      order: ["year", "month", "day"] as const,
       default: { year: 2008, month: 7, day: 16, hour: 23, minute: 30, second: 1 },
       discardType: false,
       includeBlank: false,
@@ -3292,7 +3292,7 @@ describe("DateHelperTest", () => {
     selectDatetime.call(view, Time.now(), options);
 
     expect(options).toEqual({
-      order: ["year", "month", "day"],
+      order: ["year", "month", "day"] as const,
       default: { year: 2008, month: 7, day: 16, hour: 23, minute: 30, second: 1 },
       discardType: false,
       includeBlank: false,
@@ -3303,7 +3303,7 @@ describe("DateHelperTest", () => {
 
   it("select time should not change passed options hash", () => {
     const options = {
-      order: ["year", "month", "day"],
+      order: ["year", "month", "day"] as const,
       default: { year: 2008, month: 7, day: 16, hour: 23, minute: 30, second: 1 },
       discardType: false,
       includeBlank: false,
@@ -3313,7 +3313,7 @@ describe("DateHelperTest", () => {
     selectTime.call(view, Time.now(), options);
 
     expect(options).toEqual({
-      order: ["year", "month", "day"],
+      order: ["year", "month", "day"] as const,
       default: { year: 2008, month: 7, day: 16, hour: 23, minute: 30, second: 1 },
       discardType: false,
       includeBlank: false,

@@ -1,10 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import {
-  ArgumentError,
-  Store as CacheStore,
-  type Store,
-  type StoreOptions,
-} from "../../../lib/cache/store.js";
+import { ArgumentError, Store as CacheStore, type Store } from "../../../lib/cache/store.js";
+import type { CacheOptions } from "../../../lib/cache/index.js";
 import { assertErrorReported } from "../../../lib/testing/error-reporter-assertions.js";
 import {
   assertCalled,
@@ -34,7 +30,7 @@ function alphanumeric(): string {
 
 /** @internal */
 export interface CacheStoreBehaviorHost {
-  lookupStore(options?: StoreOptions): Store;
+  lookupStore(options?: CacheOptions): Store;
 }
 
 export function cacheStoreBehavior(host: CacheStoreBehaviorHost): void {
@@ -104,7 +100,7 @@ export function cacheStoreBehavior(host: CacheStoreBehaviorHost): void {
   it("fetch with dynamic options", async () => {
     const key = crypto.randomUUID();
     const expiry = Duration.minutes(10).fromNow();
-    const expectedOptions: StoreOptions = { ...cache.options };
+    const expectedOptions: CacheOptions = { ...cache.options };
     delete expectedOptions.expiresIn;
     Object.assign(expectedOptions, { expiresAt: expiry, version: "v42" });
 
@@ -727,8 +723,8 @@ export function cacheStoreBehavior(host: CacheStoreBehaviorHost): void {
     const key = alphanumeric();
     await cache.write(key, "bar");
     const internals = cache as unknown as {
-      readEntry(key: unknown, options: StoreOptions): Promise<{ expiresAt: number | null } | null>;
-      normalizeKey(key: string, options: StoreOptions): Promise<unknown>;
+      readEntry(key: unknown, options: CacheOptions): Promise<{ expiresAt: number | null } | null>;
+      normalizeKey(key: string, options: CacheOptions): Promise<unknown>;
     };
     const time = (await internals.readEntry(await internals.normalizeKey(key, {}), {}))!.expiresAt!;
 

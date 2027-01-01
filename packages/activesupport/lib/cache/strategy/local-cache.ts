@@ -6,19 +6,19 @@ import { ActiveSupport } from "../../namespaces.js";
 import { extractOptionsBang } from "../../core-ext/array/extract-options.js";
 import { IsolatedExecutionState } from "../../isolated-execution-state.js";
 import type { Entry } from "../entry.js";
-import type { StoreOptions } from "../store.js";
+import type { CacheOptions } from "../index.js";
 import { Middleware } from "./local-cache-middleware.js";
 
-type Options = StoreOptions & { event?: Record<string, unknown> };
+type Options = CacheOptions & { event?: Record<string, unknown> };
 
 /** @internal */
 export interface LocalCacheHost {
-  mergedOptions(options?: StoreOptions): StoreOptions;
-  normalizeKey(name: unknown, options?: StoreOptions): Promise<unknown>;
-  normalizeVersion(name: unknown, options?: StoreOptions): Promise<string | undefined>;
-  deserializeEntry(payload: unknown, options?: StoreOptions): Entry | null;
-  serializeEntry(entry: Entry, options?: StoreOptions): unknown;
-  newEntry(value: unknown, options?: StoreOptions): Entry;
+  mergedOptions(options?: CacheOptions): CacheOptions;
+  normalizeKey(name: unknown, options?: CacheOptions): Promise<unknown>;
+  normalizeVersion(name: unknown, options?: CacheOptions): Promise<string | undefined>;
+  deserializeEntry(payload: unknown, options?: CacheOptions): Entry | null;
+  serializeEntry(entry: Entry, options?: CacheOptions): unknown;
+  newEntry(value: unknown, options?: CacheOptions): Entry;
 }
 
 interface Host extends LocalCacheHost {
@@ -35,7 +35,7 @@ interface Host extends LocalCacheHost {
     temporaryCache: LocalStore | null,
     block: () => T | Promise<T>,
   ): Promise<T>;
-  writeCacheValue(name: unknown, value: unknown, options?: StoreOptions): Promise<void>;
+  writeCacheValue(name: unknown, value: unknown, options?: CacheOptions): Promise<void>;
 }
 
 /** @internal */
@@ -130,14 +130,14 @@ export const LocalCache = {
     ));
   },
 
-  async clear(this: Host, options: StoreOptions | null = null): Promise<unknown> {
+  async clear(this: Host, options: CacheOptions | null = null): Promise<unknown> {
     const cache = this.localCache();
     if (cache == null) return await rbCallSuper(this, LocalCache.clear, options);
     cache.clear(options);
     return await rbCallSuper(this, LocalCache.clear, options);
   },
 
-  async cleanup(this: Host, options: StoreOptions | null = null): Promise<void> {
+  async cleanup(this: Host, options: CacheOptions | null = null): Promise<void> {
     const cache = this.localCache();
     if (cache == null) return (await rbCallSuper(this, LocalCache.cleanup, options)) as void;
     cache.clear(options);
@@ -147,7 +147,7 @@ export const LocalCache = {
   async deleteMatched(
     this: Host,
     matcher: unknown,
-    options: StoreOptions | null = null,
+    options: CacheOptions | null = null,
   ): Promise<void> {
     const cache = this.localCache();
     if (cache == null)
@@ -160,7 +160,7 @@ export const LocalCache = {
     this: Host,
     name: string,
     amount = 1,
-    options: StoreOptions = {},
+    options: CacheOptions = {},
   ): Promise<unknown> {
     if (this.localCache() == null)
       return await rbCallSuper(this, LocalCache.increment, name, amount, options);
@@ -175,7 +175,7 @@ export const LocalCache = {
     this: Host,
     name: string,
     amount = 1,
-    options: StoreOptions = {},
+    options: CacheOptions = {},
   ): Promise<unknown> {
     if (this.localCache() == null)
       return await rbCallSuper(this, LocalCache.decrement, name, amount, options);
@@ -189,7 +189,7 @@ export const LocalCache = {
   async fetchMulti(
     this: Host,
     ...names:
-      | [...NonNullable<unknown>[], StoreOptions, (key: unknown) => unknown]
+      | [...NonNullable<unknown>[], CacheOptions, (key: unknown) => unknown]
       | [...NonNullable<unknown>[], (key: unknown) => unknown]
   ): Promise<Map<unknown, unknown>> {
     const block = (names as unknown[]).pop() as (key: unknown) => unknown;
@@ -199,7 +199,7 @@ export const LocalCache = {
         unknown
       >;
 
-    let options: StoreOptions = extractOptionsBang(names);
+    let options: CacheOptions = extractOptionsBang(names);
     options = this.mergedOptions(options);
 
     const keysToNames = new Hash<unknown, unknown>();
@@ -260,7 +260,7 @@ export const LocalCache = {
   async readMultiEntries(
     this: Host,
     names: unknown[],
-    options: StoreOptions = {},
+    options: CacheOptions = {},
   ): Promise<Map<unknown, unknown>> {
     const localCache = this.localCache();
     if (localCache == null)
@@ -311,7 +311,7 @@ export const LocalCache = {
     this: Host,
     key: unknown,
     payload: unknown,
-    options?: StoreOptions,
+    options?: CacheOptions,
   ): Promise<unknown> {
     const returnValue = await rbCallSuper(
       this,
@@ -330,7 +330,7 @@ export const LocalCache = {
   },
 
   /** @internal */
-  async deleteEntry(this: Host, key: unknown, options?: StoreOptions): Promise<boolean> {
+  async deleteEntry(this: Host, key: unknown, options?: CacheOptions): Promise<boolean> {
     const localCache = this.localCache();
     if (localCache != null) localCache.deleteEntry(key);
     return (await rbCallSuper(this, LocalCache.deleteEntry, key, options)) as boolean;
@@ -341,7 +341,7 @@ export const LocalCache = {
     this: Host,
     name: unknown,
     value: unknown,
-    options: StoreOptions = {},
+    options: CacheOptions = {},
   ): Promise<void> {
     name = await this.normalizeKey(name, options);
     const cache = this.localCache()!;
