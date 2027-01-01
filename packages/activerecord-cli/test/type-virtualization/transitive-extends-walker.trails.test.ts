@@ -1455,6 +1455,27 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
       },
     );
 
+    test.each([
+      [
+        "leaves an association to the class when its superclass includes the concern",
+        `extend({}, Concern);\nAcc.included(null, function () { this.belongsTo("owner", { className: "ApplicationRecord" }); })`,
+        "User",
+      ],
+      [
+        "types the association of a module's hook that a superclass has run too",
+        `defineModule({ [included](base) { base.belongsTo("owner", { className: "ApplicationRecord" }); } })`,
+        "ApplicationRecord",
+      ],
+    ])("%s", (_, acc, expected) => {
+      const own = `this.belongsTo("owner", { className: "User" });`;
+      const app = concern("", "", `\n  static { ${own} include(this, Acc); }\n`);
+      app["app/models/post/acc.ts"] = `export const Acc = ${acc};\n`;
+      app["app/models/application-record.ts"] =
+        `import { Acc } from "./post/acc.js";\n${record(" static { include(this, Acc); } ")}`;
+      const found = readers(app, "post", /owner\(\): (\w+) \|/);
+      expect(found).toEqual([expected, expected]);
+    });
+
     test("orders an included hook's skip list with the class's own", () => {
       const sentAt = (body: string) =>
         readers(concern(`base.x = ["sent_at"];`, "", body), "post", SENT_AT);
