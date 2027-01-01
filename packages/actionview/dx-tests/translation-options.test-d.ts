@@ -9,7 +9,7 @@ describe("the options of a translation helper", () => {
   it("takes the keys I18n reads, and any interpolated value", () => {
     view.t("posts.count", { count: 3, default: "None", author: "Ann" });
     view.t("posts.count", { default: [":posts.other", "None"], scope: "blog", locale: "de" });
-    view.t("posts.count", { raise: true });
+    view.t("posts.count", { raise: true, exceptionHandler: null });
     view.l(new Date(), { format: ":short", locale: "de" });
   });
 

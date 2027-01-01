@@ -46,9 +46,11 @@ export type SelectOptions = {
   size?: unknown;
 };
 
+type Zone = { name: string; isMatch?(pattern: RegExp): unknown };
+
 export type TimeZoneSelectOptions = SelectOptions & {
   default?: unknown;
-  model?: { all(): TimeZone[] } | null;
+  model?: { all(): readonly Zone[] } | false | null;
 };
 
 export type WeekdaySelectOptions = SelectOptions & {
@@ -292,20 +294,20 @@ export function timeZoneOptionsForSelect(
   this: FormOptionsHelperHost,
   selected: unknown = null,
   priorityZones: unknown = null,
-  model: { all(): TimeZone[] } = TimeZone,
+  model: { all(): readonly Zone[] } = TimeZone,
 ): SafeBuffer {
   const zoneOptions = htmlSafe("");
 
   let zones = model.all();
-  const convertZones = (list: TimeZone[]) => list.map((z) => [z.toString(), z.name]);
+  const convertZones = (list: readonly Zone[]) => list.map((z) => [z.toString(), z.name]);
 
   if (rtest(priorityZones)) {
     if (priorityZones instanceof RegExp) {
       const pattern = priorityZones;
-      priorityZones = zones.filter((z) => z.isMatch(pattern));
+      priorityZones = zones.filter((z) => z.isMatch!(pattern));
     }
 
-    const priority = priorityZones as TimeZone[];
+    const priority = priorityZones as Zone[];
     zoneOptions.safeConcat(optionsForSelect.call(this, convertZones(priority), selected));
     zoneOptions.safeConcat(
       contentTag.call(this, "option", "-------------", { value: "", disabled: true }),

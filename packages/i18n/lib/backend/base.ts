@@ -54,7 +54,7 @@ export type TranslateOptions = {
   scope?: TranslationKey | TranslationKey[] | null;
   separator?: string | false | null;
   count?: unknown;
-  exceptionHandler?: ExceptionHandlerLike;
+  exceptionHandler?: ExceptionHandlerLike | false | null;
   deepInterpolation?: boolean | null;
   skipInterpolation?: boolean | null;
   resolve?: boolean | null;

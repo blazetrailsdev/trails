@@ -29,6 +29,7 @@ import type {
   textareaTag,
 } from "@blazetrails/actionview";
 import type { collectionSelect, select } from "@blazetrails/actionview/helpers/form-options-helper";
+import { TimeZone } from "@blazetrails/activesupport";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { describe, expectTypeOf, it } from "vitest";
 
@@ -126,6 +127,10 @@ describe("the options of a select helper", () => {
     f.select("author", ["Ann"], { includeBlank: "None" }, { class: "wide", "hx-get": "/search" });
     f.collectionSelect("author", [], "id", "name", { disabled: ["Ann"] }, { multiple: true });
     f.timeZoneSelect("zone", null, { default: "UTC" }, { "hx-get": "/search" });
+    f.timeZoneSelect("zone", null, { model: { all: () => [{ name: "UTC" }] } });
+    f.timeZoneSelect("zone", /US/, { model: TimeZone });
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'name' for an Integer
+    f.timeZoneSelect("zone", null, { model: { all: () => [1] } });
   });
 
   it("rejects a wrong value, and an attribute that belongs in htmlOptions", () => {
