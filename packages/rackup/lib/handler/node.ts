@@ -360,15 +360,13 @@ export class Node {
     const http = await getHttpAsync();
     const outstanding = new WeakMap<HttpSocket, number>();
     const server = http.createServer((req, res) => {
-      const { socket } = res;
-      if (socket != null) {
-        outstanding.set(socket, (outstanding.get(socket) ?? 0) + 1);
-        res.on("close", () => {
-          const count = outstanding.get(socket)! - 1;
-          outstanding.set(socket, count);
-          if (count === 0 && !server.listening) socket.destroySoon?.();
-        });
-      }
+      const socket = req.socket as HttpSocket;
+      outstanding.set(socket, (outstanding.get(socket) ?? 0) + 1);
+      res.on("close", () => {
+        const count = outstanding.get(socket)! - 1;
+        outstanding.set(socket, count);
+        if (count === 0 && !server.listening) socket.destroySoon?.();
+      });
       handler.service(req, res).catch((error: unknown) => {
         stderr.write(
           `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
