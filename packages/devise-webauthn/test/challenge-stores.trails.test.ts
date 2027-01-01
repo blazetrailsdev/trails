@@ -14,10 +14,12 @@ import { origin, randomChallenge } from "./support/request-test.js";
 const REDIS_URL = getEnv("REDIS_URL") ?? "redis://localhost:6379/0";
 
 const redis = new Redis({ url: REDIS_URL });
-const REDIS_UP = await redis.ping().then(
-  () => true,
-  () => false,
-);
+const REDIS_UP =
+  getEnv("REDIS_URL") != null ||
+  (await redis.ping().then(
+    () => true,
+    () => false,
+  ));
 await redis.close();
 
 const cleanup: (() => Promise<unknown>)[] = [];

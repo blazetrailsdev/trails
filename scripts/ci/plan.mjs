@@ -149,6 +149,7 @@ export const PACKAGE_GATES = {
     "activesupport",
     "dalli",
     "flipper",
+    "devise-webauthn",
   ],
 };
 

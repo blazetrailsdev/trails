@@ -9,6 +9,7 @@ PROMISE_ALL_RE='^(eslint/|packages/parity/eslint/|eslint\.config\.mjs$|package\.
 SATELLITES='activestorage:activestorage:dependencies,peerDependencies,devDependencies
 actioncable:actioncable:dependencies,peerDependencies,devDependencies
 actioncable:flipper:dependencies
+actioncable:devise-webauthn:dependencies
 actioncable:rack-attack:dependencies,peerDependencies,devDependencies
 actioncable:redis:dependencies,peerDependencies,devDependencies
 actioncable:redis-client:dependencies,peerDependencies,devDependencies
