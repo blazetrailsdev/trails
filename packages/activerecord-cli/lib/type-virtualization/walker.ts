@@ -1996,7 +1996,9 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     const yielded = asteriskToken && yieldedBy(node, isThrough);
     reading.delete(node);
     if (yielded)
-      return `${isAsync(node) ? "AsyncGenerator" : "Generator"}<${yielded}, ${returned ?? "unknown"}, unknown>`;
+      return isAsync(node)
+        ? `AsyncGenerator<${yielded}, Awaited<${returned ?? "unknown"}>, unknown>`
+        : `Generator<${yielded}, ${returned ?? "unknown"}, unknown>`;
     return isAsync(node) ? `Promise<Awaited<${returned ?? "unknown"}>>` : returned;
   };
   const yieldedBy = (node: ts.Node, isThrough: boolean): string => {
@@ -2007,7 +2009,11 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       if (child.kind !== kinds.YieldExpression) return;
       const { expression, asteriskToken } = child as ts.YieldExpression;
       const type = expression ? widen(typeOf(expression, isThrough)) : "undefined";
-      types.push((asteriskToken ? iterated(type) : type) ?? "unknown");
+      const items = isAsync(node)
+        ? taken("AsyncIterable<infer __R> | Iterable<infer __R>", type)
+        : iterated(type);
+      const item = (asteriskToken ? items : type) ?? "unknown";
+      types.push(isAsync(node) ? `Awaited<${item}>` : item);
     };
     (node as ts.FunctionDeclaration).body?.forEachChild(visit);
     return [...new Set(types)].join(" | ") || "never";
@@ -2114,41 +2120,78 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     };
     const isOwnName = (node: ts.Node): boolean =>
       isAccess(node) && node.expression.kind === kinds.ThisKeyword && accessName(node) === name;
-    const nodesOf = (node: ts.Node): ts.Node[] => {
-      const nodes: ts.Node[] = [];
+    type State = ReadonlySet<ts.Node | undefined>;
+    const exits: State[] = [];
+    const either = (...states: State[]): State => new Set(states.flatMap((state) => [...state]));
+    const isOpaque = (node: ts.Node): boolean =>
+      /^(Do|While|For|ForIn|ForOf|Try|Switch|Labeled)Statement$/.test(kinds[node.kind]) ||
+      !!(node as Partial<ts.PropertyAccessExpression>).questionDotToken;
+    const inOrder = (node: ts.Node, state: State): State => {
+      node.forEachChild((child) => {
+        state = after(child, state);
+      });
+      return state;
+    };
+    const everyState = (node: ts.Node, state: State): State => {
+      const states = [state];
       const visit = (child: ts.Node): void => {
         if (isFunction(child) || isClass(child)) return;
-        nodes.push(child);
+        if (isOwnName(child) && writeOf(child))
+          states.push(after(wrapping(child).parent, new Set()));
         child.forEachChild(visit);
       };
       visit(node);
-      return nodes;
+      return either(...states);
     };
-    const isCertain = (node: ts.Node | undefined): boolean => {
-      const { statements } = (node ?? {}) as Partial<ts.Block>;
-      const { expression } = (node ?? {}) as Partial<ts.ExpressionStatement>;
-      const { thenStatement, elseStatement } = (node ?? {}) as Partial<ts.IfStatement>;
-      if (statements) return statements.some(isCertain);
-      if (thenStatement) return isCertain(thenStatement) && isCertain(elseStatement);
-      return !!node && ts.isExpressionStatement(node) && !!written(expression!);
+    const after = (node: ts.Node, state: State): State => {
+      if (state.size === 0 || isFunction(node) || isClass(node)) return state;
+      if (node.kind === kinds.ReturnStatement) exits.push(inOrder(node, state));
+      if (node.kind === kinds.ReturnStatement || node.kind === kinds.ThrowStatement)
+        return new Set();
+      const value = written(node);
+      if (value) return after(value, state).size > 0 ? new Set([value]) : new Set();
+      if (isOwnName(node) && writeOf(node)) return new Set([node]);
+      if (isOpaque(node)) {
+        const every = everyState(node, state);
+        if (/\breturn\b/.test(node.getText())) exits.push(every);
+        return every;
+      }
+      const { left, operatorToken } = node as ts.BinaryExpression;
+      if (ts.isBinaryExpression(node) && /^(&&|\|\||\?\?)/.test(operatorToken.getText())) {
+        const read = after(left, state);
+        return either(read, after(node.right, read));
+      }
+      const { expression, thenStatement, elseStatement } = node as ts.IfStatement;
+      if (node.kind === kinds.IfStatement) {
+        const read = after(expression, state);
+        return either(
+          after(thenStatement, read),
+          elseStatement ? after(elseStatement, read) : read,
+        );
+      }
+      const { condition, whenTrue, whenFalse } = node as ts.ConditionalExpression;
+      if (node.kind === kinds.ConditionalExpression) {
+        const read = after(condition, state);
+        return either(after(whenTrue, read), after(whenFalse, read));
+      }
+      return inOrder(node, state);
     };
     const bodies = members.flatMap((other) => {
       const { body } = other as Partial<ts.ConstructorDeclaration>;
       const isRun = isStatic
         ? ts.isClassStaticBlockDeclaration(other)
         : other.kind === kinds.Constructor;
-      return isRun && body ? [...body.statements] : [];
+      return isRun && body ? body : [];
     });
-    const last = bodies.map(isCertain).lastIndexOf(true);
-    const nodes = bodies.slice(Math.max(last, 0)).flatMap(nodesOf);
-    const values = nodes.flatMap((node) => written(node) ?? []);
-    const isOther = (node: ts.Node): boolean =>
-      isOwnName(node) && !!writeOf(node) && !written(wrapping(node).parent);
-    if (values.length === 0 || nodes.some(isOther)) return undefined;
-    const types = values.map((value) => widen(typeOf(value)));
+    const end = bodies.reduce((state, body) => after(body, state), new Set([undefined]) as State);
+    const values = [...either(end, ...exits)];
+    const assigned = values.filter((value) => value !== undefined);
+    if (assigned.length === 0 || assigned.some(isOwnName)) return undefined;
+    const types = assigned.map((value) => widen(typeOf(value as ts.Expression)));
     if (!types.every((type) => type)) return undefined;
     if (types.every((type) => /^(null|undefined)$/.test(type!))) return undefined;
-    return `(${[...new Set(types), ...(last < 0 ? ["undefined"] : [])].join(" | ")})`;
+    const isUnset = values.length > assigned.length;
+    return `(${[...new Set(types), ...(isUnset ? ["undefined"] : [])].join(" | ")})`;
   };
   const typeOfMembers = (members: Map<string | undefined, ClassMember[]>): LocalClass["own"] => {
     const fields: LocalClass["own"] = new Map();

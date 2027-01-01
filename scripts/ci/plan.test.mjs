@@ -493,8 +493,8 @@ describe("plan: ci-plan-lint-shards", () => {
       "rest",
     ]);
     expect(matrixFor("lint", ALL_ON)).toEqual(UNDEFERRED);
-    expect(runs("lint", { ...ALL_ON, docs_only: "true" })).toBe(false);
-    const app = { ...ALL_ON, docs_only: "true", lint_files: "examples/chat/app/x.ts" };
+    expect(runs("lint", { ...ALL_OFF, docs_only: "true" })).toBe(false);
+    const app = { ...ALL_OFF, docs_only: "true", examples_affected: "true" };
     expect(runs("lint", app)).toBe(true);
   });
 

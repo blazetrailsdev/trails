@@ -1526,6 +1526,8 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         indexed: '() => ns["User"].where()',
         held: "() => holder.user.where()",
         called: "() => admins()",
+        calledWith: "() => admins(1)",
+        heldAsOwn: "() => post.where()",
         bare: "() => String(1)",
         own: "() => Post.where()",
         ownPicked: "() => pickOwn().where()",
@@ -1537,9 +1539,9 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
       const body = Object.entries(scopes).map(([name, fn]) => `this.scope("${name}", ${fn});\n`);
       const app: Record<string, string> = models(`\n  static {\n${body.join("")}  }\n`);
       app["app/models/post.ts"] +=
-        `import { User } from "./user.js";\nimport * as ns from "./user.js";\nimport { Base, Relation } from "@blazetrails/activerecord";\nimport { admins, holder, pick, pickOwn } from "./held.js";\n`;
+        `import { User } from "./user.js";\nimport * as ns from "./user.js";\nimport { Base, Relation } from "@blazetrails/activerecord";\nimport { admins, holder, pick, pickOwn, post } from "./held.js";\n`;
       app["app/models/held.ts"] =
-        `import { Relation } from "@blazetrails/activerecord";\nimport { Post } from "./post.js";\nimport { User } from "./user.js";\nexport const holder = { user: User, latest: Post };\nexport function pick() { return User; }\nexport function pickOwn() { return Post; }\nexport function admins(): Relation<User> { return User.where(); }\n`;
+        `import { Relation } from "@blazetrails/activerecord";\nimport { Post } from "./post.js";\nimport { User } from "./user.js";\nexport const post = User;\nexport const holder = { user: User, latest: Post };\nexport function pick() { return User; }\nexport function pickOwn() { return Post; }\nexport function admins(n?: number): Relation<User> { return User.where(); }\n`;
       const dir = stubbedDir();
       const main = path.join(dir, "main.ts");
       const texts = readers(app, "post", /([^]*)/);
@@ -1549,7 +1551,7 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
           RegExp(`static (${name}): (\\{.*\\});`).exec(text!)![2],
           `{ ${RegExp(` (${name}<__Relation .*;)`).exec(text!)![1]} }`,
         ]);
-        const models = `import { Base, Relation } from "@blazetrails/activerecord";\ndeclare class User extends Base ${user}\ndeclare const ns: { User: typeof User };\ndeclare const holder: { user: typeof User; latest: typeof Post };\ndeclare function pick(): typeof User;\ndeclare function pickOwn(): typeof Post;\ndeclare function admins(): Relation<User>;\ndeclare class Post extends Base { title: string }\ndeclare class Special extends Post { kind: string }\n`;
+        const models = `import { Base, Relation } from "@blazetrails/activerecord";\ndeclare class User extends Base ${user}\ndeclare const ns: { User: typeof User };\ndeclare const holder: { user: typeof User; latest: typeof Post };\ndeclare function pick(): typeof User;\ndeclare function pickOwn(): typeof Post;\ndeclare function admins(n?: number): Relation<User>;\ndeclare const post: typeof User;\ndeclare class Post extends Base { title: string }\ndeclare class Special extends Post { kind: string }\n`;
         const reads = Object.keys(scopes).flatMap((name, i) => [
           `declare const c${i}: typeof Special & { ${name}: ${types[2 * i]} };\nconst s${i} = c${i}.${name}();\n`,
           `declare const r${i}: Relation<Special> & ${types[2 * i + 1]};\nconst t${i} = r${i}.${name}();\n`,
@@ -1566,7 +1568,7 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         const [other, special] = ["User", "Special"].map((m) => `Relation<${m}, false, ${m}>`);
         const sorted = read.map((type) => type.split(" | ").sort().join(" | "));
         const both = `${special} | ${other}`;
-        const expected = [both, ...Array(11).fill(other), "string", ...Array(6).fill(special)];
+        const expected = [both, ...Array(13).fill(other), "string", ...Array(6).fill(special)];
         expect(sorted).toEqual(expected.flatMap((type) => [type, type]));
       }
       fs.rmSync(dir, { recursive: true, force: true });
@@ -2161,6 +2163,42 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         ["class L { a; constructor() { this.a = ''; this.a = 1; } }\nreturn new L().a;", "number"],
         ["class L { a; constructor(q: Page) { this.a = q; } }\nreturn new L(b!).a;", "Page"],
         ["class L { a; constructor() { this.a += 1; } }\nreturn new L().a;", "unknown"],
+        [
+          "class L { a; constructor() { if (b) return; this.a = 1; } }\nreturn new L().a;",
+          "number | undefined",
+        ],
+        [
+          "class L { a; constructor() { this.a = ''; if (b) return; this.a = 1; } }\nreturn new L().a;",
+          "string | number",
+        ],
+        [
+          "class L { a; constructor() { for (const x of []) { if (x) return; } this.a = 1; } }\nreturn new L().a;",
+          "number | undefined",
+        ],
+        [
+          "class L { a; constructor() { if (b) throw 1; else this.a = 1; } }\nreturn new L().a;",
+          "number",
+        ],
+        [
+          "class L { a; c; constructor() { this.a = this.c = 1; } }\nreturn [new L().a, new L().c];",
+          "number[]",
+        ],
+        [
+          "class L { a; constructor() { b && (this.a = 1); } }\nreturn new L().a;",
+          "number | undefined",
+        ],
+        [
+          "class L { a; constructor() { const q = b ? (this.a = 1) : (this.a = ''); } }\nreturn new L().a;",
+          "string | number",
+        ],
+        [
+          "class L { async *a() { yield 1; } async *c() { yield* this.a(); } }\nreturn new L().c();",
+          "AsyncGenerator<number, undefined, unknown>",
+        ],
+        [
+          "class L { async *a() { yield Promise.resolve(1); yield* Page.all(); } }\nreturn new L().a();",
+          "AsyncGenerator<number | Page, undefined, unknown>",
+        ],
         ["class L { static a; static { this.a = 1; } }\nreturn L.a;", "number"],
         ["class L extends Pro { run() { return this.q; } }\nreturn new L().run();", "any"],
         [

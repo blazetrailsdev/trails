@@ -21,6 +21,7 @@
 
 import { execFile } from "child_process";
 import { ESLint } from "eslint";
+import { readFile } from "fs/promises";
 import * as path from "path";
 import { promisify } from "util";
 import { PACKAGE_TREES, ROOT_PACKAGE_DIRS } from "./api-compare/config.js";
@@ -47,7 +48,7 @@ export const RULES = [
 export const ZERO_BASELINE = new Set(["blazetrails/rails-error-parity::inventedMessage"]);
 
 const EXAMPLE_SOURCES = ["app", "config", "lib", "electron"].flatMap((dir) =>
-  ["ts", "tsx"].map((ext) => `:(glob)examples/*/${dir}/**/*.${ext}`),
+  ["ts", "tsx", "tse"].map((ext) => `:(glob)examples/*/${dir}/**/*.${ext}`),
 );
 
 /** Violations per `<file>::<rule>` with a non-zero count. */
@@ -82,15 +83,57 @@ export async function changedFiles(ref: string, cwd = ROOT_DIR): Promise<string[
 }
 
 function linter(cwd: string): ESLint {
-  return new ESLint({ cwd, ruleFilter: ({ ruleId }) => RULES.includes(ruleId) });
+  return new ESLint({
+    cwd,
+    ruleFilter: ({ ruleId }) => RULES.includes(ruleId),
+    overrideConfig: {
+      files: ["**/*.tse.ts"],
+      languageOptions: { parserOptions: { projectService: false, project: null } },
+    },
+  });
+}
+
+function lintPath(file: string, cwd: string): string {
+  return path.join(cwd, file.endsWith(".tse") ? `${file}.ts` : file);
+}
+
+/** The code of a template's tags, each text between two tags one `;`. */
+export function templateCode(source: string): string {
+  const tags = source.matchAll(/<%(?!%)(#?)[-=]*([^]*?)[-]?%>/g);
+  return [...tags]
+    .map(([, comment, code]) => (comment ? "" : code.replace(/^!\s*types:([^]*)!$/, "type _ =$1")))
+    .join("\n;");
+}
+
+async function lintSource(
+  eslint: ESLint,
+  file: string,
+  text: string,
+  cwd: string,
+): Promise<ESLint.LintResult["messages"]> {
+  const isTemplate = file.endsWith(".tse");
+  const filePath = lintPath(file, cwd);
+  const code = isTemplate ? templateCode(text) : text;
+  const messages = (await eslint.lintText(code, { filePath })).flatMap((r) => r.messages);
+  const fatal = messages.find((m) => m.fatal);
+  if (isTemplate && fatal) throw new Error(`${file}: ${fatal.message}`);
+  return messages;
 }
 
 /** The working tree's counts over `files`. */
 export async function measure(files: string[], cwd = ROOT_DIR): Promise<RuleCounts> {
   const counts: RuleCounts = {};
   if (files.length === 0) return counts;
-  const results = await linter(cwd).lintFiles(files);
+  const eslint = linter(cwd);
+  const [templates, sources] = [true, false].map((isTemplate) =>
+    files.filter((file) => file.endsWith(".tse") === isTemplate),
+  );
+  const results = sources.length > 0 ? await eslint.lintFiles(sources) : [];
   for (const r of results) tally(counts, path.relative(cwd, r.filePath), r.messages);
+  for (const file of templates) {
+    const text = await readFile(path.join(cwd, file), "utf-8");
+    tally(counts, file, await lintSource(eslint, file, text, cwd));
+  }
   return counts;
 }
 
@@ -117,10 +160,8 @@ export async function measureAt(ref: string, files: string[], cwd = ROOT_DIR): P
     const atRef = present.has(file) ? file : movedFromSrc.get(file);
     if (atRef === undefined || !present.has(atRef)) continue;
     const text = await git(["show", `${ref}:${atRef}`], cwd);
-    const filePath = path.join(cwd, file);
-    if (await eslint.isPathIgnored(filePath)) continue;
-    for (const r of await eslint.lintText(text, { filePath }))
-      tally(counts, file, r.messages, true);
+    if (await eslint.isPathIgnored(lintPath(file, cwd))) continue;
+    tally(counts, file, await lintSource(eslint, file, text, cwd), true);
   }
   return counts;
 }

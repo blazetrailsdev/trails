@@ -418,7 +418,7 @@ export const LANES = {
     },
   },
   lint: {
-    run: (c) => !c.docs || (c.pr && /^examples\//m.test(c.out.lint_files ?? "")),
+    run: (c) => !c.docs || (c.pr && c.is("examples_affected")),
     shards: (c) => (c.out.lint_files === "__ALL__" ? LINT_ALL_SHARDS : ["rest"]),
   },
   "promise-counts": {

@@ -1089,13 +1089,17 @@ function scopeLine(
         .join("");
     const named = [...returned.matchAll(NAMED_MODEL)].map(([, klass]) => klass);
     const called = [...new Set([...calledClasses(returned), ...named])];
-    const own = [info.name, camelize(info.name, false)];
-    const known = ["default", "Base", ...own, ...types.map((type) => /^\w*/.exec(type)![0])];
+    const known = ["default", "Base", info.name, ...types.map((type) => /^\w*/.exec(type)![0])];
     const others = called.filter((klass) => !known.includes(lastOf(klass)));
     const defaults = called.filter((klass) => lastOf(klass) === "default");
-    const isCalled = [...new Set(returned.match(/typeof [\w$]+ extends \(\) => infer/g))]
+    const isCalled = [
+      ...new Set(returned.match(/typeof [\w$]+ extends \((\.\.\.args: any)?\) => infer/g)),
+    ]
       .map((text) => text.replace(/ extends.*/, ""))
-      .map((fn) => `[__Return] extends [ReturnType<${fn}>] ? false : `)
+      .map(
+        (fn) =>
+          `([unknown] extends [ReturnType<${fn}>] ? false : [__Return] extends [ReturnType<${fn}>] ? true : false) extends true ? false : `,
+      )
       .join("");
     const isOwn = `0 extends 1 & __Other ? true : ${isOther(others)}[__Other, ${info.name}] extends [${info.name}, __Other] ? true : ${isOther(defaults)}${isCalled}${isBaseType("__Other")}`;
     const isOwnRelation = `__Return extends ${AR_IMPORT}.Relation<any, any, any> ? InstanceType<__Return["model"]> extends infer __Other ? ${isOwn} : never : false`;
