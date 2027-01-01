@@ -1,5 +1,6 @@
 import { ActionController } from "@blazetrails/actionpack";
 import { days } from "@blazetrails/activesupport";
+import { Devise } from "@blazetrails/devise";
 import { FakeClient } from "@blazetrails/webauthn/fake-client.js";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ApplicationIntegrationTest } from "../test-helper.ts";
@@ -226,8 +227,11 @@ describe("EverythingTest", () => {
     const failure = (reason: string) =>
       `Could not authenticate you from EverythingDeveloper because "${reason}".`;
     ActionController.Base.allowForgeryProtection = true;
-    await t.post(START);
-    ActionController.Base.allowForgeryProtection = false;
+    try {
+      await t.post(START);
+    } finally {
+      ActionController.Base.allowForgeryProtection = false;
+    }
     expect(t.response.location).toBe(SIGN_IN);
     expect(await pageOf(t).flash("alert")).toBe(
       failure("Actioncontroller::invalidauthenticitytoken"),
@@ -239,6 +243,22 @@ describe("EverythingTest", () => {
 
     await t.post(`${START}/callback`, { params: { email: " Katherine@Example.com" } });
     expect(await isSignedIn()).toBe(true);
+  });
+
+  it("links to OmniAuth only where Devise has the provider, which production does not", async () => {
+    const links = async () => {
+      await t.get("/everythings/sign-in");
+      expect(t.response.status).toBe(200);
+      return pageOf(t).nodes(`form[action='${START}']`).length;
+    };
+    expect(await links()).toBe(1);
+    const { everything_developer } = Devise.omniauthConfigs;
+    delete Devise.omniauthConfigs.everything_developer;
+    try {
+      expect(await links()).toBe(0);
+    } finally {
+      Devise.omniauthConfigs.everything_developer = everything_developer;
+    }
   });
 
   it("keeps remember-me cookies after a sign-out when Devise is set to", async () => {

@@ -1,3 +1,4 @@
+import { Devise } from "@blazetrails/devise";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { ApplicationRecord } from "./application-record.ts";
 
@@ -36,11 +37,15 @@ export class Everything extends ApplicationRecord {
       {
         maximumAttempts: 10,
         signInAfterResetPassword: false,
-        omniauthProviders: ["everything_developer"],
       },
     );
     this.serialize("otp_backup_codes", { type: Array, coder: JSON });
     this.beforeUpdate(":endRememberMe", { if: ":isTurningCodesOn" });
+  }
+
+  /** The provider of its own, which production does not have. */
+  static get omniauthProviders(): string[] {
+    return Devise.omniauthProviders.filter((name) => name === "everything_developer");
   }
 
   /** Magic links make this false for every account, which switches the password rules off. */
