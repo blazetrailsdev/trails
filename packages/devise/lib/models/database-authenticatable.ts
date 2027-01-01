@@ -1,7 +1,8 @@
 import type { Base } from "@blazetrails/activerecord";
 import { Concern, extend, isBlank, isPresent } from "@blazetrails/activesupport";
 import { hashAref, hashDelete } from "@blazetrails/ruby-compat/hash";
-import { classModule } from "@blazetrails/ruby-compat/include";
+import { classModule, methodOwner } from "@blazetrails/ruby-compat/include";
+import { rbModAttrReader, rbModAttrWriter } from "@blazetrails/ruby-compat/object";
 import type { ModelClass } from "../models.js";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
@@ -62,6 +63,9 @@ export class DatabaseAuthenticatable {
   static readonly [classModule] = true;
   declare static ClassMethods: typeof ClassMethods;
 
+  declare readonly currentPassword: string | null;
+  declare passwordConfirmation: string | null;
+
   /** @internal */
   declare _password?: string | null;
   /**
@@ -76,18 +80,6 @@ export class DatabaseAuthenticatable {
   /** @internal */
   declare _skipPasswordChangeNotification?: boolean;
 
-  get currentPassword(): string | null {
-    return this._currentPassword ?? null;
-  }
-
-  get passwordConfirmation(): string | null {
-    return this._passwordConfirmation ?? null;
-  }
-
-  set passwordConfirmation(value: string | null) {
-    this._passwordConfirmation = value;
-  }
-
   skipEmailChangedNotificationBang(): void {
     this._skipEmailChangedNotification = true;
   }
@@ -98,10 +90,6 @@ export class DatabaseAuthenticatable {
 
   static requiredFields(klass: DatabaseAuthenticatableClass): string[] {
     return ["encrypted_password", ...klass.authenticationKeys];
-  }
-
-  get password(): string | null {
-    return this._password ?? null;
   }
 
   set password(newPassword: string | null) {
@@ -224,6 +212,13 @@ export class DatabaseAuthenticatable {
 extend(DatabaseAuthenticatable, Concern);
 Object.defineProperty(DatabaseAuthenticatable, "ClassMethods", { value: ClassMethods });
 Concern.included.call(DatabaseAuthenticatable, null, function (this: DatabaseAuthenticatableClass) {
+  const body = (this as unknown as typeof Base).prototype;
+  const readers = ["password", "currentPassword", "passwordConfirmation"].filter(
+    (mid) => methodOwner(body, mid) !== this,
+  );
+  const writers = ["passwordConfirmation"].filter((mid) => methodOwner(body, `${mid}=`) !== this);
+  rbModAttrReader(this, ...readers);
+  rbModAttrWriter(this, ...writers);
   this.afterUpdate(":sendEmailChangedNotification", { if: ":isSendEmailChangedNotification" });
   this.afterUpdate(":sendPasswordChangeNotification", {
     if: ":isSendPasswordChangeNotification",

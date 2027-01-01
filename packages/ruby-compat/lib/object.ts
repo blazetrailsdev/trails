@@ -1682,6 +1682,9 @@ function rbAttr(klass: object, id: string, read: boolean, write: boolean): void 
     attriv,
   );
   const previous = Object.getOwnPropertyDescriptor(table, id);
+  if (table !== klass && Object.hasOwn(table, INCLUDED_KEYS)) {
+    (table as Record<symbol, Set<string>>)[INCLUDED_KEYS].delete(id);
+  }
   defineAccessorHalf(table, id, {
     enumerable: table.constructor?.prototype !== table,
     ...(read

@@ -65,6 +65,7 @@
   "devDependencies": {
     "@blazetrails/actionmailer": "workspace:*",
     "@blazetrails/cbor": "workspace:*",
+    "@blazetrails/devise-two-factor": "workspace:*",
     "@blazetrails/nokogiri": "workspace:*",
     "@blazetrails/rack-test": "workspace:*",
     "@blazetrails/redis": "workspace:*",

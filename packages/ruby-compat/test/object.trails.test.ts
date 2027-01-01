@@ -1082,6 +1082,28 @@ describe("rbModDefineMethod", () => {
 });
 
 describe("rbModAttrReader / rbModAttrWriter / rbModMethodDefined", () => {
+  it("defines the reader on the class, ahead of a module included later", () => {
+    class Writer {
+      static readonly [classModule] = true;
+      set title(value: string) {
+        (this as { _title?: string })._title = value;
+      }
+    }
+    class Reader {
+      static readonly [classModule] = true;
+      get title(): string {
+        return "module";
+      }
+    }
+    class Book {}
+    include(Book, Writer);
+    rbModAttrReader(Book, "title");
+    include(Book, Reader);
+    const book = new Book() as { title: string };
+    book.title = "own";
+    expect(book.title).toBe("own");
+  });
+
   it("defines a plain-object module's reader where include() copies it", () => {
     const mod = {};
     rbModAttrReader({ prototype: mod }, "x");

@@ -1,5 +1,6 @@
 import "../test-helper.js";
 import { Parameters } from "@blazetrails/actionpack";
+import { Base } from "@blazetrails/activerecord";
 import { describe, expect, it } from "vitest";
 import "@blazetrails/vitest-matchers";
 import { ParameterSanitizer } from "../../lib/index.js";
@@ -76,5 +77,28 @@ describe("DatabaseAuthenticatable with sanitized params", () => {
 
     expect(resetUser.errors.isEmpty()).toBe(true);
     expect(user.isValidPassword("pass4321")).toBe(true);
+  });
+});
+
+describe("DatabaseAuthenticatable password readers", () => {
+  useDeviseSchema();
+
+  it("keeps the readers and writers the model defines", () => {
+    class ShoutingUser extends Base {
+      static {
+        this.tableName = "users";
+        this.devise("databaseAuthenticatable");
+      }
+
+      get password(): string | null {
+        return (this as { _password?: string | null })._password?.toUpperCase() ?? null;
+      }
+
+      set password(value: string | null) {
+        (this as { _password?: string | null })._password = `${value}!`;
+      }
+    }
+
+    expect(new ShoutingUser({ password: "secret" }).password).toBe("SECRET!");
   });
 });
