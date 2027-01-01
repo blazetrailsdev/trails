@@ -21,6 +21,7 @@ import { EC, ECError, _fixed, _toInt, pkeyRead as ecPkeyRead } from "./openssl-p
 import { PKey, PKeyError, _hostVerify, _pem, _unpem, generateKey } from "./openssl-pkey.js";
 import { TopLevel, rbObjClassname } from "./object.js";
 import { constSet } from "./include.js";
+import { Thread } from "./thread.js";
 import { TypeError as RbTypeError } from "./type-error.js";
 import { OpenSSLError, SSL_VERIFY_CODES, _isHostSslError } from "./openssl-error.js";
 
@@ -1096,10 +1097,15 @@ export class SSLSocket<IO extends SSLSocketIO = SSLSocketIO> {
    */
   async connect(): Promise<this> {
     const setup = await this.context._setup();
-    await this._startSsl({
-      ...setup,
-      verifyPeerCb: await this.context._verifyPeerCb(this, setup),
+    const verifyPeerCb = await this.context._verifyPeerCb(this, setup);
+    const failure = await Thread.blockingRegion<{ raised: unknown } | null>((resume) => {
+      this._startSsl({ ...setup, verifyPeerCb }).then(
+        () => resume(null),
+        (raised: unknown) => resume({ raised }),
+      );
+      return () => {};
     });
+    if (failure !== null) throw failure.raised;
     return this;
   }
 

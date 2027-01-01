@@ -54,13 +54,17 @@ describe("Logger::LogDevice where flock falls back to a lock file", { timeout: 6
     expect(readFileSync(log, "utf8").match(/^line \d/gm)).toHaveLength(9);
   });
 
-  it("skips one rotation past a leftover lock file once another process has rotated", () => {
+  it.each([
+    ["once another process has rotated", `fs.renameSync(path, path + ".0");`],
+    ["with a shift_age of now", `dev = new dev.constructor(path, { shiftAge: "now" });`],
+  ])("skips one rotation past a leftover lock file %s", (_, setup) => {
     const { stderr } = run(`
-      logger.info("x".repeat(300));
-      const fs = await import("node:fs");
-      fs.renameSync(logger.logdev.filename, logger.logdev.filename + ".0");
-      for (const name of ["", ".lock"]) fs.writeFileSync(logger.logdev.filename + name, "");
-      for (let i = 0; i < 5; i++) logger.info("x");
+      const [fs, path] = [await import("node:fs"), logger.logdev.filename];
+      let dev = logger.logdev;
+      dev.write("x".repeat(300));
+      ${setup}
+      for (const name of [path, path + ".lock"]) fs.appendFileSync(name, "");
+      for (let i = 0; i < 5; i++) dev.write("x");
     `);
 
     expect(stderr.match(/log rotation skipped/g)).toHaveLength(1);

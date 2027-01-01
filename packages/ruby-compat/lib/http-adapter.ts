@@ -417,22 +417,15 @@ function _nodeStartTls(
       if (verified) options.sessionNewCb!(session!);
     });
   }
-  const secure = Thread.blockingRegion<{ raised: unknown } | null>((resume) => {
-    const forget = () => {
-      io.removeListener("error", onError);
-      io.removeListener("secureConnect", onSecure);
-    };
-    const onError = (raised?: unknown) => {
-      forget();
-      resume({ raised });
-    };
-    const onSecure = () => {
-      forget();
+  const secure = new Promise<void>((resolve, reject) => {
+    io.once("error", reject);
+    io.once("secureConnect", () => {
+      io.removeListener("error", reject);
       try {
         _verifyPeerChain(io, options);
-      } catch (raised) {
+      } catch (e) {
         io.destroy();
-        resume({ raised });
+        reject(e);
         return;
       }
       verified = true;
@@ -440,16 +433,8 @@ function _nodeStartTls(
         const cert = io.getPeerCertificate!();
         options.peerCertCb(cert?.raw != null ? new Uint8Array(cert.raw) : null);
       }
-      resume(null);
-    };
-    io.on("error", onError);
-    io.on("secureConnect", onSecure);
-    return () => {
-      forget();
-      io.on("error", () => {});
-    };
-  }).then((failure) => {
-    if (failure !== null) throw failure.raised;
+      resolve();
+    });
   });
   return { io, secure };
 }

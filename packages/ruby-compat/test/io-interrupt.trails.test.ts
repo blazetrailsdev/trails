@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { IO } from "../lib/io.js";
 import "../lib/net/http.js";
 import { Net } from "../lib/net/protocol.js";
+import { OpenSSL } from "../lib/openssl.js";
 import { TCPSocket } from "../lib/socket.js";
-import { Thread } from "../lib/thread.js";
+import { rbFSleep, Thread } from "../lib/thread.js";
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -82,5 +83,32 @@ describe("a thread blocked on IO", () => {
   it("is interrupted in a wait for a Net::HTTP response", async () => {
     const http = () => new Net.HTTP("127.0.0.1", port).get("/");
     expect(await interrupt(http)).toEqual(interrupted);
+  });
+
+  const ssl = (io: Awaited<ReturnType<typeof TCPSocket.open>>) =>
+    new OpenSSL.SSL.SSLSocket(io, new OpenSSL.SSL.SSLContext());
+
+  it("is interrupted in a TLS handshake", async () => {
+    const io = await TCPSocket.open("127.0.0.1", port);
+    expect(await interrupt(() => ssl(io).connect())).toEqual(interrupted);
+    io.close();
+  });
+
+  it("is still interrupted after it gives up on a connect_nonblock", async () => {
+    let abandon = () => {};
+    const abandoned = new Promise<void>((resolve) => (abandon = resolve));
+    const thread = new Thread(async () => {
+      const io = await TCPSocket.open("127.0.0.1", port);
+      expect(await ssl(io).connectNonblock({ exception: false })).toBe("wait_readable");
+      expect(await io.waitReadable(0.03)).toBe(false);
+      io.close();
+      abandon();
+      await wait(30);
+      await rbFSleep(0.1);
+    });
+    thread.reportOnException = false;
+    await abandoned;
+    thread.raise("stop");
+    await expect(Promise.resolve(thread.join())).rejects.toThrow("stop");
   });
 });
