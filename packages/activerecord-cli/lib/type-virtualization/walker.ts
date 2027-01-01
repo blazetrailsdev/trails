@@ -1785,9 +1785,16 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       return `([${values.join(", ")}] extends [${bound.join(", ")}] ? ${rest} : never)`;
     }, spell(type));
   };
-  const taken = (pattern: string, type: Text): Text =>
-    type && `(${type} extends ${pattern} ? __R : unknown)`;
-  const returnOf = (type: Text): Text => taken("(...args: any) => infer __R", type);
+  const unlessAny = (type: string, read: string): string =>
+    `(${type} extends infer __F ? 0 extends 1 & __F ? any : ${read} : never)`;
+  const taken = (pattern: string, type: Text, isInside = false): Text => {
+    if (!type) return undefined;
+    const read = (from: string): string => `(${from} extends ${pattern} ? __R : unknown)`;
+    const isGuarded = isInside || (isClassRead && (isOfClass(type) || !holdsRelation(type)));
+    return isGuarded ? unlessAny(type, read("__F")) : read(type);
+  };
+  const returnOf = (type: Text, isInside?: boolean): Text =>
+    taken("(...args: any) => infer __R", type, isInside);
   const relationOf = (klass: Text, returned: Text): Text =>
     returned && klass
       ? `(${returned} extends infer __R ? __R extends ${AR_RELATION}<any, infer __G extends boolean, any> ? ${isBaseType('InstanceType<__R["model"]>')} extends true ? ${klass} extends { prototype: infer __P extends ${AR_BASE} } ? ${AR_RELATION}<__P, __G> : __R : __R : __R : never)`
@@ -1884,8 +1891,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     isPartial = true;
     return undefined;
   };
-  const iterated = (type: string | undefined): string | undefined =>
-    type && `(${type} extends Iterable<infer __R> ? __R : unknown)`;
+  const iterated = (type: Text): Text => taken("Iterable<infer __R>", type);
   const at = (type: Text, key: string | number): Text =>
     type &&
     `([${key}, ${type}] extends [infer __K, infer __L] ? __K extends keyof __L ? __L[__K] : __K extends string ? unknown : __L extends Iterable<infer __R> ? __R : unknown : never)`;
@@ -2255,7 +2261,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
         const type = typeOf(expression, isThrough);
         if (!type) return undefined;
         close();
-        whole = `([${whole || "{}"}, ${type}] extends [infer __W, infer __S] ? unknown extends __S ? unknown : __S extends object ? Omit<__W, keyof __S> & { [__K in keyof __S]: __S[__K] | ({} extends Pick<__S, __K> ? __K extends keyof __W ? __W[__K] : never : never) } : __W : never)`;
+        whole = `([${whole || "{}"}, ${type}] extends [infer __W, infer __S] ? ${isClassRead ? "0 extends 1 & __S ? any : " : ""}unknown extends __S ? unknown : __S extends object ? Omit<__W, keyof __S> & { [__K in keyof __S]: __S[__K] | ({} extends Pick<__S, __K> ? __K extends keyof __W ? __W[__K] : never : never) } : __W : never)`;
         continue;
       }
       const text = textOfName(name);
@@ -2395,16 +2401,14 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       const holder = name && holderType(callee as ts.PropertyAccessExpression, isThrough);
       if (!holdsRelation(type) || !holder) {
         const from = isAccess(callee) ? kinds[unwrapped(callee.expression).kind] : "Call";
-        const result =
-          type && (isOfClass(type) || isInClass(node) || (isClassRead && !holdsRelation(type)))
-            ? `(${type} extends infer __F ? 0 extends 1 & __F ? any : ${returnOf("__F")} : never)`
-            : returnOf(type);
+        const result = returnOf(type, isInClass(node));
         return relationOf(/^(Call|This)/.test(from) ? undefined : holder, result);
       }
       const signature = isEarlierOverload(name, node.arguments)
         ? "{ (...args: any): infer __R; (...args: any): any }"
         : "(...args: any) => infer __R";
-      return (isOfClass(holder) ? memberOfClass : member)(holder, name, signature);
+      if (!isOfClass(holder)) return member(holder, name, signature);
+      return unlessAny(type!, memberOfClass(holder, name, signature));
     }
     if (ts.isNewExpression(node)) {
       const cls = classNamed(node.expression);
