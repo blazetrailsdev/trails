@@ -29,7 +29,7 @@ import type {
   textareaTag,
 } from "@blazetrails/actionview";
 import type { collectionSelect, select } from "@blazetrails/actionview/helpers/form-options-helper";
-import { TimeZone } from "@blazetrails/activesupport";
+import { TimeZone, htmlSafe } from "@blazetrails/activesupport";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { describe, expectTypeOf, it } from "vitest";
 
@@ -194,6 +194,7 @@ describe("the options of a form tag helper", () => {
     view.formTag("/posts", { authenticityToken: null });
     view.formTag("/posts", { authenticityToken: "token" });
     view.selectTag("author", "<option>", { includeBlank: "All", "hx-get": "/search" });
+    view.selectTag("author", "<option>", { includeBlank: htmlSafe("&mdash;") });
     view.textFieldTag("q", null, { placeholder: "Search", "hx-get": "/search" });
     view.textareaTag("body", null, { size: "10x20", escape: false, "hx-get": "/search" });
     view.numberFieldTag("n", null, { in: new Range(1, 10), "hx-get": "/search" });

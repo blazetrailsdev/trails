@@ -61,7 +61,7 @@ export type FormTagOptions = {
 } & HtmlAttributes;
 
 export type SelectTagOptions = {
-  includeBlank?: string | boolean | null;
+  includeBlank?: string | SafeBuffer | boolean | null;
   prompt?: unknown;
 } & HtmlAttributes;
 
