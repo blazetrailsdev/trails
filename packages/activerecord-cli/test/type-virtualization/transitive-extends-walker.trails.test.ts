@@ -1924,6 +1924,10 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         ],
         ["const self = this;\nclass L { rel = self; }\nreturn new L()!.toString();", "string"],
         ["const self = this;\nclass L { rel = self; }\nreturn L!.name;", "string"],
+        [
+          "const self = this;\nclass L { rel = self; g: (() => Page) | undefined; }\nreturn new L()!.g?.();",
+          "Page | undefined",
+        ],
         ["class L { a: any = 1; }\nreturn new L().a();", "any"],
         ["class L { a: any = 1; }\nreturn new L().a.b();", "any"],
         ["class L { static a: any = 1; }\nreturn L.a();", "any"],
