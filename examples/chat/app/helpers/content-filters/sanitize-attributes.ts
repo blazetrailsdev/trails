@@ -27,7 +27,7 @@ export class SanitizeAttributes extends Filter {
   }
 
   private sanitizerClass(): SanitizerClass {
-    return ContentHelper.sanitizer.constructor as unknown as SanitizerClass;
+    return ContentHelper.sanitizer.constructor as SanitizerClass;
   }
 
   private allowedTags(): string[] {

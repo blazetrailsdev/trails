@@ -68,6 +68,14 @@ export function parseCreateTable(
 }
 
 /** @internal */
+export function idTypeOf(opts: ts.ObjectLiteralExpression | undefined): string | undefined {
+  const idVal = opts && objPropValue(opts, "id");
+  return strLiteral(
+    idVal && ts.isObjectLiteralExpression(idVal) ? objPropValue(idVal, "type") : idVal,
+  );
+}
+
+/** @internal */
 export function synthesizePk(
   opts: ts.ObjectLiteralExpression | undefined,
 ): { name: string; col: DumpColumnSchema } | null {
@@ -77,7 +85,7 @@ export function synthesizePk(
   const pkVal = objPropValue(opts, "primaryKey");
 
   if (isArrayLiteral(pkVal) || isFalse(idVal)) return null;
-  const idType = strLiteral(idVal);
+  const idType = idTypeOf(opts)?.replace(/^serial$/, "integer");
   return {
     name: strLiteral(pkVal) ?? "id",
     col: {

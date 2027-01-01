@@ -1,3 +1,4 @@
+import { sql } from "@blazetrails/arel";
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { Base, Relation } from "../../lib/index.js";
@@ -128,11 +129,11 @@ describe("QueryingTest — static forwarders on Base", () => {
   });
 
   it("Post.with is wired and returns a Relation", () => {
-    expect(Topic["with"]({ recent: "SELECT 1" })).toBeInstanceOf(Relation);
+    expect(Topic["with"]({ recent: sql("SELECT 1") })).toBeInstanceOf(Relation);
   });
 
   it("withRecursive() returns a Relation", () => {
-    expect(Topic.withRecursive({ tree: "SELECT 1" })).toBeInstanceOf(Relation);
+    expect(Topic.withRecursive({ tree: sql("SELECT 1") })).toBeInstanceOf(Relation);
   });
 
   it("asyncIds() returns a Promise", async () => {

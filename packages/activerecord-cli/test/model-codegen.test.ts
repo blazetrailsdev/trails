@@ -636,19 +636,18 @@ export class Review extends Base {
 
   it("infers a join table that has only one of its foreign keys", () => {
     const tables = [
-      table("books"),
-      table("tags"),
+      table("books", { columns: columns("id") }),
+      table("tags", { columns: columns("id") }),
       table("books_tags", {
         primaryKey: null,
         columns: columns("book_id", "tag_id"),
         foreignKeys: [fk("books_tags", "books", "book_id")],
       }),
     ];
-    expect(generateModels(tables)).toContain("// SKIPPED books_tags: no primary key\n");
-    const out = generateModels(tables, { infer: true });
-    expect(out).toContain("// 2 models, 0 associations from 0 of 1 foreign key.\n");
-    expect(out).toContain('this.hasAndBelongsToMany("tags"); // inferred from the column name\n');
-    expect(out).toContain('this.hasAndBelongsToMany("books"); // inferred from the column name\n');
+    const out = generateModels(tables);
+    expect(out).toContain("// 2 models, 0 associations from 1 foreign key.\n");
+    expect(out).toContain('this.hasAndBelongsToMany("tags");\n');
+    expect(out).toContain('this.hasAndBelongsToMany("books");\n');
   });
 
   it("names an inferred polymorphic belongsTo apart from the table's columns", () => {
@@ -658,8 +657,45 @@ export class Review extends Base {
         { name: "subject_type", type: "string", null: false },
       ],
     });
-    expect(generateModels([comments], { infer: true })).toContain(
-      'this.belongsTo("subjectRecord", { foreignKey: "subject_id", foreignType: "subject_type", polymorphic: true }); // inferred from the column name\n',
+    expect(generateModels([comments])).toContain(
+      'this.belongsTo("subjectRecord", { foreignKey: "subject_id", foreignType: "subject_type", polymorphic: true });\n',
     );
+  });
+
+  it("infers a hasOne from a unique column, and keeps the names of the declared associations", () => {
+    const tables = [
+      table("authors", { columns: columns("id") }),
+      table("books", {
+        columns: [...columns("id", "writer_id"), { name: "author_id", type: "bigint", null: true }],
+        foreignKeys: [fk("books", "authors", "writer_id")],
+      }),
+      table("profiles", {
+        columns: columns("id", "author_id"),
+        indexes: [{ columns: ["author_id"], unique: true }],
+      }),
+    ];
+    const out = generateModels(tables);
+    const member = (line: string) => `    ${line}\n`;
+    expect(out).toContain('    this.hasMany("books", { foreignKey: "writer_id" });\n');
+    expect(out).toContain(member('this.hasMany("authorBooks", { className: "Book" });'));
+    expect(out).toContain(member('this.belongsTo("author", { optional: true });'));
+    expect(out).toContain(member('this.hasOne("profile");'));
+  });
+
+  it("does not infer from a primary key of its own, a composite key or a column of another type", () => {
+    const out = generateModels([
+      table("authors", { primaryKey: "author_id", columns: columns("author_id") }),
+      table("editions", { primaryKey: ["id", "shop_id"], columns: columns("id", "shop_id") }),
+      table("shops", { columns: columns("id") }),
+      table("books", {
+        columns: [
+          ...columns("id", "edition_id", "shop_id", "missing_id"),
+          { name: "author_id", type: "uuid", null: false },
+        ],
+        foreignKeys: [fk("books", "editions", "edition_id,shop_id", "id,shop_id")],
+      }),
+    ]);
+    expect(out).toContain("// 2 more associations inferred from column names.\n");
+    expect(out).toContain('this.belongsTo("shop");\n');
   });
 });

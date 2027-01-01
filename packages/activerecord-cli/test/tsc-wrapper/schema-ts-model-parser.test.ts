@@ -224,4 +224,45 @@ describe("parseSchemaForModels", () => {
       { columns: ["author_id", "editor_id"], unique: true },
     ]);
   });
+
+  it.each([
+    ["<SQLite3Adapter>", "integer"],
+    ["<PostgreSQLAdapter>", "bigint"],
+    ["<Mysql2Adapter>", "bigint"],
+    ["", "bigint"],
+  ])("reads a default id from define%s as %s", (adapter, expected) => {
+    const source = `
+      await Schema.get(8.1).define${adapter}({ version: 1 }, async (ctx) => {
+        await ctx.createTable("authors", { force: "cascade" }, (t) => {});
+        await ctx.createTable("profiles", { primaryKey: "author_id", force: "cascade" }, (t) => {});
+        await ctx.createTable("tokens", { id: "ulid", force: "cascade" }, (t) => {});
+        await ctx.createTable("logs", { id: "serial", force: "cascade" }, (t) => {});
+        await ctx.createTable("events", { id: "bigserial", force: "cascade" }, (t) => {});
+      });
+    `;
+    expect(parseSchemaForModels(source, FILE).map(({ columns }) => columns[0].type)).toEqual([
+      expected,
+      expected,
+      "ulid",
+      "integer",
+      "bigint",
+    ]);
+  });
+
+  it("reads the columns of a composite foreign key", () => {
+    const books = tableNamed(
+      `
+      export default async function defineSchema(ctx) {
+        await ctx.createTable("books", { force: "cascade" }, (t) => {});
+        await ctx.addForeignKey("books", "editions", {
+          column: ["edition_id", "shop_id"],
+          primaryKey: ["id", "shop_id"],
+        });
+      }
+    `,
+      "books",
+    );
+    expect(books.foreignKeys[0].column).toEqual(["edition_id", "shop_id"]);
+    expect(books.foreignKeys[0].primaryKey).toEqual(["id", "shop_id"]);
+  });
 });

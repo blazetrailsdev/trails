@@ -17,6 +17,7 @@ export interface UserScopes {
   active(): UserRelation;
   ordered(): UserRelation;
   authenticateBy(attributes: Record<string, unknown>): Promise<User | null>;
+  findByTransferId(id: string): Promise<User | null>;
 }
 
 export type UserRelation = Relation<User> & UserScopes;

@@ -6,6 +6,7 @@ import type { User } from "./user.ts";
 interface CurrentRequest {
   host: string;
   protocol: string;
+  optionalPort: number | null;
 }
 
 export class Current extends CurrentAttributes {

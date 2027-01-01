@@ -13,7 +13,7 @@ export const LeavesHelper = {
   ): SafeBuffer {
     return this.tag().li(
       {
-        class: `arrangement__item toc__leaf toc__leaf--${(leaf as unknown as { leafableName: string }).leafableName}`,
+        class: `arrangement__item toc__leaf toc__leaf--${leaf.leafableName}`,
         id: this.domId(leaf),
         data: { id: leaf.id, arrangementTarget: "item" },
         ...options,

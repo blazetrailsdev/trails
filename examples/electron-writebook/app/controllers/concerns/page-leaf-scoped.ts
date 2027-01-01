@@ -16,11 +16,7 @@ export const PageLeafScoped = defineModule(
   undefined,
   {
     async setLeaf(this: PageLeafScopedHost): Promise<void> {
-      this.leaf = await (
-        Current.user!.leaves as unknown as { active(): { find(id: unknown): Promise<Leaf> } }
-      )
-        .active()
-        .find(this.params.get("page_id"));
+      this.leaf = await Current.user!.leaves.active().find(this.params.get("page_id"));
     },
   },
 );

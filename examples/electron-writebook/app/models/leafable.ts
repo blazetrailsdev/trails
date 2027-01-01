@@ -51,6 +51,6 @@ export const Leafable = defineModule({
   },
 
   leafableName(this: Leafable): string {
-    return (this.constructor as unknown as { leafableName(): string }).leafableName();
+    return (this.constructor as typeof Base & typeof ClassMethods).leafableName();
   },
 });

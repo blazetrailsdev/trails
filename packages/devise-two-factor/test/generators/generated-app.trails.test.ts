@@ -32,12 +32,18 @@ export class HomeController extends ApplicationController {
 }
 `;
 
-const IS_APPROVED = `
-  isApproved(): boolean {
+const APPROVED = `
+  get approved(): boolean {
     return !(this as any).email.startsWith("new-");
   }
 
 `;
+
+function part(code: string, pattern: RegExp): string {
+  const found = pattern.exec(code);
+  expect(found, code).not.toBeNull();
+  return found![0];
+}
 
 const indent = (code: string, by: string): string => code.replaceAll(/^(?=.)/gm, by);
 
@@ -130,7 +136,6 @@ describe("SignInTest", () => {
 `;
 
 const userTest = (): string => `import "../test-helper.js";
-import { describe } from "vitest";
 import { User as Model } from "../../app/models/user.js";
 ${readme("spec-helpers").replace("describe(", "const User = Model as any;\n\ndescribe(")}`;
 
@@ -200,15 +205,14 @@ describe("devise-two-factor in a generated app", { timeout: 300_000 }, () => {
     const [migration] = Dir.glob(path("db/migrate/*_add_otp_backup_codes_to_users.ts"));
     expect(File.read(migration)).toContain(readme('"otp_backup_codes", "text"').trim());
 
-    edit(
-      "app/models/user.ts",
-      '    this.devise("twoFactorAuthenticatable");\n',
-      indent(readme("this.devise(") + readme("this.serialize("), "    "),
-    );
+    const devise = part(readme('"twoFactorBackupable");\n  }\n}'), /^ {4}this\.devise\(.*\n/m);
+    const serialized = part(readme("this.serialize("), /^(?: {4}this\..*\n)+/m);
+    expect(serialized).toContain(devise);
+    edit("app/models/user.ts", '    this.devise("twoFactorAuthenticatable");\n', serialized);
     edit(
       "config/initializers/devise.ts",
       /^.*unshift\("twoFactorAuthenticatable"\);\n/m,
-      indent(readme('unshift("twoFactorBackupable")'), "    "),
+      part(readme('unshift("twoFactorBackupable")'), /^(?: {4}manager\..*\n)+/m),
     );
     edit(
       "config/initializers/devise.ts",
@@ -221,12 +225,12 @@ describe("devise-two-factor in a generated app", { timeout: 300_000 }, () => {
       /^.*class="actions".*$/m,
       '  <div class="field"><%= f.textField("otpAttempt", { autocomplete: "one-time-code" }) %></div>\n\n$&',
     );
-    const [imports, isValidForAuthentication] = readme("rbCallSuper").split("\n\n");
-    edit("app/models/user.ts", /^/, `${imports}\n`);
+    const guarded = readme("rbCallSuper");
+    edit("app/models/user.ts", /^/, part(guarded, /^import .*\n/));
     edit(
       "app/models/user.ts",
       /\n\}\s*$/,
-      `\n${IS_APPROVED}${indent(isValidForAuthentication, "  ")}}\n`,
+      `\n${APPROVED}${part(guarded, /^ {2}async isValidForAuthentication[\s\S]*?^ {2}\}\n/m)}}\n`,
     );
     write("app/controllers/application-controller.ts", readme("deviseParameterSanitizer"));
     write("app/controllers/home-controller.ts", HOME_CONTROLLER);
@@ -245,7 +249,8 @@ describe("devise-two-factor in a generated app", { timeout: 300_000 }, () => {
     const [migration] = Dir.glob(
       File.expandPath("../trails-app/db/migrate/*.ts", import.meta.dirname),
     );
-    expect(File.read(migration)).toContain(readme("{ array: true }").trim());
+    const addColumn = part(readme("{ array: true }"), /await this\.addColumn\(.*/);
+    expect(File.read(migration)).toContain(addColumn);
   });
 
   it("uses every example in the README", () => {

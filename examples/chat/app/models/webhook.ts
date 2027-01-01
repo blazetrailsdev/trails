@@ -13,8 +13,6 @@ import type { Room } from "./room.ts";
 import type { User } from "./user.ts";
 
 type Response = { body: unknown; code: string; contentType: string | null };
-type UrlHelpers = Record<string, (...args: unknown[]) => string>;
-
 export class Webhook extends ApplicationRecord {
   static readonly ENDPOINT_TIMEOUT = seconds(7);
 
@@ -84,8 +82,8 @@ export class Webhook extends ApplicationRecord {
     });
   }
 
-  private urlHelpers(): UrlHelpers {
-    return Trails.application.routes().urlHelpers() as unknown as UrlHelpers;
+  private urlHelpers() {
+    return Trails.application.routes().urlHelpers();
   }
 
   private async messagePath(message: Message): Promise<string> {
@@ -129,8 +127,7 @@ export class Webhook extends ApplicationRecord {
     room: Room,
     { attachment }: { attachment: unknown },
   ): Promise<void> {
-    const { Message } = await import("./message.ts");
-    const message = await Message.createWithAttachmentBang.call(room.messages as never, {
+    const message = await room.messages.createWithAttachmentBang({
       attachment,
       creator: await this.user,
     });

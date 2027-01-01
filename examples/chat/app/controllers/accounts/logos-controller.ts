@@ -1,5 +1,5 @@
 import { include, minutes, weeks } from "@blazetrails/activesupport";
-import { Blob, Streaming } from "@blazetrails/activestorage";
+import { Blob, type DiskService, Streaming } from "@blazetrails/activestorage";
 import { Trails } from "@blazetrails/trailties";
 import { AssetUrlHelper } from "@blazetrails/actionview/helpers/asset-url-helper";
 import { ApplicationController } from "../application-controller.ts";
@@ -23,11 +23,7 @@ export class LogosController extends ApplicationController {
         key: string | Promise<string>;
       } | null;
       if (logoVariant != null) {
-        await this.sendPngFile(
-          (Blob.service as unknown as { pathFor(key: string): string }).pathFor(
-            await logoVariant.key,
-          ),
-        );
+        await this.sendPngFile((Blob.service as DiskService).pathFor(await logoVariant.key));
       } else {
         await this.sendStockIcon();
       }

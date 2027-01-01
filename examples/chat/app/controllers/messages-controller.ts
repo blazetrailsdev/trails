@@ -10,14 +10,6 @@ import { Message } from "../models/message.ts";
 import type { Room } from "../models/room.ts";
 import type { User } from "../models/user.ts";
 
-interface MessagesScope {
-  withPresentation(): MessagesScope;
-  find(id: unknown): Promise<Message>;
-  pageBefore(message: Message): Promise<Message[]>;
-  pageAfter(message: Message): Promise<Message[]>;
-  lastPage(): Promise<Message[]>;
-}
-
 export interface MessagesController {
   setRoom(): Promise<void>;
 }
@@ -52,9 +44,7 @@ export class MessagesController extends ApplicationController {
   async create(): Promise<void> {
     try {
       await this.setRoom();
-      this.message = await (
-        this.room.messages as unknown as typeof Message
-      ).createWithAttachmentBang((await this.messageParams()) as never);
+      this.message = await this.room.messages.createWithAttachmentBang(await this.messageParams());
 
       await this.message.broadcastCreate();
       await this.deliverWebhooksToBots();
@@ -89,9 +79,7 @@ export class MessagesController extends ApplicationController {
   }
 
   protected async setMessage(): Promise<void> {
-    this.message = await (this.room.messages as unknown as MessagesScope).find(
-      this.params.get("id"),
-    );
+    this.message = await this.room.messages.find(this.params.get("id"));
   }
 
   /** @internal */
@@ -100,7 +88,7 @@ export class MessagesController extends ApplicationController {
   }
 
   protected async findPagedMessages(): Promise<Message[]> {
-    const messages = this.room.messages as unknown as MessagesScope;
+    const messages = this.room.messages;
     if (isPresent(this.params.get("before"))) {
       return await messages
         .withPresentation()
@@ -135,12 +123,8 @@ export class MessagesController extends ApplicationController {
   private async botsEligibleForWebhook(): Promise<Omit<Relation<User, boolean>, "then">> {
     return stripThenable(
       this.room.isDirect()
-        ? (this.room.users as unknown as { activeBots(): Relation<User, boolean> }).activeBots()
-        : (
-            (await this.message.mentionees()) as unknown as {
-              activeBots(): Relation<User, boolean>;
-            }
-          ).activeBots(),
+        ? this.room.users.activeBots()
+        : (await this.message.mentionees()).activeBots(),
     );
   }
 }

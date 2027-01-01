@@ -2334,6 +2334,65 @@ describe("virtualize — aasm", () => {
     ]);
   });
 
+  test("declares a macro's scope over a static method of the superclass", () => {
+    const parent = `export class Post extends Base {\n  static withRichTextBody(id: number) {}\n}\n`;
+    const child = model(`this.hasRichText("body");`, "", "Draft", "Post");
+    const declared = ["withRichTextBody", "withRichTextBodyAndEmbeds"];
+    const together = virtualize(parent + child, "post.ts", { baseNames: ["Base", "Post"] }).text;
+    expect(statics(together.slice(together.indexOf("class Draft")))).toEqual(declared);
+    using retained = tsApi().createSourceFile("post.ts", parent);
+    const classes = declaringClasses(retained.sourceFile);
+    const superKeys = new Map([
+      ["draft.ts#Draft", "post.ts#Post"],
+      ["post.ts#Post", "base.ts#Base"],
+    ]);
+    const apart = virtualize(child, "draft.ts", {
+      baseNames: ["Post"],
+      inheritedDeclarations: inheritedDeclarations(
+        superKeys,
+        () => classes,
+        undefined,
+        undefined,
+        MACROS,
+      ),
+    }).text;
+    expect(statics(apart)).toEqual(declared);
+  });
+
+  const SCOPE = `this.scope("withRichTextBody", function (id: number) { return this; });`;
+  const SCOPED = `this.hasRichText("body");`;
+  test.each([
+    ["a scope after a macro's", SCOPED + SCOPE, "id: number"],
+    ["a macro's scope after a scope", SCOPE + SCOPED, ""],
+    [
+      "a scope after a scope",
+      `this.scope("withRichTextBody", (rel) => rel);` + SCOPE,
+      "id: number",
+    ],
+  ])("types %s on the class and on its relations", (_name, body, params) => {
+    const { text } = virtualize(model(body, "", "Post"), "post.ts");
+    expect(statics(text).filter((name) => name === "withRichTextBody")).toHaveLength(1);
+    const given = (pattern: RegExp): string[] =>
+      [...text.matchAll(pattern)].map((m) => m[1].replace(/^, /, ""));
+    expect(given(/declare static withRichTextBody: .*?\(this: __Class(.*?)\):/g)).toEqual([params]);
+    expect(given(/ withRichTextBody<__Relation .*?\(this: __Relation(.*?)\):/g)).toEqual([params]);
+  });
+
+  test("creates no scope over another macro's of the class", () => {
+    const machine = `this.aasm((a) => { a.state("with_rich_text_body"); });`;
+    const scope = (body: string): string =>
+      /declare static withRichTextBody: .*/.exec(
+        virtualize(model(body, "", "Post"), "post.ts", {
+          modelMacros: modelMacros([
+            aasm,
+            { noted: () => ({ scopes: [{ name: "withRichTextBody", params: ["id: number"] }] }) },
+          ]),
+        }).text,
+      )![0];
+    expect(scope(`this.noted(); ${machine}`)).toContain("id: number");
+    expect(scope(`${machine} this.noted();`)).toContain("id: number");
+  });
+
   test("creates scopes again once a reopened machine asks for them", () => {
     const text = textOf(
       `this.aasm({ createScopes: false }, (a) => { a.state("on"); });` +

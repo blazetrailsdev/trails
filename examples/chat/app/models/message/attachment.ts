@@ -1,6 +1,7 @@
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { ActiveStorage } from "@blazetrails/activestorage";
 import { defineModule, extend, included } from "@blazetrails/activesupport";
+import type { ActionController } from "@blazetrails/actionpack";
 import type { Base } from "@blazetrails/activerecord";
 import { Trails } from "@blazetrails/trailties";
 import type { Message } from "../message.ts";
@@ -13,7 +14,7 @@ export const THUMBNAIL_MAX_PIXELS = 250_000_000;
 export const ClassMethods = {
   async createWithAttachmentBang(
     this: typeof Base,
-    attributes: Record<string, unknown>,
+    attributes: ActionController.Parameters | Record<string, unknown>,
   ): Promise<Message> {
     const message = (await this.createBang(attributes)) as Message;
     await message.processAttachment();
@@ -77,10 +78,7 @@ export const Attachment = defineModule(
         }
       } catch (error) {
         const isPreviewError = error instanceof ActiveStorage.PreviewError;
-        const isVipsError =
-          error instanceof
-          (globalThis as unknown as { WebAssembly: { Exception: typeof Error } }).WebAssembly
-            .Exception;
+        const isVipsError = error instanceof globalThis.WebAssembly.Exception;
         if (!isPreviewError && !isVipsError) throw error;
         Trails.logger?.warn(
           `Posted ${this.attachment.filename} without a preview: ${isVipsError ? "Vips::Error" : rbModName((error as Error).constructor)}: ${String([Reflect.get(error, "message")].flat().at(-1)).split("\n")[0]}`,
@@ -91,11 +89,9 @@ export const Attachment = defineModule(
     /** @internal */
     isTooManyPixelsToPreview(this: Message): boolean | null {
       if (this.attachment.isImage() || this.attachment.isVideo()) {
-        const [width, height] = (
-          this.attachment.metadata as unknown as {
-            valuesAt(...keys: string[]): (number | undefined)[];
-          }
-        ).valuesAt("width", "height");
+        const [width, height] = this.attachment.metadata!.valuesAt("width", "height") as (
+          number | undefined
+        )[];
         return width == null || height == null || width * height > Attachment.THUMBNAIL_MAX_PIXELS;
       }
       return null;

@@ -5,6 +5,7 @@ import { bySource } from "./by-source.js";
 import {
   assignmentsTo,
   bindingOf,
+  classOf,
   declarationsOf,
   holderOf,
   importsOf,
@@ -465,8 +466,9 @@ export function skipListFlags(
 export function readIncludedCalls(
   cls: ts.ClassDeclaration,
   link: Link,
-): { calls: RuntimeCall[]; lists: IncludedList[] } {
+): { calls: RuntimeCall[]; calledAt: Map<RuntimeCall, number>; lists: IncludedList[] } {
   const calls: RuntimeCall[] = [];
+  const calledAt = new Map<RuntimeCall, number>();
   const lists: IncludedList[] = [];
   const { fileName } = cls.getSourceFile();
   const seen = new Set<string>();
@@ -492,10 +494,15 @@ export function readIncludedCalls(
           for (const module of nested.modules) include(module, at, isReached);
         const value = readList(expression, receiver);
         if (value) lists.push({ at, receiver, value: isReached ? value : undefined });
-        const call = readCall(expression, receiver, (type, rename) =>
-          qualifiedType(type, fileName, rename),
+        const call = readCall(
+          expression,
+          (name) => classOf(name, link),
+          receiver,
+          (type, rename) => qualifiedType(type, fileName, rename),
         );
-        if (call) calls.push(call);
+        if (!call) continue;
+        calls.push(call);
+        calledAt.set(call, at);
       }
     }
   };
@@ -509,5 +516,9 @@ export function readIncludedCalls(
   includeAll(`${fileName}#${lastName(cls) ?? ""}`);
   const isExact =
     lists.every(({ value }) => value) && lists.filter(({ at }) => at === Infinity).length < 2;
-  return { calls, lists: isExact ? lists : lists.map((list) => ({ ...list, value: undefined })) };
+  return {
+    calls,
+    calledAt,
+    lists: isExact ? lists : lists.map((list) => ({ ...list, value: undefined })),
+  };
 }

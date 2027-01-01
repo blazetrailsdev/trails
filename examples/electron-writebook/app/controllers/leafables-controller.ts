@@ -68,19 +68,14 @@ export class LeafablesController extends ApplicationController {
   protected async leafParams(): Promise<Record<string, unknown>> {
     return merge(
       await this.defaultLeafParams(),
-      (this.params.fetch("leaf", {}) as Parameters).permit("title").toHash() as Record<
-        string,
-        unknown
-      >,
+      (this.params.fetch("leaf", {}) as Parameters).permit("title").toHash(),
     );
   }
 
   protected async defaultLeafParams(): Promise<Record<string, unknown>> {
     const leafable = await this.newLeafable();
     return {
-      title: (
-        leafable.constructor as unknown as { modelName: { human(): string } }
-      ).modelName.human(),
+      title: leafable.constructor.modelName.human(),
     };
   }
 

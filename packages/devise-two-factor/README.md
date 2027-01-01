@@ -27,14 +27,26 @@ Authenticator and other TOTP apps, and with backup codes.
   promise, which is always true. `super.isValidForAuthentication` does not exist, since
   the method comes from a module:
 
+  <!-- typecheck:setup
+  import { Base as ApplicationRecord } from "@blazetrails/activerecord";
+  import type {} from "@blazetrails/devise-two-factor";
+  -->
+
   ```ts
   import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 
-  async isValidForAuthentication(block?: () => unknown): Promise<unknown> {
-    return (
-      (await rbCallSuper(this, User.prototype.isValidForAuthentication, block)) &&
-      this.isApproved()
-    );
+  export class User extends ApplicationRecord {
+    declare approved: boolean;
+
+    static {
+      this.devise("twoFactorAuthenticatable");
+    }
+
+    async isValidForAuthentication(block?: () => unknown): Promise<unknown> {
+      return (
+        (await rbCallSuper(this, User.prototype.isValidForAuthentication, block)) && this.approved
+      );
+    }
   }
   ```
 
@@ -64,6 +76,10 @@ puts the strategy first in `config/initializers/devise.ts`, and edits the model.
 
 Permit the code in your sign-in form. It is `otpAttempt`, not `otp_attempt`:
 
+<!-- typecheck:setup
+import type {} from "@blazetrails/devise";
+-->
+
 ```ts
 import { ActionController } from "@blazetrails/actionpack";
 
@@ -82,6 +98,19 @@ export class ApplicationController extends ActionController.Base {
 
 Save a secret, and show its URI as a QR code (`@blazetrails/rqrcode` draws one):
 
+<!-- typecheck:setup
+import { Base } from "@blazetrails/activerecord";
+import type {} from "@blazetrails/devise-two-factor";
+class User extends Base {
+  declare email: string;
+  declare otp_required_for_login: boolean;
+  static {
+    this.devise("twoFactorAuthenticatable", "twoFactorBackupable");
+  }
+}
+declare const user: User;
+-->
+
 ```ts
 user.otp_secret = User.generateOtpSecret();
 await user.saveBang();
@@ -90,6 +119,20 @@ const uri = user.otpProvisioningUri(user.email, { issuer: "My Service" });
 
 Then ask for a code before you set `otp_required_for_login`, so nobody is locked out by a
 secret they never scanned:
+
+<!-- typecheck:setup
+import { Base } from "@blazetrails/activerecord";
+import type {} from "@blazetrails/devise-two-factor";
+class User extends Base {
+  declare email: string;
+  declare otp_required_for_login: boolean;
+  static {
+    this.devise("twoFactorAuthenticatable", "twoFactorBackupable");
+  }
+}
+declare const user: User;
+declare const code: string;
+-->
 
 ```ts
 if (await user.validateAndConsumeOtpBang(code)) {
@@ -109,30 +152,82 @@ uses the code up.
 Add the module to the model, a column for the hashes, and the strategy after the one
 the generator wrote:
 
-```ts
-this.devise("twoFactorAuthenticatable", "twoFactorBackupable");
-```
+<!-- typecheck:setup
+import { Base as ApplicationRecord } from "@blazetrails/activerecord";
+import type {} from "@blazetrails/devise-two-factor";
+-->
 
 ```ts
-manager.defaultStrategies({ scope: "user" }).unshift("twoFactorAuthenticatable");
-manager.defaultStrategies({ scope: "user" }).unshift("twoFactorBackupable");
+export class User extends ApplicationRecord {
+  static {
+    this.devise("twoFactorAuthenticatable", "twoFactorBackupable");
+  }
+}
+```
+
+<!-- typecheck:setup
+import { Devise } from "@blazetrails/devise";
+-->
+
+```ts
+Devise.setup((config) => {
+  config.warden((manager) => {
+    manager.defaultStrategies({ scope: "user" }).unshift("twoFactorAuthenticatable");
+    manager.defaultStrategies({ scope: "user" }).unshift("twoFactorBackupable");
+  });
+});
 ```
 
 On PostgreSQL the column is a string array:
 
 ```ts
-await this.addColumn("users", "otp_backup_codes", "string", { array: true });
+import { Migration } from "@blazetrails/activerecord";
+
+export class AddOtpBackupCodesToUsers extends Migration.get(8.1) {
+  async change(): Promise<void> {
+    await this.addColumn("users", "otp_backup_codes", "string", { array: true });
+  }
+}
 ```
 
 On SQLite, MySQL and MariaDB it is text, and the model serializes it:
 
 ```ts
-await this.addColumn("users", "otp_backup_codes", "text");
+import { Migration } from "@blazetrails/activerecord";
+
+export class AddOtpBackupCodesToUsers extends Migration.get(8.1) {
+  async change(): Promise<void> {
+    await this.addColumn("users", "otp_backup_codes", "text");
+  }
+}
 ```
 
+<!-- typecheck:setup
+import { Base as ApplicationRecord } from "@blazetrails/activerecord";
+import type {} from "@blazetrails/devise-two-factor";
+-->
+
 ```ts
-this.serialize("otp_backup_codes", { type: Array, coder: JSON });
+export class User extends ApplicationRecord {
+  static {
+    this.devise("twoFactorAuthenticatable", "twoFactorBackupable");
+    this.serialize("otp_backup_codes", { type: Array, coder: JSON });
+  }
+}
 ```
+
+<!-- typecheck:setup
+import { Base } from "@blazetrails/activerecord";
+import type {} from "@blazetrails/devise-two-factor";
+class User extends Base {
+  declare email: string;
+  declare otp_required_for_login: boolean;
+  static {
+    this.devise("twoFactorAuthenticatable", "twoFactorBackupable");
+  }
+}
+declare const user: User;
+-->
 
 ```ts
 const codes = user.generateOtpBackupCodesBang(); // show these once
@@ -168,7 +263,21 @@ each side reads rows the other wrote.
 
 ## Test your own model
 
+<!-- typecheck:setup
+import { Base } from "@blazetrails/activerecord";
+import type {} from "@blazetrails/devise-two-factor";
+class User extends Base {
+  declare email: string;
+  declare consumed_timestep: number | null;
+  declare otp_backup_codes: string[] | null;
+  static {
+    this.devise("twoFactorAuthenticatable", "twoFactorBackupable");
+  }
+}
+-->
+
 ```ts
+import { describe } from "vitest";
 import {
   twoFactorAuthenticatable,
   twoFactorBackupable,

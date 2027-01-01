@@ -639,7 +639,8 @@ also when only a file outside the packages changed. `parity:api:sends` (literal-
 `parity:types:casts` and `parity:marks` compare the whole tree with the merge base, and
 `parity:import-cycles` holds it to `parity/import-cycles-mark.json`. `parity:lint:counts`, which CI's lint
 job runs, holds each changed file's ESLint counts to the merge base; `no-double-cast` there counts
-`as unknown as` and a cast to `never`, `never[]` or `Record<K, never>` in a package's `lib/`. The other Preflight checks are
+`as unknown as` and a cast to `never`, `never[]` or `Record<K, never>` in a package's `lib/` and in the
+`app/`, `config/`, `lib/` and `electron/` of each app under `examples/`, views (`.tse`) included and tests not counted. The other Preflight checks are
 not run: `pnpm guards` covers the hand-kept lists, and the pre-push hook the typecheck. The pre-push hook
 stops a push whose tree fails `pnpm typecheck`; it does not need a `parity:changed` pass.
 CI's comparison job, which a draft PR runs too, decides. A rerun skips a unit whose

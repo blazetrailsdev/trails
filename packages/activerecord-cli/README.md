@@ -155,11 +155,11 @@ then falls back to `development`.
 
 ### Tooling
 
-| Command                | Description                                                                                                                                                                                                                                               |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ar typecheck`         | Type-check models via `trails-tsc`                                                                                                                                                                                                                        |
-| `ar models:dump`       | Emit one model class per table in `db/schema.ts`, with `belongsTo` / `hasOne` / `hasMany` / `hasAndBelongsToMany` from foreign keys. `--schema`, `--out`, `--force`, `--only`, `--ignore`, `--strip-prefix`, `--strip-suffix`, `--inflections`, `--infer` |
-| `ar generate:manifest` | Regenerate `.trails/models/index.ts` (also listed under Scaffolding)                                                                                                                                                                                      |
+| Command                | Description                                                                                                                                                                                                                                                     |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ar typecheck`         | Type-check models via `trails-tsc`                                                                                                                                                                                                                              |
+| `ar models:dump`       | Emit one model class per table in `db/schema.ts`, with `belongsTo` / `hasOne` / `hasMany` / `hasAndBelongsToMany` from foreign keys and column names. `--schema`, `--out`, `--force`, `--only`, `--ignore`, `--strip-prefix`, `--strip-suffix`, `--inflections` |
+| `ar generate:manifest` | Regenerate `.trails/models/index.ts` (also listed under Scaffolding)                                                                                                                                                                                            |
 
 Pass `--help` to any command for its full option set.
 
@@ -205,14 +205,21 @@ A table with no primary key whose only columns are two foreign keys is a join ta
 It gives no model, but `hasAndBelongsToMany` on the two models it joins, with `joinTable`
 when its name is not the one Rails derives. Any other table with no primary key is skipped.
 
-`--infer` also writes the associations that only column names show. Each line it adds ends
-in `// inferred from the column name`, so that you can check it:
+It also writes the associations that only column names show. These are guesses, so check
+them; the header counts them apart from those of foreign keys:
 
+- A column `author_id` with no foreign key gives `belongsTo("author")`, and the
+  `hasMany` or `hasOne` of the other side, when there is an `authors` table and the
+  column has the type of its primary key. A default `id` is an `integer`
+  in a schema that says `define<SQLite3Adapter>`, as `ar db:schema:dump` writes it in
+  `db/schema.ts` for SQLite, and a `bigint` in any other. A `db/schema.js` names no
+  adapter, so its default `id` is a `bigint` on SQLite too.
 - A join table whose `_id` columns name a table, with no foreign key, gives
-  `hasAndBelongsToMany` too.
+  `hasAndBelongsToMany` too, when the types match in the same way.
 - A pair `subject_type` and `subject_id` gives
   `belongsTo("subject", { polymorphic: true })`. Write the `hasMany(…, { as: "subject" })`
-  of the other side by hand.
+  of the other side by hand. Its `subject_id` gives nothing else, even when there is
+  a `subjects` table.
 
 `--out models.ts` writes that one module. `--out app/models/`, a directory (one
 that exists, or a path that ends in `/`), writes one file per model at the path
@@ -389,10 +396,9 @@ export const hasPaperTrail: ModelMacro = ([options]) => {
 - `associations` names associations the macro declares, each with its `kind`, such as
   `"hasMany"`, its `name` and its `className`. They are typed as the model's own are. One
   that the model declares or inherits is left as it is, and so is one whose class is not a
-  model. `inScope: true` says the `className` is a name the file itself can use.
-  When two models share the class's name, give a `hasMany` that goes `through` the
-  association a `className`. Without one it is typed right only with a `source`, on the
-  class that calls the macro.
+  model. For a class the call was given, pass on the argument itself as the `className`
+  (see `partialCalls` below), so that it is found by its file and not by its name. A model
+  that its file exports only under another name, as `export { Inner as Audit }` does, is left out.
 - `stringAttributes` names attributes that read a string though their column is an integer.
 - `unlessDefined: true` also leaves out a scope or static member when the model or a
   superclass writes a `scope` or static member of that name, for a macro that checks
@@ -425,7 +431,8 @@ class above it that is not abstract or the class itself, with its namespace
   symbol a list with `[value]` for each computed key and `[]` for each spread. A method call,
   such as `any.except("on")`, is an object with its `name` and `args` under
   `Symbol.for("@blazetrails/method-call")`, and so is `new Map([…])`, whose name is `Map`.
-  The name of a class that the file declares, or imports by its own name, is under
+  A class that the file declares or imports is an object with the file that declares it and
+  its name there, such as `"/app/models/billing/audit.ts#Audit"`, under
   `Symbol.for("@blazetrails/constant")`.
 - `writtenInterfaces` are the types the model's own `interface` lines extend, each with its
   `name` and the string literals in its type argument, its `shape`.

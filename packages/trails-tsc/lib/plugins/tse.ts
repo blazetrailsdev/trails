@@ -13,7 +13,8 @@ import {
   parse,
   parseLocalsSignature,
   LocalsSignatureError,
-  YIELD_EXPR_RE,
+  isInGenerator,
+  layoutSection,
   type Awaits,
   type EmitStep,
   type TseAst,
@@ -54,7 +55,12 @@ function destructureLines(locals: LocalEntry[]): string[] {
   return [`  const { ${pieces.join(", ")} } = localAssigns;`, voids];
 }
 
-type EmittedLine = [code: string, node: TseAst["nodes"][number], source?: TseAst["nodes"][number]];
+type EmittedLine = [
+  code: string,
+  node: EmitStep["node"],
+  source?: TseAst["nodes"][number],
+  written?: string,
+];
 
 function emitNodes(nodes: TseAst["nodes"], escapeIgnore = false): EmittedLine[] {
   const lines: EmittedLine[] = [];
@@ -73,7 +79,12 @@ function emitNodes(nodes: TseAst["nodes"], escapeIgnore = false): EmittedLine[] 
       lines.push([`  ${close}${suffix}${appended}`, node, source]);
     } else {
       const code = emitNode(node, bufRef, awaits, escapeIgnore);
-      lines.push([before === undefined ? code : `  ${before}${code.trimStart()}`, node, source]);
+      lines.push([
+        before === undefined ? code : `  ${before}${code.trimStart()}`,
+        node,
+        source,
+        writtenValue(node, awaits),
+      ]);
     }
   }
   return lines;
@@ -82,6 +93,22 @@ function emitNodes(nodes: TseAst["nodes"], escapeIgnore = false): EmittedLine[] 
 const LONGEST_FIRST = [...INSERTIONS].sort((a, b) => b.length - a.length);
 
 const AWAIT_RE = /^await(?![\w$])\s*/;
+
+const YIELD_RE = /(?<![\w$.])yield(?![\w$])(\s*\()?/y;
+
+function rewrittenYield(
+  source: string,
+  i: number,
+  emitted: string,
+  j: number,
+): [length: number, written: number] | null {
+  YIELD_RE.lastIndex = i;
+  const m = YIELD_RE.exec(source);
+  if (m === null) return null;
+  if (m[1] !== undefined && emitted.startsWith("_(", j)) return [m[0].length - 1, 1];
+  const written = m[1] === undefined ? "context.yield()" : "context.yield";
+  return emitted.startsWith(written, j) ? ["yield".length, written.length] : null;
+}
 
 function insertionRuns(source: string, emitted: string): [srcCol: number, genCol: number][] {
   const verbatim = source.trim() === "" ? -1 : emitted.indexOf(source.trim());
@@ -96,6 +123,14 @@ function insertionRuns(source: string, emitted: string): [srcCol: number, genCol
   let i = 0;
   let inRun = false;
   for (let j = 0; j < emitted.length;) {
+    const yielded = rewrittenYield(source, i, emitted, j);
+    if (yielded !== null) {
+      runs.push([i, j]);
+      inRun = false;
+      i += yielded[0];
+      j += yielded[1];
+      continue;
+    }
     const awaited = AWAIT_RE.exec(source.slice(i))?.[0];
     const keeps = awaited !== undefined && AWAIT_RE.test(emitted.slice(j));
     const inserted = LONGEST_FIRST.find(
@@ -126,47 +161,63 @@ function insertionRuns(source: string, emitted: string): [srcCol: number, genCol
   return runs;
 }
 
+const OPENER_RE =
+  /^\s*(?:(?:_ob|context\.outputBuffer)\.\w+\((?:await \(|\(_tse(?:V|Q\(\)\.t|U\(\)\.v) = \()?)?/u;
+
 function lineMappings(
   genLine: number,
   code: string,
-  node: TseAst["nodes"][number],
+  node: EmitStep["node"],
   source: TseAst["nodes"][number] = node,
+  written: string = node.value,
 ): LineMapping[] {
-  if (
-    source !== node &&
-    source.kind !== "text" &&
-    node.kind !== "text" &&
-    source.value !== node.value
-  ) {
-    const base = lineMappings(genLine, code, { ...node, value: source.value }, source);
-    const srcLines = source.value.trim().split("\n");
-    const genLines = node.value.trim().split("\n");
-    const first = base.find((m) => m.genLine === genLine);
-    const at = code.split("\n")[0].indexOf(genLines[0]);
-    return base.flatMap((m) => {
-      const i = m.genLine - genLine;
-      if (i === 0 && first !== undefined && at !== -1) {
-        return m === first
-          ? insertionRuns(srcLines[0], genLines[0]).map(([sc, gc]) => ({
-              genLine,
-              srcLine: m.srcLine,
-              genCol: at + gc,
-              srcCol: (first.srcCol ?? 0) + sc,
-            }))
-          : [];
-      }
-      if (i > 0 && m.genCol === 0 && srcLines[i] !== genLines[i]) {
-        return insertionRuns(srcLines[i] ?? "", genLines[i] ?? "").map(([sc, gc]) => ({
-          genLine: m.genLine,
-          srcLine: m.srcLine,
-          genCol: gc,
-          srcCol: sc,
-        }));
-      }
-      if (i > 0 && m.genCol !== 0 && srcLines[i] !== genLines[i]) return [];
-      return [m];
-    });
+  if (source.kind === "text" || node.kind === "text") return tagMappings(genLine, code, node);
+  const isOutput = node.kind === "expr" || node.kind === "rawExpr";
+  const section = isOutput ? layoutSection(node.value.trim(), node.prior) : null;
+  const isUnchanged = section === "" || written.trim() === node.value.trim();
+  if (source.value === node.value && isUnchanged) {
+    return tagMappings(genLine, code, node);
   }
+  const base = tagMappings(genLine, code, { ...node, value: source.value });
+  const text = source.value.trim();
+  const opened = text.replace(/^(yield\s*\n\s*)\(/, "$1 ");
+  const srcLines = (section && opened.includes(section) ? opened : text).split("\n");
+  const genLines = written.trim().split("\n");
+  const first = base.find((m) => m.genLine === genLine);
+  const from = section ? srcLines[0].lastIndexOf(section.split("\n")[0]) : 0;
+  const to = section ? "context.yield(".length : 0;
+  const isOneLine = section !== null && section !== "" && !section.includes("\n");
+  const srcFirst = srcLines[0].slice(from, isOneLine ? from + section.length : undefined);
+  const genFirst = genLines[0].slice(to, isOneLine ? -1 : undefined);
+  const line = code.split("\n")[0];
+  const found = line.indexOf(genLines[0], OPENER_RE.exec(line)?.[0].length);
+  const at = found === -1 ? line.indexOf(genLines[0]) : found;
+  return base.flatMap((m) => {
+    const i = m.genLine - genLine;
+    if (i === 0 && first !== undefined && at !== -1) {
+      return m === first
+        ? insertionRuns(srcFirst, genFirst).map(([sc, gc]) => ({
+            genLine,
+            srcLine: m.srcLine,
+            genCol: at + to + gc,
+            srcCol: (first.srcCol ?? 0) + from + sc,
+          }))
+        : [];
+    }
+    if (i > 0 && m.genCol === 0 && srcLines[i] !== genLines[i]) {
+      return insertionRuns(srcLines[i] ?? "", genLines[i] ?? "").map(([sc, gc]) => ({
+        genLine: m.genLine,
+        srcLine: m.srcLine,
+        genCol: gc,
+        srcCol: sc,
+      }));
+    }
+    if (i > 0 && m.genCol !== 0 && srcLines[i] !== genLines[i]) return [];
+    return [m];
+  });
+}
+
+function tagMappings(genLine: number, code: string, node: EmitStep["node"]): LineMapping[] {
   const pieces = code.split("\n");
   const tagCol = node.kind === "text" ? 0 : (node.srcCol ?? 0);
   const lead = node.kind === "text" ? [""] : (/^\s*/.exec(node.value)?.[0] ?? "").split("\n");
@@ -174,18 +225,13 @@ function lineMappings(
   const valueCol = lead.length === 1 ? tagCol + lead[0].length : lead[lead.length - 1].length;
   const value = node.kind === "text" ? "" : node.value.trim();
   const yielded =
-    node.kind === "expr" || node.kind === "rawExpr" ? YIELD_EXPR_RE.exec(value) : null;
-  const arg = (yielded?.[1] ?? yielded?.[2] ?? "").trim();
-  const anchor = yielded === null ? value.split("\n")[0] : arg || "context.yield";
-  const emitted =
-    /^\s*(?:(?:_ob|context\.outputBuffer)\.\w+\((?:await \(|\(_tse(?:V|Q\(\)\.t|U\(\)\.v) = \()?)?/u.exec(
-      pieces[0],
-    )?.[0].length ?? 0;
+    node.kind === "expr" || node.kind === "rawExpr" ? layoutSection(value, node.prior) : null;
+  const anchor = yielded === null ? value.split("\n")[0] : "context.yield";
+  const emitted = OPENER_RE.exec(pieces[0])?.[0].length ?? 0;
   const at = node.kind === "text" ? 0 : pieces[0].indexOf(anchor, emitted);
-  const srcCol = valueCol + (yielded !== null && arg !== "" ? value.indexOf(arg) : 0);
+  const srcCol = valueCol;
   const valueLines = value.split("\n");
-  const srcEnd =
-    yielded !== null && arg === "" ? valueCol + valueLines[0].length : srcCol + anchor.length;
+  const srcEnd = valueCol + (yielded === null ? anchor.length : valueLines[0].length);
   return pieces.flatMap((piece, i) => {
     if (i > 0) {
       const end = (valueLines[i] ?? piece).length;
@@ -203,20 +249,37 @@ function lineMappings(
   });
 }
 
-function contextYield(value: string): string {
-  const m = YIELD_EXPR_RE.exec(value);
-  if (m === null) return embeddedYields(value);
-  const section = m[1] ?? m[2] ?? "";
-  return `context.yield(${section.trim()})`;
+function contextYield(value: string, prior?: string): string {
+  const section = layoutSection(value, prior);
+  return section === null
+    ? embeddedYields(value, prior)
+    : `context.yield(${embeddedYields(section, prior)})`;
 }
 
-function embeddedYields(value: string): string {
-  const sf = ts.createSourceFile("expr.ts", `(${value})`, ts.ScriptTarget.ESNext, true);
+const YIELD_NAME = "_tseY";
+
+function embeddedYields(value: string, prior?: string): string {
+  if (!value.includes("yield") || isInGenerator(prior)) return value;
+  const parsed = (text: string): ts.SourceFile =>
+    ts.createSourceFile("expr.ts", `_(${text})`, ts.ScriptTarget.ESNext, true);
+  const own = new Set<number>();
+  const visitOwn = (node: ts.Node, sf: ts.SourceFile, isOwn: boolean): void => {
+    if (ts.isYieldExpression(node) && isOwn) own.add(node.getStart(sf) - 2);
+    const inner = ts.isFunctionLike(node) ? "asteriskToken" in node && !!node.asteriskToken : isOwn;
+    ts.forEachChild(node, (child) => visitOwn(child, sf, inner));
+  };
+  const original = parsed(value);
+  visitOwn(original, original, false);
+  const sf = parsed(
+    value.replace(/(?<![\w$])yield(?![\w$])/g, (word, at: number) =>
+      own.has(at) ? word : YIELD_NAME,
+    ),
+  );
   const sites: [start: number, end: number, called: boolean][] = [];
   const visit = (node: ts.Node): void => {
-    if (ts.isIdentifier(node) && node.text === "yield" && isReference(node)) {
+    if (ts.isIdentifier(node) && node.text === YIELD_NAME && isReference(node)) {
       const called = ts.isCallExpression(node.parent) && node.parent.expression === node;
-      sites.push([node.getStart(sf) - 1, node.getEnd() - 1, called]);
+      sites.push([node.getStart(sf) - 2, node.getEnd() - 2, called]);
     }
     ts.forEachChild(node, visit);
   };
@@ -228,6 +291,14 @@ function embeddedYields(value: string): string {
   return out;
 }
 
+function writtenValue(node: EmitStep["node"], awaits: Awaits): string {
+  if (node.kind === "text") return node.value;
+  const value = node.value.trim();
+  if (node.kind === "code") return awaits ? awaitFlowReads(value, node.prior) : value;
+  const yielded = contextYield(value, node.prior);
+  return awaits && awaits !== "scoped" ? awaitFlowReads(yielded, node.prior) : yielded;
+}
+
 function emitNode(
   node: EmitStep["node"],
   bufRef: string,
@@ -235,7 +306,7 @@ function emitNode(
   escapeIgnore: boolean,
 ): string {
   if (node.kind !== "text") node = { ...node, value: node.value.trim() };
-  const value = (expr: string): string => awaitedValue(expr, awaits);
+  const value = (expr: string): string => awaitedValue(expr, awaits, node.prior);
   switch (node.kind) {
     case "text":
       return `  ${bufRef}.safeAppend(${JSON.stringify(node.value)});`;
@@ -245,9 +316,9 @@ function emitNode(
       return `  ${awaits ? awaitFlowReads(node.value, node.prior) : node.value}${needsSemi ? ";" : ""}`;
     }
     case "expr":
-      return `  ${bufRef}.${escapeIgnore ? "safeExprAppend" : "append"}(${value(contextYield(node.value))});`;
+      return `  ${bufRef}.${escapeIgnore ? "safeExprAppend" : "append"}(${value(contextYield(node.value, node.prior))});`;
     case "rawExpr":
-      return `  ${bufRef}.safeExprAppend(${value(contextYield(node.value))});`;
+      return `  ${bufRef}.safeExprAppend(${value(contextYield(node.value, node.prior))});`;
     case "blockExpr":
       return `  ${bufRef}.append(${node.value}`;
     default:
@@ -404,8 +475,8 @@ export function virtualizeTseWithDeltas(source: string, scope?: TseScope): Virtu
   ];
   const mappings: LineMapping[] = [];
   let genLine = headerLineCount;
-  for (const [code, node, source] of emitted) {
-    mappings.push(...lineMappings(genLine, code, node, source));
+  for (const [code, node, source, written] of emitted) {
+    mappings.push(...lineMappings(genLine, code, node, source, written));
     genLine += code.split("\n").length;
   }
   return { ts, deltas, mappings };

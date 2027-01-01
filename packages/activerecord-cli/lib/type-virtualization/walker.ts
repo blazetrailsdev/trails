@@ -4,9 +4,11 @@ import { flowFrom, isCopied, valueFlow, writtenFrom } from "./value-flow.js";
 import { bySource } from "./by-source.js";
 import {
   bindingOf,
+  classOf,
   declarationsOf,
   holderOf,
   importedNodes,
+  isShadowed,
   isFunction,
   isImported,
   ownerOf,
@@ -20,7 +22,13 @@ import {
   readIncludedCalls,
   type IncludedList,
 } from "./included-calls.js";
-import { readMacroCall, UNKNOWN, type MacroCall, type WrittenInterface } from "./model-macros.js";
+import {
+  readMacroCall,
+  UNKNOWN,
+  type ConstantOf,
+  type MacroCall,
+  type WrittenInterface,
+} from "./model-macros.js";
 import { AR_BASE, isBaseType } from "./resolve-target.js";
 import type { InheritedDeclarations } from "./inherited-declarations.js";
 
@@ -37,7 +45,7 @@ export interface AssociationCall {
   kind: AssociationKind;
   name: string;
   options: RecordLiteral;
-  inScope?: boolean;
+  klass?: string;
 }
 
 export interface SecurePasswordCall {
@@ -179,8 +187,10 @@ export interface ClassInfo {
   dynamicTableName: boolean;
   skipSchemaColumns: Set<string>;
   serializedColumns: Set<string>;
+  calledAt: Map<RuntimeCall, number>;
   includedCalls: readonly RuntimeCall[];
   includedLists: IncludedList[];
+  constants: Map<string, string | undefined>;
   skipTimeZoneConversionForAttributes?: SkippedAttributes;
   mutatesInheritedList?: boolean;
   tableName?: string;
@@ -396,25 +406,41 @@ function buildClassInfo(
     dynamicTableName: false,
     skipSchemaColumns: parseSkipColumns(cls, sourceFile),
     serializedColumns: new Set(),
+    calledAt: new Map(
+      included?.calledAt ??
+        inheritedDeclarations?.get(constantKey(sourceFile, cls.name!.text))?.calledAt,
+    ),
     includedCalls:
       included?.calls ??
       inheritedDeclarations?.get(constantKey(sourceFile, cls.name!.text))?.includedCalls ??
       [],
     includedLists: included?.lists ?? [],
+    constants: new Map(
+      link ? [] : inheritedDeclarations?.get(constantKey(sourceFile, cls.name!.text))?.constants,
+    ),
+  };
+  const constantOf: ConstantOf = (name) => {
+    if (isShadowed(name)) return undefined;
+    const constant = link ? classOf(name, link) : undefined;
+    if (constant !== undefined || (link && isImported(name)))
+      info.constants.set(name.text, constant);
+    return info.constants.get(name.text);
   };
 
   for (const member of cls.members) {
     readSkipMember(member, info, link);
     if (info.skip) {
-      readSkippedMember(member, info);
+      readSkippedMember(member, info, constantOf);
       continue;
     }
     recordExistingMember(member, info);
     if (ts.isClassStaticBlockDeclaration(member)) {
       for (const s of member.body.statements) {
         readStaticAssignment(s, info);
-        const call = readCall(s);
-        if (call) info.calls.push(call);
+        const call = readCall(s, constantOf);
+        if (!call) continue;
+        info.calls.push(call);
+        info.calledAt.set(call, s.pos);
       }
     }
   }
@@ -426,7 +452,7 @@ function buildClassInfo(
   return info;
 }
 
-function readSkippedMember(member: ts.ClassElement, info: ClassInfo): void {
+function readSkippedMember(member: ts.ClassElement, info: ClassInfo, constantOf: ConstantOf): void {
   if (!ts.isClassStaticBlockDeclaration(member)) {
     const { modifiers } = member as Partial<ts.NamedMemberBase>;
     const name = lastName(member);
@@ -435,7 +461,7 @@ function readSkippedMember(member: ts.ClassElement, info: ClassInfo): void {
     return;
   }
   for (const s of member.body.statements) {
-    const call = readCall(s);
+    const call = readCall(s, constantOf);
     if (call && /^(macro|scope)$/.test(call.kind)) info.calls.push(call);
   }
 }
@@ -1100,8 +1126,8 @@ function skipListWritesIn(sourceFile: ts.SourceFile, link: Link | undefined): Sk
     const assigned = writtenFrom(target) !== undefined;
     const access = unwrapped(target as ts.Expression);
     const called = ts.isCallExpression(write) && write.expression === target && isMutation(access);
-    const kept = isRead(node) ? isListValue(node) : isChanged(node);
-    if (!assigned && !called && !kept) return;
+    const isKept = (): boolean => (isRead(node) ? isListValue(node) : isChanged(node));
+    if (!assigned && !called && !isKept()) return;
     const value =
       ts.isBinaryExpression(write) &&
       write.left === target &&
@@ -1377,6 +1403,7 @@ type TypeText = (type: ts.Node, rename?: (name: ts.Identifier) => string | undef
 /** @noRailsEquivalent PERMANENT */
 export function readCall(
   node: ts.Node,
+  constantOf: ConstantOf,
   receiver = "this",
   typeText: TypeText = (type, rename) => qualifiedType(type, node.getSourceFile().fileName, rename),
 ): RuntimeCall | null {
@@ -1385,7 +1412,7 @@ export function readCall(
   const callee = call.expression;
   if (!ts.isPropertyAccessExpression(callee)) return null;
   const method = callee.name.text;
-  if (isExtendOf(callee.expression, receiver)) return readMacroCall(method, call, true);
+  if (isExtendOf(callee.expression, receiver)) return readMacroCall(method, call, constantOf, true);
   if (unwrapped(callee.expression).getText() !== receiver) return null;
 
   switch (method) {
@@ -1417,7 +1444,7 @@ export function readCall(
     case "serialize":
       return readSerializeCall(call);
     default:
-      return readMacroCall(method, call);
+      return readMacroCall(method, call, constantOf);
   }
 }
 
@@ -1567,11 +1594,13 @@ type ClassMember = ts.Node &
 
 const MAX_CLASSES = 60;
 const MAX_CLASS_DEPTH = 6;
-const MAX_BASE_DEPTH = 4;
+const MAX_BASE_DEPTH = 20;
+const MAX_OPEN_BASE_DEPTH = 3;
 
 interface LocalClass {
-  own: Map<string, { type: string; isOptional: boolean }>;
-  statics: Map<string, { type: string; isOptional: boolean }>;
+  own: Map<string, { type: string; isOptional: boolean; isHidden?: boolean }>;
+  statics: Map<string, { type: string; isOptional: boolean; isHidden?: boolean }>;
+  selves: string[];
   base?: string;
   baseInstance?: string;
   maker: string;
@@ -1640,6 +1669,14 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
   const classes: LocalClass[] = [];
   const classKeys: string[] = [];
   const returnTypes = new Map<string, string>();
+  type Instantiate = (call: ts.CallExpression, isThrough: boolean) => Text;
+  const genericReturns = new Map<string, Instantiate>();
+  const selves: ts.ClassDeclaration[] = [];
+  const SELF = /\uE001(\d+)([TO])([IS])\uE001/;
+  const selfOf = (node: ts.ClassDeclaration, kind: "T" | "O", isStatic: boolean): string => {
+    if (!selves.includes(node)) selves.push(node);
+    return `\uE001${selves.indexOf(node)}${kind}${isStatic ? "S" : "I"}\uE001`;
+  };
   const CLASS = /\uE000([IS])(\d+)\uE000/g;
   const ONE_CLASS = /^\uE000([IS])(\d+)\uE000$/;
   const keyOf = (local: LocalClass): string =>
@@ -1650,7 +1687,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     return classKeys.includes(key) ? classKeys.indexOf(key) : classKeys.push(key) - 1;
   };
   const isOfClass = (type: string): boolean =>
-    type.search(CLASS) >= 0 || type.includes(" extends infer __B ? ");
+    type.search(CLASS) >= 0 || SELF.test(type) || type.includes(" extends infer __B ? ");
   const mentions = (type: string, pattern: RegExp, seen = new Set<string>()): boolean =>
     pattern.test(type) ||
     [...type.matchAll(CLASS)].some(([, , i]) => {
@@ -1660,13 +1697,15 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     });
   const holdsRelation = (type: Text): boolean => !!type && mentions(type, /\b__Relation\b/);
   const replaced = (type: string, generic: string, value: string): string => {
-    const pattern = RegExp(`\\b${generic}\\b`);
+    const pattern = RegExp(SELF.test(generic) ? generic : `\\b${generic}\\b`);
+    const self = SELF.exec(generic);
     const replace = (text: string): string => replaced(text, generic, value);
     const replaceAll = (fields: LocalClass["own"]): LocalClass["own"] =>
       new Map([...fields].map(([key, field]) => [key, { ...field, type: replace(field.type) }]));
     const text = type
       .replace(CLASS, (name, side, i) => {
         if (!mentions(name, pattern)) return name;
+        if (self && classes[Number(i)].selves.includes(self[1] + self[2])) return name;
         const { own, statics, base, baseInstance, ...rest } = classes[Number(i)];
         const made = named({
           ...rest,
@@ -1680,30 +1719,34 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       .replace(RegExp(pattern, "g"), () => value);
     const returned = returnTypes.get(type);
     if (returned !== undefined && text !== type) returnTypes.set(text, replace(returned));
+    const instantiate = genericReturns.get(type);
+    if (instantiate && text !== type)
+      genericReturns.set(text, (...args) => {
+        const made = instantiate(...args);
+        return made && replace(made);
+      });
     return text;
   };
   const textOfClass = (side: string, i: number): string => {
     const { own, statics, base, baseInstance, maker, isOpen, isOpenStatic } = classes[i];
-    const fields = [...(side === "I" ? own : statics)].map(
-      ([key, { type, isOptional }]) => `${key}${isOptional ? "?" : ""}: ${type}`,
-    );
+    const fields = [...(side === "I" ? own : statics)]
+      .filter(([, { isHidden }]) => !isHidden)
+      .map(([key, { type, isOptional }]) => `${key}${isOptional ? "?" : ""}: ${type}`);
     const index = (side === "I" ? isOpen : isOpenStatic) ? " & { [__key: string]: unknown }" : "";
     const made = `{ prototype: __J } & (${maker} (...args: any) => __J)`;
     const added = side === "S" ? `${index} & ${made}` : index;
     const from = side === "I" ? baseInstance : base;
     const keys = side === "I" ? "keyof __O" : 'keyof __O | "prototype"';
     const kept = `{ [__K in keyof __P as __K extends ${keys} ? never : __K]: __P[__K] } & __O`;
-    const methods = fields
-      .filter((field) => field.includes("=>"))
-      .map((field) => field.replace("(...args: any) =>", "(first?: any, ...args: any) =>"))
-      .join("; ");
-    const again = methods
-      ? `{ ${methods} } extends infer __M ? [keyof __P & keyof __M] extends [never] ? __O & __P : __O & __P & { [__K in keyof __P & keyof __M]: __M[__K] } : never`
+    const anyFunction = "(...args: any) => infer __R";
+    const methods = `{ [__K in keyof __P & keyof __O as 0 extends 1 & __O[__K] ? never : __O[__K] extends ${anyFunction} ? __K : never]: __O[__K] extends ${anyFunction} ? (first?: any, ...args: any) => __R : never }`;
+    const again = fields.some((field) => field.includes("=>"))
+      ? `${methods} extends infer __M ? [keyof __M] extends [never] ? __O & __P : __O & __P & __M : never`
       : "__O & __P";
     const fitting = `__O extends Pick<__P, keyof __P & keyof __O> ? ${again} : `;
     const whole = `{ ${fields.join("; ")} }`;
     const text = from
-      ? `(${from} extends infer __P ? unknown extends __P ? any : ${whole} extends infer __O ? (${side === "I" ? fitting : ""}${kept})${added} : never : never)`
+      ? `(${whole} extends infer __O ? ${from} extends infer __P ? unknown extends __P ? any : (${side === "I" ? fitting : ""}${kept})${added} : never : never)`
       : `(${whole}${added})`;
     return side === "I" ? text : `(\uE000I${i}\uE000 extends infer __J ? ${text} : never)`;
   };
@@ -1748,16 +1791,21 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
         }),
       );
     const isOpen = [...texts.keys()].some((name) => mentions(name, /\b__T\d+\b/));
-    if (baseDepthOf(type) > MAX_BASE_DEPTH - Number(isOpen)) return "any";
+    if (baseDepthOf(type) > (isOpen ? MAX_OPEN_BASE_DEPTH : MAX_BASE_DEPTH)) return "any";
     const spell = (text: string): string =>
       text.replace(CLASS, (name, side, i) =>
         isBound(name) ? `__${side}${i}` : spell(texts.get(name)!),
       );
-    return groups.reduceRight((rest, names) => {
-      const bound = names.map((name) => name.replace(CLASS, "infer __$1$2"));
-      const values = names.map((name) => spell(texts.get(name)!));
-      return `([${values.join(", ")}] extends [${bound.join(", ")}] ? ${rest} : never)`;
-    }, spell(type));
+    const bound = groups.flat();
+    const inferring = (names: readonly string[], rest: string, values: string): string =>
+      `(${values} extends [${names.map((name) => name.replace(CLASS, "infer __$1$2")).join(", ")}] ? ${rest} : never)`;
+    const values = groups.reduce((text, names) => {
+      const before = bound.slice(0, bound.indexOf(names[0]));
+      const all = [...before, ...names.map((name) => texts.get(name)!)].map(spell).join(", ");
+      return before.length > 0 ? inferring(before, `[${all}]`, text) : `[${all}]`;
+    }, "");
+    const whole = values ? inferring(bound, spell(type), values) : spell(type);
+    return whole.replace(RegExp(SELF, "g"), "any");
   };
   const unlessAny = (type: string, read: string): string =>
     `(${type} extends infer __F ? 0 extends 1 & __F ? any : ${read} : never)`;
@@ -1866,9 +1914,17 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     return undefined;
   };
   const iterated = (type: Text): Text => taken("Iterable<infer __R>", type);
-  const at = (type: Text, key: string | number): Text =>
-    type &&
-    `([${key}, ${type}] extends [infer __K, infer __L] ? ${isClassRead ? "0 extends 1 & __L ? any : " : ""}__K extends keyof __L ? __L[__K] : __K extends string ? unknown : __L extends Iterable<infer __R> ? __R : unknown : never)`;
+  const at = (type: Text, key: string | number, absent = "unknown"): Text => {
+    const isName = /^"/.test(`${key}`);
+    const anyOf = isClassRead || !isName ? "0 extends 1 & __L ? any : " : "";
+    const item = "__L extends Iterable<infer __R> ? __R : unknown";
+    const untyped = `unknown extends __K ? string extends keyof __L ? __L[string & keyof __L] : ${item} : `;
+    const numbered = "__K extends number ? `${__K}` extends keyof __L ? __L[`${__K}`] : ";
+    return (
+      type &&
+      `([${key}, ${type}] extends [infer __K, infer __L] ? ${anyOf}${isName ? "" : untyped}__K extends keyof __L ? __L[__K] : ${isName ? "" : `${numbered}${item} : `}__K extends string ? ${absent} : ${item} : never)`
+    );
+  };
   const landedIn = (target: ts.Node, isThrough: boolean): string | undefined => {
     const node = wrapping(target);
     const { parent } = node;
@@ -1960,16 +2016,39 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     !!(node as ts.MethodDeclaration).modifiers?.some((m) => m.kind === kinds.AsyncKeyword);
   const returnedBy = (node: ts.Node, isThrough: boolean): string | undefined => {
     const { type, asteriskToken } = node as ts.FunctionDeclaration;
+    if (type?.kind === kinds.ThisType) return typeOfThis(node);
     if (type?.kind === kinds.TypePredicate)
       return /^asserts\b/.test(type.getText()) ? "undefined" : "boolean";
     const annotated = type && known(type);
     if (type && (isInClass(node) || typed(type) === "any")) return typed(type);
-    if (annotated || asteriskToken) return annotated;
-    if (reading.has(node)) return combined(repeated(), isThrough);
+    if (annotated || (type && asteriskToken)) return annotated;
+    if (reading.has(node)) return asteriskToken ? unread() : combined(repeated(), isThrough);
     reading.add(node);
     const returned = combined(returnsIn(node as FunctionLiteral), isThrough);
+    const yielded = asteriskToken && yieldedBy(node, isThrough);
     reading.delete(node);
+    if (yielded)
+      return isAsync(node)
+        ? `AsyncGenerator<${yielded}, Awaited<${returned ?? "unknown"}>, unknown>`
+        : `Generator<${yielded}, ${returned ?? "unknown"}, unknown>`;
     return isAsync(node) ? `Promise<Awaited<${returned ?? "unknown"}>>` : returned;
+  };
+  const yieldedBy = (node: ts.Node, isThrough: boolean): string => {
+    const types: string[] = [];
+    const visit = (child: ts.Node): void => {
+      if (isFunction(child) || isClass(child)) return;
+      child.forEachChild(visit);
+      if (child.kind !== kinds.YieldExpression) return;
+      const { expression, asteriskToken } = child as ts.YieldExpression;
+      const type = expression ? widen(typeOf(expression, isThrough)) : "undefined";
+      const items = isAsync(node)
+        ? taken("AsyncIterable<infer __R> | Iterable<infer __R>", type)
+        : iterated(type);
+      const item = (asteriskToken ? items : type) ?? "unknown";
+      types.push(isAsync(node) ? `Awaited<${item}>` : item);
+    };
+    (node as ts.FunctionDeclaration).body?.forEachChild(visit);
+    return [...new Set(types)].join(" | ") || "never";
   };
   const typeOfFunction = (node: ts.Node, isThrough: boolean): string => {
     const generics = (node as ts.FunctionDeclaration).typeParameters?.map(known) ?? [];
@@ -1978,6 +2057,8 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     const returned = returnedBy(node, isThrough) ?? "unknown";
     const text = `(${open}(...args: any) => ${returned})`;
     if (!open) returnTypes.set(text, returned);
+    else
+      genericReturns.set(text, (...args) => instantiated(node as ts.FunctionDeclaration, ...args));
     return text;
   };
   const isClass = ({ kind }: ts.Node): boolean =>
@@ -2054,21 +2135,207 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       );
       return new Set(read).size === 1 ? read[0] : undefined;
     }
-    if (!member.initializer) return undefined;
     if (reading.has(member)) return unread();
     reading.add(member);
-    const type = widen(typeOf(member.initializer));
+    const type = member.initializer ? widen(typeOf(member.initializer)) : typeOfAssigned(member);
     reading.delete(member);
     return type;
+  };
+  const typeOfAssigned = (member: ClassMember): Text => {
+    const name = textOfName(member.name);
+    const { members } = member.parent as ts.ClassDeclaration;
+    const isStatic = isModified(member, /^static$/);
+    const written = (node: ts.Node): ts.Expression | undefined => {
+      const { left, right, operatorToken } = node as ts.BinaryExpression;
+      const isPlain = ts.isBinaryExpression(node) && operatorToken.kind === kinds.EqualsToken;
+      return isPlain && isAccess(left) && isOwnName(left) ? right : undefined;
+    };
+    const isOwnName = (node: ts.Node): boolean =>
+      isAccess(node) && node.expression.kind === kinds.ThisKeyword && accessName(node) === name;
+    type State = ReadonlySet<ts.Node | undefined>;
+    const exits: State[] = [];
+    const either = (...states: State[]): State => new Set(states.flatMap((state) => [...state]));
+    const writes: ts.Node[] = [];
+    type Target = { labels: string[]; isLoop: boolean; breaks: State[]; continues: State[] };
+    const targets: Target[] = [];
+    const isOptionalChain = (node: ts.Node): boolean =>
+      !!(node as Partial<ts.PropertyAccessExpression>).questionDotToken ||
+      ((isAccess(node) || ts.isCallExpression(node) || node.kind === kinds.NonNullExpression) &&
+        isOptionalChain((node as ts.PropertyAccessExpression).expression));
+    const assign = (value: ts.Node): State => {
+      writes.push(value);
+      return new Set([value]);
+    };
+    const inOrder = (node: ts.Node, state: State): State => {
+      node.forEachChild((child) => {
+        state = after(child, state);
+      });
+      return state;
+    };
+    const jumpTo = (node: ts.BreakStatement, state: State): State => {
+      const isBreak = node.kind === kinds.BreakStatement;
+      const target = [...targets]
+        .reverse()
+        .find(({ labels, isLoop }) =>
+          node.label
+            ? labels.includes(node.label.text)
+            : isLoop || (isBreak && labels.length === 0),
+        );
+      (isBreak ? target?.breaks : target?.continues)?.push(state);
+      return new Set();
+    };
+    const within = (target: Target, read: () => State): State => {
+      targets.push(target);
+      const end = read();
+      targets.pop();
+      return either(end, ...target.breaks);
+    };
+    const labelsOf = ({ parent }: ts.Node): string[] =>
+      parent?.kind === kinds.LabeledStatement
+        ? [(parent as ts.LabeledStatement).label.text, ...labelsOf(parent)]
+        : [];
+    const afterLoop = (node: ts.ForStatement, state: State): State => {
+      const { initializer, condition, incrementor, statement } = node;
+      const { expression } = node as ts.Node as ts.WhileStatement;
+      const isEach = /^For(In|Of)Statement$/.test(kinds[node.kind]);
+      const test = isEach ? undefined : (condition ?? expression);
+      const isEndless = !isEach && (!test || test.kind === kinds.TrueKeyword);
+      const read = (child: ts.Node | undefined, from: State): State =>
+        child ? after(child, from) : from;
+      const target: Target = { labels: labelsOf(node), isLoop: true, breaks: [], continues: [] };
+      return within(target, () => {
+        const start = read(isEach ? expression : initializer, state);
+        const isDo = kinds[node.kind] === "DoStatement";
+        let tested: State = new Set();
+        for (let head = start, pass = 0; pass < 2; pass++) {
+          if (!isDo) tested = read(test, head);
+          const body = after(
+            statement,
+            isEach ? after(initializer!, tested) : isDo ? head : tested,
+          );
+          const end = read(incrementor, either(body, ...target.continues));
+          if (isDo) tested = read(test, end);
+          head = either(start, isDo ? tested : end);
+        }
+        return isEndless ? new Set() : tested;
+      });
+    };
+    const afterSwitch = (node: ts.SwitchStatement, state: State): State => {
+      const { clauses } = node.caseBlock;
+      const target: Target = { labels: [], isLoop: false, breaks: [], continues: [] };
+      let tested = after(node.expression, state);
+      const matched = within(target, () => {
+        let end: State = new Set();
+        for (const clause of clauses) {
+          if (clause.kind === kinds.CaseClause) tested = after(clause.expression, tested);
+          end = clause.statements.reduce((from, child) => after(child, from), either(tested, end));
+        }
+        return end;
+      });
+      if (clauses.some(({ kind }) => kind === kinds.DefaultClause)) return matched;
+      const isUnsetOnly = tested.has(undefined) && matched.size > 0 && !matched.has(undefined);
+      return isUnsetOnly ? either(matched, new Set([node])) : either(matched, tested);
+    };
+    const afterTry = (node: ts.TryStatement, state: State): State => {
+      const { tryBlock, catchClause, finallyBlock } = node;
+      const jumps = [exits, ...targets.flatMap(({ breaks, continues }) => [breaks, continues])];
+      const held = jumps.map(({ length }) => length);
+      const before = writes.length;
+      const tried = after(tryBlock, state);
+      const thrown = either(state, new Set(writes.slice(before)));
+      const end = catchClause ? either(tried, after(catchClause, thrown)) : tried;
+      if (!finallyBlock) return end;
+      const left = jumps.map((states, i) => either(...states.splice(held[i])));
+      after(finallyBlock, either(state, new Set(writes.slice(before))));
+      left.forEach((from, i) => jumps[i].push(after(finallyBlock, from)));
+      return after(finallyBlock, end);
+    };
+    const after = (node: ts.Node, state: State): State => {
+      if (state.size === 0 || isFunction(node) || isClass(node)) return state;
+      const value = written(node);
+      if (value) return after(value, state).size > 0 ? assign(value) : new Set();
+      if (isOwnName(node) && writeOf(node)) return assign(node);
+      if (isOptionalChain(node)) return either(state, inOrder(node, state));
+      const callee = ts.isCallExpression(node) ? unwrapped(node.expression) : undefined;
+      const hidden =
+        callee && isFunction(callee) && nodesIn(callee).find((n) => isOwnName(n) && writeOf(n));
+      if (hidden) return assign(hidden);
+      const { left, operatorToken } = node as ts.BinaryExpression;
+      if (ts.isBinaryExpression(node) && /^(&&|\|\||\?\?)/.test(operatorToken.getText())) {
+        const read = after(left, state);
+        return either(read, after(node.right, read));
+      }
+      switch (node.kind) {
+        case kinds.BindingElement:
+          return either(state, inOrder(node, state));
+        case kinds.ReturnStatement:
+          exits.push(inOrder(node, state));
+          return new Set();
+        case kinds.ThrowStatement:
+          inOrder(node, state);
+          return new Set();
+        case kinds.BreakStatement:
+        case kinds.ContinueStatement:
+          return jumpTo(node as ts.BreakStatement, state);
+        case kinds.IfStatement: {
+          const { expression, thenStatement, elseStatement } = node as ts.IfStatement;
+          const read = after(expression, state);
+          const other = elseStatement ? after(elseStatement, read) : read;
+          return either(after(thenStatement, read), other);
+        }
+        case kinds.ConditionalExpression: {
+          const { condition, whenTrue, whenFalse } = node as ts.ConditionalExpression;
+          const read = after(condition, state);
+          return either(after(whenTrue, read), after(whenFalse, read));
+        }
+        case kinds.LabeledStatement: {
+          const { statement } = node as ts.LabeledStatement;
+          const target = { labels: labelsOf(statement), isLoop: false, breaks: [], continues: [] };
+          return within(target, () => after(statement, state));
+        }
+        case kinds.SwitchStatement:
+          return afterSwitch(node as ts.SwitchStatement, state);
+        case kinds.TryStatement:
+          return afterTry(node as ts.TryStatement, state);
+        case kinds.DoStatement:
+        case kinds.WhileStatement:
+        case kinds.ForStatement:
+        case kinds.ForInStatement:
+        case kinds.ForOfStatement:
+          return afterLoop(node as ts.ForStatement, state);
+      }
+      return inOrder(node, state);
+    };
+    const bodies = members.flatMap((other) => {
+      const { body } = other as Partial<ts.ConstructorDeclaration>;
+      const isRun = isStatic
+        ? ts.isClassStaticBlockDeclaration(other)
+        : other.kind === kinds.Constructor;
+      return isRun && body ? body : [];
+    });
+    const end = bodies.reduce((state, body) => after(body, state), new Set([undefined]) as State);
+    const values = [...either(end, ...exits)];
+    const assigned = values.filter((value) => value !== undefined);
+    if (
+      assigned.length === 0 ||
+      assigned.some((value) => isOwnName(value) || value.kind === kinds.SwitchStatement)
+    )
+      return undefined;
+    const types = assigned.map((value) => widen(typeOf(value as ts.Expression)));
+    if (!types.every((type) => type)) return undefined;
+    if (types.every((type) => /^(null|undefined)$/.test(type!))) return undefined;
+    const isUnset = values.length > assigned.length;
+    return `(${[...new Set(types), ...(isUnset ? ["undefined"] : [])].join(" | ")})`;
   };
   const typeOfMembers = (members: Map<string | undefined, ClassMember[]>): LocalClass["own"] => {
     const fields: LocalClass["own"] = new Map();
     for (const [key, declared] of members) {
       const reader = declared.find(({ kind }) => kind === kinds.GetAccessor) ?? declared[0];
-      const isHidden = isModified(reader, /^(private|protected)$/);
-      if (key === undefined || isHidden || reader.name.kind === kinds.PrivateIdentifier) continue;
+      const isPrivate = isModified(reader, /^private$/);
+      if (key === undefined || isPrivate || reader.name.kind === kinds.PrivateIdentifier) continue;
       const type = typeOfMember(declared) ?? "unknown";
-      fields.set(key, { type, isOptional: isPossible(declared[0]) });
+      const isHidden = isModified(reader, /^protected$/);
+      fields.set(key, { type, isOptional: isPossible(declared[0]), ...(isHidden && { isHidden }) });
     }
     return fields;
   };
@@ -2085,7 +2352,10 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     if (isMerged) return undefined;
     if (node.members.some(({ kind }) => kind === kinds.IndexSignature)) return undefined;
     if (classes.length > MAX_CLASSES * 4) return undefined;
-    if (reading.has(node)) return unread();
+    if (reading.has(node)) {
+      isPartial = true;
+      return node.typeParameters ? "any" : selfOf(node, "O", true);
+    }
     reading.add(node);
     const whole = base && typeOfBase(base);
     const applied = (type: string): string =>
@@ -2106,25 +2376,49 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     if (base && !whole) return undefined;
     const local = ONE_CLASS.exec(whole ?? "");
     const parent = local ? classes[Number(local[2])] : undefined;
+    const id = SELF.exec(selfOf(node, "T", false))![1];
+    const inherited = (fields: LocalClass["own"] = new Map()): LocalClass["own"] =>
+      new Map(
+        [...fields].map(([key, field]) => {
+          const own = parent!.selves.filter((self) => self.endsWith("O"));
+          return [key, { ...field, type: bound(field.type, own, Number(local![2])) }];
+        }),
+      );
+    const fields = {
+      own: new Map([...inherited(parent?.own), ...ownType]),
+      statics: new Map([...inherited(parent?.statics), ...staticType]),
+    };
+    const held = [...fields.own.values(), ...fields.statics.values()].map(({ type }) => type);
+    const isHeld = (self: string): boolean =>
+      held.some((type) => mentions(type, RegExp(`\uE001${self}`)));
     const i = named({
-      own: new Map([...(parent?.own ?? []), ...ownType]),
-      statics: new Map([...(parent?.statics ?? []), ...staticType]),
+      ...fields,
+      selves: [
+        ...(parent?.selves.filter((self) => self.endsWith("T")) ?? []),
+        `${id}T`,
+        `${id}O`,
+      ].filter(isHeld),
       base: parent ? parent.base : whole,
-      baseInstance: parent ? parent.baseInstance : whole && instanceOf(whole, base!),
+      baseInstance: parent ? parent.baseInstance : whole && instanceOf(whole, base),
       maker: isModified(node, /^abstract$/) ? "abstract new" : "new",
       isOpen: own.has(undefined) || !!parent?.isOpen,
       isOpenStatic: statics.has(undefined) || !!parent?.isOpenStatic,
     });
     return applied(`\uE000S${i}\uE000`);
   };
-  const classNamed = (callee: ts.Expression): ts.ClassDeclaration | undefined => {
+  const classNamed = (
+    callee: ts.Expression,
+    seen: readonly ts.Node[] = [],
+  ): ts.ClassDeclaration | undefined => {
     const node = unwrapped(callee);
     const binding = ts.isIdentifier(node) ? bindingOf(node) : undefined;
     if (binding && ts.isSourceFile(scopeOf(binding)) && known(node)) return undefined;
     const { initializer } = (binding?.parent ?? {}) as Partial<ts.VariableDeclaration>;
     const isConst = /^const\b/.test(binding?.parent.parent.getText() ?? "");
     const cls = isConst && initializer ? unwrapped(initializer) : (binding?.parent ?? node);
-    return isClass(cls) ? (cls as ts.Node as ts.ClassDeclaration) : undefined;
+    if (isClass(cls)) return cls as ts.ClassDeclaration;
+    const isAlias = ts.isIdentifier(cls) && cls !== node && !seen.includes(cls);
+    return isAlias && isConst ? classNamed(cls, [...seen, cls]) : undefined;
   };
   const typeOfNamed = (cls: ts.ClassDeclaration, name: string, isStatic: boolean): Text => {
     const declared = membersOf(cls, isStatic).get(JSON.stringify(name));
@@ -2137,15 +2431,24 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     if (!base) return nativeProperty(name, isStatic);
     const whole = typeOfBase(base);
     if (!whole) return undefined;
-    return propertyOf(isStatic ? whole : instanceOf(whole, base), name);
+    return propertyOf(isStatic ? whole : instanceOf(whole, base), name, cls);
   };
-  const typeOfOwn = ({ expression }: ts.PropertyAccessExpression, name: string): Text => {
-    const isSuper = expression.kind === kinds.SuperKeyword;
-    if (!isSuper && expression.kind !== kinds.ThisKeyword) {
-      const named = ts.isIdentifier(expression) ? classNamed(expression) : undefined;
-      return named && reading.has(named) ? typeOfNamed(named, name, true) : undefined;
-    }
-    let member: ts.Node = expression;
+  const typeOfItem = (cls: ts.ClassDeclaration, key: ts.Expression, isStatic: boolean): Text => {
+    const names = [...membersOf(cls, isStatic).keys()].filter((name) => name !== undefined);
+    if (ts.isNumericLiteral(key) && names.includes(JSON.stringify(key.text)))
+      return typeOfNamed(cls, key.text, isStatic);
+    const base = baseOf(cls);
+    const whole = base && typeOfBase(base);
+    if (!whole) return undefined;
+    const type = ts.isNumericLiteral(key) ? key.text : (typeOf(key) ?? "unknown");
+    const item = at(isStatic ? whole : instanceOf(whole, base), type);
+    if (names.length === 0 || /^(\d+|number|any|unknown)$/.test(type)) return item;
+    return `(0 extends 1 & ${type} ? ${item} : [Extract<${type}, ${names.join(" | ")}>] extends [never] ? ${item} : unknown)`;
+  };
+  const classAround = (
+    node: ts.Node,
+  ): { cls: ts.ClassDeclaration; isStatic: boolean } | undefined => {
+    let member = node;
     while (member.parent && !isClass(member.parent)) {
       const isArrow = member !== fn && ts.isArrowFunction(member);
       if (isFunction(member) && !isArrow) return undefined;
@@ -2154,11 +2457,35 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     const cls = member.parent as ts.ClassDeclaration | undefined;
     if (!cls?.members.includes(member as ts.ClassElement)) return undefined;
     const isStatic = isModified(member, /^static$/) || ts.isClassStaticBlockDeclaration(member);
-    return (isSuper ? typeOfInherited : typeOfNamed)(cls, name, isStatic);
+    return { cls, isStatic };
   };
-  const functionNamed = (callee: ts.Expression): ts.Node | undefined => {
+  const typeOfThis = (node: ts.Node): Text => {
+    const around = classAround(node);
+    return around && reading.has(around.cls) ? selfOf(around.cls, "T", around.isStatic) : undefined;
+  };
+  const typeOfOwn = (
+    { expression }: ts.PropertyAccessExpression,
+    name: string | undefined,
+    key: ts.Expression,
+  ): Text => {
+    const read = (cls: ts.ClassDeclaration, isStatic: boolean): Text =>
+      name === undefined ? typeOfItem(cls, key, isStatic) : typeOfNamed(cls, name, isStatic);
+    const isSuper = expression.kind === kinds.SuperKeyword;
+    if (!isSuper && expression.kind !== kinds.ThisKeyword) {
+      const named = ts.isIdentifier(expression) ? classNamed(expression) : undefined;
+      return named && reading.has(named) ? read(named, true) : undefined;
+    }
+    const { cls, isStatic } = classAround(expression) ?? {};
+    if (!cls) return undefined;
+    return isSuper && name !== undefined
+      ? typeOfInherited(cls, name, isStatic!)
+      : read(cls, isStatic!);
+  };
+  const declaredFunction = (
+    callee: ts.Expression,
+  ): { fn: ts.Node; isTyped?: boolean } | undefined => {
     const node = unwrapped(callee);
-    if (isFunctionLiteral(node)) return node;
+    if (isFunctionLiteral(node)) return { fn: node };
     const name = ts.isPropertyAccessExpression(node) ? (node.name as ts.Identifier) : node;
     if (!ts.isIdentifier(name)) return undefined;
     const isOut = importLink && isImported(name);
@@ -2168,8 +2495,11 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     const isConst = /^const\b/.test(parent?.getText() ?? "");
     const fn = isConst && initializer ? unwrapped(initializer) : binding?.parent;
     if (!fn || !(isFunctionLiteral(fn) || ts.isFunctionDeclaration(fn))) return undefined;
-    const isTyped = isOut || (ts.isSourceFile(scopeOf(binding!)) && known(name));
-    return isTyped && !fn.typeParameters ? undefined : fn;
+    return { fn, isTyped: !!isOut || !!(ts.isSourceFile(scopeOf(binding!)) && known(name)) };
+  };
+  const functionNamed = (callee: ts.Expression): ts.Node | undefined => {
+    const { fn, isTyped } = declaredFunction(callee) ?? {};
+    return isTyped && !(fn as ts.FunctionDeclaration).typeParameters ? undefined : fn;
   };
   const instantiated = (
     fn: ts.FunctionDeclaration,
@@ -2261,7 +2591,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
   };
   const memberOfClass = (holder: string, name: string, type: string, absent = ""): string => {
     const key = JSON.stringify(name);
-    return `(${holder} extends infer __H ? 0 extends 1 & __H ? any : __H extends { ${key}: infer __F } ? 0 extends 1 & __F ? any : __F extends ${type} ? __R : __F extends null | undefined ? never : unknown : __H extends { ${key}?: infer __F } ? 0 extends 1 & __F ? any : __H extends { ${key}?: ${type} } ? __R${absent} : unknown : unknown : never)`;
+    return `(${holder} extends infer __H ? 0 extends 1 & __H ? any : __H extends { ${key}: infer __F } ? 0 extends 1 & __F ? any : __F extends ${type} ? __R : __F extends null | undefined ? never : unknown : __H extends { ${key}?: infer __F } ? 0 extends 1 & __F ? any : (__F extends ${type} ? __R : __F extends null | undefined ? never : unknown)${absent} : unknown : never)`;
   };
   const nativeProperty = (name: string, isStatic: boolean): Text => {
     const prototype = isStatic ? Function.prototype : Object.prototype;
@@ -2269,23 +2599,48 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       ? at(isStatic ? "Function" : "Object", JSON.stringify(name))
       : undefined;
   };
-  const propertyOf = (holder: string, name: string): string => {
+  const inheritedProperty = (name: string): string => {
+    if (name in Object.prototype && !name.startsWith("__"))
+      return `Object[${JSON.stringify(name)}]`;
+    return name in Function.prototype
+      ? `__L extends Function ? Function[${JSON.stringify(name)}] : unknown`
+      : "unknown";
+  };
+  const bound = (type: string, selves: string[], i: number, inside?: ts.ClassDeclaration): string =>
+    selves.reduce(
+      (text, self) =>
+        ["I", "S"].reduce((whole, side) => {
+          const isOwn = inside && self.endsWith("T");
+          const to = isOwn ? selfOf(inside, "T", side === "S") : `\uE000${side}${i}\uE000`;
+          return replaced(whole, `\uE001${self}${side}\uE001`, to);
+        }, text),
+      type,
+    );
+  const propertyOf = (holder: string, name: string, inside?: ts.ClassDeclaration): string => {
     const key = JSON.stringify(name);
+    const self = SELF.exec(holder);
+    if (self?.[0] === holder)
+      return typeOfNamed(selves[Number(self[1])], name, self[3] === "S") ?? "unknown";
     const [, side, i] = ONE_CLASS.exec(holder) ?? [];
     if (side) {
-      const { own, statics, base, baseInstance, isOpen, isOpenStatic } = classes[Number(i)];
+      const { own, statics, base, baseInstance, isOpen, isOpenStatic, selves } = classes[Number(i)];
       const field = (side === "I" ? own : statics).get(key);
-      if (field) return field.isOptional ? `(${field.type} | undefined)` : field.type;
+      if (field && (inside || !field.isHidden)) {
+        const type = bound(field.type, selves, Number(i), inside);
+        return field.isOptional ? `(${type} | undefined)` : type;
+      }
       if (side === "S" && name === "prototype") return `\uE000I${i}\uE000`;
       const inherited = side === "I" ? baseInstance : base;
       if (side === "I" ? isOpen : isOpenStatic) return "unknown";
-      const byDefault = nativeProperty(name, side === "S");
-      if (!inherited) return byDefault ?? "unknown";
-      const type = propertyOf(inherited, name);
-      if (!byDefault) return type;
-      return `(${type} extends infer __V ? 0 extends 1 & __V ? any : unknown extends __V ? ${byDefault} : __V : never)`;
+      if (!inherited) return nativeProperty(name, side === "S") ?? "unknown";
+      return propertyOf(inherited, name, inside);
     }
-    if (!holdsRelation(holder)) return at(`NonNullable<${holder}>`, key)!;
+    if (!holdsRelation(holder)) {
+      const byDefault = inheritedProperty(name);
+      const isHidden = inside && byDefault.endsWith("unknown");
+      const absent = isHidden ? byDefault.replace(/unknown$/, "any") : byDefault;
+      return at(`NonNullable<${holder}>`, key, absent)!;
+    }
     if (!isOfClass(holder)) return member(holder, name, "infer __R");
     return memberOfClass(holder, name, "infer __R", " | undefined");
   };
@@ -2336,7 +2691,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
         ts.isClassStaticBlockDeclaration(outer) ||
         (isFunction(outer) && !ts.isArrowFunction(outer));
       while (!isScope()) outer = outer.parent;
-      return outer === fn ? SCOPE_RELATION : undefined;
+      return outer === fn ? SCOPE_RELATION : typeOfThis(node);
     }
     if (ts.isIdentifier(node)) return typeOfName(node, isThrough);
     if (isFunctionLiteral(node)) return typeOfFunction(node, isThrough);
@@ -2354,10 +2709,10 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       const klass = member && isImported(member as ts.Identifier) ? known(node) : undefined;
       if (klass) return `typeof ${klass}`;
       const name = accessName(node);
-      const own = name && typeOfOwn(node as ts.PropertyAccessExpression, name);
+      const { argumentExpression: key } = node as ts.Node as ts.ElementAccessExpression;
+      const own = typeOfOwn(node as ts.PropertyAccessExpression, name, key);
       if (own) return own;
       const holder = holderType(node as ts.PropertyAccessExpression, isThrough);
-      const { argumentExpression: key } = node as ts.Node as ts.ElementAccessExpression;
       if (name !== undefined) return holder && propertyOf(holder, name);
       return at(holder, ts.isNumericLiteral(key) ? key.text : (typeOf(key) ?? "unknown"));
     }
@@ -2371,12 +2726,26 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       const type = holderType(node as ts.Node as ts.PropertyAccessExpression, isThrough, callee);
       const returned = returnTypes.get(type ?? "");
       if (returned !== undefined) return returned;
+      const instantiate = callee === node.expression && genericReturns.get(type ?? "");
+      if (instantiate) return instantiate(node, isThrough);
       const name = accessName(callee);
       const holder = name && holderType(callee as ts.PropertyAccessExpression, isThrough);
       if (!holdsRelation(type) || !holder) {
         const from = isAccess(callee) ? kinds[unwrapped(callee.expression).kind] : "Call";
-        const result = returnOf(type, isInClass(node));
-        return relationOf(/^(Call|This)/.test(from) ? undefined : holder, result);
+        const isInside = isInClass(node);
+        const declared = declaredFunction(callee)?.fn as ts.FunctionDeclaration | undefined;
+        const annotated = declared?.type?.getText().includes("Relation<") && known(declared.type);
+        if (annotated) return annotated;
+        if (from === "Call" && node.arguments.length === 0 && /^typeof [\w$]+$/.test(type ?? ""))
+          return taken("() => infer __R", type, isInside);
+        if (!holder || /^This/.test(from)) return returnOf(type, isInside);
+        const made = unwrapped((callee as ts.PropertyAccessExpression).expression);
+        const isLinked = ts.isCallExpression(made) && isAccess(unwrapped(made.expression));
+        if (!isLinked || /^typeof [^ ]+$/.test(holder))
+          return relationOf(holder, returnOf(type, isInside));
+        if (isOfClass(holder)) return returnOf(type, isInside);
+        const result = relationOf("__C", returnOf(propertyOf("__C", name), isInside));
+        return `(${holder} extends infer __C ? ${result} : never)`;
       }
       const signature = isEarlierOverload(name, node.arguments)
         ? "{ (...args: any): infer __R; (...args: any): any }"
@@ -2385,7 +2754,12 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     }
     if (ts.isNewExpression(node)) {
       const cls = classNamed(node.expression);
-      const klass = cls?.typeParameters ? typeOfClass(cls, node) : typeOf(node.expression);
+      const whole = cls?.typeParameters ? typeOfClass(cls, node) : typeOf(node.expression);
+      const given = node.typeArguments?.map((type) => typed(type) ?? "any");
+      const isApplied = given && !cls && /^typeof [^ <]+$/.test(whole ?? "");
+      const klass = isApplied ? `${whole}<${given.join(", ")}>` : whole;
+      const self = SELF.exec(klass ?? "");
+      if (self && self[0] === klass) return klass.replace("S\uE001", "I\uE001");
       const made = taken("abstract new (...args: any) => infer __R", "__C");
       if (ONE_CLASS.test(klass ?? "")) return instanceOf(klass!, {});
       if (!klass || !isOfClass(klass))

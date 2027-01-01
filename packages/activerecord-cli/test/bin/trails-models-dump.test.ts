@@ -430,7 +430,6 @@ describe("ar models:dump", () => {
 
   describe("the test schema", () => {
     const schemaPath = resolve(SCRIPT_DIR, "../support/models-dump/db/schema.ts");
-    const INFERRED = " // inferred from the column name";
 
     async function dump(...args: string[]): Promise<{
       stdout: string;
@@ -447,24 +446,8 @@ describe("ar models:dump", () => {
       };
     }
 
-    it("gives the associations of its foreign keys", async () => {
+    it("gives the associations of its foreign keys, and those that only column names show", async () => {
       const { stdout, associations: dumped } = await dump();
-      expect(dumped).toEqual(
-        Object.fromEntries(
-          Object.entries(associations).map(([name, { declared }]) => [
-            name,
-            declared.map((line) => `${line};`),
-          ]),
-        ),
-      );
-      expect(stdout).not.toContain("inferred");
-      expect([...stdout.matchAll(/^\/\/ SKIPPED (.*)$/gm)].map(([, note]) => note)).toEqual(
-        ["authors_tags", ...skipped].map((name) => `${name}: no primary key`),
-      );
-    });
-
-    it("gives those that only column names show with --infer, each marked", async () => {
-      const { stdout, associations: dumped } = await dump("--infer");
       const sorted = (byModel: Record<string, string[]>) =>
         Object.fromEntries(Object.entries(byModel).map(([name, lines]) => [name, lines.sort()]));
       expect(sorted(dumped)).toEqual(
@@ -472,15 +455,12 @@ describe("ar models:dump", () => {
           Object.fromEntries(
             Object.entries(associations).map(([name, { declared, inferred = [] }]) => [
               name,
-              [
-                ...declared.map((line) => `${line};`),
-                ...inferred.map((line) => `${line};${INFERRED}`),
-              ],
+              [...declared.map((line) => `${line};`), ...inferred.map((line) => `${line};`)],
             ]),
           ),
         ),
       );
-      expect(stdout).toContain("// 4 more associations inferred from column names.");
+      expect(stdout).toContain("// 6 more associations inferred from column names.");
       expect([...stdout.matchAll(/^\/\/ SKIPPED (.*)$/gm)].map(([, note]) => note)).toEqual(
         skipped.map((name) => `${name}: no primary key`),
       );
@@ -488,11 +468,116 @@ describe("ar models:dump", () => {
 
     it("gives them in the files of a directory too", async () => {
       const models = join(tmp, "app", "models");
-      await dump("--infer", "--out", `${models}/`);
+      await dump("--out", `${models}/`);
       expect(readFileSync(join(models, "comment.ts"), "utf8")).toContain(
-        `this.belongsTo("subject", { polymorphic: true });${INFERRED}\n`,
+        `this.belongsTo("subject", { polymorphic: true });\n`,
       );
       expect(existsSync(join(models, "books_tag.ts"))).toBe(false);
+    });
+  });
+
+  it.each([
+    ["a serial id", '{ id: "serial" }', "integer", true],
+    ["a serial id, from a bigint", '{ id: "serial" }', "bigint", false],
+    ["an id with options", '{ id: { type: "string", limit: 36 } }', "string", true],
+    ["an id with options, from a bigint", '{ id: { type: "string", limit: 36 } }', "bigint", false],
+  ])("compares the type of a column to that of %s", async (_, options, type, inferred) => {
+    const schemaPath = writeSchema(`
+      export default async function defineSchema(ctx) {
+        await ctx.createTable("authors", ${options}, (t) => {});
+        await ctx.createTable("books", {}, (t) => { t.${type}("author_id", { null: false }); });
+      }
+    `);
+    const { stdout } = await runDumpInProcess(["--schema", schemaPath]);
+    expect(stdout.includes('this.belongsTo("author");')).toBe(inferred);
+  });
+
+  describe("a schema as its adapter dumps it", () => {
+    async function infer(adapter: string, body: string): Promise<string> {
+      const schemaPath = writeSchema(
+        `await Schema.get(8.1).define<${adapter}>({ version: 1 }, async (ctx) => {\n${body}\n});\n`,
+      );
+      return (await runDumpInProcess(["--schema", schemaPath])).stdout;
+    }
+
+    it("reads the default id of a SQLite schema beside the bigint ids of Active Storage", async () => {
+      const schemaPath = resolve(REPO_ROOT, "examples/chat/db/schema.ts");
+      const { stdout } = await runDumpInProcess(["--schema", schemaPath]);
+      const membership = /class Membership [^]*?^\}/m.exec(stdout)![0];
+      expect(membership).toContain('this.belongsTo("room");');
+      expect(membership).toContain('this.belongsTo("user");');
+    });
+
+    it.each([
+      ["SQLite3Adapter", "Book", "Post"],
+      ["PostgreSQLAdapter", "Post", "Book"],
+      ["Mysql2Adapter", "Post", "Book"],
+    ])("compares a column to the default id of %s", async (adapter, inferred, other) => {
+      const stdout = await infer(
+        adapter,
+        `await ctx.createTable("authors", {}, (t) => {});
+        await ctx.createTable("books", {}, (t) => { t.integer("author_id", { null: false }); });
+        await ctx.createTable("posts", {}, (t) => { t.bigint("author_id", { null: false }); });
+        await ctx.createTable("profiles", { primaryKey: "author_id" }, (t) => {});`,
+      );
+      const classBody = (name: string) => new RegExp(`class ${name} [^]*?^}`, "m").exec(stdout)![0];
+      expect(classBody(inferred)).toContain('this.belongsTo("author");');
+      expect(classBody("Profile")).toContain('this.belongsTo("author");');
+      expect(classBody(other)).not.toContain("belongsTo");
+      expect(classBody("Author")).toContain('this.hasOne("profile");');
+    });
+
+    it("gives only the polymorphic belongsTo for a MySQL enum type column", async () => {
+      const stdout = await infer(
+        "Mysql2Adapter",
+        `
+        await ctx.createTable("subjects", {}, (t) => {});
+        await ctx.createTable("comments", {}, (t) => {
+          t.column("subject_type", "enum('Post','Book')", { null: false });
+          t.bigint("subject_id", { null: false });
+        });
+      `,
+      );
+      expect(stdout).toContain('this.belongsTo("subject", { polymorphic: true });');
+      expect(stdout).toContain("// 1 more association inferred from column names.");
+    });
+
+    it("does not infer from either column of a composite foreign key", async () => {
+      const stdout = await infer(
+        "PostgreSQLAdapter",
+        `
+        await ctx.createTable("shops", {}, (t) => {});
+        await ctx.createTable("editions", { primaryKey: ["id", "shop_id"] }, (t) => {
+          t.bigint("id", { null: false });
+          t.uuid("shop_id", { null: false });
+        });
+        await ctx.createTable("books", {}, (t) => {
+          t.bigint("edition_id");
+          t.bigint("shop_id");
+        });
+        await ctx.addForeignKey("books", "editions", {
+          column: ["edition_id", "shop_id"],
+          primaryKey: ["id", "shop_id"],
+        });
+      `,
+      );
+      expect(stdout).toContain("// TODO composite FK");
+      expect(stdout).not.toContain("belongsTo");
+    });
+
+    it("compares the types of a join table's columns too", async () => {
+      const join = (type: string) => `
+        await ctx.createTable("authors", { id: "uuid" }, (t) => {});
+        await ctx.createTable("tags", { id: "uuid" }, (t) => {});
+        await ctx.createTable("authors_tags", { id: false }, (t) => {
+          t.${type}("author_id");
+          t.${type}("tag_id");
+        });
+      `;
+      expect(await infer("PostgreSQLAdapter", join("uuid"))).toContain("hasAndBelongsToMany");
+      expect(await infer("PostgreSQLAdapter", join("integer"))).toContain(
+        "// SKIPPED authors_tags: no primary key",
+      );
     });
   });
 

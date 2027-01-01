@@ -15,6 +15,7 @@ import "@blazetrails/solid-queue/engine";
 import "@blazetrails/lexxy/lexxy/engine";
 import "@blazetrails/autolink";
 import "@blazetrails/vite-trails";
+import type { Pool } from "../lib/web-push/pool.ts";
 
 await Bundler.require(...Trails.groups());
 
@@ -56,6 +57,14 @@ export class Application extends Trails.Application {
 declare module "@blazetrails/trailties" {
   interface ApplicationRegistry {
     application: Application;
+  }
+  interface ConfigurationRegistry {
+    appVersion: string;
+    gitRevision: string | undefined;
+  }
+  interface CustomRegistry {
+    vapid: { publicKey: string | null; privateKey: string | null };
+    webPushPool: Pool;
   }
 }
 

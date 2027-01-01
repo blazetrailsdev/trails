@@ -7,7 +7,7 @@ import type { Subscription } from "../../app/models/push/subscription.ts";
 import { Connections } from "./connections.ts";
 import type { Notification } from "./notification.ts";
 
-type Payload = { title: string; body: string; path: string };
+type Payload = { title: string | null; body: string; path: string };
 type SubscriptionBatches = {
   findInBatches(options: object, block: (batch: Subscription[]) => Promise<void>): Promise<unknown>;
 };

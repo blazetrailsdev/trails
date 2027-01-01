@@ -18,9 +18,7 @@ export const Transferable = defineModule({
       "transfer",
       { expiresIn: TRANSFER_LINK_EXPIRY_DURATION.toI() },
       function (this: User) {
-        return (
-          (this as unknown as { passwordSalt?: string | null }).passwordSalt?.slice(-10) ?? null
-        );
+        return this.passwordSalt?.slice(-10) ?? null;
       },
     );
     extend(base, ClassMethods);

@@ -5,13 +5,18 @@ interface CallSite {
   getColumnNumber(): number | null;
 }
 
-const E = Error as unknown as { prepareStackTrace?: (e: unknown, sites: CallSite[]) => unknown };
+declare global {
+  interface ErrorConstructor {
+    prepareStackTrace?: (e: unknown, sites: CallSite[]) => unknown;
+  }
+}
+
 let proto: CallSite | undefined;
-E.prepareStackTrace = (_e, sites) => {
+Error.prepareStackTrace = (_e, sites) => {
   proto = Object.getPrototypeOf(sites[0]) as CallSite;
 };
 void new Error().stack;
-E.prepareStackTrace = undefined;
+Error.prepareStackTrace = undefined;
 
 if (proto && !Object.hasOwn(proto, "toString")) {
   Object.defineProperty(proto, "toString", {

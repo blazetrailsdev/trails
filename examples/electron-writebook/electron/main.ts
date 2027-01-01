@@ -31,7 +31,7 @@ async function boot(): Promise<void> {
   const { Handler } = await import("@blazetrails/rackup");
   const Node = (await Handler.get("node")) as typeof Handler.Node;
 
-  const server = await Node.run(Trails.application as never, { Host: "127.0.0.1", Port: 0 });
+  const server = await Node.run(Trails.application, { Host: "127.0.0.1", Port: 0 });
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
   let win: BrowserWindow | null = null;

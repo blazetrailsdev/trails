@@ -6,14 +6,12 @@ import { Book } from "../../../models/book.ts";
 import { Page } from "../../../models/page.ts";
 import { Markdown } from "../../../../lib/trails-ext/action-text-markdown.ts";
 
-export type Attachment = {
+export type Attachment = InstanceType<NonNullable<(typeof ActiveStorage)["Attachment"]>> & {
   slug: string;
   filename: { toString(): string };
   contentType: string;
   slugPath(): string;
   url(): Promise<string>;
-  record: Promise<{ record?: Promise<{ owningBook?(): Promise<Book | null> }> } | null>;
-  blob: Promise<unknown>;
 };
 
 export class UploadsController extends ApplicationController {
@@ -34,18 +32,11 @@ export class UploadsController extends ApplicationController {
     this.markdown = (await this.record!.safeMarkdownAttribute(
       String(this.params.get("attribute_name")),
     ))!;
-    const uploads = (
-      this.markdown as unknown as {
-        uploads: {
-          attach(files: unknown[]): Promise<void>;
-          attachments: PromiseLike<Attachment[]>;
-        };
-      }
-    ).uploads;
+    const uploads = this.markdown.uploads;
     await uploads.attach([this.params.get("file")]);
     await this.markdown.saveBang();
 
-    this.upload = (await uploads.attachments).at(-1)!;
+    this.upload = (await uploads.attachments).at(-1) as Attachment;
 
     await this.render("create", { status: ":created", formats: ":json" });
   }
@@ -82,9 +73,10 @@ export class UploadsController extends ApplicationController {
   private async setAttachment(): Promise<void> {
     this.attachment = (await ActiveStorage.Attachment!.findByBang({
       slug: `${this.params.get("slug")}.${this.params.get("format")}`,
-    })) as unknown as Attachment;
-    const record = await this.attachment.record;
-    this.book = (await (await record?.record)?.owningBook?.()) ?? null;
+    })) as Attachment;
+    const markdown = (await this.attachment.record) as Markdown | null;
+    const record = (await markdown?.record) as Page | null | undefined;
+    this.book = (await record?.owningBook?.()) ?? null;
   }
 
   private async ensureAttachmentReadable(): Promise<void> {

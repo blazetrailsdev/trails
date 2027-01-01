@@ -40,7 +40,7 @@ export class Subscription extends ApplicationRecord {
     ...params
   }: {
     badge?: number;
-    title: string;
+    title: string | null;
     body: string;
     path: string;
   }): Promise<Notification> {

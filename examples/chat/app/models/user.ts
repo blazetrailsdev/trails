@@ -19,7 +19,7 @@ import { ClassMethods as TransferableClassMethods, Transferable } from "./user/t
 import { Membership, type MembershipScopes } from "./membership.ts";
 import type { Ban } from "./ban.ts";
 import type { Boost } from "./boost.ts";
-import type { Message } from "./message.ts";
+import type { Message, MessageScopes } from "./message.ts";
 import type { Room, RoomScopes } from "./room.ts";
 import type { Search } from "./search.ts";
 import type { Session } from "./session.ts";
@@ -64,7 +64,7 @@ export class User extends ApplicationRecord {
   declare avatar: One;
   declare memberships: MembershipScopes & CollectionProxy<Membership>;
   declare rooms: RoomScopes & CollectionProxy<Room>;
-  declare reachableMessages: CollectionProxy<Message>;
+  declare reachableMessages: MessageScopes & CollectionProxy<Message>;
   declare messages: CollectionProxy<Message>;
   declare pushSubscriptions: CollectionProxy<Subscription>;
   declare boosts: CollectionProxy<Boost>;
@@ -166,7 +166,7 @@ export class User extends ApplicationRecord {
 
   private passwordChallengeMatches(): void {
     const was = this.attributeWas("password_digest") as string | null;
-    if (!(was != null && was !== "" && new Password(was).isPassword(this.passwordChallenge!))) {
+    if (!(was != null && was !== "" && new Password(was).isPassword(this.passwordChallenge))) {
       this.errors.add("passwordChallenge", "invalid");
     }
   }

@@ -101,7 +101,7 @@ export class Connections {
     { reused }: { reused: boolean },
   ): Promise<unknown> {
     try {
-      return await http.request(request as never);
+      return await http.request(request as Parameters<Http["request"]>[0]);
     } catch (error) {
       if (!(
         error instanceof IOError ||

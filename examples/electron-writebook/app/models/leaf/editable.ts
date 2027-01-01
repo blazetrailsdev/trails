@@ -94,17 +94,15 @@ export const Editable = defineModule(
     },
 
     async dupLeafableWithAttachments(this: Host, leafable: Leafable): Promise<Leafable> {
-      const copy = leafable.dup();
+      const copy = leafable.dup() as Leafable & Record<string, One>;
       const klass = leafable.constructor as typeof Base & {
         attachmentReflections: Record<string, unknown>;
       };
       for (const name of Object.keys(klass.attachmentReflections ?? {})) {
-        const source = (leafable as unknown as Record<string, One>)[name];
+        const source = (leafable as typeof copy)[name];
         await source.load();
         const attachment = await source.attachment;
-        await (copy as unknown as Record<string, One>)[name].attach(
-          attachment ? await attachment.blob : null,
-        );
+        await copy[name].attach(attachment ? await attachment.blob : null);
       }
       return copy;
     },

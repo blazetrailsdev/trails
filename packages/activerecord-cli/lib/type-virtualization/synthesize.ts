@@ -157,6 +157,14 @@ export function synthesizeDeclares(
       call.kind === "macro" ? [] : lines.filter((l) => l.isStatic).map((l) => l.declaredName),
     ),
   ]);
+  const definedScopes = new Map<string, RenderedLine>();
+  const calledAt = ({ call }: (typeof rendered)[number]) => info.calledAt.get(call) ?? Infinity;
+  const inOrder = [...rendered].sort((a, b) => calledAt(a) - calledAt(b) || 0);
+  for (const line of inOrder.flatMap(({ lines }) => lines)) {
+    if (!line.relationScope) continue;
+    if (line.unlessDefined && definedScopes.has(line.declaredName)) continue;
+    definedScopes.set(line.declaredName, line);
+  }
   for (const { call, lines } of rendered) {
     if (
       (call.kind === "belongsTo" || call.kind === "hasOne") &&
@@ -174,6 +182,7 @@ export function synthesizeDeclares(
       if (line.unlessDefined && writtenStaticNames.has(line.declaredName)) {
         continue;
       }
+      if (line.relationScope && definedScopes.get(line.declaredName) !== line) continue;
       generateRelationMethod(line);
       const emitted = line.isStatic ? declaredStaticNames : synthesizedInstanceNames;
       if (emitted.has(line.declaredName)) continue;
@@ -1051,7 +1060,21 @@ function inferTypeParameters(
 }
 
 const NAMED_MODEL = /\bRelation<((?:import\("[^"]+"\)\.)?(?!any\b|__)[\w$.]+)[,>]/g;
-const CALLED_CLASS = /\? (?:NonNullable<)?(typeof [^?]+?)>? extends \{ prototype: infer __P/g;
+const CALLED_CLASS = " extends { prototype: infer __P";
+
+function calledClasses(text: string): string[] {
+  return [...text.matchAll(RegExp(CALLED_CLASS.replace("{", "\\{"), "g"))].flatMap(({ index }) => {
+    let start = index;
+    for (let depth = 0; start > 0; start--) {
+      if (depth === 0 && text.slice(0, start).endsWith("? ")) break;
+      const char = text[start - 1];
+      if (/[)\]}]/.test(char) || (char === ">" && text[start - 2] !== "=")) depth++;
+      if (/[([{<]/.test(char)) depth--;
+    }
+    const klass = text.slice(start, index).replace(/^NonNullable<(.*)>$/, "$1");
+    return /^(typeof |\(typeof |\(\["\w+", )/.test(klass) ? klass : [];
+  });
+}
 
 function scopeLine(
   info: ClassInfo,
@@ -1062,23 +1085,36 @@ function scopeLine(
 ): RenderedLine {
   const result = (relation: string): string => {
     if (returned === undefined) return relation;
-    const lastOf = (klass: string): string => klass.split(/[ .]/).at(-1)!;
+    const lastOf = (klass: string): string =>
+      /^\((?:\["(?=\w)|typeof \S*?(?=\w+ ))(\w+)/.exec(klass)?.[1] ?? klass.split(/[ .]/).at(-1)!;
+    const isHeld = (klass: string): boolean => /^[a-z]/.test(lastOf(klass));
     const isOther = (klasses: readonly string[]): string =>
       klasses
-        .map((klass) => (klass.startsWith("typeof ") ? klass : `{ prototype: ${klass} }`))
-        .map(
-          (klass) =>
-            `(${klass} extends { prototype: infer __P } ? [__Other, __P] extends [__P, __Other] ? true : false : false) extends true ? false : `,
-        )
+        .map((klass) => {
+          const isClass = /^(typeof |\()/.test(klass);
+          const isSame = isHeld(klass)
+            ? `[__P, ${info.name}] extends [${info.name}, __P] ? ${isBaseType(info.name)} : true`
+            : "true";
+          return `(${isClass ? klass : `{ prototype: ${klass} }`} extends { prototype: infer __P } ? [__Other, __P] extends [__P, __Other] ? ${isSame} : false : false) extends true ? false : `;
+        })
         .join("");
-    const matches = [CALLED_CLASS, NAMED_MODEL].flatMap((p) => [...returned.matchAll(p)]);
-    const called = [...new Set(matches.map(([, klass]) => klass))];
+    const named = [...returned.matchAll(NAMED_MODEL)].map(([, klass]) => klass);
+    const called = [...new Set([...calledClasses(returned), ...named])];
     const known = ["default", "Base", info.name, ...types.map((type) => /^\w*/.exec(type)![0])];
     const others = called.filter((klass) => !known.includes(lastOf(klass)));
     const defaults = called.filter((klass) => lastOf(klass) === "default");
-    const isOwn = `0 extends 1 & __Other ? true : ${isOther(others)}[__Other, ${info.name}] extends [${info.name}, __Other] ? true : ${isOther(defaults)}${isBaseType("__Other")}`;
-    const own = `__Return extends ${AR_IMPORT}.Relation<any, any, any> ? InstanceType<__Return["model"]> extends infer __Other ? ${isOwn} : never : false`;
-    return `(${returned}) extends infer __Return ? [unknown] extends [__Return] ? any : __Return extends null | undefined | void | false | 0 | "" ? ${relation} : (${own}) extends true ? ${relation} : __Return : never`;
+    const isCalled = [
+      ...new Set(returned.match(/typeof [\w$]+ extends \((\.\.\.args: any)?\) => infer/g)),
+    ]
+      .map((text) => text.replace(/ extends.*/, ""))
+      .map(
+        (fn) =>
+          `([unknown] extends [ReturnType<${fn}>] ? false : [__Return] extends [ReturnType<${fn}>] ? true : false) extends true ? false : `,
+      )
+      .join("");
+    const isOwn = `0 extends 1 & __Other ? true : ${isOther(others)}[__Other, ${info.name}] extends [${info.name}, __Other] ? true : ${isOther(defaults)}${isCalled}${isBaseType("__Other")}`;
+    const isOwnRelation = `__Return extends ${AR_IMPORT}.Relation<any, any, any> ? InstanceType<__Return["model"]> extends infer __Other ? ${isOwn} : never : false`;
+    return `(${returned}) extends infer __Return ? [unknown] extends [__Return] ? any : __Return extends null | undefined | void | false | 0 | "" ? ${relation} : (${isOwnRelation}) extends true ? ${relation} : __Return : never`;
   };
   const memberName = renderDeclaredMemberName(name);
   const klass = `<${[`__Class extends { prototype: ${AR_BASE} }`, ...types].join(", ")}>(${["this: __Class", ...params].join(", ")}): ${result(`${AR_IMPORT}.Relation<__Class["prototype"]>`)}`;

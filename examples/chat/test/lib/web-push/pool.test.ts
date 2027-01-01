@@ -22,7 +22,7 @@ describe("WebPush::PoolTest", () => {
 
   beforeEach(async () => {
     stubWebPushDnsResolution();
-    pool = (Trails.configuration!.x as unknown as { webPushPool: Pool }).webPushPool;
+    pool = Trails.configuration!.x.webPushPool;
     const room = await fixture<Room>("rooms", "designers");
     payload = { title: "Designers", body: "Hello", path: `/rooms/${room.id}` };
   });

@@ -37,4 +37,8 @@ declare module "@blazetrails/trailties" {
   interface ApplicationRegistry {
     application: Application;
   }
+  interface ConfigurationRegistry {
+    appVersion: string;
+    gitRevision: string | undefined;
+  }
 }

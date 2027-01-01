@@ -25,6 +25,7 @@ import {
 import type { MacroBlock } from "./type-virtualization/model-macros.js";
 import type { SchemaColumnValue } from "./type-virtualization/synthesize.js";
 import {
+  callsMacro,
   declaresInherited,
   inheritedDeclarations,
   declaringClasses,
@@ -230,11 +231,13 @@ export function appModelsPlugin(
     included.size > 0 ||
     skipListWrites.size > 0 ||
     [...models].some((p) => declaresInherited(files.get(p)!, modelMacros));
+  const isLinked = ({ text, classes }: { text: string; classes: DeclaringClasses }): boolean =>
+    callsMacro(text, modelMacros) && [...classes.values()].some(({ constants }) => constants?.size);
   const classesOf = (p: string): DeclaringClasses | undefined => {
     const text = files.get(p);
     if (text === undefined) return undefined;
     let cached = parsed.get(p);
-    if (cached?.text !== text || included.has(p)) {
+    if (cached?.text !== text || included.has(p) || isLinked(cached)) {
       const classes = withTypeScript(typescript, () => {
         using retained = tsParser().createSourceFile(p, text);
         return declaringClasses(retained.sourceFile, link);

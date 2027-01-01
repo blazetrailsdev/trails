@@ -156,6 +156,20 @@ describe("parseSchemaTs", () => {
     expect(result["events"]["id"]).toEqual({ type: "bigint", null: false, primaryKey: 0 });
   });
 
+  it("id: 'serial' is an integer, and an id with options keeps its type", () => {
+    const source = `
+      export default async function defineSchema(ctx: MigrationContext) {
+        await ctx.createTable("counters", { id: "serial", force: "cascade" }, (t) => {});
+        await ctx.createTable("tokens", { id: { type: "string", limit: 36 }, force: "cascade" }, (t) => {});
+        await ctx.createTable("events", { id: { type: "bigint", unsigned: true }, force: "cascade" }, (t) => {});
+      }
+    `;
+    const result = parseSchemaTs(source, FILE);
+    expect(result["counters"]["id"]).toEqual({ type: "integer", null: false, primaryKey: 0 });
+    expect(result["tokens"]["id"]).toEqual({ type: "string", null: false, primaryKey: 0 });
+    expect(result["events"]["id"]).toEqual({ type: "bigint", null: false, primaryKey: 0 });
+  });
+
   it("id: false → no id column synthesized", () => {
     const source = `
       export default async function defineSchema(ctx: MigrationContext) {
