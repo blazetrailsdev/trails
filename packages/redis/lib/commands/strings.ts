@@ -222,16 +222,22 @@ export const Strings = {
     return this.sendCommand(["mset", ...args]);
   },
 
-  mappedMset(this: StringsHost, hash: Record<string, unknown>): Promise<unknown> {
-    return this.mset(Object.entries(hash).flat());
+  mappedMset(
+    this: StringsHost,
+    hash: Record<string, unknown> | Map<unknown, unknown>,
+  ): Promise<unknown> {
+    return this.mset((hash instanceof Map ? [...hash] : Object.entries(hash)).flat());
   },
 
   msetnx(this: CommandHost, ...args: unknown[]): Promise<boolean> {
     return this.sendCommand(["msetnx", ...args], TopLevel.Redis!.Commands.Boolify);
   },
 
-  mappedMsetnx(this: StringsHost, hash: Record<string, unknown>): Promise<boolean> {
-    return this.msetnx(Object.entries(hash).flat());
+  mappedMsetnx(
+    this: StringsHost,
+    hash: Record<string, unknown> | Map<unknown, unknown>,
+  ): Promise<boolean> {
+    return this.msetnx((hash instanceof Map ? [...hash] : Object.entries(hash)).flat());
   },
 
   get(this: CommandHost, key: Key): Promise<string | null> {

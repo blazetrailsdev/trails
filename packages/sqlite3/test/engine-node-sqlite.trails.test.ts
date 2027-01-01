@@ -180,7 +180,7 @@ describe("SQLite3::Database over the node-sqlite engine", () => {
     await waiter.close();
   });
 
-  it("reads totalChanges on a new connection through the busy handler", async () => {
+  it("reads totalChanges on a new connection to a locked database", async () => {
     const path = `${getOs().tmpdir()}/engine-busy-total-${Date.now()}-${Math.random()}.sqlite3`;
     paths.push(path);
     const holder = new SQLite3.Database(path, { engine });
@@ -196,8 +196,10 @@ describe("SQLite3::Database over the node-sqlite engine", () => {
 
     await holder.executeBatch2("BEGIN EXCLUSIVE");
     const failing = new SQLite3.Database(path, { engine });
-    expect(() => failing.totalChanges()).toThrow(SQLite3.BusyException);
+    expect(failing.totalChanges()).toBe(0);
     await holder.executeBatch2("ROLLBACK");
+    await failing.execute("INSERT INTO t VALUES (1)");
+    expect(failing.totalChanges()).toBe(1);
     await holder.close();
     await failing.close();
   });

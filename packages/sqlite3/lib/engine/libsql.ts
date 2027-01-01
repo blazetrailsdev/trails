@@ -7,6 +7,7 @@ import "../constants.js";
 import type { BusyHandler, EngineDatabase, EngineErrors, EngineOpenV2 } from "../database.js";
 import type { EngineStatement } from "../statement.js";
 import type { SqliteBindValue } from "../driver.js";
+import { changeCounter } from "./change-counter.js";
 import { closedStatement, statementTail } from "./statement-tail.js";
 import { drive, withBusyHandler } from "./busy-handler.js";
 import { bindParameterTokens } from "./bind-parameter-index.js";
@@ -182,8 +183,11 @@ function openEngine(
       liveStatements -= 1;
       if (zombie && liveStatements === 0) raw.close();
     };
-    let changesStmt: ReturnType<typeof raw.prepare> | null = null;
-    let totalChangesStmt: ReturnType<typeof raw.prepare> | null = null;
+    const counter = (sql: string) =>
+      changeCounter(errors, () => {
+        const stmt = raw.prepare(sql);
+        return () => (stmt.get() as { v: number }).v;
+      });
     const db: EngineDatabase = {
       ...errors,
       isClosed: () => zombie || !raw.open,
@@ -192,11 +196,8 @@ function openEngine(
         if (liveStatements === 0) raw.close();
         else zombie = true;
       },
-      changes: () =>
-        ((changesStmt ??= raw.prepare("SELECT changes() AS v")).get() as { v: number }).v,
-      totalChanges: () =>
-        ((totalChangesStmt ??= raw.prepare("SELECT total_changes() AS v")).get() as { v: number })
-          .v,
+      changes: counter("SELECT changes() AS v"),
+      totalChanges: counter("SELECT total_changes() AS v"),
       disableQuirkMode: () => {},
       loadExtensionInternal: (file) => void raw.loadExtension(file),
       enableLoadExtension: () => {},

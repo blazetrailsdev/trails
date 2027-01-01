@@ -11,6 +11,7 @@ import type {
 } from "../database.js";
 import type { EngineStatement } from "../statement.js";
 import type { SqliteBindValue } from "../driver.js";
+import { changeCounter } from "./change-counter.js";
 import { closedStatement, statementTail } from "./statement-tail.js";
 import { drive, lockKind, withBusyHandler, type LockKind } from "./busy-handler.js";
 import { bindParameterTokens } from "./bind-parameter-index.js";
@@ -454,8 +455,13 @@ export const engine: SyncEngineOpenV2 = Object.assign((file: string, mode: numbe
       pool.totalChanges = null;
     }
   };
-  let changesStmt: ReturnType<typeof raw.prepare> | null = null;
-  let totalChangesStmt: ReturnType<typeof raw.prepare> | null = null;
+  const counter = (sql: string) =>
+    changeCounter(errors, () => {
+      const stmt = raw.prepare(sql).pluck(true);
+      return () => stmt.get() as number;
+    });
+  const changes = counter("SELECT changes()");
+  const totalChanges = counter("SELECT total_changes()");
   const db: SyncEngineDatabase = {
     ...errors,
     isDeadlock: () => raw.inTransaction && held === "read",
@@ -467,11 +473,8 @@ export const engine: SyncEngineOpenV2 = Object.assign((file: string, mode: numbe
         pool.totalChanges = null;
       } else zombie = true;
     },
-    changes: () => (changesStmt ??= raw.prepare("SELECT changes()").pluck(true)).get() as number,
-    totalChanges: () =>
-      (pool.totalChanges ??= (totalChangesStmt ??= raw
-        .prepare("SELECT total_changes()")
-        .pluck(true)).get() as number),
+    changes,
+    totalChanges: () => (pool.totalChanges ??= totalChanges()),
     disableQuirkMode: () => {},
     loadExtensionInternal: (file) => void raw.loadExtension(file),
     enableLoadExtension: () => {},

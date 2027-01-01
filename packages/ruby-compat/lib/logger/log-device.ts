@@ -1,17 +1,25 @@
+import { Errno } from "../errno.js";
 import { File } from "../file.js";
+import { _sleepSync } from "../fs-adapter.js";
+import { sprintf } from "../kernel-format.js";
 import { warn } from "../kernel-warn.js";
-import { rbObjRespondTo } from "../object.js";
+import { synchronize } from "../monitor.js";
+import { rbObjRespondTo, TEMPORAL_METHOD_TABLE } from "../object.js";
+import { RbConfig } from "../rb-config.js";
+import { Period } from "./period.js";
 
 interface Dev {
   write(message: string): unknown;
   close?(): unknown;
+  stat?(): { size: number; mtime: Date };
 }
+
+/** @noRailsEquivalent PERMANENT — `Logger::ProgName` (`vendor/ruby/v3.3.11/lib/logger.rb:378`) */
+export const ProgName = "logger.rb/v1.6.0";
 
 /**
  * Ruby stdlib `Logger::LogDevice` (`vendor/ruby/v3.3.11/lib/logger/log_device.rb:7`).
  *
- * @missingRailsCall mon_initialize — CONVERGEABLE ruby-compat-logger-log-device-file-arms
- * @missingRailsCall next_rotate_time — CONVERGEABLE ruby-compat-logger-log-device-file-arms
  * @noRailsEquivalent PERMANENT
  */
 export class LogDevice {
@@ -23,6 +31,8 @@ export class LogDevice {
   private shiftSize: number | null;
   private shiftPeriodSuffix: string | null;
   private binmode: boolean;
+  private nextRotateTime: Date | null = null;
+  private skippedSize = 0;
 
   /** @noRailsEquivalent PERMANENT */
   constructor(
@@ -46,52 +56,66 @@ export class LogDevice {
       this.shiftAge = shiftAge ?? 7;
       this.shiftSize = shiftSize ?? 1048576;
       this.shiftPeriodSuffix = shiftPeriodSuffix ?? "%Y%m%d";
+
+      if (typeof this.shiftAge !== "number") {
+        const baseTime = rbObjRespondTo(this.dev, "stat") ? this.dev!.stat!().mtime : new Date();
+        this.nextRotateTime = Period.nextRotateTime(baseTime, this.shiftAge);
+      }
     }
   }
 
-  /**
-   * @missingRailsCall synchronize — CONVERGEABLE ruby-compat-logger-log-device-file-arms
-   * @missingRailsCall check_shift_log — CONVERGEABLE ruby-compat-logger-log-device-file-arms
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @noRailsEquivalent PERMANENT */
   write(message: string): void {
     try {
-      try {
-        this.dev!.write(message);
-      } catch (error) {
-        warn(`log writing failed. ${(error as Error).message}`);
-      }
+      void synchronize.call(this, () => {
+        if (this.shiftAge != null && rbObjRespondTo(this.dev, "stat")) {
+          try {
+            this.checkShiftLog();
+          } catch (error) {
+            warn(`log shifting failed. ${(error as Error).message}`);
+          }
+        }
+        try {
+          this.dev!.write(message);
+        } catch (error) {
+          warn(`log writing failed. ${(error as Error).message}`);
+        }
+      });
     } catch (ignored) {
       warn(`log writing failed. ${(ignored as Error).message}`);
     }
   }
 
-  /**
-   * @missingRailsCall synchronize — CONVERGEABLE ruby-compat-logger-log-device-file-arms
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @noRailsEquivalent PERMANENT */
   close(): void {
+    try {
+      void synchronize.call(this, () => this.closeDev());
+    } catch {
+      this.closeDev();
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  reopen(log: unknown = null): this {
+    if (this.filename != null) log ??= this.filename;
+    if (log != null) {
+      void synchronize.call(this, () => {
+        if (this.filename != null && this.dev != null) {
+          this.closeDev();
+          this.filename = null;
+        }
+        this.setDev(log);
+      });
+    }
+    return this;
+  }
+
+  private closeDev(): void {
     try {
       this.dev!.close!();
     } catch {
       return;
     }
-  }
-
-  /**
-   * @missingRailsCall synchronize — CONVERGEABLE ruby-compat-logger-log-device-file-arms
-   * @noRailsEquivalent PERMANENT
-   */
-  reopen(log: unknown = null): this {
-    if (this.filename != null) log ??= this.filename;
-    if (log != null) {
-      if (this.filename != null && this.dev != null) {
-        this.close();
-        this.filename = null;
-      }
-      this.setDev(log);
-    }
-    return this;
   }
 
   private setDev(log: unknown): void {
@@ -112,11 +136,150 @@ export class LogDevice {
     }
   }
 
-  /**
-   * @missingRailsArgs open — CONVERGEABLE ruby-compat-logger-log-device-file-arms
-   * @missingRailsCall create_logfile — CONVERGEABLE ruby-compat-logger-log-device-file-arms
-   */
   private openLogfile(filename: string): File {
-    return File.open(filename, "a");
+    try {
+      return File.open(filename, File.WRONLY | File.APPEND);
+    } catch (error) {
+      if (!(error instanceof Errno.ENOENT)) throw error;
+      return this.createLogfile(filename);
+    }
+  }
+
+  private createLogfile(filename: string): File {
+    let logdev: File;
+    try {
+      logdev = File.open(filename, File.WRONLY | File.APPEND | File.CREAT | File.EXCL);
+      const locked = this.lockEx(logdev);
+      if (!locked) warn(`log file ${filename} is created without a lock. ${filename}.lock is held`);
+      logdev.sync = true;
+      if (this.binmode) logdev.binmode();
+      this.addLogHeader(logdev);
+      if (locked) logdev.flock(File.LOCK_UN);
+    } catch (error) {
+      if (!(error instanceof Errno.EEXIST)) throw error;
+      logdev = this.openLogfile(filename);
+      logdev.sync = true;
+    }
+    return logdev;
+  }
+
+  private addLogHeader(file: File): void {
+    if (file.stat().size === 0) {
+      const now = new Date();
+      const offset = -now.getTimezoneOffset();
+      file.write(
+        sprintf(
+          "# Logfile created on %04d-%02d-%02d %02d:%02d:%02d %+05d by %s\n",
+          now.getFullYear(),
+          now.getMonth() + 1,
+          now.getDate(),
+          now.getHours(),
+          now.getMinutes(),
+          now.getSeconds(),
+          Math.trunc(offset / 60) * 100 + (offset % 60),
+          ProgName,
+        ),
+      );
+    }
+  }
+
+  private checkShiftLog(): void {
+    if (typeof this.shiftAge === "number") {
+      if (this.filename != null && this.shiftAge > 0) {
+        const { size } = this.dev!.stat!();
+        if (size < this.skippedSize) this.skippedSize = 0;
+        if (size - this.skippedSize > this.shiftSize!) {
+          this.skippedSize = 0;
+          this.lockShiftLog(() => this.shiftLogAge());
+        }
+      }
+    } else {
+      const now = new Date();
+      if (now >= this.nextRotateTime!) {
+        this.nextRotateTime = Period.nextRotateTime(now, this.shiftAge);
+        this.lockShiftLog(() => this.shiftLogPeriod(Period.previousPeriodEnd(now, this.shiftAge)));
+      }
+    }
+  }
+
+  private lockShiftLog(block: () => void): void {
+    if (/mswin|mingw|cygwin/.test(RbConfig.CONFIG["host_os"])) return block();
+    let retryLimit = 8;
+    let retrySleep = 0.1;
+    try {
+      while (true) {
+        try {
+          return File.open(this.filename!, File.WRONLY | File.APPEND, (lock) => {
+            if (!this.lockEx(lock)) {
+              this.skippedSize = lock.stat().size;
+              warn(`log rotation skipped. ${this.filename}.lock is held`);
+            } else if (
+              File.isIdentical(this.filename!, lock) &&
+              File.isIdentical(lock, this.dev as File)
+            ) {
+              block();
+            } else {
+              this.closeDev();
+              const dev = this.openLogfile(this.filename!);
+              dev.sync = true;
+              this.dev = dev;
+            }
+          });
+        } catch (error) {
+          if (!(error instanceof Errno.ENOENT)) throw error;
+          if (retryLimit <= 0) {
+            warn(`log rotation inter-process lock failed. ${error.message}`);
+            return;
+          }
+          _sleepSync(retrySleep * 1000);
+          retryLimit -= 1;
+          retrySleep *= 2;
+        }
+      }
+    } catch (error) {
+      warn(`log rotation inter-process lock failed. ${(error as Error).message}`);
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  private lockEx(file: File): boolean {
+    for (let ms = 5; file.flock(File.LOCK_EX | File.LOCK_NB) === false; ms *= 2) {
+      if (ms > 320) return false;
+      _sleepSync(ms);
+    }
+    return true;
+  }
+
+  private shiftLogAge(): true {
+    for (let i = (this.shiftAge as number) - 3; i >= 0; i--) {
+      if (File.isExist(`${this.filename}.${i}`)) {
+        File.rename(`${this.filename}.${i}`, `${this.filename}.${i + 1}`);
+      }
+    }
+    this.closeDev();
+    File.rename(this.filename!, `${this.filename}.0`);
+    this.dev = this.createLogfile(this.filename!);
+    return true;
+  }
+
+  private shiftLogPeriod(periodEnd: Date): true {
+    const strftime = TEMPORAL_METHOD_TABLE.Date.strftime as (time: Date, format: string) => string;
+    const suffix = strftime(
+      new Date(+periodEnd - periodEnd.getTimezoneOffset() * 60_000),
+      this.shiftPeriodSuffix!,
+    );
+    let ageFile = `${this.filename}.${suffix}`;
+    if (File.isExist(ageFile)) {
+      let idx = 0;
+      while (idx < 100) {
+        idx += 1;
+        ageFile = `${this.filename}.${suffix}.${idx}`;
+        if (!File.isExist(ageFile)) break;
+      }
+    }
+    this.closeDev();
+    File.rename(this.filename!, ageFile);
+    this.dev = this.createLogfile(this.filename!);
+    return true;
   }
 }

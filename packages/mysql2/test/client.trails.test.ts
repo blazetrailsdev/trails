@@ -519,7 +519,8 @@ describe("Mysql2::Client#initialize option writers", () => {
   });
 
   it("maps :ssl_mode and :sslcipher onto the ssl option", async () => {
-    expect((await configFor({})).config.ssl).toBeUndefined();
+    expect((await configFor({ sslMode: "disabled" })).config.ssl).toBeUndefined();
+    expect((await configFor({ socket: "/tmp/mysql.sock" })).config.ssl).toBeUndefined();
     expect((await configFor({})).config.charset).toBe("utf8");
     expect((await configFor({ sslMode: "required", sslcipher: "AES" })).config.ssl).toEqual({
       rejectUnauthorized: false,
@@ -761,25 +762,28 @@ describe("Mysql2::Client#initialize option writers", () => {
     expect(config.enableCleartextPlugin).toBe(true);
   });
 
-  it("tries TLS for :ssl_mode PREFERRED and retries in plaintext when the server has none", async () => {
-    const seen: unknown[] = [];
-    const createConnection = vi
-      .spyOn(mysql, "createConnection")
-      .mockImplementationOnce(async (config) => {
-        seen.push((config as Record<string, unknown>).ssl);
-        throw Object.assign(new Error("no ssl"), { code: "HANDSHAKE_NO_SSL_SUPPORT" });
-      })
-      .mockImplementationOnce(async (config) => {
-        seen.push((config as Record<string, unknown>).ssl);
-        return {} as never;
-      });
-    try {
-      await Mysql2.Client.new({ sslMode: "preferred" });
-    } finally {
-      createConnection.mockRestore();
-    }
-    expect(seen).toEqual([{ rejectUnauthorized: false }, undefined]);
-  });
+  it.each([{ sslMode: "preferred" }, {}])(
+    "tries TLS for %o and retries in plaintext when the server has none",
+    async (opts) => {
+      const seen: unknown[] = [];
+      const createConnection = vi
+        .spyOn(mysql, "createConnection")
+        .mockImplementationOnce(async (config) => {
+          seen.push((config as Record<string, unknown>).ssl);
+          throw Object.assign(new Error("no ssl"), { code: "HANDSHAKE_NO_SSL_SUPPORT" });
+        })
+        .mockImplementationOnce(async (config) => {
+          seen.push((config as Record<string, unknown>).ssl);
+          return {} as never;
+        });
+      try {
+        await Mysql2.Client.new(opts);
+      } finally {
+        createConnection.mockRestore();
+      }
+      expect(seen).toEqual([{ rejectUnauthorized: false }, undefined]);
+    },
+  );
 
   it("reconnects before a query on a closed connection when :reconnect", async () => {
     const query = vi.fn(async () => [[{ "1": 1 }], [{ name: "1" }]]);

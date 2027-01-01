@@ -217,11 +217,27 @@ interface FlockableFs {
   openSync(path: string, flags: string | number, mode?: number): number;
   closeSync(fd: number): void;
   unlinkSync(path: string): void;
+  fstatSync(fd: number): { ino?: number | bigint | undefined };
 }
 
 const LOCK_RETRY_MS = 5;
 const PROGRAM_RETRY_MS = 100;
 let sleepBuffer: Int32Array | null = null;
+
+/**
+ * @internal
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function _sleepSync(ms: number): void {
+  try {
+    sleepBuffer ??= new Int32Array(new SharedArrayBuffer(4));
+    Atomics.wait(sleepBuffer, 0, 0, ms);
+  } catch {
+    const until = Date.now() + ms;
+    while (Date.now() < until) continue;
+  }
+}
 
 const flockPaths = new Map<number, { path: string; children: Set<FlockChild> }>();
 const flockHeld = new Map<number, string>();
@@ -338,16 +354,6 @@ function withFlock<T extends FlockableFs>(
     );
   };
 
-  const sleepSync = (ms: number): void => {
-    try {
-      sleepBuffer ??= new Int32Array(new SharedArrayBuffer(4));
-      Atomics.wait(sleepBuffer, 0, 0, ms);
-    } catch {
-      const until = Date.now() + ms;
-      while (Date.now() < until) continue;
-    }
-  };
-
   const flockPrograms = (): FlockProgram[] => {
     if (flockProgram !== undefined) return flockProgram === null ? [] : [flockProgram];
     return nodeProcess()?.platform === "win32" || childProcess() == null ? [] : FLOCK_PROGRAMS;
@@ -446,7 +452,7 @@ function withFlock<T extends FlockableFs>(
         const locked = flockAnswer(program, fd, operation, runSync(program, fd, operation));
         if (locked === null) break;
         if (locked || operation.endsWith("nb")) return locked;
-        sleepSync(PROGRAM_RETRY_MS);
+        _sleepSync(PROGRAM_RETRY_MS);
       }
     }
     useLockFile();
@@ -467,6 +473,10 @@ function withFlock<T extends FlockableFs>(
     if (path == null) return;
     if (flockHeld.has(fd)) return true;
     const lockPath = `${path}.lock`;
+    const holder = [...flockHeld].find(([, held]) => held === lockPath)?.[0];
+    if (holder !== undefined && nodeFs.fstatSync(holder).ino !== nodeFs.fstatSync(fd).ino) {
+      return true;
+    }
     for (;;) {
       try {
         nodeFs.closeSync(nodeFs.openSync(lockPath, "wx"));
@@ -475,7 +485,7 @@ function withFlock<T extends FlockableFs>(
       } catch (error) {
         if ((error as { code?: string }).code !== "EEXIST") throw error;
         if (operation.endsWith("nb")) return false;
-        sleepSync(LOCK_RETRY_MS);
+        _sleepSync(LOCK_RETRY_MS);
       }
     }
   };

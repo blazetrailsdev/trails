@@ -820,17 +820,28 @@ export class Connection {
     this._whichhost = 0;
     const nhosts = engine!._connhost(this.connParams).length;
     this._connecting = (async () => {
+      let sslTries = engine!._sslTries(this.connParams, 0);
+      let attempt = 0;
       for (;;) {
-        try {
-          await this.client.connect();
+        const failure = await engine!._connect(this.client, sslTries[attempt]);
+        if (failure === null) {
           this._pollStatus = PG.PGRES_POLLING_OK;
           return;
-        } catch (error) {
+        }
+        const { error, isSslRetried, isSslRefused } = failure;
+        if (!isSslRefused || sslTries.length === 1) {
           this._connectError = error;
           this._errorMessage += `${(error as { message?: string })?.message ?? String(error)}\n`;
         }
+        if (isSslRetried && ++attempt < sslTries.length) {
+          this.client.connection?.stream?.destroy();
+          this._swapClient(engine!.newClient(this.connParams, this._whichhost, sslTries[attempt]));
+          continue;
+        }
         if (this._whichhost + 1 >= nhosts) break;
         this._whichhost += 1;
+        sslTries = engine!._sslTries(this.connParams, this._whichhost);
+        attempt = 0;
         this._swapClient(engine!.newClient(this.connParams, this._whichhost));
       }
       this._pollStatus = PG.PGRES_POLLING_FAILED;

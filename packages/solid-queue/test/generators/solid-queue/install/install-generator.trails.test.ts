@@ -15,9 +15,13 @@ function run(app: string, args: string[]) {
   });
   let output = "";
   child.stdout.on("data", (data) => (output += data));
-  child.stderr.on("data", (data) => (output += data));
+  let errors = "";
+  child.stderr.on("data", (data) => {
+    output += data;
+    errors += data;
+  });
   const exited = new Promise<number | null>((resolve) => child.on("close", resolve));
-  return { child, exited, output: () => output };
+  return { child, exited, output: () => output, errors: () => errors };
 }
 
 describe("SolidQueue::InstallGeneratorTest", () => {
@@ -187,4 +191,68 @@ SolidQueue.onWorkerStart(() => console.log("worker started"));
       fs.writeFileSync(environment, source);
     }
   }, 60_000);
+
+  describe("with a connection open", () => {
+    let server: net.Server;
+    let environment: string;
+    let source: string;
+
+    beforeAll(async () => {
+      server = net.createServer().listen(0, "127.0.0.1");
+      await new Promise((resolve) => server.once("listening", resolve));
+      environment = path.join(app, "config/environment.ts");
+      source = fs.readFileSync(environment, "utf8");
+      fs.appendFileSync(
+        environment,
+        `const { connect } = await import("node:net");
+await new Promise((resolve) => connect(${(server.address() as AddressInfo).port}, "127.0.0.1", resolve));
+`,
+      );
+      fs.writeFileSync(
+        path.join(app, "config/invalid.yml"),
+        "test:\n  broken:\n    class: NoSuchJob\n    schedule: nonsense\n",
+      );
+    });
+
+    afterAll(() => {
+      server.close();
+      fs.writeFileSync(environment, source);
+    });
+
+    async function status(jobs: ReturnType<typeof run>): Promise<unknown> {
+      const status = await Promise.race([
+        jobs.exited,
+        new Promise((resolve) => setTimeout(resolve, 20_000, "still running")),
+      ]);
+      jobs.child.kill("SIGKILL");
+      return status;
+    }
+
+    it.each([
+      ["check", ["check", "--skip-recurring"], "Solid Queue configuration is valid."],
+      ["help", ["help"], "Commands:"],
+    ])(
+      "bin/jobs %s exits 0",
+      async (_, args, printed) => {
+        const jobs = run(app, ["bin/jobs", ...args]);
+
+        expect(await status(jobs), jobs.output()).toBe(0);
+        expect(jobs.output()).toContain(printed);
+      },
+      60_000,
+    );
+
+    it("bin/jobs check exits 1 on an invalid configuration, printing only its errors", async () => {
+      const jobs = run(app, [
+        "bin/jobs",
+        "check",
+        "--recurring_schedule_file",
+        "config/invalid.yml",
+      ]);
+
+      expect(await status(jobs), jobs.output()).toBe(1);
+      expect(jobs.errors()).toMatch(/^Solid Queue configuration is invalid/);
+      expect(jobs.errors()).not.toMatch(/SystemExit|^\s+at /m);
+    }, 60_000);
+  });
 });

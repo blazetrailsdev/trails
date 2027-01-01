@@ -19,6 +19,7 @@ import {
 import { Queue } from "@blazetrails/ruby-compat/queue";
 import { RbConfig } from "@blazetrails/ruby-compat/rb-config";
 import { TCPSocket } from "@blazetrails/ruby-compat/socket";
+import { b } from "@blazetrails/ruby-compat/string/b";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Thread, rbFSleep } from "@blazetrails/ruby-compat/thread";
 import type {
@@ -385,7 +386,7 @@ export class Node {
             for await (const chunk of body) {
               if (hijacked) return;
               if (closing) break;
-              if (res.write(rbObjAsString(chunk)) === false)
+              if (res.write(_octets(rbObjAsString(chunk))) === false)
                 await new Promise<void>((resolve) => (wake = resolve));
               wake = null;
             }
@@ -509,7 +510,7 @@ export class Node {
           socket.write(head);
           for await (const chunk of body) {
             if (hijacked) return;
-            socket.write(rbObjAsString(chunk));
+            socket.write(_octets(rbObjAsString(chunk)));
           }
           socket.end();
         } finally {
@@ -621,7 +622,12 @@ function _chunks(ary: unknown): (string | Uint8Array)[] | null {
   for (const chunk of ary) {
     if (typeof chunk !== "string" && !(chunk instanceof Uint8Array)) return null;
   }
-  return ary as (string | Uint8Array)[];
+  return ary.map(_octets);
+}
+
+/** @perf 2x — PERMANENT */
+function _octets(chunk: string | Uint8Array): string | Uint8Array {
+  return typeof chunk === "string" && !chunk.isWellFormed() ? b(chunk) : chunk;
 }
 
 function sentHeaders(headers: RackResponse[1]): Record<string, string | string[]> {

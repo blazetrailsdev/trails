@@ -192,7 +192,13 @@ export const engine: EngineOpenV2 = Object.assign((file: string, mode: number) =
     },
     changes: () => changes,
     async totalChanges() {
-      const st = await (await opening()).prepareAsync("select total_changes()");
+      let st: ExpoStatement;
+      try {
+        st = await (await opening()).prepareAsync("select total_changes()");
+      } catch (e) {
+        if (errors.errcode(e) === null) throw e;
+        return 0;
+      }
       try {
         for await (const [n] of await st.executeForRawResultAsync([])) {
           return Number(n);

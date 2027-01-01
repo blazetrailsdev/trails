@@ -170,6 +170,17 @@ class NameError extends OpenSSLError {}
  */
 export class ExtensionError extends OpenSSLError {}
 
+/** @noRailsEquivalent PERMANENT — the lookup by subject hash of `X509_LOOKUP_hash_dir` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:413-419`). */
+async function _readCertDir(dir: string): Promise<string[]> {
+  const fs = getFs();
+  const certs: string[] = [];
+  for (const name of await fs.readdir!(dir).catch(() => [])) {
+    if (!/^[0-9a-f]{8}\.\d+$/.test(name)) continue;
+    certs.push(new TextDecoder().decode(await fs.readFile(`${dir}/${name}`)));
+  }
+  return certs;
+}
+
 /**
  * `OpenSSL::X509::Store` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:920`).
  * It holds PEM text, which a TLS handshake is handed as its trust anchors, and
@@ -697,17 +708,22 @@ export class SSLContext {
     if (this.caFile != null) {
       certs.push(new TextDecoder().decode(await getFs().readFile(this.caFile)));
     }
-    if (this.caPath != null) {
-      const fs = getFs();
-      for (const name of await fs.readdir!(this.caPath).catch(() => [])) {
-        if (!/^[0-9a-f]{8}\.\d+$/.test(name)) continue;
-        certs.push(new TextDecoder().decode(await fs.readFile(`${this.caPath}/${name}`)));
-      }
-    }
+    if (this.caPath != null) certs.push(...(await _readCertDir(this.caPath)));
     if (this.certStore != null) {
       certs.push(...this.certStore._certs, ...this.certStore._trusted.map((c) => c.toPem()));
     }
-    const defaultPaths = this.certStore?._defaultPaths ?? false;
+    let defaultPaths = this.certStore?._defaultPaths ?? false;
+    if (defaultPaths) {
+      const { SSL_CERT_FILE: file, SSL_CERT_DIR: dir } = env;
+      for (const path of dir?.split(":") ?? []) certs.push(...(await _readCertDir(path)));
+      if (file !== undefined) {
+        defaultPaths = false;
+        const text = await getFs()
+          .readFile(file)
+          .catch(() => null);
+        if (text !== null) certs.push(new TextDecoder().decode(text));
+      }
+    }
     const ca = certs.length > 0 || !defaultPaths ? certs : null;
     const min = _hostProtoVersion(this.minVersion);
     const max = _hostProtoVersion(this.maxVersion);
@@ -744,7 +760,7 @@ export class SSLContext {
    */
   async _verifyPeerCb(
     ssl: SSLSocket,
-    ca: string[] | null,
+    { ca, defaultPaths }: { ca: string[] | null; defaultPaths: boolean },
   ): Promise<((chain: Uint8Array[], hostError: string | null) => void) | null> {
     const cb = this.verifyCallback;
     const { flags = 0, purpose = 0, time = null } = this.certStore ?? {};
@@ -756,7 +772,7 @@ export class SSLContext {
     store.time = time;
     store._crls = this.certStore?._crls ?? [];
     const pems = [...(ca ?? [])];
-    if (ca === null || this.certStore?._defaultPaths) {
+    if (ca === null || defaultPaths) {
       pems.push(...((await getHttpAsync()).rootCertificates ?? []));
     }
     for (const pem of pems) {
@@ -1082,7 +1098,7 @@ export class SSLSocket<IO extends SSLSocketIO = SSLSocketIO> {
     const setup = await this.context._setup();
     await this._startSsl({
       ...setup,
-      verifyPeerCb: await this.context._verifyPeerCb(this, setup.ca),
+      verifyPeerCb: await this.context._verifyPeerCb(this, setup),
     });
     return this;
   }
@@ -1101,7 +1117,7 @@ export class SSLSocket<IO extends SSLSocketIO = SSLSocketIO> {
   }): Promise<this | "wait_readable" | "wait_writable"> {
     if (this._handshake === null) {
       const setup = await this.context._setup();
-      const verifyPeerCb = await this.context._verifyPeerCb(this, setup.ca);
+      const verifyPeerCb = await this.context._verifyPeerCb(this, setup);
       const handshake = (this._handshake = { settled: false, error: null } as {
         settled: boolean;
         error: unknown;
