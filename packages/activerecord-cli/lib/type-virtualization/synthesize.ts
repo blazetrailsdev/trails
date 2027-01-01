@@ -82,8 +82,7 @@ export function synthesizeDeclares(
   const stringNames = stringAttributes(info, superclasses, opts.modelMacros);
   const attributeTypes = new Map<string, NonNullable<RenderedLine["attribute"]>>();
   const declaredNames = new Set(info.existingMembers);
-  const inheritedStaticNames = new Set(opts.inheritedStateMachines?.staticMembers);
-  const declaredStaticNames = new Set([...info.existingStaticMembers, ...inheritedStaticNames]);
+  const declaredStaticNames = new Set(info.existingStaticMembers);
   const emit = (l: RenderedLine): void => {
     (l.isStatic ? declaredStaticNames : declaredNames).add(l.declaredName);
     if (l.attribute?.attributeMethods && info.serializedColumns.has(l.declaredName)) {
@@ -151,7 +150,6 @@ export function synthesizeDeclares(
     ),
   }));
   const writtenStaticNames = new Set([
-    ...inheritedStaticNames,
     ...(opts.inheritedStateMachines?.writtenStatics ?? []),
     ...rendered.flatMap(({ call, lines }) =>
       call.kind === "macro" ? [] : lines.filter((l) => l.isStatic).map((l) => l.declaredName),

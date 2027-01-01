@@ -179,6 +179,10 @@ describe("virtualize — state machines", () => {
     const text = parent.replace("  static {", "  static active() { return 1; }\n  static {");
     const child = car(`this.scope("active", (rel) => rel);`);
     expect(statics(carText(child, inheritedFrom(text)))).toContain("active");
+    const together = virtualize(text + child, "vehicle.ts", {
+      baseNames: ["Base", "Vehicle"],
+    }).text;
+    expect(statics(together.slice(together.indexOf("class Car")))).toContain("active");
   });
   const car = (body: string, before = ""): string =>
     `${before}export class Car extends Vehicle {\n  static {\n    ${body}\n  }\n}\n`;

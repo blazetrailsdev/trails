@@ -12,7 +12,6 @@ import {
 } from "./walker.js";
 
 export interface InheritedStateMachines {
-  staticMembers?: readonly string[];
   superclasses?: readonly CallingClass[];
   writtenStatics?: readonly string[];
   reflections?: readonly Reflection[];
@@ -37,7 +36,6 @@ export function inheritStateMachines(
   info: ClassInfo,
 ): InheritedStateMachines {
   return {
-    staticMembers: [...(inherited?.staticMembers ?? []), ...info.existingStaticMembers],
     ancestors: [
       {
         name: info.name,
@@ -91,9 +89,7 @@ export function stateMachineClasses(sf: ts.SourceFile, link?: Link): StateMachin
     };
     classes.set(
       info.name,
-      /\.d\.[cm]?ts$/.test(sf.fileName)
-        ? { ...declared, staticMembers: [], writtenStatics: [] }
-        : declared,
+      /\.d\.[cm]?ts$/.test(sf.fileName) ? { ...declared, writtenStatics: [] } : declared,
     );
   }
   return classes;
