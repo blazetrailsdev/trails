@@ -1249,6 +1249,74 @@ describe("assertCalledWith on a relation", () => {
       }
     });
 
+    describe("a block that changes an association while its load waits", () => {
+      const associations: [string, string, () => Promise<unknown>][] = [
+        [
+          "preloads from the other database",
+          "entrantsWithCourse",
+          async () => CourseWithEntrants.find(1),
+        ],
+        [
+          "disables joins across the databases",
+          "entrants",
+          async () => {
+            await Course.where({ id: 1 }).updateAll({ college_id: 1 });
+            return CollegeWithEntrants.find(1);
+          },
+        ],
+      ];
+      const held = (owner: unknown, name: string) => (owner as Held)[name];
+      const ids = async (association: Author["posts"]) =>
+        (await association.records()).map((record) => record.id);
+      const compares = async (
+        association: Author["posts"],
+        expected: unknown[],
+        block: () => unknown,
+      ) =>
+        assertCalledWith(object, "foo", [expected], {}, async () => {
+          object.foo(association);
+          await block();
+        });
+
+      for (const [name, associationName, find] of associations) {
+        it(`keeps an update of a record in the target: ${name}`, async () => {
+          const association = held(await find(), associationName);
+          const record = (await Entrant.find(1)) as unknown as Post & Entrant;
+          association.target.push(record);
+          const expected = [await Entrant.find(1), await Entrant.find(2)];
+          await compares(association, expected, () => record.update({ name: "changed" }));
+          expect((await association.records())[0]).toBe(record);
+          expect(record.name).toBe("changed");
+          expect(record.isChanged).toBe(false);
+        });
+
+        it(`keeps a record that the block destroys by itself: ${name}`, async () => {
+          const association = held(await find(), associationName);
+          const record = (await Entrant.find(1)) as unknown as Post;
+          association.target.push(record);
+          const expected = [await Entrant.find(1), await Entrant.find(2)];
+          await compares(association, expected, () => record.destroy());
+          expect(await ids(association)).toEqual([1, 2]);
+          expect((await association.records())[0]).toBe(record);
+        });
+      }
+
+      it("leaves out a record that the block destroys through the association", async () => {
+        for (const inTarget of [false, true]) {
+          await Entrant.transaction(async () => {
+            const course = (await CourseWithEntrants.find(1)) as unknown as Held;
+            const association = course.entrantsWithCourse;
+            const record = (await Entrant.find(1)) as unknown as Post;
+            if (inTarget) association.target.push(record);
+            const expected = [await Entrant.find(1), await Entrant.find(2)];
+            await compares(association, expected, () => association.destroy(record));
+            expect(await ids(association)).toEqual([2]);
+            throw new Rollback();
+          });
+        }
+      });
+    });
+
     it("drops the rows of the call where the block resets before it preloads", async () => {
       const entrants = [await Entrant.find(1), await Entrant.find(2)];
       const course = (await CourseWithEntrants.find(1)) as unknown as Held;

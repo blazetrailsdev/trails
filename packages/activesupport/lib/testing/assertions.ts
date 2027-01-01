@@ -1293,7 +1293,9 @@ interface DeferredIds {
 }
 
 interface RecordLike {
+  attributes: Record<string, unknown>;
   isPersisted(): boolean;
+  _writeAttribute(name: string, value: unknown): unknown;
 }
 
 interface ReflectionLike {
@@ -1333,7 +1335,6 @@ export interface AsyncRelation {
       cast(value: unknown): unknown;
       deserialize(value: unknown): unknown;
     };
-    ensureSchemaLoaded(): Promise<void>;
     unscoped(): AsyncRelation;
   };
   loaded: boolean;
@@ -1363,7 +1364,7 @@ export interface AsyncRelation {
   load(): Promise<object>;
   records(): Promise<unknown[]>;
   execMainQuery(): ResultLike | Promise<ResultLike>;
-  _materializeDeferredDistinctPkPredicates(): Promise<void> | void;
+  execQueries(): Promise<unknown[]>;
   withConnection<T>(block: () => Promise<T>): Promise<T>;
   preloadAssociations(records: unknown[]): Promise<void>;
   inspect(): string | Promise<string>;

@@ -29,12 +29,12 @@
   },
   "activesupport": {
     "tarball": {
-      "value": 501014,
-      "reason": "assertCalledWith loads the argument it compares, with its preloads and across two databases: 5,206 with .d.ts and maps (trails#12185); drift already on main at c1b4dc9038 (499158) is left out of the value"
+      "value": 501532,
+      "reason": "assertCalledWith loads the argument it compares, with its preloads and across two databases: 5,724 with .d.ts and maps (trails#12185); drift already on main at c1b4dc9038 (499158) is left out of the value"
     },
     "unpacked": {
-      "value": 2556713,
-      "reason": "assertCalledWith loads the argument it compares, with its preloads and across two databases: 25,262 with .d.ts and maps (trails#12185); drift already on main at c1b4dc9038 (2551705) is left out of the value"
+      "value": 2559788,
+      "reason": "assertCalledWith loads the argument it compares, with its preloads and across two databases: 28,337 with .d.ts and maps (trails#12185); drift already on main at c1b4dc9038 (2551705) is left out of the value"
     },
     "entries": {
       "value": 789,

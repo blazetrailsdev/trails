@@ -44,6 +44,7 @@ type Loads = Map<object, RelationLoad>;
 type Predicate = AsyncRelation["whereClause"]["predicates"][number];
 type InnerRelation = NonNullable<Predicate["innerRelations"]>[number];
 type DeferredPluck = Extract<InnerRelation, { columnNames: unknown }>;
+type RecordLike = NonNullable<AsyncRelation["target"]>[number];
 type Result = Awaited<ReturnType<AsyncRelation["execMainQuery"]>>;
 
 const inFlight = new WeakMap<object, RelationLoad>();
@@ -162,9 +163,16 @@ async function filterAtCall(relation: AsyncRelation): Promise<Result> {
     whereClause.predicates.filter((predicate) => !deferred.includes(predicate)),
   );
   const query = async () => {
-    await model.ensureSchemaLoaded();
-    await copy._materializeDeferredDistinctPkPredicates();
-    return copy.execMainQuery();
+    const execMainQuery = copy.execMainQuery.bind(copy);
+    let result!: Result;
+    Object.defineProperty(copy, "execMainQuery", {
+      value: async () => {
+        result = await execMainQuery();
+        return Object.assign(rbObjDup(result), { rows: [] });
+      },
+    });
+    await copy.execQueries();
+    return result;
   };
   const [result, ids] = await Promise.all([
     withLock(copy, query).result,
@@ -242,6 +250,7 @@ function readAtCall(relation: AsyncRelation): RelationLoad {
     const memory = association ? relation.target! : [];
     const persisted = memory.filter((record) => record.isPersisted());
     const built = memory.filter((record) => !record.isPersisted());
+    const attributes = persisted.map((record) => record.attributes);
     const copy = (association ? relation.scope!() : relation).clone().skipPreloadingBang();
     load.copy = copy;
     const { locked, result } = queryAtCall(copy, load);
@@ -249,11 +258,33 @@ function readAtCall(relation: AsyncRelation): RelationLoad {
     const records = [...(await result)];
     if (!association) return records;
     load.rows = records;
-    return [...association.mergeTargetLists(records, persisted), ...built];
+    return [...mergeAtCall(association, records as RecordLike[], persisted, attributes), ...built];
   })();
   load.inspected = load.records.then((records) => withRecords(relation, records).inspect());
   load.read = Promise.allSettled([load.records, load.inspected]);
   return load;
+}
+
+function mergeAtCall(
+  association: AsyncAssociation,
+  rows: RecordLike[],
+  persisted: RecordLike[],
+  attributes: Record<string, unknown>[],
+): RecordLike[] {
+  const destroyed = persisted.filter((record) => !record.isPersisted());
+  persisted.forEach((record, i) => {
+    const row = rows.find((row) => rbEqual(row, record));
+    if (!row || destroyed.includes(record)) return;
+    for (const [name, value] of Object.entries(record.attributes)) {
+      if (!rbEqual(value, attributes[i][name])) row._writeAttribute(name, value);
+    }
+  });
+  return association
+    .mergeTargetLists(
+      rows,
+      persisted.filter((record) => !destroyed.includes(record)),
+    )
+    .map((record) => destroyed.find((other) => rbEqual(other, record)) ?? record);
 }
 
 function loadAtCall(relation: AsyncRelation, loads: Loads): Promise<unknown[]> {
@@ -368,7 +399,9 @@ function seatTarget(
     [association, "loadTarget"],
     [association, "reset"],
     [relation, "reset"],
+    [association, "callback"],
   ];
+  const removed: unknown[] = [];
   const isPending = () => inFlight.get(association) === load;
   const unhook = () => {
     inFlight.delete(association);
@@ -376,16 +409,16 @@ function seatTarget(
   };
   const seatRows = async () => {
     try {
-      const found = await rows();
+      await rows();
+      const records = (await load.records) as RecordLike[];
       if (!isPending() || association.isLoaded()) return;
+      const kept = records.filter((record) => !removed.some((other) => rbEqual(other, record)));
       const added = association.target.filter(
-        (record) => record.isPersisted() && !persisted.includes(record),
+        (record) =>
+          (!persisted.includes(record) || removed.includes(record)) &&
+          !kept.some((other) => rbEqual(other, record)),
       );
-      const merged = association.mergeTargetLists(found, association.target);
-      association.target = [
-        ...merged,
-        ...added.filter((record) => !merged.some((other) => rbEqual(other, record))),
-      ];
+      association.target = [...kept, ...added];
     } finally {
       if (isPending()) unhook();
     }
@@ -395,7 +428,11 @@ function seatTarget(
   for (const [host, name] of hooks) {
     Object.defineProperty(host, name, {
       configurable: true,
-      value(this: Record<string, () => unknown>) {
+      value(this: Record<string, (...args: unknown[]) => unknown>, ...args: unknown[]) {
+        if (name === "callback") {
+          if (args[0] === "afterRemove") removed.push(args[1]);
+          return (Object.getPrototypeOf(host) as typeof this)[name].apply(this, args);
+        }
         if (name === "loadTarget" && !association.isLoaded()) {
           return start().then(() => association.loadTarget());
         }
