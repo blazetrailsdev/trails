@@ -38,8 +38,6 @@ import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { rbStrRespondTo } from "@blazetrails/ruby-compat/string/method-table";
 import { Data, isStruct, rstructGet, type StructInstance } from "@blazetrails/ruby-compat/struct";
 import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
-import { Thread } from "@blazetrails/ruby-compat/thread";
-import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { verbose } from "@blazetrails/ruby-compat/verbose";
 import { _testCaseIdentity, taggedLogger } from "./tagged-logging.js";
 import * as MinitestAssertions from "./assertions.js";
@@ -924,17 +922,17 @@ export function assertIncludes(
   collection: { isInclude(obj: unknown): Promise<unknown> },
   obj: unknown,
   msg?: string | (() => string) | null,
-): Promise<void>;
-export function assertIncludes(
-  collection: unknown,
-  obj: unknown,
+): Promise<true>;
+export function assertIncludes<C, O>(
+  collection: C,
+  obj: O,
   msg?: string | (() => string) | null,
-): void;
+): EqualityResult<C | O>;
 export function assertIncludes(
   collection: unknown,
   obj: unknown,
   msg: string | (() => string) | null = null,
-): void | Promise<void> {
+): true | Promise<true> {
   assert(
     respondsToInclude(collection),
     () => `Expected ${muPp(collection)} to respond to include?`,
@@ -945,31 +943,31 @@ export function assertIncludes(
       const [inspected, member] = isFalsy(result)
         ? [await muPpAsync(collection), await muPpAsync(obj)]
         : [];
-      assert(
+      return assert(
         result,
         message(msg, null, () => `Expected ${inspected} to include ${member}`),
       );
     });
   }
   msg = message(msg, null, () => `Expected ${muPp(collection)} to include ${muPp(obj)}`);
-  assert(included, msg);
+  return assert(included, msg);
 }
 
 export function assertNotIncludes(
   collection: { isInclude(obj: unknown): Promise<unknown> },
   obj: unknown,
   msg?: string | (() => string) | null,
-): Promise<void>;
-export function assertNotIncludes(
-  collection: unknown,
-  obj: unknown,
+): Promise<true>;
+export function assertNotIncludes<C, O>(
+  collection: C,
+  obj: O,
   msg?: string | (() => string) | null,
-): void;
+): EqualityResult<C | O>;
 export function assertNotIncludes(
   collection: unknown,
   obj: unknown,
   msg: string | (() => string) | null = null,
-): void | Promise<void> {
+): true | Promise<true> {
   assert(
     respondsToInclude(collection),
     () => `Expected ${muPp(collection)} to respond to include?`,
@@ -980,14 +978,14 @@ export function assertNotIncludes(
       const [inspected, member] = isFalsy(result)
         ? []
         : [await muPpAsync(collection), await muPpAsync(obj)];
-      assertNot(
+      return assertNot(
         result,
         message(msg, null, () => `Expected ${inspected} to not include ${member}`),
       );
     });
   }
   msg = message(msg, null, () => `Expected ${muPp(collection)} to not include ${muPp(obj)}`);
-  assertNot(included, msg);
+  return assertNot(included, msg);
 }
 
 function respondsToInclude(collection: unknown): boolean {
@@ -1001,19 +999,20 @@ function respondsToInclude(collection: unknown): boolean {
   );
 }
 
+function arrayIncludes(ary: unknown[], item: unknown, start = 0): boolean | Promise<boolean> {
+  for (let i = start; i < ary.length; i++) {
+    const result = equal(ary[i], item);
+    if (result instanceof Promise) {
+      return result.then((answer) => !isFalsy(answer) || arrayIncludes(ary, item, i + 1));
+    }
+    if (!isFalsy(result)) return true;
+  }
+  return false;
+}
+
 function collectionIncludes(collection: unknown, obj: unknown): boolean | Promise<boolean> {
   if (typeof collection === "string") return collection.includes(obj as string);
-  if (Array.isArray(collection)) {
-    return collection.some((element) => {
-      const result: unknown = rbEqual(element, obj);
-      if (result instanceof Promise) {
-        throw new TypeError("== answered a promise for an Array element: await its equals", {
-          cause: new Thread(() => result),
-        });
-      }
-      return !isFalsy(result);
-    });
-  }
+  if (Array.isArray(collection)) return arrayIncludes(collection, obj);
   const target = collection as {
     include?(obj: unknown): boolean;
     isInclude?(obj: unknown): boolean | Promise<boolean>;
@@ -1282,7 +1281,48 @@ function refute(test: unknown, msg: string | (() => string) | null = null): true
 
 const E = "";
 
-function isRecords(obj: unknown): obj is AsyncEquals {
+interface DeferredIds {
+  innerRelations?: (AsyncRelation | { relation: AsyncRelation })[];
+}
+
+/** @noRailsEquivalent PERMANENT */
+export interface AsyncRelation {
+  model: {
+    connectionPool(): {
+      isActiveConnection(): unknown;
+      withConnectionSync<T>(
+        block: (c: { lock: { synchronize(block: () => unknown): unknown } }) => T,
+      ): T;
+    };
+  };
+  loaded: boolean;
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE relation-load-result-and-deferred-distinct-pk-names-converge
+   */
+  _loadResult: Promise<unknown[]> | null;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _isRecordsSynchronous: boolean;
+  values(): Record<string, unknown>;
+  includesValues: unknown[];
+  preloadValues: unknown[];
+  whereClause: { predicates: DeferredIds[] };
+  target?: { isPersisted(): boolean }[];
+  proxyAssociation?: { isViolatesStrictLoading(): boolean };
+  scope?(): AsyncRelation;
+  clone(): AsyncRelation;
+  skipPreloadingBang(): AsyncRelation;
+  toAry(): unknown[] | null;
+  records(): Promise<unknown[]>;
+  inspect(): string | Promise<string>;
+}
+
+type Records = AsyncEquals & AsyncRelation;
+
+function isRecords(obj: unknown): obj is Records {
   return (
     typeof (obj as { _isRecordsSynchronous?: boolean } | null)?._isRecordsSynchronous === "boolean"
   );
@@ -1290,9 +1330,9 @@ function isRecords(obj: unknown): obj is AsyncEquals {
 
 function nestedRecords(
   obj: unknown,
-  found = new Set<AsyncEquals>(),
+  found = new Set<Records>(),
   seen = new Set<unknown>(),
-): Set<AsyncEquals> {
+): Set<Records> {
   if (isRecords(obj)) {
     found.add(obj);
   } else if (!seen.has(obj)) {
@@ -1302,36 +1342,66 @@ function nestedRecords(
   return found;
 }
 
+function isQueried(relation: Records, other: unknown): boolean {
+  return (
+    Array.isArray(other) ||
+    "proxyAssociation" in relation ||
+    (isRecords(other) && "proxyAssociation" in other)
+  );
+}
+
 /** @noRailsEquivalent PERMANENT */
 export function equal(
   exp: unknown,
   act: unknown,
+  { load }: { load?: (relation: AsyncRelation) => Promise<unknown[]> } = {},
 ): boolean | undefined | Promise<boolean | undefined> {
   const comparisons: (() => unknown)[] = [];
-  const result = withMethod(
-    [...nestedRecords([exp, act])],
-    "equals",
-    (self, equals, [other]) => {
-      const operand = Array.isArray(other) ? [...(other as unknown[])] : other;
-      const compare = () => equals.call(self, operand);
-      if (comparisons.length > 0) {
-        comparisons.push(compare);
+  let result = false;
+  try {
+    result = withMethod(
+      [...nestedRecords([exp, act])],
+      "equals",
+      (self, equals, [other]) => {
+        const operand = Array.isArray(other) ? [...(other as unknown[])] : other;
+        if (!isQueried(self as Records, operand)) return equals.call(self, operand);
+        if (load) {
+          const loads = Promise.allSettled([
+            load(self as Records),
+            isRecords(operand) ? load(operand) : operand,
+          ]);
+          comparisons.push(async () => {
+            const [records, others] = (await loads).map((loaded) => {
+              if (loaded.status === "rejected") throw loaded.reason;
+              return loaded.value;
+            });
+            return Array.isArray(others) ? rbEqual(records, others) : rbEqual(others, records);
+          });
+        } else {
+          comparisons.push(() => equals.call(self, operand));
+        }
         return true;
-      }
-      const answer = compare();
-      if (!(answer instanceof Promise)) return answer;
-      comparisons.push(() => answer);
-      return true;
-    },
-    () => rbEqual(exp, act),
-  );
-  if (comparisons.length === 0) return result;
-  return (async () => {
-    for (const compare of comparisons) {
-      if (isFalsy(await compare())) return false;
+      },
+      () => rbEqual(exp, act),
+    );
+  } catch (error) {
+    if (comparisons.length === 0) throw error;
+    comparisons.push(() => {
+      throw error;
+    });
+  }
+  comparisons.push(() => result);
+
+  let answer: unknown = true;
+  for (const compare of comparisons) {
+    if (answer instanceof Promise) {
+      answer = answer.then((equals) => (isFalsy(equals) ? equals : compare()));
+    } else {
+      answer = compare();
+      if (isFalsy(answer)) break;
     }
-    return result;
-  })();
+  }
+  return answer as boolean | undefined | Promise<boolean | undefined>;
 }
 
 function equalAsync(exp: unknown, act: unknown): unknown {

@@ -5,7 +5,7 @@ import { rbAnyToS, rbModName, rtest } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import { assert, asyncInspects, equal, muPp } from "./assertions.js";
+import { assert, asyncInspects, equal, muPp, type AsyncRelation } from "./assertions.js";
 
 /** @noRailsEquivalent PERMANENT */
 export class MockExpectationError extends Error {
@@ -22,7 +22,78 @@ interface MockComparison {
   pair: readonly [unknown, unknown];
   answer: Thread;
   message: string;
-  relations: Set<{ inspect(): unknown }>;
+  relations: Set<object>;
+}
+
+function isLoadedByPool(relation: AsyncRelation, pool: unknown): boolean {
+  return relation.whereClause.predicates.every(({ innerRelations = [] }) =>
+    innerRelations.every((inner) => {
+      const innerRelation = "relation" in inner ? inner.relation : inner;
+      return innerRelation.model.connectionPool() === pool && isLoadedByPool(innerRelation, pool);
+    }),
+  );
+}
+
+function isUntouched(relation: AsyncRelation, copy: AsyncRelation): boolean {
+  const values = relation.values();
+  const copied = copy.values();
+  const names = new Set([...Object.keys(values), ...Object.keys(copied)]);
+  return (
+    !relation.loaded &&
+    !relation._loadResult &&
+    [...names].every((name) => values[name] === copied[name])
+  );
+}
+
+async function loadAtCall(relation: AsyncRelation): Promise<unknown[]> {
+  if (relation._isRecordsSynchronous) return relation.toAry()!;
+  if (relation.loaded) return [...(await relation.records())];
+  const memory: unknown[] = [];
+  const isAssociation = "loadTarget" in relation;
+  let copy: AsyncRelation;
+  if (isAssociation) {
+    if (relation.proxyAssociation!.isViolatesStrictLoading()) return relation.records();
+    memory.push(...relation.target!.filter((record) => !record.isPersisted()));
+    copy = relation.scope!().clone();
+  } else {
+    copy = relation.clone();
+  }
+  const isPreloading = copy.includesValues.length > 0 || copy.preloadValues.length > 0;
+  copy.skipPreloadingBang();
+  const load = () =>
+    !isAssociation && !isPreloading && isUntouched(relation, copy)
+      ? relation.records()
+      : copy.records();
+  const persisted = isLoadedByPool(copy, copy.model.connectionPool())
+    ? withLock(copy, load)
+    : load();
+  return [...((await persisted) as unknown[]), ...memory];
+}
+
+function withRecords(relation: object, records: unknown[]): AsyncRelation {
+  return Object.create(relation, {
+    isLoaded: { value: true },
+    isScheduled: { value: false },
+    isFindFromTarget: { value: () => false },
+    _loadResult: { value: null },
+    _records: { value: records },
+  }) as AsyncRelation;
+}
+
+function withLock(relation: AsyncRelation, block: () => Promise<unknown[]>): unknown {
+  const pool = relation.model.connectionPool();
+  let locked = false;
+  let result: unknown;
+  try {
+    result = pool.withConnectionSync((c) => {
+      if (pool.isActiveConnection() !== c) return;
+      locked = true;
+      return c.lock.synchronize(block);
+    });
+  } catch (error) {
+    if (locked) throw error;
+  }
+  return locked ? result : block();
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -30,6 +101,7 @@ export class Mock {
   #expectedCalls = new Map<string, MockCall[]>();
   #actualCalls = new Map<string, MockCall[]>();
   #comparisons: MockComparison[] = [];
+  #loads = new Map<object, Promise<unknown[]>>();
 
   /** @noRailsEquivalent PERMANENT */
   expect(
@@ -156,7 +228,12 @@ export class Mock {
   #caseEqual(pair: readonly [unknown, unknown], fmt = "", shown: unknown[] = []): boolean {
     if (pair[0] === pair[1]) return true;
     if (this.#comparisons.some((comparison) => comparison.pair === pair)) return true;
-    const answer = caseEqual(...pair);
+    const load = (relation: AsyncRelation) => {
+      const loading = loadAtCall(relation);
+      this.#loads.set(relation, loading);
+      return loading;
+    };
+    const answer = caseEqual(...pair, load);
     if (answer instanceof Promise) {
       this.#comparisons.push({
         pair,
@@ -170,11 +247,17 @@ export class Mock {
 
   /** @noRailsEquivalent PERMANENT */
   async awaitComparisons(): Promise<void> {
+    const loads = this.#loads;
+    this.#loads = new Map();
+    await Promise.allSettled(loads.values());
     for (const { answer, message, relations } of this.#comparisons.splice(0)) {
       if (rtest(await answer.value())) continue;
       let error = message;
       for (const relation of relations) {
-        const inspected = String(await relation.inspect());
+        const records = await loads.get(relation)?.catch(() => null);
+        const inspected = String(
+          await (records ? withRecords(relation, records) : (relation as AsyncRelation)).inspect(),
+        );
         error = error.replaceAll(rbAnyToS(relation), () => inspected);
       }
       throw new MockExpectationError(error);
@@ -444,7 +527,11 @@ export function assertMock(mock: Mock): void {
   }
 }
 
-function caseEqual(expected: unknown, actual: unknown): unknown {
+function caseEqual(
+  expected: unknown,
+  actual: unknown,
+  load: (relation: AsyncRelation) => Promise<unknown[]>,
+): unknown {
   const matcher = expected as { caseEquals?: unknown } | null | undefined;
   if (typeof matcher?.caseEquals === "function") {
     return (matcher as { caseEquals(value: unknown): unknown }).caseEquals(actual);
@@ -454,7 +541,7 @@ function caseEqual(expected: unknown, actual: unknown): unknown {
     if (expected.prototype === undefined) return expected(actual) as unknown;
     return actual instanceof expected;
   }
-  return equal(expected, actual);
+  return equal(expected, actual, { load });
 }
 
 function assertEqual(expected: unknown, actual: unknown, message: string): void {

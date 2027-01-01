@@ -15,6 +15,7 @@ import {
   Minitest,
 } from "@blazetrails/activesupport/testing/assertions";
 import {
+  Mock,
   MockExpectationError,
   assertCalledWith,
 } from "@blazetrails/activesupport/testing/method-call-assertions";
@@ -24,7 +25,11 @@ import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { Data, Struct } from "@blazetrails/ruby-compat/struct";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
+import type { ConnectionPool } from "../../../lib/connection-adapters/abstract/connection-pool.js";
 import { Author } from "../../models/author.js";
+import { Comment } from "../../models/comment.js";
+import { Course } from "../../models/course.js";
+import { Entrant } from "../../models/entrant.js";
 import { Post } from "../../models/post.js";
 import { fixtures } from "../../support/use-fixtures.js";
 
@@ -275,7 +280,7 @@ describe("the message of an assertion that fails on a relation in a Data", () =>
 });
 
 describe("an assertion that compares a relation", () => {
-  fixtures(["authors", "posts"]);
+  const { self } = fixtures(["authors", "posts"]);
 
   it("awaits the comparison in assertEqual and assertNotEqual", async () => {
     const post = (await Post.first())!;
@@ -318,9 +323,6 @@ describe("an assertion that compares a relation", () => {
     const post = (await Post.first())!;
     const relation = () => Post.where({ id: post.id });
     expect(() => rbEqual([relation()], [[]])).toThrow(TypeError);
-    expect(() => assertIncludes([relation()], [])).toThrow(TypeError);
-    assertIncludes([1, relation()] as unknown[], relation());
-    expect(() => assertIncludes([1, relation()] as unknown[], Post.all())).toThrow("to include");
     expect(() => rbEqual({ posts: relation() }, { posts: [] })).toThrow(TypeError);
   });
 
@@ -379,6 +381,35 @@ describe("an assertion that compares a relation", () => {
     ).rejects.toThrow("no_such_column");
   });
 
+  it("stops at the first unequal relation, before a later element that raises", async () => {
+    const post = (await Post.first())!;
+    const strict = {
+      equals() {
+        throw new TypeError("foreign operand");
+      },
+    };
+    expect(assertNotEqual([Post.all(), strict], [Post.limit(1), 1])).toBe(true);
+    expect(await assertNotEqual([Post.all(), strict], [[], 1])).toBe(true);
+    await expect(
+      (async () => assertNotEqual([Post.where({ id: post.id }), strict], [[post], 1]))(),
+    ).rejects.toThrow("foreign operand");
+  });
+
+  it("answers a container's own == with a comparison that needs no query", async () => {
+    class Either extends Struct.new("id", "posts") {
+      equals(other: Either): boolean {
+        return rbEqual(this.posts, other.posts) || this.id === other.id;
+      }
+    }
+    await assertEqual(new Either(1, Post.all()), new Either(1, Post.limit(1)));
+    await assertNotEqual(new Either(1, Post.all()), new Either(2, Post.limit(1)));
+
+    const post = (await Post.first())!;
+    const pending = (id: number) => [Post.where({ id: post.id }), new Either(id, Post.all())];
+    expect(await assertEqual(pending(1), [[post], new Either(1, Post.limit(1))])).toBe(true);
+    expect(await assertNotEqual(pending(1), [[post], new Either(2, Post.limit(1))])).toBe(true);
+  });
+
   it("awaits a nested relation in assertChanges and assertNoChanges", async () => {
     const post = (await Post.first())!;
     const relation = () => Post.where({ id: post.id });
@@ -404,6 +435,70 @@ describe("an assertion that compares a relation", () => {
     await expect(run(assertNoChanges, [[]], [[]], { from: [relation()] })).rejects.toThrow(
       "Expected initial value of",
     );
+  });
+
+  it("awaits a relation inside an Array in assertIncludes and assertNotIncludes", async () => {
+    const post = (await Post.first())!;
+    const relation = () => Post.where({ id: post.id });
+    const S = Struct.new("posts");
+    const containers: ((posts: unknown) => unknown)[] = [
+      (posts) => posts,
+      (posts) => [posts],
+      (posts) => ({ posts }),
+      (posts) => new S(posts),
+    ];
+
+    for (const hold of containers) {
+      for (const [collection, obj, included] of [
+        [[1, hold(relation())], hold([post]), true],
+        [[hold([]), hold([post])], hold(relation()), true],
+        [[hold(Post.where({ id: -1 })), hold(relation())], hold([post]), true],
+        [[hold(relation()), 1], hold([]), false],
+        [[hold([])], hold(relation()), false],
+      ] as [unknown[], unknown, boolean][]) {
+        const run = async (assertion: typeof assertIncludes) => assertion(collection, obj);
+        const [passing, failing] = included
+          ? [assertIncludes, assertNotIncludes]
+          : [assertNotIncludes, assertIncludes];
+        expect(await run(passing)).toBe(true);
+        await expect(run(failing)).rejects.toThrow(post.inspect());
+      }
+    }
+  });
+
+  it("stops at the first match in an Array, before a later relation is queried", async () => {
+    const post = (await Post.first())!;
+    const relation = () => Post.where({ id: post.id });
+    const invalid = () => Post.where("no_such_column = 1");
+
+    const sql = await self().captureSql({}, async () => {
+      expect(await assertIncludes([relation(), invalid()], [post])).toBe(true);
+    });
+    expect(sql).toHaveLength(1);
+    await expect((async () => assertIncludes([relation(), invalid()], []))()).rejects.toThrow(
+      "no_such_column",
+    );
+  });
+
+  it("answers at once in assertIncludes where no comparison is pending", () => {
+    expect(assertIncludes([1, Post.all()], Post.all())).toBe(true);
+    expect(assertNotIncludes([1, Post.all()], Post.limit(1))).toBe(true);
+    expect(() => assertIncludes([1, Post.all()], Post.limit(1))).toThrow("to include");
+    expect(assertIncludes([1, [2]], [2])).toBe(true);
+  });
+
+  it("types assertIncludes on an Array of relations as one to await", async () => {
+    const post = (await Post.first())!;
+    const held = assertIncludes([Post.where({ id: post.id })], [post]);
+    const nested = assertNotIncludes([[Post.where({ id: post.id })]], [[]]);
+    const obj = assertIncludes([[post]], Post.where({ id: post.id }));
+    expectTypeOf(held).toEqualTypeOf<true | Promise<true>>();
+    expectTypeOf(nested).toEqualTypeOf<true | Promise<true>>();
+    expectTypeOf(obj).toEqualTypeOf<true | Promise<true>>();
+    for (const answer of [held, nested, obj]) expect(await answer).toBe(true);
+    expectTypeOf(assertIncludes([post], post)).toEqualTypeOf<true>();
+    expectTypeOf(assertIncludes(Post.all(), post)).toEqualTypeOf<Promise<true>>();
+    await assertIncludes(Post.all(), post);
   });
 
   it("types an assertion on a container of a relation as one to await", async () => {
@@ -533,7 +628,7 @@ describe("an assertion that compares a relation", () => {
 });
 
 describe("assertCalledWith on a relation", () => {
-  const { self } = fixtures(["authors", "posts"]);
+  const { self } = fixtures(["authors", "posts", "comments"]);
 
   const object = { foo: (..._args: unknown[]): unknown => "original" };
 
@@ -615,6 +710,338 @@ describe("assertCalledWith on a relation", () => {
       );
       await (error.cause as Thread).value();
     }
+  });
+
+  describe("a block that deletes the rows after the call", () => {
+    const first = () => Post.where({ id: 1 });
+    const second = () => Post.where({ id: 2 });
+
+    it("compares every relation in one argument", async () => {
+      const posts = [[await Post.find(1)], [await Post.find(2)]];
+      await assertCalledWith(object, "foo", [posts], {}, async () => {
+        object.foo([first(), second()]);
+        await Post.deleteAll();
+      });
+    });
+
+    it("compares the relations of every argument", async () => {
+      const posts = [await Post.find(1)];
+      const others = [await Post.find(2)];
+      await assertCalledWith(object, "foo", [[posts, others], [others]], {}, async () => {
+        const called = [second()];
+        object.foo([first(), second()], called);
+        called.length = 0;
+        await Post.deleteAll();
+      });
+    });
+
+    it("compares every relation in one keyword", async () => {
+      const posts = [[await Post.find(1)], [await Post.find(2)]];
+      await assertCalledWith(object, "foo", [], { posts: [first(), second()] }, async () => {
+        object.foo({ posts });
+        await Post.deleteAll();
+      });
+    });
+
+    it("compares a relation with an association, which both query", async () => {
+      const author = (await Author.first())!;
+      const posts = () => Post.where({ author_id: author.id }).order("id");
+      await assertCalledWith(object, "foo", [[first(), posts()]], {}, async () => {
+        object.foo([first(), author.posts.order("id")]);
+        await Post.deleteAll();
+      });
+    });
+  });
+
+  it("raises for the first unequal relation, not for the error of a later one", async () => {
+    let raised = false;
+    const failing = Object.defineProperty(Post.where({ id: 2 }), "clone", {
+      value: () => {
+        if (raised) return Post.where({ id: 2 });
+        raised = true;
+        throw new Error("raised by the later query");
+      },
+    });
+    const mock = new Mock();
+    mock.expect("call", null, [[[], []]]);
+    mock.call([Post.where({ id: 1 }), failing]);
+    await expect(mock.awaitComparisons()).rejects.toThrow(MockExpectationError);
+    expect(raised).toBe(true);
+  });
+
+  it("leaves the relation as it was for the block to read", async () => {
+    const author = (await Author.first())!;
+    const isPreloaded = (records: Author[]) => records[0].association("posts").isLoaded();
+    for (const read of [
+      async (relation: ReturnType<typeof Author.includes>) => relation.records(),
+      async (relation: ReturnType<typeof Author.includes>) => relation.toArray(),
+      async (relation: ReturnType<typeof Author.includes>) => (await relation.load()).records(),
+      async (relation: ReturnType<typeof Author.includes>) =>
+        relation.where({ id: author.id }).records(),
+    ]) {
+      await assertCalledWith(object, "foo", [[author]], {}, async () => {
+        const relation = Author.where({ id: author.id }).includes("posts");
+        object.foo(relation);
+        expect(relation.skipPreloadingValue).toBe(false);
+        expect(isPreloaded((await read(relation)) as Author[])).toBe(true);
+      });
+    }
+  });
+
+  it("shows the rows that were compared after the block deletes them", async () => {
+    const author = (await Author.first())!;
+    const post = await Post.find(1);
+    for (const [relation, shown] of [
+      [Post.where({ id: 1 }), "Relation"],
+      [Post.where({ id: 1 }).includes("comments"), "Relation"],
+      [author.posts, "Associations::CollectionProxy"],
+      [author.postsWithComments, "Associations::CollectionProxy"],
+    ] as const) {
+      await expect(
+        Post.transaction(
+          async () => {
+            await assertCalledWith(object, "foo", [[]], {}, async () => {
+              object.foo(relation);
+              await Post.deleteAll();
+            });
+          },
+          { requiresNew: true },
+        ),
+      ).rejects.toThrow(
+        `called with unexpected arguments [#<ActiveRecord::${shown} [${post.inspect()}`,
+      );
+    }
+  });
+
+  it("leaves a relation with nothing to preload loaded with the rows of the call", async () => {
+    const posts = [await Post.find(1)];
+    await assertCalledWith(object, "foo", [posts], {}, async () => {
+      const relation = Post.where({ id: 1 });
+      object.foo(relation);
+      await Post.deleteAll();
+      expect(await relation.records()).toHaveLength(1);
+    });
+  });
+
+  it("compares a relation that the block loads or changes while it waits", async () => {
+    const expected = [[await Post.find(1)], [await Post.find(2)]];
+    const call = (use: (relation: ReturnType<typeof Post.where>) => unknown) =>
+      assertCalledWith(object, "foo", [expected], {}, async () => {
+        const relation = Post.where({ id: 2 });
+        object.foo([Post.where({ id: 1 }), relation]);
+        await use(relation);
+      });
+
+    await call((relation) => relation.records());
+    await call((relation) => void relation.whereBang({ id: 1 }));
+  });
+
+  it("compares an association that the block is already loading", async () => {
+    const author = (await Author.first())!;
+    const posts = await Post.where({ author_id: author.id });
+    await assertCalledWith(object, "foo", [posts], {}, async () => {
+      const loading = author.posts.load();
+      object.foo(author.posts);
+      await loading;
+    });
+  });
+
+  it("compares an association whose scope preloads with the rows as they were", async () => {
+    const author = (await Author.first())!;
+    const posts = await Post.where({ author_id: author.id }).order("id");
+    const called = await Author.find(author.id);
+    await assertCalledWith(object, "foo", [posts], {}, async () => {
+      object.foo(called.postsWithComments);
+      await Post.deleteAll();
+    });
+  });
+
+  it("compares the built records of an association after its rows", async () => {
+    const author = (await Author.first())!;
+    const posts = await Post.where({ author_id: author.id });
+    const built = author.posts.build({ title: "Built", body: "Built" });
+    await assertCalledWith(object, "foo", [[...posts, built]], {}, async () => {
+      object.foo(author.posts);
+      await Post.deleteAll();
+    });
+  });
+
+  it("compares an association that disables joins with the rows as they were", async () => {
+    const author = (await Author.first())!;
+    const noJoinsComments = (author: Author) =>
+      (author as Author & { noJoinsComments: Author["posts"] }).noJoinsComments;
+    const expected = await noJoinsComments(author);
+    const called = await Author.find(author.id);
+    expect(expected.length).toBeGreaterThan(0);
+    await assertCalledWith(object, "foo", [[...expected]], {}, async () => {
+      object.foo(noJoinsComments(called));
+      await Comment.deleteAll();
+    });
+  });
+
+  it("raises the strict loading violation of an association", async () => {
+    const author = (await Author.first())!;
+    author.strictLoadingBang();
+    await expect(
+      assertCalledWith(object, "foo", [[]], {}, async () => void object.foo(author.posts)),
+    ).rejects.toThrow("strict_loading");
+  });
+
+  it("compares a relation inside a transaction that deletes the rows", async () => {
+    const author = [(await Author.first())!];
+    await Author.transaction(async () => {
+      await assertCalledWith(object, "foo", [[author]], {}, async () => {
+        object.foo([Author.where({ id: author[0].id }).includes("posts")]);
+        await Author.deleteAll();
+      });
+    });
+  });
+
+  describe("relations of two databases", () => {
+    fixtures(["courses", "entrants"]);
+
+    const posts = () => Post.where({ id: 1 });
+    const courses = () => Course.where({ id: 1 });
+
+    it("compares each with the rows as they were at the call", async () => {
+      const held = [[await Post.find(1)], [await Course.find(1)]];
+      await assertCalledWith(object, "foo", [held], {}, async () => {
+        object.foo([posts(), courses()]);
+        await Course.deleteAll();
+        await Post.deleteAll();
+      });
+    });
+
+    it("compares arguments that hold them in opposite orders", async () => {
+      const post = [await Post.find(1)];
+      const course = [await Course.find(1)];
+      const expected = [
+        [post, course],
+        [course, post],
+      ];
+      await assertCalledWith(object, "foo", expected, {}, async () => {
+        object.foo([posts(), courses()], [courses(), posts()]);
+        await Course.deleteAll();
+      });
+    });
+
+    it("compares a relation that preloads from the other database", async () => {
+      const entrant = [await Entrant.find(1)];
+      const course = [await Course.find(1)];
+      const entrants = () => Entrant.where({ id: 1 }).includes("course");
+
+      await assertCalledWith(object, "foo", [[entrant, course]], {}, async () => {
+        object.foo([entrants(), courses()]);
+        await Course.deleteAll();
+      });
+    });
+
+    it("compares arguments that preload from each other's database", async () => {
+      const entrant = [await Entrant.find(1)];
+      const course = [await Course.find(1)];
+      await assertCalledWith(object, "foo", [entrant, course], {}, async () => {
+        object.foo(
+          Entrant.where({ id: 1 }).includes("course"),
+          Course.where({ id: 1 }).includes("entrants"),
+        );
+        await Course.deleteAll();
+      });
+    });
+
+    it("compares while the block holds the database a preload waits for", async () => {
+      const entrant = [await Entrant.find(1)];
+      await assertCalledWith(object, "foo", [entrant], {}, async () => {
+        object.foo(Entrant.where({ id: 1 }).includes("course"));
+        await Course.transaction(async () => {
+          await Course.find(1);
+          await Entrant.find(1);
+        });
+      });
+    });
+
+    it("compares a relation the block is already loading", async () => {
+      const entrant = [await Entrant.find(1)];
+      await assertCalledWith(object, "foo", [entrant], {}, async () => {
+        const relation = Entrant.where({ id: 1 }).includes("course");
+        const loading = relation.load();
+        object.foo(relation);
+        await Course.transaction(async () => {
+          await Course.find(1);
+          await Entrant.find(1);
+        });
+        await loading;
+      });
+    });
+
+    it("compares a nested call inside a transaction the outer call waits for", async () => {
+      const other = { bar: (..._args: unknown[]): unknown => "original" };
+      const first = [await Post.find(1)];
+      const second = [await Post.find(2)];
+      await assertCalledWith(object, "foo", [first], {}, async () => {
+        let called = () => {};
+        const outer = new Promise<void>((resolve) => (called = resolve));
+        const transaction = Post.transaction(async () => {
+          await outer;
+          await assertCalledWith(other, "bar", [second], {}, async () => {
+            other.bar(Post.where({ id: 2 }));
+          });
+        });
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        object.foo(Post.where({ id: 1 }));
+        called();
+        await transaction;
+      });
+    });
+
+    it("compares a second call while the first still preloads", async () => {
+      const mock = new Mock();
+      mock.expect("call", null, [[await Entrant.find(1)]]);
+      mock.expect("call", null, [[await Course.find(1)]]);
+      mock.expect("call", null, [[await Entrant.find(2)]]);
+      mock.call(Entrant.where({ id: 1 }).includes("course"));
+      mock.call(Course.where({ id: 1 }).includes("entrants"));
+      mock.call(Entrant.where({ id: 2 }));
+      await Entrant.deleteAll();
+      await mock.awaitComparisons();
+      expect(mock.verify()).toBe(true);
+    });
+  });
+
+  describe("a pool with no connection to spare", () => {
+    fixtures(["courses"], { useTransactionalTests: false });
+
+    it("leaves the relation to check out its own connection", async () => {
+      const course = [await Course.find(1)];
+      const pool = Course.connectionPool() as ConnectionPool & { maxConnections: number | null };
+      await pool.releaseConnection();
+      const busy = await pool.checkout();
+      const { maxConnections } = pool;
+      pool.maxConnections = pool.connections.length;
+      try {
+        await assertCalledWith(object, "foo", [course], {}, async () => {
+          object.foo(Course.where({ id: 1 }));
+          pool.checkin(busy);
+        });
+      } finally {
+        pool.maxConnections = maxConnections;
+      }
+    });
+  });
+
+  it("answers at once for two relations while a query holds the connection", async () => {
+    const loading = Post.where({ id: 1 }).loadAsync();
+    assertCalledWith(object, "foo", [Post.all()], {}, () => void object.foo(Post.all()));
+    await loading.load();
+
+    const expected = [[await Post.find(1)], Post.all()];
+    let returned = false;
+    await expect(
+      assertCalledWith(object, "foo", expected, {}, async () => {
+        object.foo(Post.where({ id: 1 }), Post.limit(1));
+        returned = true;
+      }),
+    ).rejects.toThrow(MockExpectationError);
+    expect(returned).toBe(false);
   });
 
   it("compares a container as it was when the method was called", async () => {
