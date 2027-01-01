@@ -253,7 +253,16 @@ export async function smokeDevise({
   if (engines.length) throw new Error(`the gallery is missing ${engines.join(", ")}`);
   console.log("each Devise engine's locales translate, and its controllers and mailers autoload");
 
-  await smokeDeviseWebauthn({ context, page, app, engine, evaluate, imported });
+  await smokeDeviseWebauthn({
+    context,
+    page,
+    app,
+    engine,
+    dist,
+    requestedUrls,
+    evaluate,
+    imported,
+  });
 
   for (const name of DECLARED_ONLY.devise) {
     await visit(`/${name.replace("@blazetrails/omniauth-", "")}-setup`);

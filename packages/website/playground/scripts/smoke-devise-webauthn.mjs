@@ -13,14 +13,25 @@ const ROUTES = [
   ["POST", "/security_key_registration_options"],
 ];
 
+async function webauthnIn(urls, dist) {
+  for (const url of urls) {
+    if (!dist) {
+      if (PACKAGES.test(url)) return url;
+      continue;
+    }
+    if (!/\/assets\/[^?]+\.js$/.test(url) || url.includes("/preview/")) continue;
+    const response = await fetch(url);
+    if (!response.ok || !/javascript/.test(response.headers.get("content-type")))
+      throw new Error(`${url} is not a script: ${response.status}`);
+    if (CODE.test(await response.text())) return url;
+  }
+  return null;
+}
+
 /** Throws if one of `urls`, which `app` requested, holds a WebAuthn package. */
 export async function requestsNoWebauthn(app, urls, dist) {
-  const holds = async (url) => {
-    if (!dist) return PACKAGES.test(url);
-    return /\/assets\/[^?]+\.js$/.test(url) && CODE.test(await (await fetch(url)).text());
-  };
-  for (const url of urls)
-    if (await holds(url)) throw new Error(`${app} requested a WebAuthn package: ${url}`);
+  const found = await webauthnIn(urls, dist);
+  if (found) throw new Error(`${app} requested a WebAuthn package: ${found}`);
   console.log(`${app} requested no WebAuthn package`);
 }
 
@@ -29,7 +40,21 @@ export async function requestsNoWebauthn(app, urls, dist) {
  * gem's script runs in the preview and in a new tab. In Chromium, a virtual authenticator then
  * answers `navigator.credentials` in both.
  */
-export async function smokeDeviseWebauthn({ context, page, app, engine, evaluate, imported }) {
+export async function smokeDeviseWebauthn({
+  context,
+  page,
+  app,
+  engine,
+  dist,
+  requestedUrls,
+  evaluate,
+  imported,
+}) {
+  const loaded = [...requestedUrls].filter((url) => !/\/editor-|declarations/.test(url));
+  const found = await webauthnIn(loaded, dist);
+  if (!found) throw new Error("no WebAuthn package was found in what the gallery requested");
+  console.log(`the gallery requested a WebAuthn package: ${found.split("/").pop()}`);
+
   const origin = new URL(page.url()).origin;
   const verify = (created, got, challenge, algorithm = "ES256") =>
     evaluate(
