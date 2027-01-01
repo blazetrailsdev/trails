@@ -57,6 +57,7 @@ it.each([
     'new Range("2024-01-01 02:00:00", null)',
   ],
   ["int4range", "empty", "null", "new Range(0, 0, true)"],
+  ["int4range", "", "null", '""'],
 ])("compares a %s default of %s with schema.ts", async (type, sql, port, other) => {
   const { parseSchemaDefinition } = await loadSchemaTsParser();
   const columns = (definition: RubySchema) =>

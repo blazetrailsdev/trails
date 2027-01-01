@@ -121,11 +121,12 @@ const RANGES: Record<string, string> = {
 const RANGE = /^([[(])("(?:[^"\\]|""|\\.)*"|[^,"]*),("(?:[^"\\]|""|\\.)*"|[^,"]*)([\])])$/s;
 
 function rangeDefault(value: string, subtype: string): unknown {
-  if (value === "empty") return null;
+  if (["empty", ""].includes(value)) return null;
   const [, start, from, to, end] = RANGE.exec(value) ?? [];
   if (start === undefined) return value;
   const [begin, finish] = [from, to].map((quoted, i) => {
-    const bound = quoted.replace(/^"(.*)"$/s, "$1").replace(/""|\\(.)/g, (_, c) => c ?? '"');
+    const [, unquoted] = /^"(.*)"$/s.exec(quoted) ?? [];
+    const bound = unquoted?.replaceAll('""', '"').replaceAll("\\\\", "\\") ?? quoted;
     const [, sign] = /^(-?)infinity$/i.exec(bound || ["-infinity", "infinity"][i]) ?? [];
     return sign === undefined ? castDefault(bound, subtype, {}) : { $code: `${sign}Infinity` };
   });
