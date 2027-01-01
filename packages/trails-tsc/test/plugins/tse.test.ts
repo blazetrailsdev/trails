@@ -322,6 +322,27 @@ describe("virtualizeTse", () => {
       expect(diagnose(out)).toEqual([]);
     });
 
+    it("applies an operator after a bare yield to the layout's content", () => {
+      for (const rest of ["+ nope", "|| nope", "?? nope", "? a : b"]) {
+        expect(virtualizeTse(`<%= yield ${rest} %>`)).toContain(
+          `_ob.append(await (context.yield() ${rest}));`,
+        );
+      }
+      const out = virtualizeTse('<%= yield name %><%= yield("a") + yield("b") %>');
+      expect(out).toContain("_ob.append(await (context.yield(name)));");
+      expect(out).toContain('_ob.append(await (context.yield("a") + context.yield("b")));');
+    });
+
+    it("keeps the yield of an author's generator in an output tag", () => {
+      const out = virtualizeTse(
+        "<% async function* f(n) { %><%= (yield 1) + n %><%= yield 2 %><% } %><%= yield %>",
+      );
+      expect(out).toContain("(_tseU().v = ((yield 1) + n)");
+      expect(out).toContain("(_tseU().v = (yield 2)");
+      expect(out).toContain("_ob.append(await (context.yield()));");
+      expect(() => transpileTse(out)).not.toThrow();
+    });
+
     it("binds a bare yield to context.yield, with or without a section", () => {
       const out = virtualizeTse(
         '<main><%= yield %></main><%= yield "sidebar" %><%= yield("footer") %><%== yield %>',
@@ -491,6 +512,61 @@ describe("virtualizeTse", () => {
       }
     });
 
+    const expectColumn = (source: string, name: string): void => {
+      const { ts, mappings } = virtualizeTseWithDeltas(source, scope);
+      const lines = ts.split("\n");
+      const word = new RegExp(`(?<![\\w$.])${name}(?![\\w$])`, "g");
+      const srcLines = source.split("\n");
+      const srcLine = srcLines.map((l) => l.search(word) !== -1).lastIndexOf(true);
+      const srcCol = [...srcLines[srcLine].matchAll(word)].at(-1)!.index;
+      const genLine = lines.map((l) => l.search(word) !== -1).lastIndexOf(true);
+      const genCol = [...lines[genLine].matchAll(word)].at(-1)!.index;
+      const m = mappings
+        .filter((x) => x.genLine === genLine && x.genCol! <= genCol)
+        .sort((x, y) => y.genCol! - x.genCol!)[0];
+      expect([source, m.srcLine, m.srcCol! + genCol - m.genCol!]).toEqual([
+        source,
+        srcLine,
+        srcCol,
+      ]);
+    };
+
+    it("maps the columns beside a layout yield in an output tag", () => {
+      const waits = "<% const g = () => { times(1, (i) => { %><%= later(i) %><% }) }; %>";
+      for (const tag of [
+        "take(yield, nope)",
+        "take(nope, yield)",
+        'take(yield("x"), nope)',
+        'take(yield ("x"), nope)',
+        "take(yield, yield, nope)",
+        'take(yield("a"), nope, yield)',
+        'yield("a") + yield("b") + nope',
+        "yield + nope",
+        "yield || nope",
+        "(yield).length + nope",
+        "take(yield,\n  nope)",
+        "take(a,\n  yield, nope)",
+        "take(a,\n  nope, yield)",
+        "a\n + yield + nope",
+        "take(yield, await nope)",
+        "take(await a, yield, nope)",
+        'take(await a(yield("x")), await(nope))',
+        "take(await a,\n  yield, nope)",
+        'take(contentFor("x"), yield, nope)',
+        "yield(nope)",
+        "yield nope",
+      ]) {
+        for (const first of [waits, "<% const g = 1; %>"]) {
+          expectColumn(`${first}\n<p><%= ${tag} %></p>`, "nope");
+          expectColumn(`${first}\n<% async function f() { %><%== ${tag} %><% } %>`, "nope");
+          expectColumn(`${first}\n<% T(1, () => { %><%= ${tag} %><% }) %>`, "nope");
+        }
+      }
+      expectColumn("<%= yield(e) %>", "e");
+      expectColumn("<% async function* f() { %><%= take(yield 1, nope) %><% } %>", "nope");
+      expectColumn(`${waits}<% async function* f() { %><%= take(yield 1, nope) %><% } %>`, "nope");
+    });
+
     it("maps an output's columns past the waits inserted after an await", () => {
       const waits = "<% const g = () => { times(1, (i) => { %><%= later(i) %><% }) }; %>";
       for (const first of [waits, "<% const g = 1; %>"]) {
@@ -531,23 +607,7 @@ describe("virtualizeTse", () => {
             "nope",
           ],
         ]) {
-          const source = `${first}\n${line}`;
-          const { ts, mappings } = virtualizeTseWithDeltas(source, scope);
-          const lines = ts.split("\n");
-          const word = new RegExp(`(?<![\\w$.])${name}(?![\\w$])`, "g");
-          const srcLines = source.split("\n");
-          const srcLine = srcLines.map((l) => l.search(word) !== -1).lastIndexOf(true);
-          const srcCol = [...srcLines[srcLine].matchAll(word)].at(-1)!.index;
-          const genLine = lines.map((l) => l.search(word) !== -1).lastIndexOf(true);
-          const genCol = [...lines[genLine].matchAll(word)].at(-1)!.index;
-          const m = mappings
-            .filter((x) => x.genLine === genLine && x.genCol! <= genCol)
-            .sort((x, y) => y.genCol! - x.genCol!)[0];
-          expect([line, m.srcLine, m.srcCol! + genCol - m.genCol!]).toEqual([
-            line,
-            srcLine,
-            srcCol,
-          ]);
+          expectColumn(`${first}\n${line}`, name);
         }
       }
     });

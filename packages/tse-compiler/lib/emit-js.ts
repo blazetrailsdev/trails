@@ -301,6 +301,7 @@ export function awaitFlowReads(
   start = 0,
   end = code.length,
   bodies: Set<number> = ownYieldBodies(code, prior),
+  isOwnYield = /yield/.test(code) && isInGenerator(prior),
 ): string {
   let out = "";
   let depth = 0;
@@ -319,7 +320,8 @@ export function awaitFlowReads(
       } else if (bodies.has(i)) functionDepth = depth;
     }
     FLOW_READ_RE.lastIndex = i;
-    const m = functionDepth === null ? FLOW_READ_RE.exec(code) : null;
+    const isRead = functionDepth === null && !(isOwnYield && code.startsWith("yield", i));
+    const m = isRead ? FLOW_READ_RE.exec(code) : null;
     if (m !== null && m[1] === undefined) {
       out += "(await yield)";
       i += m[0].length;
@@ -333,7 +335,8 @@ export function awaitFlowReads(
         else if (code[close] === ")" && --d === 0) break;
       }
       if (close < end) {
-        const args = awaitFlowReads(code, prior, mask, i + m[0].length, close, bodies);
+        const from = i + m[0].length;
+        const args = awaitFlowReads(code, prior, mask, from, close, bodies, isOwnYield);
         out += `(await ${m[1] === "yield" ? "_(" : m[0]}${args}))`;
         i = close + 1;
         continue;
@@ -577,10 +580,10 @@ const OPEN_TYPED_CALL = `{ let _tseB: any, _tseN: any, _tseF: any; Object(() => 
 const AWAIT_CALL = `; if (typeof _tseR?.then === "function") _tseR = await _tseR; else if (_tseN + _tseF > 0) await globalThis.Promise.all(_tseB); } catch (_tseE) { void globalThis.Promise.allSettled(_tseB); throw _tseE; }`;
 
 /** @noRailsEquivalent PERMANENT */
-export function awaitedValue(expr: string, awaits: Awaits): string {
+export function awaitedValue(expr: string, awaits: Awaits, prior = "§="): string {
   if (awaits === false) return expr;
   const [open, close] = awaitedParens(awaits);
-  return `${open}${awaits === "scoped" ? expr : awaitFlowReads(expr, "§=")}${close}`;
+  return `${open}${awaits === "scoped" ? expr : awaitFlowReads(expr, prior)}${close}`;
 }
 
 function awaitedParens(awaits: Awaits): [open: string, close: string] {
@@ -1139,17 +1142,28 @@ function isWholeType(type: string): boolean {
   );
 }
 
+function isOneType(type: string, braces: number[]): boolean {
+  const isWhole = (at: number): boolean =>
+    isWholeType(type.slice(0, at).replace(/(?<=[^)\s]\s*)=>\s*$/, ""));
+  return isWholeType(type) && !braces.some(isWhole);
+}
+
 function functionHead(code: string, opened: Map<number, number>, brace: number): string | null {
   const head = code.slice(0, brace).trimEnd();
   let close = head.length - 1;
   if (head[close] !== ")") {
+    const braces: number[] = [];
     for (; close >= 0 && !/^(?:[;?]|=(?!>))/.test(head.slice(close, close + 2)); close--) {
       const group = opened.get(close);
-      if (group !== undefined) close = group;
-      else if (/[([{]/.test(head[close])) return null;
+      if (group !== undefined) {
+        if (head[group] === "{") braces.push(group);
+        close = group;
+      } else if (/[([{]/.test(head[close])) return null;
       if (head[close] === ":" && /\)\s*$/.test(head.slice(0, close))) break;
     }
-    if (head[close] !== ":" || !isWholeType(head.slice(close + 1))) return null;
+    const from = close + 1;
+    const inner = braces.map((brace) => brace - from);
+    if (head[close] !== ":" || !isOneType(head.slice(from), inner)) return null;
     close = head.slice(0, close).trimEnd().length - 1;
   }
   let name = head.slice(0, opened.get(close) ?? 0).trimEnd();
@@ -1158,6 +1172,20 @@ function functionHead(code: string, opened: Map<number, number>, brace: number):
       .slice(0, typeArgumentsStart(name, name.length - 1, ...DECLARED_TYPES) ?? 0)
       .trimEnd();
   return name;
+}
+
+const GENERATOR_RE = /\*\s*(?:#?[\w$]+|§+|\[[^\]]*\])?$/;
+
+/** @noRailsEquivalent PERMANENT */
+export function isInGenerator(prior = ""): boolean {
+  if (!prior.includes("*")) return false;
+  const groups = openings(prior);
+  let at = enclosing(prior, groups);
+  while (at >= 0 && (prior[at] !== "{" || opensFunction(prior, groups, at) === null)) {
+    at = enclosing(prior.slice(0, at), groups);
+  }
+  if (at < 0 || /=>\s*$/.test(prior.slice(0, at))) return false;
+  return GENERATOR_RE.test(functionHead(prior, groups, at) ?? "");
 }
 
 const FUNCTION_RE = /(?<![\w$.])(?:async\s+)?function\s*\*?\s*[\w$]*$/;
@@ -1719,7 +1747,7 @@ function settledCall(after: string): number | null {
 
 function isWaitedValue(node: Piece): boolean {
   if (node.kind !== "expr" && node.kind !== "rawExpr") return false;
-  return /[^\w$\s]/.test(node.value) && !YIELD_EXPR_RE.test(node.value);
+  return /[^\w$\s]/.test(node.value) && layoutSection(node.value, node.prior) === null;
 }
 
 interface Bracket {
@@ -1990,7 +2018,7 @@ function suspensions(): (step: EmitStep) => EmitStep {
       }
       const before = whole.slice(0, prior.length + i);
       const isStatement =
-        (opensBlock(head, before) && !/§\{\s*$/.test(before)) ||
+        (opensBlock(head, before) && !/§[{=]\s*$/.test(before)) ||
         (/\n\s*$/.test(head) && endsLine(code, text, head.lastIndexOf("\n")));
       const operand = after + (/^\s*\*/.exec(code.slice(after))?.[0].length ?? 0);
       if (isStatement) {
@@ -2043,7 +2071,7 @@ function suspensions(): (step: EmitStep) => EmitStep {
       value = value.replaceAll(AWAIT_VALUE, AWAIT_SCOPED_VALUE);
       awaits = node.kind === "code" ? false : "scoped";
     }
-    const isYield = node.kind !== "code" && YIELD_EXPR_RE.test(value);
+    const isYield = node.kind !== "code" && layoutSection(value, node.prior) !== null;
     const prior = node.kind === "code" ? node.prior : (node.prior ?? "§=");
     const [code, suffix] = isYield ? [value, ""] : suspend(value, prior, step.suffix ?? "");
     if (step.result !== undefined) levels.pop();
@@ -2595,12 +2623,29 @@ function emit(ast: TseAst, options: EmitJsOptions): { code: string; mappings: Li
   return { code, mappings: lineMappings };
 }
 
-export const YIELD_EXPR_RE = /^\s*yield(?:\s*\(([\s\S]*)\)|\s+([\s\S]*?))?\s*;?\s*$/;
+const YIELD_EXPR_RE = /^\s*yield(?:(\s*)\(([\s\S]*)\)|\s+([\s\S]*?))?\s*;?\s*$/;
 
-function blockCall(value: string): string {
+const OPERATOR_RE =
+  /^(?:\s|\/\*[\s\S]*?\*\/|\/\/.*\n)*(?:[+\-/](?=\s)|[*%&|^?>=]|!=|<(?=[\s<=])|\.(?![\d.])|(?:in|instanceof|as|satisfies)\s+[\w$({["'])/;
+
+/** @noRailsEquivalent PERMANENT */
+export function layoutSection(value: string, prior = ""): string | null {
   const m = YIELD_EXPR_RE.exec(value);
-  if (m === null || (m[1] === undefined && !m[2])) return value;
-  return `_(${(m[1] ?? m[2]).trim()})`;
+  if (m === null || isInGenerator(prior)) return null;
+  if (m[2] !== undefined) {
+    const open = value.indexOf("(");
+    const close = closingParen(value, codeMask(value), open);
+    if (close === value.lastIndexOf(")")) return m[2].trim();
+    return m[1] === "" ? null : value.slice(open).replace(/\s*;?\s*$/, "");
+  }
+  const section = m[3] ?? "";
+  return OPERATOR_RE.test(section) ? null : section.trim();
+}
+
+function blockCall(value: string, prior?: string): string {
+  const section = layoutSection(value, prior);
+  if (section !== null) return section === "" && !value.includes("(") ? value : `_(${section})`;
+  return isInGenerator(prior) ? value : value.replace(/^(\s*)yield\(/, "$1_(");
 }
 
 function emitNode(
@@ -2610,8 +2655,11 @@ function emitNode(
   awaits: Awaits = false,
   { putCmd, insertCmd }: EmitJsOptions = {},
 ): string {
-  const expr = node.kind === "expr" || node.kind === "rawExpr" ? blockCall(node.value) : node.value;
-  const value = awaitedValue(expr, awaits);
+  const expr =
+    node.kind === "expr" || node.kind === "rawExpr"
+      ? blockCall(node.value, node.prior)
+      : node.value;
+  const value = awaitedValue(expr, awaits, node.prior);
   switch (node.kind) {
     case "text":
       return `${putCmd ?? `${bufRef}.safeAppend`}(${JSON.stringify(node.value)});`;
