@@ -76,6 +76,13 @@ export async function smokeDevise({
       address.form.requestSubmit();
     }, path);
   };
+  await page.locator("#routes").click();
+  await app.locator("body", { hasText: "/users/sign-in" }).waitFor();
+  await app.locator("a[data-source^='/config/routes.ts:']").first().waitFor();
+  if (await app.locator(".route_row td:last-child", { hasText: "://" }).count())
+    throw new Error("the routes page shows the URL of a bundled script as a route's source");
+  console.log("the Routes button lists the gallery's routes, linked to their source");
+
   const flash = (text) => app.locator(".flash", { hasText: text }).waitFor();
   const submitUser = async (fields, view = app) => {
     for (const [name, value] of Object.entries(fields)) {

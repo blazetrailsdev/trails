@@ -3,6 +3,7 @@ import { EXAMPLES } from "./examples.ts";
 import { installGenerate } from "./generate.ts";
 import { openMail } from "./mail.ts";
 import { opened, reopen } from "./requested-app.ts";
+import routesPageCss from "./routes-page.css?raw";
 import { loadDatabase, saveDatabase } from "./storage.ts";
 import { templateFiles as exampleFiles } from "./templates.ts";
 import typeCheckUrl from "virtual:trails-type-check-url";
@@ -880,7 +881,7 @@ preview.addEventListener("load", () => {
     if (urlEdited) urlStale = true;
     else urlInput.value = path;
     keepInApp(preview.contentDocument!);
-    if (path.startsWith("/trails/info/routes")) linkSources(preview.contentDocument!);
+    if (path.startsWith("/trails/info/routes")) showRoutes(preview.contentDocument!);
   } else if (urlEdited) urlStale = true;
   else urlInput.value = "";
   saveHash();
@@ -927,13 +928,22 @@ function keepInApp(doc: Document): void {
   );
 }
 
+function showRoutes(doc: Document): void {
+  const style = doc.createElement("style");
+  style.textContent = routesPageCss;
+  doc.head.append(style);
+  linkSources(doc);
+}
+
 function linkSources(doc: Document): void {
   for (const cell of doc.querySelectorAll("td")) {
-    const match = /^(\/\S+):(\d+)$/.exec(cell.textContent?.trim() ?? "");
+    const text = cell.textContent?.trim() ?? "";
+    if (/^https?:\/\/\S+:\d+$/.test(text)) cell.replaceChildren();
+    const match = /^(\/\S+):(\d+)$/.exec(text);
     if (!match || !(match[1] in files)) continue;
     const link = doc.createElement("a");
     link.href = "#";
-    link.textContent = cell.textContent.trim();
+    link.textContent = text;
     link.dataset.source = match[0];
     cell.replaceChildren(link);
   }

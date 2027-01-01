@@ -1708,6 +1708,27 @@ export const SmokeMail = {
     });
     if (rows !== 1) throw new Error(`the header has ${rows} rows at phone width, not 1`);
     await shot("phone");
+    await page.locator("#routes").click();
+    await see(".route_row", "/posts");
+    await page.waitForFunction(() => {
+      const { contentDocument, contentWindow } = document.querySelector("#preview");
+      const row = contentDocument.querySelector(".route_row");
+      return row && contentWindow.getComputedStyle(row).display === "grid";
+    });
+    const routesFit = await frame.locator("body").evaluate((body) => {
+      const { scrollWidth, clientWidth } = body.ownerDocument.documentElement;
+      const paths = [...body.querySelectorAll(".route_row [data-route-path]")];
+      return (
+        scrollWidth <= clientWidth &&
+        paths.every((path) => path.getBoundingClientRect().width > clientWidth / 2)
+      );
+    });
+    if (!routesFit) throw new Error("the routes page squeezes its columns at phone width");
+    await shot("phone-routes");
+    await page.locator("#url").fill("/");
+    await page.locator("#url").press("Enter");
+    await see("h1", "Edited posts");
+    console.log("the routes page stacks each route at phone width");
     console.log("at phone width the page is the running app alone");
 
     const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme });

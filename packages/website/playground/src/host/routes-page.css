@@ -1,0 +1,60 @@
+@media (max-width: 900px) {
+  h2,
+  p {
+    padding-left: 12px;
+  }
+  #route_table,
+  #route_table thead,
+  #route_table tbody,
+  #route_table tr,
+  #route_table th {
+    display: block;
+  }
+  #route_table tbody:not(:has(tr)) {
+    display: none;
+  }
+  #route_table thead tr:first-child th:not(:first-child) {
+    display: none;
+  }
+  #route_table th {
+    padding: 6px 12px;
+  }
+  #route_table #search_container {
+    padding: 8px 12px;
+  }
+  #route_table thead tr th input#search {
+    box-sizing: border-box;
+    padding: 6px 8px;
+    font-size: 16px;
+  }
+  #route_table .route_row {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    column-gap: 8px;
+    padding: 8px 12px;
+  }
+  #route_table .route_row td {
+    grid-column: 2;
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+  #route_table .route_row td:nth-child(2) {
+    grid-area: 1 / 1;
+    font-weight: 700;
+  }
+  #route_table .route_row td:nth-child(3) {
+    grid-row: 1;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-weight: 700;
+  }
+  #route_table .route_row td:nth-child(4) {
+    grid-row: 2;
+  }
+  #route_table .route_row td:not(:nth-child(2), :nth-child(3), :nth-child(4)) {
+    opacity: 0.75;
+  }
+  #route_table .route_row p {
+    margin: 0;
+    padding: 0;
+  }
+}

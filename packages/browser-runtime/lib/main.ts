@@ -281,7 +281,7 @@ await load(import("@blazetrails/activerecord/connection-adapters/sqlite3-adapter
 const { installTemplateCompiler } = await load(import("./template-compiler.ts"));
 const { templateProblems } = await load(import("./template-problems.ts"));
 installTemplateCompiler();
-const { ActionDispatch } = await load(import("@blazetrails/actionpack"));
+const { ActionDispatch, Mapper } = await load(import("@blazetrails/actionpack"));
 const { rbFRequire } = await load(import("@blazetrails/ruby-compat/load"));
 /** @inventedArm rbFRequire — PERMANENT */
 await load(rbFRequire(ActionDispatch.loadPath, "action_dispatch/middleware/debug_view"));
@@ -738,8 +738,10 @@ function inspect(value: unknown): string {
   }
 }
 
+type TrailsApplication = NonNullable<typeof import("@blazetrails/trailties").Trails.application>;
+
 async function deviseMappings(
-  application: NonNullable<typeof import("@blazetrails/trailties").Trails.application>,
+  application: TrailsApplication,
 ): Promise<{ name: string; session: string; className: string; file?: string }[]> {
   const { TopLevel, camelize } = await import("@blazetrails/activesupport");
   const { Devise } = TopLevel as {
@@ -780,6 +782,18 @@ async function evaluate(code: string): Promise<unknown> {
   return run(...names.map((n) => scope[n]));
 }
 
+async function drawInfoRoutes(application: TrailsApplication): Promise<void> {
+  const { Trails } = await import("@blazetrails/trailties");
+  if (Trails.env.isDevelopment()) return;
+  await Trails.loadPath["trails/info_controller"]();
+  Mapper.routeSourceLocations = true;
+  application.routes().prepend(function () {
+    for (const action of ["properties", "routes", "notes", "api"])
+      this.get(`/trails/info/${action}`, { to: `trails/info#${action}`, internal: true });
+    this.get("/trails/info", { to: "trails/info#index", internal: true });
+  });
+}
+
 await serially(async () => {
   try {
     const problems = Object.entries(vfs.files()).flatMap(([path, source]) =>
@@ -801,6 +815,8 @@ await serially(async () => {
     const trailties =
       (await import("@blazetrails/trailties")) as typeof import("@blazetrails/trailties");
     Trails = trailties.Trails;
+    const { onLoad } = await import("@blazetrails/activesupport");
+    onLoad("after_initialize", { yield: true }, drawInfoRoutes);
     await import(`${moduleBase}config/environment.ts`);
     status("Running migrations…");
     const activerecord = await import("@blazetrails/activerecord");
