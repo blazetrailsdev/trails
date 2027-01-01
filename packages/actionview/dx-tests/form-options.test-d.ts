@@ -154,6 +154,9 @@ describe("the options of a form", () => {
     view.formWith({ model: {}, builder: TailwindFormBuilder, theme: "dark" }, () => "");
     view.formWith({ url: "/posts", method: "patch", html: { "hx-get": "/search" } }, () => "");
     view.formFor({}, { as: "post", remote: true, html: { multipart: true } }, () => "");
+    view.formFor({}, { html: null }, () => "");
+    // @ts-expect-error Ruby raises TypeError: no implicit conversion of nil into Hash
+    view.formWith({ html: null }, () => "");
     view.fields("post", { model: {}, skipDefaultIds: true }, () => "");
     view.fieldsFor("post", {}, { index: 1, includeId: false }, () => "");
     f.fieldsFor("author", {}, { childIndex: 1 }, () => "");

@@ -151,7 +151,6 @@ export type FormBuilderOptions = {
 type FormOptions = FormBuilderOptions & {
   url?: UrlForTarget;
   format?: string | null;
-  html?: FormTagOptions;
   skipEnforcingUtf8?: boolean | null;
   enforceUtf8?: boolean | null;
   multipart?: boolean | null;
@@ -161,6 +160,7 @@ type FormOptions = FormBuilderOptions & {
 };
 
 export type FormWithOptions = FormOptions & {
+  html?: FormTagOptions;
   model?: unknown;
   scope?: string | null;
   local?: boolean | null;
@@ -169,6 +169,7 @@ export type FormWithOptions = FormOptions & {
 };
 
 export type FormForOptions = FormOptions & {
+  html?: FormTagOptions | false | null;
   as?: string | false | null;
   remote?: boolean | null;
 };
@@ -241,7 +242,7 @@ export async function formFor(
     ? options.allowMethodNamesOutsideObject
     : false;
 
-  return await formWith.call(this, options, block);
+  return await formWith.call(this, options as FormWithOptions, block);
 }
 
 /** @internal */

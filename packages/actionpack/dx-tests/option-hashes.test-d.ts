@@ -15,6 +15,9 @@ class Person {
 describe("head", () => {
   it("names the keys it reads, and takes any header", () => {
     controller.head("ok", { location: "/posts/1", contentType: "text/plain" });
+    controller.head("created", { location: Symbol.for("root") });
+    controller.head("created", { location: { action: "show", id: 1 } });
+    controller.head("created", { location: {} as { toParam(): string } });
     controller.head("created", { "X-Total": 5 });
     controller.head("ok", untyped);
   });

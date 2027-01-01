@@ -4,6 +4,7 @@ import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { rbInspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { DoubleRenderError } from "../../abstract-controller/rendering.js";
 import { Mime, type MimeType } from "../../action-dispatch/http/mime-type.js";
+import type { UrlForOptions } from "../../action-dispatch/routing/url-for.js";
 import type { Metal } from "../metal.js";
 
 type HeadHost = Pick<
@@ -24,7 +25,7 @@ type HeadHost = Pick<
 };
 
 export type HeadOptions = {
-  location?: string | object | false | null;
+  location?: UrlForOptions | false;
   contentType?: string | MimeType | false | null;
 } & Record<string, unknown>;
 
