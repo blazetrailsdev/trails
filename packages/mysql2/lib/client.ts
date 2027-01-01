@@ -980,13 +980,13 @@ export class Client {
         this.sslMode !== Client.SSL_MODE_PREFERRED)
     ) {
       const { key, cert, ca, cipher } = { ...this.ssl, ...(sslDefaults as typeof this.ssl) };
+      const verifyIdentity =
+        (flags & CLIENT_FLAGS.SSL_VERIFY_SERVER_CERT) !== 0 ||
+        this.sslMode === Client.SSL_MODE_VERIFY_IDENTITY;
       const ssl: Options = {
-        rejectUnauthorized:
-          (flags & CLIENT_FLAGS.SSL_VERIFY_SERVER_CERT) !== 0 ||
-          this.sslMode === Client.SSL_MODE_VERIFY_CA ||
-          this.sslMode === Client.SSL_MODE_VERIFY_IDENTITY,
+        rejectUnauthorized: verifyIdentity || this.sslMode === Client.SSL_MODE_VERIFY_CA,
+        verifyIdentity,
       };
-      if (this.sslMode === Client.SSL_MODE_VERIFY_CA) ssl.checkServerIdentity = () => undefined;
       if (key != null) ssl.key = await File.readAsync(key);
       if (cert != null) ssl.cert = await File.readAsync(cert);
       if (ca != null) ssl.ca = await File.readAsync(ca);

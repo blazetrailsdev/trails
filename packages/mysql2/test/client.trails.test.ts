@@ -523,9 +523,27 @@ describe("Mysql2::Client#initialize option writers", () => {
     expect((await configFor({})).config.charset).toBe("utf8");
     expect((await configFor({ sslMode: "required", sslcipher: "AES" })).config.ssl).toEqual({
       rejectUnauthorized: false,
+      verifyIdentity: false,
       ciphers: "AES",
     });
-    expect((await configFor({ sslverify: true })).config.ssl).toEqual({ rejectUnauthorized: true });
+  });
+
+  it("checks the server's name for :sslverify and VERIFY_IDENTITY, and only its chain for VERIFY_CA", async () => {
+    const find = vi.spyOn(Mysql2.Client.prototype, "findDefaultCaPath").mockReturnValue(undefined);
+    try {
+      for (const opts of [{ sslverify: true }, { sslMode: "verify_identity" }]) {
+        expect((await configFor(opts)).config.ssl).toEqual({
+          rejectUnauthorized: true,
+          verifyIdentity: true,
+        });
+      }
+      expect((await configFor({ sslMode: "verify_ca" })).config.ssl).toEqual({
+        rejectUnauthorized: true,
+        verifyIdentity: false,
+      });
+    } finally {
+      find.mockRestore();
+    }
   });
 
   it("parses ssl_mode with or without the SSL_MODE_ prefix", async () => {
