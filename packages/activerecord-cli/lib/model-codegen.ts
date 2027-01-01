@@ -414,11 +414,7 @@ function planModels(
   const notes: string[] = [];
   const total = kept.length;
   const fkCount = [...kept, ...withoutKey].reduce((n, t) => n + t.foreignKeys.length, 0);
-  const inferredFrom = new Set(joinTables.filter(isInferred).map(({ name }) => name));
-  const inferredFkCount = withoutKey
-    .filter((t) => inferredFrom.has(t.name))
-    .reduce((n, t) => n + t.foreignKeys.length, 0);
-  const usedFkCount = fkCount - withoutAssociation.length - inferredFkCount;
+  const usedFkCount = fkCount - withoutAssociation.length;
   const associations = [...classes.values()].flatMap((c) => c.associations);
   const inferredCount = associations.filter((a) => a.inferred).length;
   const assocCount = associations.length - inferredCount;
