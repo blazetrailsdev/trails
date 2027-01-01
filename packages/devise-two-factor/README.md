@@ -175,8 +175,8 @@ On PostgreSQL the column is a string array:
 ```ts
 import { Migration } from "@blazetrails/activerecord";
 
-export class AddOtpBackupCodesToUsers extends Migration.get("8.1") {
-  async change() {
+export class AddOtpBackupCodesToUsers extends Migration.get(8.1) {
+  async change(): Promise<void> {
     await this.addColumn("users", "otp_backup_codes", "string", { array: true });
   }
 }
@@ -187,8 +187,8 @@ On SQLite, MySQL and MariaDB it is text, and the model serializes it:
 ```ts
 import { Migration } from "@blazetrails/activerecord";
 
-export class AddOtpBackupCodesToUsers extends Migration.get("8.1") {
-  async change() {
+export class AddOtpBackupCodesToUsers extends Migration.get(8.1) {
+  async change(): Promise<void> {
     await this.addColumn("users", "otp_backup_codes", "text");
   }
 }
