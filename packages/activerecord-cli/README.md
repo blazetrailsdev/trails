@@ -208,11 +208,18 @@ when its name is not the one Rails derives. Any other table with no primary key 
 `--infer` also writes the associations that only column names show. Each line it adds ends
 in `// inferred from the column name`, so that you can check it:
 
+- A column `author_id` with no foreign key gives `belongsTo("author")`, and the
+  `hasMany` or `hasOne` of the other side, when there is an `authors` table and the
+  column has the type of its primary key. In a schema whose `_id` columns are
+  `integer` and never `bigint`, as SQLite dumps them, a default `id` is an `integer`.
 - A join table whose `_id` columns name a table, with no foreign key, gives
   `hasAndBelongsToMany` too.
 - A pair `subject_type` and `subject_id` gives
   `belongsTo("subject", { polymorphic: true })`. Write the `hasMany(…, { as: "subject" })`
-  of the other side by hand.
+  of the other side by hand. Its `subject_id` gives nothing else, even when there is
+  a `subjects` table.
+
+Without `--infer`, the header says how many columns it would infer from.
 
 `--out models.ts` writes that one module. `--out app/models/`, a directory (one
 that exists, or a path that ends in `/`), writes one file per model at the path

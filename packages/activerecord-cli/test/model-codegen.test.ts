@@ -662,4 +662,44 @@ export class Review extends Base {
       'this.belongsTo("subjectRecord", { foreignKey: "subject_id", foreignType: "subject_type", polymorphic: true }); // inferred from the column name\n',
     );
   });
+
+  it("infers a hasOne from a unique column, and keeps the names of the declared associations", () => {
+    const tables = [
+      table("authors", { columns: columns("id") }),
+      table("books", {
+        columns: [...columns("id", "writer_id"), { name: "author_id", type: "bigint", null: true }],
+        foreignKeys: [fk("books", "authors", "writer_id")],
+      }),
+      table("profiles", {
+        columns: columns("id", "author_id"),
+        indexes: [{ columns: ["author_id"], unique: true }],
+      }),
+    ];
+    const declared = generateModels(tables);
+    expect(declared).toContain("// --infer would infer associations from 2 more columns.\n");
+    expect(declared).not.toContain("inferred");
+    const out = generateModels(tables, { infer: true });
+    expect(out).not.toContain("--infer would");
+    const marked = (line: string) => `    ${line} // inferred from the column name\n`;
+    expect(out).toContain('    this.hasMany("books", { foreignKey: "writer_id" });\n');
+    expect(out).toContain(marked('this.hasMany("authorBooks", { className: "Book" });'));
+    expect(out).toContain(marked('this.belongsTo("author", { optional: true });'));
+    expect(out).toContain(marked('this.hasOne("profile");'));
+  });
+
+  it("does not infer from a primary key of its own, a composite key or a column of another type", () => {
+    const out = generateModels([
+      table("authors", { primaryKey: "author_id", columns: columns("author_id") }),
+      table("editions", { primaryKey: ["id", "shop_id"], columns: columns("id", "shop_id") }),
+      table("shops", { columns: columns("id") }),
+      table("books", {
+        columns: [
+          ...columns("id", "edition_id", "shop_id", "missing_id"),
+          { name: "author_id", type: "uuid", null: false },
+        ],
+        foreignKeys: [fk("books", "editions", "edition_id,shop_id", "id,shop_id")],
+      }),
+    ]);
+    expect(out).toContain("// --infer would infer associations from 1 more column.\n");
+  });
 });

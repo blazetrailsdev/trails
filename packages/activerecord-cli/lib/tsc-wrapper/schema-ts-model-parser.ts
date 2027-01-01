@@ -165,6 +165,7 @@ function visitTables(
   tables: IntrospectedTable[],
   byTable: Map<string, ForeignKeyDefinition[]>,
   indexesByTable: Map<string, IntrospectedIndex[]>,
+  defaultIds: IntrospectedTable["columns"],
 ): void {
   if (
     ts.isCallExpression(node) &&
@@ -175,6 +176,7 @@ function visitTables(
     if (parsed) {
       const { name, opts, arrowBody } = parsed;
       const { primaryKey, idColumn } = primaryKeyFor(opts);
+      if (idColumn && !(opts && objPropValue(opts, "id"))) defaultIds.push(idColumn);
       tables.push({
         name,
         primaryKey,
@@ -184,7 +186,7 @@ function visitTables(
       });
     }
   }
-  node.forEachChild((child) => visitTables(child, tables, byTable, indexesByTable));
+  node.forEachChild((child) => visitTables(child, tables, byTable, indexesByTable, defaultIds));
 }
 
 export function parseSchemaForModels(source: string, filePath: string): IntrospectedTable[] {
@@ -195,6 +197,13 @@ export function parseSchemaForModels(source: string, filePath: string): Introspe
   const indexesByTable = new Map<string, IntrospectedIndex[]>();
   visitIndexes(sourceFile, indexesByTable);
   const tables: IntrospectedTable[] = [];
-  visitTables(sourceFile, tables, byTable, indexesByTable);
+  const defaultIds: IntrospectedTable["columns"] = [];
+  visitTables(sourceFile, tables, byTable, indexesByTable, defaultIds);
+  const referenceTypes = tables.flatMap(({ primaryKey, columns }) =>
+    columns.filter((c) => c.name.endsWith("_id") && c.name !== primaryKey).map((c) => c.type),
+  );
+  if (referenceTypes.includes("integer") && !referenceTypes.includes("bigint")) {
+    for (const id of defaultIds) id.type = "integer";
+  }
   return tables;
 }

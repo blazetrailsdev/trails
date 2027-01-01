@@ -77,7 +77,8 @@ export function synthesizePk(
   const pkVal = objPropValue(opts, "primaryKey");
 
   if (isArrayLiteral(pkVal) || isFalse(idVal)) return null;
-  const idType = strLiteral(idVal);
+  const idSpec = idVal && ts.isObjectLiteralExpression(idVal) ? objPropValue(idVal, "type") : idVal;
+  const idType = strLiteral(idSpec)?.replace(/^serial$/, "integer");
   return {
     name: strLiteral(pkVal) ?? "id",
     col: {

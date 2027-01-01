@@ -458,6 +458,7 @@ describe("ar models:dump", () => {
         ),
       );
       expect(stdout).not.toContain("inferred");
+      expect(stdout).toContain("// --infer would infer associations from 5 more columns.\n");
       expect([...stdout.matchAll(/^\/\/ SKIPPED (.*)$/gm)].map(([, note]) => note)).toEqual(
         ["authors_tags", ...skipped].map((name) => `${name}: no primary key`),
       );
@@ -480,10 +481,15 @@ describe("ar models:dump", () => {
           ),
         ),
       );
-      expect(stdout).toContain("// 4 more associations inferred from column names.");
+      expect(stdout).toContain("// 6 more associations inferred from column names.");
       expect([...stdout.matchAll(/^\/\/ SKIPPED (.*)$/gm)].map(([, note]) => note)).toEqual(
         skipped.map((name) => `${name}: no primary key`),
       );
+    });
+
+    it("prints the count with the files of a directory", async () => {
+      const { stdout } = await dump("--out", `${join(tmp, "app", "models")}/`);
+      expect(stdout).toContain("--infer would infer associations from 5 more columns.\n");
     });
 
     it("gives them in the files of a directory too", async () => {
@@ -494,6 +500,23 @@ describe("ar models:dump", () => {
       );
       expect(existsSync(join(models, "books_tag.ts"))).toBe(false);
     });
+  });
+
+  it.each([
+    ["the default id of a SQLite schema", "{}", "integer", true],
+    ["a serial id", '{ id: "serial" }', "integer", true],
+    ["a serial id, from a bigint", '{ id: "serial" }', "bigint", false],
+    ["an id with options", '{ id: { type: "string", limit: 36 } }', "string", true],
+    ["an id with options, from a bigint", '{ id: { type: "string", limit: 36 } }', "bigint", false],
+  ])("compares the type of a column to that of %s", async (_, options, type, inferred) => {
+    const schemaPath = writeSchema(`
+      export default async function defineSchema(ctx) {
+        await ctx.createTable("authors", ${options}, (t) => {});
+        await ctx.createTable("books", {}, (t) => { t.${type}("author_id", { null: false }); });
+      }
+    `);
+    const { stdout } = await runDumpInProcess(["--schema", schemaPath, "--infer"]);
+    expect(stdout.includes('this.belongsTo("author");')).toBe(inferred);
   });
 
   it("lists a foreign key to a table that --only leaves out", async () => {
