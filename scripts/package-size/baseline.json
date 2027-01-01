@@ -29,8 +29,8 @@
   },
   "activesupport": {
     "tarball": {
-      "value": 490404,
-      "reason": "4,201 of growth was on main already, inside the tolerance (489629 at 8955b445aa); Symbols and Hashes in the cache coder, JSON and the hash key transforms add 775 (trails#12000)"
+      "value": 495808,
+      "reason": "4,559 of growth was on main already, inside the tolerance (494963 at 99594b8fd8); relation comparisons awaited by assertCalledWith, with their .d.ts and maps, add 845 (trails#12144)"
     },
     "unpacked": {
       "value": 2521702,
