@@ -90,7 +90,7 @@ async function appFiles(root: string, entries: string[]): Promise<Record<string,
       for (const name of (await fs.readdir!(root + rel)).sort()) {
         if (
           !/^(node_modules|dist|dist-test|.*\.tsbuildinfo)$/.test(name) &&
-          !/^public\/vite-(dev|test)$/.test(`${rel}/${name}`) &&
+          !/^public\/vite(-(dev|test))?$/.test(`${rel}/${name}`) &&
           !/^app\/javascript\/.*\.(mp3|gif|webp|png|jpe?g)$/.test(`${rel}/${name}`)
         )
           await walk(`${rel}/${name}`);
