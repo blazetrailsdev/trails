@@ -1564,6 +1564,24 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
     });
 
     test("types a scope by the value each return form gives", () => {
+      const chain = (levels: number, body: (i: number) => string, base = ""): string =>
+        Array.from({ length: levels + 1 }, (_, i) => {
+          return `class C${i}${i > 0 ? ` extends C${i - 1}` : base} { ${body(i)} }`;
+        }).join("\n");
+      const fields = (levels: number, base = "") => chain(levels, (i) => `m${i} = 1;`, base);
+      const supers = (levels: number, base = "") =>
+        chain(
+          levels,
+          (i) =>
+            i === 0
+              ? "run() { return 1; } go() { return 1; } end() { return 1; }"
+              : "run() { return super.run() + 1; } go() { return super.go() + this.run(); } end() { return super.end() + this.go(); }",
+          base,
+        );
+      const holders = (levels: number) =>
+        Array.from({ length: levels + 1 }, (_, i) =>
+          i === 0 ? "class C0 {}" : `class C${i} { a = new C${i - 1}(); b = new C${i - 1}(); }`,
+        ).join("\n");
       const forms: [body: string, type: string][] = [
         ["return a + 1;", "string | number | bigint"],
         ["return a + Page.named();", "string"],
@@ -1725,6 +1743,78 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         ["class L extends Array { a = 1; }\nreturn new L()[0];", "any"],
         ["class L extends Set { a = 1; }\nreturn new L();", "{ a: number; } & Set<any>"],
         ["class L extends Box { a() { return this.v; } }\nreturn new L().a();", "any"],
+        [`${supers(3)}\nreturn new C3().end();`, "number"],
+        [`${supers(8)}\nreturn new C8().end();`, "number"],
+        [`${fields(12)}\nreturn new C12().m0;`, "number"],
+        [
+          "class L extends Sec { page() { return new Big(); } }\nclass H { l = new L(); }\nreturn new H().l.page();",
+          "Big",
+        ],
+        [
+          "class L extends Sec { page() { return new Big(); } }\nclass H { get l() { return new L(); } }\nreturn new H().l.page();",
+          "Big",
+        ],
+        [
+          "class L extends Sec { page() { return new Big(); } }\nclass H { m() { return new L(); } }\nreturn new H().m().page();",
+          "Big",
+        ],
+        [
+          "class L extends Sec { page() { return new Big(); } }\nclass H { static l = new L(); }\nreturn H.l.page();",
+          "Big",
+        ],
+        [
+          "class L extends Sec { page() { return new Big(); } }\nclass H { constructor(public l = new L()) {} }\nreturn new H().l.page();",
+          "Big",
+        ],
+        [
+          "class L extends Sec { page() { return new Big(); } }\nclass H { l = [new L()]; }\nreturn new H().l[0].page();",
+          "Big",
+        ],
+        [
+          "class L extends Sec { page() { return new Big(); } }\nclass H { l = new L(); }\nclass I { k = new H(); }\nreturn new I().k.l.page();",
+          "Big",
+        ],
+        ["class L extends Page.any() { a() { return 1; } }\nreturn new L().a();", "number"],
+        ["class L extends Page.any() { static a() { return 1; } }\nreturn L.a();", "number"],
+        ["class L extends (a as any) { a() { return 1; } }\nreturn new L().a();", "number"],
+        ["class L { e() { return (a as any).foo(); } }\nreturn new L().e();", "any"],
+        ["class L { e() { return <any>a; } }\nreturn new L().e();", "any"],
+        ["class L { e(z: any) { return z; } }\nreturn new L().e();", "any"],
+        [
+          "return h(b!);\nfunction h<T>(v: T) { class K extends Sec { k: T; page() { return new Big(); } } return new K().k; }",
+          "Page",
+        ],
+        [
+          "return h(b!);\nfunction h<T>(v: T) { class K extends Sec { k: T; page() { return new Big(); } } return new K().page(); }",
+          "Big",
+        ],
+        ["class L<T> { k = new (class { v!: T; })(); }\nreturn new L<Page>().k.v;", "Page"],
+        ["class L extends Page.any() { a = 1; }\nreturn new L().zz();", "any"],
+        ["class L extends Page.any() { a() { return this.zz(); } }\nreturn new L().a();", "any"],
+        [
+          "class L extends Sec { page() { return new Big(); } }\nclass M { page() { return 1; } }\nreturn (a ? new L() : new M()).page();",
+          "number | Big",
+        ],
+        [
+          "class L extends Sec { page() { return new Big(); } }\nclass H { l = [[new L()]]; }\nfor (const q of new H().l[0]) return q.page();",
+          "Big | null",
+        ],
+        [
+          "class L extends Sec { page() { return new Big(); } }\nclass H { l = new L(); }\nreturn h(new H().l);\nfunction h<T extends Sec>(v: T): T {}",
+          "{ page: (...args: any) => Big; } & Sec",
+        ],
+        [
+          "class L extends Sec { page() { return new Big(); } }\nconst { l: { page } } = { l: new L() };\nreturn page;",
+          "(...args: any) => Big",
+        ],
+        [
+          "class L { a() { return [new L()]; } b = 1; }\nclass M { l = new L(); }\nreturn new M().l.b;",
+          "number",
+        ],
+        [`${fields(12, " extends Page")}\nreturn new C12().title;`, "string"],
+        [`${supers(6, " extends Page")}\nreturn [new C6()][0].end();`, "number"],
+        [`${holders(12)}\nreturn new C12()${".a".repeat(12)};`, "object"],
+        [`${holders(6)}\nreturn [new C6()][0]${".a".repeat(6)};`, "object"],
         ["class L { a: any = 1; }\nreturn new L().a;", "any"],
         ["class L { static a?: any; }\nreturn L.a;", "any"],
         ["class L { constructor(public q: any) {} }\nreturn new L().q;", "any"],

@@ -1083,7 +1083,7 @@ function scopeReturn(info: ClassInfo, call: ScopeCall): string | undefined {
       return call.isAsync || !/^(undefined|null|false)$/.test(text ?? "null") ? text : undefined;
     const isPlain =
       /(^__Relation|__R : unknown\))$/.test(text) &&
-      !/; \(|Iterable<infer|infer __O\b/.test(text) &&
+      !/; \(|Iterable<infer/.test(text) &&
       membersOf(text).every((name) => QUERY_METHODS.test(name));
     if (isPlain && !call.isAsync) return undefined;
     if (!isRead) return reached.has(call.name) && /__R : unknown\)$/.test(text) ? undefined : "any";
