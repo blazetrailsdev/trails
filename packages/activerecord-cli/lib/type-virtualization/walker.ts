@@ -2123,61 +2123,150 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     type State = ReadonlySet<ts.Node | undefined>;
     const exits: State[] = [];
     const either = (...states: State[]): State => new Set(states.flatMap((state) => [...state]));
-    const isOpaque = (node: ts.Node): boolean =>
-      /^(Do|While|For|ForIn|ForOf|Try|Switch|Labeled)Statement$/.test(kinds[node.kind]) ||
+    const writes: ts.Node[] = [];
+    type Target = { labels: string[]; isLoop: boolean; breaks: State[]; continues: State[] };
+    const targets: Target[] = [];
+    const isOptionalChain = (node: ts.Node): boolean =>
       !!(node as Partial<ts.PropertyAccessExpression>).questionDotToken ||
-      ((isAccess(node) || ts.isCallExpression(node)) && isOpaque(node.expression));
+      ((isAccess(node) || ts.isCallExpression(node) || node.kind === kinds.NonNullExpression) &&
+        isOptionalChain((node as ts.PropertyAccessExpression).expression));
+    const assign = (value: ts.Node): State => {
+      writes.push(value);
+      return new Set([value]);
+    };
     const inOrder = (node: ts.Node, state: State): State => {
       node.forEachChild((child) => {
         state = after(child, state);
       });
       return state;
     };
-    const everyState = (node: ts.Node, state: State): State => {
-      const states = [state];
-      const visit = (child: ts.Node): void => {
-        if (isFunction(child) || isClass(child)) return;
-        if (isOwnName(child) && writeOf(child))
-          states.push(after(wrapping(child).parent, new Set([undefined])));
-        child.forEachChild(visit);
-      };
-      visit(node);
-      return either(...states);
+    const jumpTo = (node: ts.BreakStatement, state: State): State => {
+      const isBreak = node.kind === kinds.BreakStatement;
+      const target = [...targets]
+        .reverse()
+        .find(({ labels, isLoop }) =>
+          node.label
+            ? labels.includes(node.label.text)
+            : isLoop || (isBreak && labels.length === 0),
+        );
+      (isBreak ? target?.breaks : target?.continues)?.push(state);
+      return new Set();
+    };
+    const within = (target: Target, read: () => State): State => {
+      targets.push(target);
+      const end = read();
+      targets.pop();
+      return either(end, ...target.breaks);
+    };
+    const labelsOf = ({ parent }: ts.Node): string[] =>
+      parent?.kind === kinds.LabeledStatement
+        ? [(parent as ts.LabeledStatement).label.text, ...labelsOf(parent)]
+        : [];
+    const afterLoop = (node: ts.ForStatement, state: State): State => {
+      const { initializer, condition, incrementor, statement } = node;
+      const { expression } = node as ts.Node as ts.WhileStatement;
+      const isEach = /^For(In|Of)Statement$/.test(kinds[node.kind]);
+      const test = isEach ? undefined : (condition ?? expression);
+      const isEndless = !isEach && (!test || test.kind === kinds.TrueKeyword);
+      const read = (child: ts.Node | undefined, from: State): State =>
+        child ? after(child, from) : from;
+      const target: Target = { labels: labelsOf(node), isLoop: true, breaks: [], continues: [] };
+      return within(target, () => {
+        const start = read(isEach ? expression : initializer, state);
+        const isDo = kinds[node.kind] === "DoStatement";
+        let tested: State = new Set();
+        for (let head = start, pass = 0; pass < 2; pass++) {
+          if (!isDo) tested = read(test, head);
+          const body = after(
+            statement,
+            isEach ? after(initializer!, tested) : isDo ? head : tested,
+          );
+          const end = read(incrementor, either(body, ...target.continues));
+          if (isDo) tested = read(test, end);
+          head = either(start, isDo ? tested : end);
+        }
+        return isEndless ? new Set() : tested;
+      });
+    };
+    const afterSwitch = ({ expression, caseBlock }: ts.SwitchStatement, state: State): State => {
+      const target: Target = { labels: [], isLoop: false, breaks: [], continues: [] };
+      return within(target, () => {
+        let tested = after(expression, state);
+        let end: State = new Set();
+        for (const clause of caseBlock.clauses) {
+          if (clause.kind === kinds.CaseClause) tested = after(clause.expression, tested);
+          end = clause.statements.reduce((from, child) => after(child, from), either(tested, end));
+        }
+        return caseBlock.clauses.every(({ kind }) => kind === kinds.CaseClause)
+          ? either(tested, end)
+          : end;
+      });
+    };
+    const afterTry = (node: ts.TryStatement, state: State): State => {
+      const { tryBlock, catchClause, finallyBlock } = node;
+      const jumps = [exits, ...targets.flatMap(({ breaks, continues }) => [breaks, continues])];
+      const held = jumps.map(({ length }) => length);
+      const before = writes.length;
+      const tried = after(tryBlock, state);
+      const thrown = either(state, new Set(writes.slice(before)));
+      const end = catchClause ? either(tried, after(catchClause.block, thrown)) : tried;
+      if (!finallyBlock) return end;
+      const left = jumps.map((states, i) => either(...states.splice(held[i])));
+      after(finallyBlock, either(state, new Set(writes.slice(before))));
+      left.forEach((from, i) => jumps[i].push(after(finallyBlock, from)));
+      return after(finallyBlock, end);
     };
     const after = (node: ts.Node, state: State): State => {
       if (state.size === 0 || isFunction(node) || isClass(node)) return state;
-      if (node.kind === kinds.ReturnStatement) exits.push(inOrder(node, state));
-      if (node.kind === kinds.ReturnStatement || node.kind === kinds.ThrowStatement)
-        return new Set();
       const value = written(node);
-      if (value) return after(value, state).size > 0 ? new Set([value]) : new Set();
-      if (isOwnName(node) && writeOf(node)) return new Set([node]);
-      if (isOpaque(node)) {
-        const every = everyState(node, state);
-        if (/\breturn\b/.test(node.getText())) exits.push(every);
-        return every;
-      }
+      if (value) return after(value, state).size > 0 ? assign(value) : new Set();
+      if (isOwnName(node) && writeOf(node)) return assign(node);
+      if (isOptionalChain(node)) return either(state, inOrder(node, state));
       const callee = ts.isCallExpression(node) ? unwrapped(node.expression) : undefined;
       const hidden =
         callee && isFunction(callee) && nodesIn(callee).find((n) => isOwnName(n) && writeOf(n));
-      if (hidden) return new Set([hidden]);
+      if (hidden) return assign(hidden);
       const { left, operatorToken } = node as ts.BinaryExpression;
       if (ts.isBinaryExpression(node) && /^(&&|\|\||\?\?)/.test(operatorToken.getText())) {
         const read = after(left, state);
         return either(read, after(node.right, read));
       }
-      const { expression, thenStatement, elseStatement } = node as ts.IfStatement;
-      if (node.kind === kinds.IfStatement) {
-        const read = after(expression, state);
-        return either(
-          after(thenStatement, read),
-          elseStatement ? after(elseStatement, read) : read,
-        );
-      }
-      const { condition, whenTrue, whenFalse } = node as ts.ConditionalExpression;
-      if (node.kind === kinds.ConditionalExpression) {
-        const read = after(condition, state);
-        return either(after(whenTrue, read), after(whenFalse, read));
+      switch (node.kind) {
+        case kinds.ReturnStatement:
+          exits.push(inOrder(node, state));
+          return new Set();
+        case kinds.ThrowStatement:
+          inOrder(node, state);
+          return new Set();
+        case kinds.BreakStatement:
+        case kinds.ContinueStatement:
+          return jumpTo(node as ts.BreakStatement, state);
+        case kinds.IfStatement: {
+          const { expression, thenStatement, elseStatement } = node as ts.IfStatement;
+          const read = after(expression, state);
+          const other = elseStatement ? after(elseStatement, read) : read;
+          return either(after(thenStatement, read), other);
+        }
+        case kinds.ConditionalExpression: {
+          const { condition, whenTrue, whenFalse } = node as ts.ConditionalExpression;
+          const read = after(condition, state);
+          return either(after(whenTrue, read), after(whenFalse, read));
+        }
+        case kinds.LabeledStatement: {
+          const { statement } = node as ts.LabeledStatement;
+          const target = { labels: labelsOf(statement), isLoop: false, breaks: [], continues: [] };
+          return within(target, () => after(statement, state));
+        }
+        case kinds.SwitchStatement:
+          return afterSwitch(node as ts.SwitchStatement, state);
+        case kinds.TryStatement:
+          return afterTry(node as ts.TryStatement, state);
+        case kinds.DoStatement:
+        case kinds.WhileStatement:
+        case kinds.ForStatement:
+        case kinds.ForInStatement:
+        case kinds.ForOfStatement:
+          return afterLoop(node as ts.ForStatement, state);
       }
       return inOrder(node, state);
     };

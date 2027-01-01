@@ -85,7 +85,7 @@ export class MessagePusher {
     return stripThenable(
       (await this.relevantSubscriptions())
         .merge(Membership.involvedInMentions())
-        .where({ user_id: await mentionees.ids() }),
+        .where({ user_id: await mentionees.ids() }) as Relation<Subscription>,
     );
   }
 
