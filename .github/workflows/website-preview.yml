@@ -176,7 +176,7 @@ jobs:
           if [ -n "$SIGNALING" ]; then
             body="$body
 
-          **Share app:** open $url/playground/ and press Share app; guests use https://pr-$PR-share.$PROJECT.pages.dev"
+          **Share app:** open $url/playground/#app=blog and press Share app; guests use https://pr-$PR-share.$PROJECT.pages.dev"
           fi
           id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
             --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n1)
