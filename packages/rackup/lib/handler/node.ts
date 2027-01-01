@@ -224,7 +224,7 @@ class _ThreadPool {
     this.#autoTrim.start();
   }
 
-  /** @noRailsEquivalent PERMANENT */
+  /** @noRailsEquivalent CONVERGEABLE rack-node-force-shutdown-after-and-reap */
   async shutdown(): Promise<void> {
     this.#shutdown = true;
     this.trimRequested = this.spawned;

@@ -98,8 +98,8 @@ export class Cluster {
           continue;
         }
         const pid = Number.parseInt(result.slice(1), 10);
-        const w = this.workers.find((x) => x?.pid === pid);
-        if (w == null) continue;
+        const w = this.workers.find((x) => x.pid === pid);
+        if (w === undefined) continue;
         if (req === "p") w.lastCheckin = Process.clockGettime(Process.CLOCK_MONOTONIC);
       }
     });
