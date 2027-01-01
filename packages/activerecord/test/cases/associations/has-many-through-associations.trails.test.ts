@@ -58,6 +58,14 @@ describe("HasManyThroughAssociationsTest", () => {
     expect(person.readAttribute("first_name")).toBe("Bongo");
   });
 
+  it("pushing answers false when the concat is rolled back", async () => {
+    const post = await Post.find(posts("thinking").id);
+    const association = post.association("people") as CollectionAssociation;
+    association.insertRecord = async () => false;
+
+    expect(await post.people.push(await Person.find(people("david").id))).toBe(false);
+  });
+
   it("appends a composite-pk target record through a join model", async () => {
     const order = await CpkOrder.create({ shop_id: 1, status: "open" });
     const tag = cpkTags("cpk_tag_loyal_customer");

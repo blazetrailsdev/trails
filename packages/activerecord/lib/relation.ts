@@ -6,6 +6,7 @@ import {
   isBlank,
   isPresent,
   stripThenable,
+  type Thenless,
 } from "@blazetrails/activesupport";
 import { Digest } from "@blazetrails/activesupport/digest";
 import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
@@ -113,7 +114,7 @@ import { AliasTracker } from "./associations/alias-tracker.js";
 import type { Hash } from "@blazetrails/ruby-compat/hash";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 
-export type LoadedRelation<R> = Omit<R, "then">;
+export type LoadedRelation<R> = Thenless<R>;
 
 /** @internal */
 export type FindEachOptions = {
@@ -2408,7 +2409,7 @@ export interface Relation<T extends M, G extends boolean = false, M extends Base
   /** @internal */
   applyJoinDependency(options?: {
     eagerLoading?: boolean;
-  }): Omit<Relation<T, G, M>, "then"> | Promise<Omit<Relation<T, G, M>, "then">>;
+  }): LoadedRelation<Relation<T, G, M>> | Promise<LoadedRelation<Relation<T, G, M>>>;
   /** @internal */
   applyJoinDependency<R>(
     options: { eagerLoading?: boolean },

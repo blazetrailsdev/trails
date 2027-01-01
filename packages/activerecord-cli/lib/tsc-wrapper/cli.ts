@@ -336,6 +336,7 @@ function handlePrintVirtualized(args: string[]): void {
     inheritedDeclarations,
     modelRegistry,
     defaultModels,
+    renamedModels,
   } =
     configPath === undefined
       ? {
@@ -358,6 +359,7 @@ function handlePrintVirtualized(args: string[]): void {
     modelKeys: superKeys,
     inheritedDeclarations,
     modelRegistry,
+    renamedModels,
     modelMacros,
     constantTable,
     root,
@@ -374,6 +376,7 @@ function handlePrintVirtualized(args: string[]): void {
     root,
     macroAssociations,
     modelMacros,
+    renamedModels,
   );
   const { text: virtualized } = virtualize(text, fileName, {
     isModelClass,

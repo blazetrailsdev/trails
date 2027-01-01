@@ -70,6 +70,7 @@ export interface MacroMembers {
     typeArgument?: string;
     members?: (type: string) => readonly { name: string; type: string }[];
     repeatable?: boolean;
+    included?: boolean;
   }[];
   members?: readonly { name: string; type: string; static?: boolean; readonly?: boolean }[];
   scopes?: readonly (string | { name: string; params: readonly string[] })[];
@@ -208,6 +209,17 @@ export function readMacroCall(
     args: readArguments(call.arguments, readArgument),
     partialArgs: readArguments(call.arguments, (arg) => readPartialArgument(arg, constantOf)),
     extended,
+  };
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function readIncludeCall(constant: string): MacroCall {
+  return {
+    kind: "macro",
+    name: "include",
+    args: [UNKNOWN],
+    partialArgs: [{ [CONSTANT]: constant }],
+    extended: false,
   };
 }
 

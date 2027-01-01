@@ -2346,6 +2346,9 @@ importers:
       '@blazetrails/activerecord':
         specifier: workspace:*
         version: link:../activerecord
+      '@blazetrails/devise-two-factor':
+        specifier: workspace:*
+        version: link:../devise-two-factor
       '@blazetrails/nokogiri':
         specifier: workspace:*
         version: link:../nokogiri
@@ -2517,6 +2520,9 @@ importers:
       '@blazetrails/cbor':
         specifier: workspace:*
         version: link:../cbor
+      '@blazetrails/devise-two-factor':
+        specifier: workspace:*
+        version: link:../devise-two-factor
       '@blazetrails/nokogiri':
         specifier: workspace:*
         version: link:../nokogiri

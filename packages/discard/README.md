@@ -20,31 +20,19 @@ trails g migration AddDiscardedAtToPosts discarded_at:datetime:index
 ## Use
 
 ```ts
-import { Base, type ScopeMethod, type ScopeOn } from "@blazetrails/activerecord";
-import { include, type Included } from "@blazetrails/activesupport";
-import { Discard, type ClassMethods, type Model } from "@blazetrails/discard";
-
-export interface Post extends Included<Model> {}
+import { Base } from "@blazetrails/activerecord";
+import { include } from "@blazetrails/activesupport";
+import { Discard } from "@blazetrails/discard";
 
 export class Post extends Base {
-  declare static kept: ScopeMethod<Post>;
-  declare static discarded: ScopeMethod<Post>;
-  declare static discardAll: typeof ClassMethods.discardAll;
-
   static {
     include(this, Discard.Model);
   }
 }
-
-declare module "@blazetrails/activerecord" {
-  interface RelationScopes<T extends Base> {
-    kept: ScopeOn<T, Post>;
-  }
-}
 ```
 
-The `declare` lines and the `declare module` block are types only. Write the ones you use;
-`discardAll` and the other three bulk methods are already typed on a relation.
+`trails-tsc` and the editor type what this adds to the model and its relations, in an app whose
+`package.json` lists this package. A member that the model declares is left as it is.
 
 <!-- typecheck:setup
 import { Base, type ScopeMethod } from "@blazetrails/activerecord";
@@ -103,7 +91,7 @@ A default scope is best avoided. With one, `withDiscarded` lifts it:
 static {
   include(this, Discard.Model);
   this.defaultScope(function () {
-    return (this as unknown as typeof Post).kept();
+    return this.kept();
   });
 }
 ```
@@ -120,8 +108,6 @@ database (the record in memory keeps its new value until you `reload` it), and
 <!-- typecheck:skip -->
 
 ```ts
-declare static afterDiscard: typeof Base.afterSave;
-
 static {
   include(this, Discard.Model);
   this.hasMany("comments");

@@ -50,6 +50,7 @@ export interface ArModelsPluginOptions {
   mailerKeys?: ReadonlySet<string>;
   modelRegistry: ReadonlySet<string>;
   defaultModels?: ReadonlySet<string>;
+  renamedModels?: ReadonlyMap<string, string>;
   modelFiles?: ReadonlySet<string>;
   schemaColumnsByTable?: Readonly<Record<string, Readonly<Record<string, SchemaColumnValue>>>>;
   schemaScopes?: SchemaScopes;
@@ -65,14 +66,34 @@ export interface ArModelsPluginOptions {
 }
 
 type MacroOptions = Pick<WalkOptions, "inheritedDeclarations"> &
-  Pick<ArModelsPluginOptions, "modelRegistry" | "modelMacros" | "constantTable" | "root"> & {
+  Pick<
+    ArModelsPluginOptions,
+    "modelRegistry" | "renamedModels" | "modelMacros" | "constantTable" | "root"
+  > & {
     modelKeys: { has(key: string): boolean };
   };
+
+function exportedName(
+  key: string,
+  modelRegistry: ReadonlySet<string>,
+  renamedModels: ReadonlyMap<string, string>,
+): string | undefined {
+  if (modelRegistry.has(key)) return classKeyName(key);
+  const renamed = [...renamedModels].find(([, klass]) => klass === key);
+  return renamed && classKeyName(renamed[0]);
+}
 
 function macroReflectionsOf(
   info: CallingClass,
   superclasses: readonly CallingClass[],
-  { modelKeys, modelRegistry, modelMacros, constantTable = new Map(), root }: MacroOptions,
+  {
+    modelKeys,
+    modelRegistry,
+    renamedModels = new Map(),
+    modelMacros,
+    constantTable = new Map(),
+    root,
+  }: MacroOptions,
 ): Reflection[] {
   const { fileName, name: owner } = info;
   const isModel = (file: string, name: string): boolean => modelKeys.has(classKey(file, name));
@@ -100,7 +121,8 @@ function macroReflectionsOf(
           const klass = isOwn ? classKey(fileName, className) : Object(className)[CONSTANT];
           if (
             modelKeys.has(klass) &&
-            (modelRegistry.has(klass) || classKeyFile(klass) === fileName)
+            (exportedName(klass, modelRegistry, renamedModels) !== undefined ||
+              classKeyFile(klass) === fileName)
           ) {
             const cpath = cpathOf(constantTable, classKeyFile(klass), classKeyName(klass));
             return [reflection(cpath === undefined ? classKeyName(klass) : `::${cpath}`, klass)];
@@ -166,6 +188,7 @@ export function associationTargetsOf(
   root?: string,
   macroAssociations?: WalkOptions["macroAssociations"],
   modelMacros?: ModelMacros,
+  renamedModels: ReadonlyMap<string, string> = new Map(),
 ): Map<string, string> {
   using retained = ts.tsParser().createSourceFile(filePath, source);
   const classes = walk(retained.sourceFile, {
@@ -179,7 +202,9 @@ export function associationTargetsOf(
       if (call.klass === undefined) continue;
       const [file, klass] = [classKeyFile(call.klass), classKeyName(call.klass)];
       const from = JSON.stringify(computeRelativeImport(filePath, file));
-      const exported = defaultModels?.has(call.klass) ? "default" : klass;
+      const exported = defaultModels?.has(call.klass)
+        ? "default"
+        : exportedName(call.klass, modelRegistry, renamedModels);
       targets.set(
         `${name}#${call.name}`,
         file === filePath ? klass : `import(${from}).${exported}`,
@@ -201,7 +226,14 @@ export function associationTargetsOf(
     (file, name) => {
       const inherited = inheritedDeclarations?.get(classKey(file, name)) ?? {};
       const { superclasses = [], declaring = [], reflections = [] } = inherited;
-      const options = { modelKeys, modelRegistry, modelMacros, constantTable, root };
+      const options = {
+        modelKeys,
+        modelRegistry,
+        renamedModels,
+        modelMacros,
+        constantTable,
+        root,
+      };
       const added = macroReflections([...superclasses, ...declaring], options);
       const first = new Map(added.map((r) => [r.call.name, r] as const).reverse());
       return [...reflections, ...[...first.values()].filter(isNamed)];
@@ -216,6 +248,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
     mailerKeys = new Set<string>(),
     modelRegistry,
     defaultModels,
+    renamedModels,
     modelFiles,
     schemaColumnsByTable,
     schemaScopes,
@@ -276,6 +309,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
         root,
         macroAssociations,
         modelMacros,
+        renamedModels,
       );
       const prependImports = resolveAutoImports(
         source,

@@ -7,7 +7,7 @@ import {
 } from "@blazetrails/ruby-compat/string/method-table";
 import * as pathnameBlank from "../pathname/blank.js";
 import { TimeWithZone } from "../../time-with-zone.js";
-import { stripThenable } from "../../strip-thenable.js";
+import { stripThenable, type Thenless } from "../../strip-thenable.js";
 
 const BLANK_RE = /^\s*$/;
 
@@ -160,7 +160,7 @@ export function isPresent(value: unknown): boolean | Promise<boolean> {
 
 export function presence<T extends { isBlank(): Promise<boolean> }>(
   value: T,
-): Promise<(T extends PromiseLike<unknown> ? Omit<T, "then"> : T) | null>;
+): Promise<(T extends PromiseLike<unknown> ? Thenless<T> : T) | null>;
 export function presence<T>(value: T): T | null;
 export function presence<T>(value: T): T | null | Promise<unknown> {
   const present = isPresent(value as unknown) as boolean | Promise<boolean>;

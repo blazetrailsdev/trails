@@ -17,6 +17,7 @@ export {
   FINALLY_MARK,
   FUNCTION_BLOCK_RE,
   netBraceDepth,
+  withoutTrailingComments,
   type Awaits,
   type EmitJsOptions,
   type EmitStep,

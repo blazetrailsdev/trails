@@ -1,7 +1,8 @@
 import type { Base } from "@blazetrails/activerecord";
 import { Concern, extend, isBlank, isPresent } from "@blazetrails/activesupport";
 import { hashAref, hashDelete } from "@blazetrails/ruby-compat/hash";
-import { classModule } from "@blazetrails/ruby-compat/include";
+import { classModule, methodOwner } from "@blazetrails/ruby-compat/include";
+import { rbModAttrReader, rbModAttrWriter } from "@blazetrails/ruby-compat/object";
 import type { ModelClass } from "../models.js";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
@@ -32,6 +33,7 @@ type DatabaseAuthenticatableRecord = Base &
   };
 
 interface DatabaseAuthenticatableClass {
+  prototype: object;
   pepper: string | null;
   stretches: number;
   sendEmailChangedNotification: boolean;
@@ -62,6 +64,9 @@ export class DatabaseAuthenticatable {
   static readonly [classModule] = true;
   declare static ClassMethods: typeof ClassMethods;
 
+  declare readonly currentPassword: string | null;
+  declare passwordConfirmation: string | null;
+
   /** @internal */
   declare _password?: string | null;
   /**
@@ -76,18 +81,6 @@ export class DatabaseAuthenticatable {
   /** @internal */
   declare _skipPasswordChangeNotification?: boolean;
 
-  get currentPassword(): string | null {
-    return this._currentPassword ?? null;
-  }
-
-  get passwordConfirmation(): string | null {
-    return this._passwordConfirmation ?? null;
-  }
-
-  set passwordConfirmation(value: string | null) {
-    this._passwordConfirmation = value;
-  }
-
   skipEmailChangedNotificationBang(): void {
     this._skipEmailChangedNotification = true;
   }
@@ -98,10 +91,6 @@ export class DatabaseAuthenticatable {
 
   static requiredFields(klass: DatabaseAuthenticatableClass): string[] {
     return ["encrypted_password", ...klass.authenticationKeys];
-  }
-
-  get password(): string | null {
-    return this._password ?? null;
   }
 
   set password(newPassword: string | null) {
@@ -228,6 +217,11 @@ Concern.included.call(DatabaseAuthenticatable, null, function (this: DatabaseAut
   this.afterUpdate(":sendPasswordChangeNotification", {
     if: ":isSendPasswordChangeNotification",
   });
+
+  const isInherited = (mid: string) => methodOwner(this.prototype, mid) !== this;
+  rbModAttrReader(this, ...["password", "currentPassword"].filter(isInherited));
+  rbModAttrReader(this, ...["passwordConfirmation"].filter(isInherited));
+  rbModAttrWriter(this, ...["passwordConfirmation"].filter((mid) => isInherited(`${mid}=`)));
 });
 
 Devise.Models!.DatabaseAuthenticatable = DatabaseAuthenticatable;

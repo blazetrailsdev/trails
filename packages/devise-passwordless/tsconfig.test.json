@@ -10,6 +10,7 @@
     { "path": "./tsconfig.json" },
     { "path": "../actionpack/tsconfig.test.json" },
     { "path": "../actionmailer" },
+    { "path": "../devise-two-factor" },
     { "path": "../nokogiri" },
     { "path": "../vitest-matchers" },
     { "path": "../activerecord/tsconfig.test.json" }

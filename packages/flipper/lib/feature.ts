@@ -39,7 +39,7 @@ export interface Instrumenter {
     name: string,
     payload: Payload,
     block?: (payload: Payload) => T | Promise<T>,
-  ): T | null | void | Promise<T | null>;
+  ): T | null | void | Promise<T | null | void>;
 }
 
 export interface FeatureOptions {

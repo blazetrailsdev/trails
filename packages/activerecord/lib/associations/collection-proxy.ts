@@ -3,7 +3,6 @@ import type { PermittedAttributes } from "@blazetrails/activemodel";
 import type { PluckColumn, PluckedRow } from "../relation/calculations.js";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { extend, rbClearMethodCache } from "@blazetrails/ruby-compat/include";
-import type { HasManyThroughAssociation } from "./has-many-through-association.js";
 import type { Base } from "../base.js";
 import { Relation } from "../relation.js";
 import { QueryMethods } from "../relation/query-methods.js";
@@ -18,7 +17,7 @@ import type { PP } from "@blazetrails/ruby-compat/pp";
 import type { Set } from "@blazetrails/ruby-compat/set";
 import { relationClassFor } from "../relation/delegation.js";
 
-import { stripThenable } from "@blazetrails/activesupport";
+import { stripThenable, type Thenless } from "@blazetrails/activesupport";
 import {
   findNthFromLast as baseFindNthFromLast,
   findNthWithLimit as baseFindNthWithLimit,
@@ -236,29 +235,13 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
     return this._association.isEmpty();
   }
 
-  push(...records: T[]): Promise<Omit<this, "then"> | false> {
-    if (this.reflection.options.through) {
-      return this._pushThrough(records).then(() => stripThenable(this));
-    }
-
+  push(...records: T[]): Promise<Thenless<this> | false> {
     return Promise.resolve(this._association.concat(...records)).then((concatResult) =>
       concatResult ? stripThenable(this) : false,
     );
   }
 
-  private async _pushThrough(records: T[], throughScope?: unknown): Promise<void> {
-    const assoc = this._association as HasManyThroughAssociation;
-    const previousThroughScope = assoc._throughScope;
-    if (throughScope != null) assoc._throughScope = throughScope;
-    try {
-      await assoc.concat(...records);
-    } finally {
-      assoc._throughScope = previousThroughScope;
-    }
-    this.resetScope();
-  }
-
-  async concat(...records: T[]): Promise<Omit<this, "then"> | false> {
+  async concat(...records: T[]): Promise<Thenless<this> | false> {
     return this.push(...records);
   }
 
@@ -280,7 +263,7 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
     return removed;
   }
 
-  async clear(): Promise<Omit<this, "then">> {
+  async clear(): Promise<Thenless<this>> {
     await this.deleteAll();
     return stripThenable(this);
   }
@@ -356,7 +339,7 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
     return this.isNullScope() ? this.scope().pluck(...columnNames) : super.pluck(...columnNames);
   }
 
-  async reload(): Promise<Omit<this, "then">> {
+  async reload(): Promise<Thenless<this>> {
     await this.proxyAssociation.reload(true);
     this.resetScope();
     return stripThenable(this);
@@ -471,7 +454,7 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
     return false;
   }
 
-  async append(...records: T[]): Promise<Omit<this, "then"> | false> {
+  async append(...records: T[]): Promise<Thenless<this> | false> {
     return this.push(...records);
   }
 

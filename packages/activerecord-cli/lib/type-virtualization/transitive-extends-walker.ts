@@ -26,12 +26,13 @@ import {
   type UrlHelpersIncluded,
 } from "./url-helpers-included.js";
 import type { ModelMacros } from "./model-macros.js";
-import { readConstantTable, type ConstantTableRows } from "./constant-table.js";
+import { readConstantTable, withRenamedModels, type ConstantTableRows } from "./constant-table.js";
 
 export interface WalkerResult {
   inheritedDeclarations: Map<string, InheritedDeclarations>;
   modelRegistry: Set<string>;
   defaultModels: Set<string>;
+  renamedModels: Map<string, string>;
   modelFiles: Set<string>;
   superKeys: Map<string, string>;
   mailerKeys: Set<string>;
@@ -49,6 +50,11 @@ export function classKeyFile(key: string): string {
 
 export function classKeyName(key: string): string {
   return key.slice(key.lastIndexOf("#") + 1);
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function isExportedName(name: string): boolean {
+  return name !== "default" && /^[\p{ID_Start}$_][\p{ID_Continue}$]*$/u.test(name);
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -124,7 +130,14 @@ function linkIn(project: Project, sources: readonly ts.SourceFile[]): Link {
     const module = moduleAt(from);
     return module ? checker.getPropertiesOfType(module).map(({ name }) => name) : [];
   };
-  return Object.assign(link, { sources: sources.map(read), declares, exported });
+  const sourceOf = (specifier: ts.Node): ts.SourceFile | undefined => {
+    const module = checker.getSymbolAtLocation(specifier);
+    const paths = module?.declarations.map(
+      (handle) => handle.resolve(project)?.getSourceFile().fileName,
+    );
+    return sources.find(({ fileName }) => paths?.includes(fileName));
+  };
+  return Object.assign(link, { sources: sources.map(read), declares, exported, sourceOf });
 }
 
 export function collectBaseDescendants(configPath: string, macros?: ModelMacros): WalkerResult {
@@ -134,6 +147,7 @@ export function collectBaseDescendants(configPath: string, macros?: ModelMacros)
     const { program, checker } = project;
     const modelRegistry = new Set<string>();
     const defaultModels = new Set<string>();
+    const renamedModels = new Map<string, string>();
     const modelFiles = new Set<string>();
     const superKeys = new Map<string, string>();
     const memo = new Map<Symbol, boolean>();
@@ -173,6 +187,7 @@ export function collectBaseDescendants(configPath: string, macros?: ModelMacros)
       }
       const defaults = new Set<string>();
       const named = new Set<string>();
+      const renamed: [name: string, local: string][] = [];
       sf.forEachChild((node) => {
         if (ts.isExportAssignment(node) && ts.isIdentifier(node.expression)) {
           if (!node.isExportEquals) defaults.add(node.expression.text);
@@ -182,6 +197,7 @@ export function collectBaseDescendants(configPath: string, macros?: ModelMacros)
           const local = (element.propertyName ?? element.name).text;
           if (element.name.text === "default") defaults.add(local);
           else if (element.name.text === local) named.add(local);
+          else if (isExportedName(element.name.text)) renamed.push([element.name.text, local]);
         }
       });
       sf.forEachChild((node) => {
@@ -195,6 +211,8 @@ export function collectBaseDescendants(configPath: string, macros?: ModelMacros)
               node.modifiers?.some((modifier) => modifier.kind === kind) ?? false;
             const isDefault = defaults.has(node.name.text) || has(ts.SyntaxKind.DefaultKeyword);
             if (isDefault) defaultModels.add(key);
+            for (const [name, local] of renamed)
+              if (local === node.name.text) renamedModels.set(classKey(sf.fileName, name), key);
             if (isDefault || named.has(node.name.text) || has(ts.SyntaxKind.ExportKeyword)) {
               modelRegistry.add(key);
             }
@@ -222,10 +240,11 @@ export function collectBaseDescendants(configPath: string, macros?: ModelMacros)
     return {
       modelRegistry,
       defaultModels,
+      renamedModels,
       modelFiles,
       superKeys,
       mailerKeys: new Set(mailerSuperKeys.keys()),
-      constantTable,
+      constantTable: constantTable && withRenamedModels(constantTable, renamedModels),
       urlHelpersIncluded,
       inheritedDeclarations: inheritedDeclarations(
         usesInherited || skipListWrites.size > 0 ? superKeys : new Map(),

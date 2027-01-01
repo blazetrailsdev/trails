@@ -35,6 +35,8 @@ import {
   isWriteThroughCopy,
   _writeThroughOwner,
   reopenable,
+  FILLED_HALVES,
+  isAbsentHalf,
 } from "./method-cache.js";
 import {
   getAsyncContext,
@@ -817,8 +819,10 @@ function methodEntry(start: object | null, mid: string): object | null {
     link && link !== Object.prototype;
     link = Object.getPrototypeOf(link) as object | null
   ) {
-    if (Object.hasOwn(link, mid)) return link;
+    const own = Object.getOwnPropertyDescriptor(link, mid);
+    if (own && ("value" in own || (own.get && !isAbsentHalf(own.get)))) return link;
     if (mid.endsWith("=") && Object.hasOwn(link, mid.slice(0, -1))) {
+      if (isAbsentHalf(_writerHalf(link, mid)?.set)) continue;
       return _writerHalf(link, mid) === undefined ? null : link;
     }
   }
@@ -853,7 +857,13 @@ function entryOwner(link: object, mid: string): object {
   const writer = desc === undefined ? undefined : _writeThroughOwner(desc);
   if (writer !== undefined) return writer;
   const key = Object.hasOwn(link, mid) ? mid : mid.slice(0, -1);
-  if (Object.hasOwn(link, includedKeys) && (table[includedKeys] as Set<string>).has(key)) {
+  const filled = FILLED_HALVES.get(link)
+    ?.get(key)
+    ?.has(key === mid ? "get" : "set");
+  if (
+    Object.hasOwn(link, includedKeys) &&
+    (filled || (table[includedKeys] as Set<string>).has(key))
+  ) {
     const mods = [...(table[includedModulesKey] as Set<object>)].reverse();
     const owner = mods.find((m) => {
       if (typeof m === "function") return methodEntry(m.prototype as object, mid) === m.prototype;
@@ -1225,13 +1235,14 @@ export function rbModAppendFeatures(klass: AnyClass | object, mod: ModuleObject 
       const method = modDesc[half] as unknown;
       const shadowing = own[half] as unknown;
       if (typeof method !== "function") continue;
-      const filled = filledHalves.get(proto)?.get(key)?.has(half) === true;
+      const absent = isAbsentHalf(shadowing);
+      const filled = absent || FILLED_HALVES.get(proto)?.get(key)?.has(half) === true;
       if (typeof shadowing !== "function" || filled) {
         if (!fill || half === "value" || (own.get ?? own.set) === undefined) continue;
         descriptors[key] = { ...own, ...descriptors[key], [half]: method };
-        seatBelow(method as AnyFunction, shadowing, half);
-        let keys = filledHalves.get(proto);
-        if (!keys) filledHalves.set(proto, (keys = new Map()));
+        seatBelow(method as AnyFunction, absent ? undefined : shadowing, half);
+        let keys = FILLED_HALVES.get(proto);
+        if (!keys) FILLED_HALVES.set(proto, (keys = new Map()));
         let halves = keys.get(key);
         if (!halves) keys.set(key, (halves = new Set()));
         halves.add(half);
@@ -1389,8 +1400,6 @@ export function rbModAppendFeatures(klass: AnyClass | object, mod: ModuleObject 
   }
   (mod as { [appended]?: (klass: AnyClass) => void })[appended]?.(klass);
 }
-
-const filledHalves = new WeakMap<object, Map<string, Set<string>>>();
 
 /** @noRailsEquivalent PERMANENT */
 export const shadowsIncluded = Symbol.for("@blazetrails/ruby-compat:shadowsIncluded");

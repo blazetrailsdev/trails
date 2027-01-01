@@ -3,10 +3,35 @@ import { camelize, demodulize, singularize } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
 import { stripQuotes } from "./resolve-target.js";
 import { isAssociationCall, type Reflection } from "./inherited-declarations.js";
+import { classKey, classKeyName } from "./transitive-extends-walker.js";
 import type { AssociationCall, ClassInfo } from "./walker.js";
 
 /** @noRailsEquivalent PERMANENT */
-export type ConstantTableRows = Map<string, { fileName: string; exportName: string } | null>;
+export type ConstantTableRows = Map<string, ConstantTableRow | null>;
+
+/** @noRailsEquivalent PERMANENT */
+export interface ConstantTableRow {
+  fileName: string;
+  exportName: string;
+  className?: string;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function localNameOf({ className, exportName }: ConstantTableRow): string {
+  return className ?? exportName;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function withRenamedModels(
+  rows: ConstantTableRows,
+  renamedModels: ReadonlyMap<string, string>,
+): ConstantTableRows {
+  const renamed = (row: ConstantTableRow): ConstantTableRow => {
+    const key = renamedModels.get(classKey(row.fileName, row.exportName));
+    return key === undefined ? row : { ...row, className: classKeyName(key) };
+  };
+  return new Map([...rows].map(([cpath, row]) => [cpath, row && renamed(row)]));
+}
 
 /** @noRailsEquivalent PERMANENT */
 export const CONSTANT_TABLE = /\/\.trails\/autoload\/[^/]+\/constants\.generated\.d\.ts$/u;
@@ -68,7 +93,7 @@ export function computeType(
 /** @noRailsEquivalent PERMANENT */
 export function cpathOf(rows: ConstantTableRows, file: string, name: string): string | undefined {
   return [...rows]
-    .filter(([, row]) => row?.fileName === file && row.exportName === name)
+    .filter(([, row]) => row?.fileName === file && localNameOf(row) === name)
     .at(-1)?.[0];
 }
 
@@ -80,7 +105,7 @@ function _klass(
   isModel: (fileName: string, exportName: string) => boolean,
 ): string | undefined {
   const top = rows.get(className);
-  if (demodulize(owner) === className && top != null && isModel(top.fileName, top.exportName)) {
+  if (demodulize(owner) === className && top != null && isModel(top.fileName, localNameOf(top))) {
     return className;
   }
   return computeType(rows, owner, className);
@@ -104,7 +129,7 @@ export function constantTableTargets(
   const throughs: { name: string; through: string; source: string }[] = [];
   const reflectOnAssociation = (owner: string, name: string): Reflection | undefined => {
     const row = rows.get(owner)!;
-    return reflections?.(row.fileName, row.exportName)?.find(({ call }) => call.name === name);
+    return reflections?.(row.fileName, localNameOf(row))?.find(({ call }) => call.name === name);
   };
   const classNameOf = (
     owner: string,
@@ -136,7 +161,7 @@ export function constantTableTargets(
     const name = owner && classNameOf(owner, call, seen);
     const cpath = owner && name ? _klass(rows, owner, name, isModel) : undefined;
     const row = cpath === undefined ? null : rows.get(cpath);
-    return row != null && isModel(row.fileName, row.exportName) ? cpath : undefined;
+    return row != null && isModel(row.fileName, localNameOf(row)) ? cpath : undefined;
   };
   for (const info of classes) {
     if (cpathOf(rows, fileName, info.name) === undefined) continue;

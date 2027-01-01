@@ -482,7 +482,7 @@ export { CurrentAttributes } from "./current-attributes.js";
 export { SecurityUtils } from "./security-utils.js";
 export { StringInquirer } from "./string-inquirer.js";
 export { inquiry } from "./core-ext/string/inquiry.js";
-export { stripThenable } from "./strip-thenable.js";
+export { stripThenable, type Thenless } from "./strip-thenable.js";
 export { StringIO } from "@blazetrails/ruby-compat/string-io";
 export { EnvironmentInquirer } from "./environment-inquirer.js";
 export { Reloader } from "./reloader.js";

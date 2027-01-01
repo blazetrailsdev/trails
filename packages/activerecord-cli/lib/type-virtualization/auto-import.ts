@@ -2,7 +2,7 @@ import * as ts from "./ts-ast.js";
 import { underscore } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
 import { walk, type ClassInfo, type WalkOptions } from "./walker.js";
-import type { ConstantTableRows } from "./constant-table.js";
+import { localNameOf, type ConstantTableRows } from "./constant-table.js";
 import { resolveAssociationTarget } from "./resolve-target.js";
 import { isAssociationCall } from "./inherited-declarations.js";
 import { classKeyFile, classKeyName, shortestClassKey } from "./transitive-extends-walker.js";
@@ -19,11 +19,11 @@ const directoryOf = (file: string): string => file.slice(0, Math.max(file.lastIn
 function constantPath(
   { constantTable = new Map(), root }: Namespaces,
   file: string,
-  exportName?: string,
+  className?: string,
 ): string | undefined {
   for (const [cpath, row] of constantTable) {
     if (row?.fileName !== file) continue;
-    if (exportName === undefined || row.exportName === exportName) return underscore(cpath);
+    if (className === undefined || localNameOf(row) === className) return underscore(cpath);
   }
   if (root === undefined || !slashed(file).startsWith(`${slashed(root)}/`)) return undefined;
   const [, dir, path] =
