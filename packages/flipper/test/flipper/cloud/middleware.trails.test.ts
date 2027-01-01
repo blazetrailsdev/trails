@@ -56,6 +56,10 @@ describe("Flipper::Cloud::Middleware", () => {
     expect((await post({ age: 301 }, { signatureTolerance: null })).status).toBe(200);
   });
 
+  it("rejects a request with no signature", async () => {
+    expect((await new Session(Cloud.app(flipper)).post("/", payload)).status).toBe(400);
+  });
+
   it.each([
     [402, 402],
     [503, 500],

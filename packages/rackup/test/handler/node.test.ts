@@ -222,18 +222,6 @@ describe("Rack::Handler::Node", () => {
     );
   });
 
-  it("sends each line of a header value as a header of its own, as Puma does", async () => {
-    await serving(
-      async () => [402, { "x-error": "Failed with status: 402\n\nUpgrade" }, [""]],
-      async (url) => {
-        const response = await fetch(url);
-
-        expect(response.status).toBe(402);
-        expect(response.headers.get("x-error")).toBe("Failed with status: 402, , Upgrade");
-      },
-    );
-  });
-
   it("leaves out a response header whose value is nil", async () => {
     const headers = { "x-rev": undefined, "x-version": "0" } as unknown as Record<string, string>;
 

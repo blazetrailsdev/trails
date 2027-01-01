@@ -8,10 +8,6 @@ import { Engine } from "../engine.js";
 import { Flipper } from "../flipper.js";
 import type { MemoizerOptions } from "../middleware/memoizer.js";
 
-if (ENV["FLIPPER_CLOUD_TOKEN"] != null || Flipper.namedConfigurations().some((n) => n.isCloud())) {
-  await import("../cloud.js");
-}
-
 Trails.application!.routes().draw(function (this: Mapper) {
   const cloudMounts: [path: string, cloudApp: RackApp][] = [];
 
