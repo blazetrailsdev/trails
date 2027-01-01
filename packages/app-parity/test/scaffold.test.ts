@@ -988,6 +988,15 @@ end
 `,
       "rails/app/models/book.rb":
         "class Book < ActiveRecord::Base; def self.table_name=(value); end; end",
+      "rails/app/channels/page_channel.rb":
+        "class PageChannel < ActionCable::Channel::Base; def extract_action(data) = 1; end",
+      "rails/app/models/page.rb": "class Page < ActiveRecord::Base; def self.table_name = 1; end",
+      "rails/app/models/leaf.rb": `class Leaf < ActiveRecord::Base
+  def self.table_name(scope = nil) = "leaves"
+  class Missing < StandardError; def message = "no leaf"; end
+end
+class Twig < Page; def self.table_name(scope = nil) = "twigs"; end
+`,
       "rails/app/controllers/base_controller.rb": `class BaseController < ActionController::Base
   def status; end
   private
@@ -1008,18 +1017,38 @@ end
     const cwd = await link();
     await scaffold(app, []);
     const members = async (file: string) =>
-      (await read(file)).match(/^ {2}(\/\/ @ts.*|\w.*(?= \{$))/gm)!.map((line) => line.trim());
+      (await read(file))
+        .match(/^(?: {2}|(?=\/\/))(\/\/ @ts.*|\w.*(?= \{$))/gm)!
+        .map((line) => line.trim());
     expect(await members("app/models/missing-page.ts")).toEqual([
       "get message(): never",
+      "set message(value: any)",
       "page(): never",
     ]);
     expect(await members("app/models/missing-cover.ts")).toEqual([
       "get message(): never",
+      "set message(value: any)",
       "page(): never",
     ]);
     expect(await members("app/models/shelf.ts")).toEqual([
       "static get tableName(): never",
       "static set tableName(value: unknown)",
+    ]);
+    expect(await members("app/channels/page-channel.ts")).toEqual([
+      "// @ts-expect-error extractAction is private in ActionCable::Channel::Base",
+      "extractAction(data: unknown): never",
+    ]);
+    expect(await members("app/models/page.ts")).toEqual([
+      "static get tableName(): never",
+      "static set tableName(value: any)",
+    ]);
+    expect(await members("app/models/leaf.ts")).toEqual([
+      "// @ts-expect-error tableName is an accessor of ActiveRecord::Base",
+      "static tableName(scope: unknown = null): never",
+      "get message(): never",
+      "set message(value: any)",
+      "// @ts-expect-error tableName is an accessor of Page",
+      "static tableName(scope: unknown = null): never",
     ]);
     expect(await members("app/controllers/base-controller.ts")).toEqual([
       "// @ts-expect-error status is an accessor of ActionController::Base",
@@ -1040,6 +1069,13 @@ end
     ]);
     const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
     expect(tsc).toMatchObject({ status: 0, stdout: "" });
+    const script = `${BOOT}const { Page } = await import("./app/models/page.ts");
+Page.tableName = "leaves"; process.stdout.write(Page._tableName);`;
+    const node = spawnSync("node", ["--input-type=module", "-e", script], {
+      cwd,
+      encoding: "utf8",
+    });
+    expect(node).toMatchObject({ stderr: "", stdout: "leaves" });
     for (const level of Object.values((await report(app)).levels)) {
       expect(level.items.filter((i) => i.status !== "matched")).toEqual([]);
     }

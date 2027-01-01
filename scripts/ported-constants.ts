@@ -114,10 +114,16 @@ function rowsOf(
 ): Map<string, readonly [file: string, name: string]> {
   const rows = new Map<string, readonly [string, string]>();
   const isCore = path.basename(dir) === "ruby-compat";
+  const roots = new Set([
+    ...sources.flatMap(({ text }) => [...text.matchAll(TOP_LEVEL)].map(([, name]) => name)),
+    ...constSets.flatMap(({ space, name }) => (space === "TopLevel" ? [name] : [])),
+  ]);
   for (const { file, text } of isCore ? [] : sources) {
     for (const [, name, value] of text.matchAll(TOP_LEVEL)) rows.set(name, [file, value]);
   }
   for (const { file, name, value, space, owner } of constSets) {
+    const isRoot = space === "TopLevel" || roots.has(space.split(".")[0]);
+    if (owner === null && !isRoot) throw new Error(`${file}: ${space} has no Ruby class path`);
     const path = space === "TopLevel" ? [] : [owner ?? space.replaceAll(".", "::")];
     rows.set([...path, name].join("::"), [file, value]);
   }

@@ -181,7 +181,8 @@ export function defaultValue(
   options: Options,
 ): unknown {
   const expression = dialect === "sqlite" ? sql.replace(/^\((.*)\)$/s, "$1").trim() : sql;
-  const blob = type === "binary" && dialect === "sqlite" && /^x'(.*)'$/i.exec(expression);
+  const hex = { postgresql: /(?!)/, mysql: /^0x(.*)$/i, sqlite: /^x'(.*)'$/i }[dialect];
+  const blob = type === "binary" && hex.exec(expression);
   if (blob) return { $bytes: bytesOf(blob[1]) };
   const value = literal(expression, dialect);
   if (value === undefined) {

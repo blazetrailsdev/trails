@@ -10,9 +10,11 @@ export interface Override {
 export interface InheritedMember {
   isAccessor: boolean;
   isCallable: boolean;
+  isPrivate: boolean;
   isController: boolean;
   isMethodRefused: boolean;
   isGetterRefused: boolean;
+  isWritable: boolean;
 }
 
 export const overrideKey = ({ base, isStatic, name }: Override): string =>
@@ -77,22 +79,28 @@ export function inheritedMembers(
     const construct = type.getConstructSignatures()[0];
     const owner = override.isStatic ? type : construct?.getReturnType();
     const member = owner && checker.getPropertyOfType(owner, override.name);
-    if (!member || member.flags & ts.SymbolFlags.Method) return [];
+    const isPrivate = (member?.declarations ?? []).some(
+      (node) => (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Private) !== 0,
+    );
+    if (!member || (member.flags & ts.SymbolFlags.Method && !isPrivate)) return [];
     const read = checker.getNonNullableType(checker.getTypeOfSymbol(member));
     const isCallable = read.getCallSignatures().length > 0;
     const isAccessor = (member.flags & ts.SymbolFlags.Accessor) !== 0;
     const isController = checker.getPropertyOfType(owner, "processAction") !== undefined;
-    return [{ override, isCallable, isAccessor, isController }];
+    return [{ override, isCallable, isAccessor, isPrivate, isController }];
   });
   if (members.length === 0) return new Map();
 
   const probes = members.flatMap(({ override }, i) => {
     const lead = override.isStatic ? "static " : "";
+    const { name } = override;
     return [
       `class Method${i} extends ${aliasOf(override)} {`,
-      `  ${lead}${override.name}(..._args: unknown[]): never { throw 0; } }`,
+      `  ${lead}${name}(..._args: unknown[]): never { throw 0; } }`,
       `class Getter${i} extends ${aliasOf(override)} {`,
-      `  ${lead}get ${override.name}(): never { throw 0; } }`,
+      `  ${lead}get ${name}(): never { throw 0; } }`,
+      `class Writer${i} extends ${aliasOf(override)} { ${lead}get ${name}(): never { throw 0; }`,
+      `  ${lead}set ${name}(value: any) { super.${name} = value; } }`,
     ];
   });
   const { source, program } = programOf(file, [...imports, ...probes], first.program);
@@ -100,15 +108,20 @@ export function inheritedMembers(
     program.getSemanticDiagnostics(source).flatMap(({ start, code }) => {
       const line = source.getLineAndCharacterOfPosition(start!).line - imports.length;
       const isMember = line % 2 === 1;
-      return isMember || code === STATIC_SIDE ? [line - Number(isMember)] : [];
+      return isMember || CLASS_SIDE.includes(code) ? [line - Number(isMember)] : [];
     }),
   );
   return new Map(
     members.map(({ override, ...member }, i) => [
       overrideKey(override),
-      { ...member, isMethodRefused: refused.has(4 * i), isGetterRefused: refused.has(4 * i + 2) },
+      {
+        ...member,
+        isMethodRefused: refused.has(6 * i),
+        isGetterRefused: refused.has(6 * i + 2),
+        isWritable: !refused.has(6 * i + 4),
+      },
     ]),
   );
 }
 
-const STATIC_SIDE = 2417;
+const CLASS_SIDE = [2415, 2417];

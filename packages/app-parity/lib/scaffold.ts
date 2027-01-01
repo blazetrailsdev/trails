@@ -351,6 +351,14 @@ class Ancestry {
   }
 }
 
+interface Form {
+  isGetter: boolean;
+  isForwarding?: boolean;
+  isRefusedWriter?: boolean;
+  refusal?: string;
+  isOnClass?: boolean;
+}
+
 class ScaffoldedFile {
   readonly #imports = new Map<string, Set<string>>();
   readonly #sources = new Map<string, string>();
@@ -411,10 +419,12 @@ class ScaffoldedFile {
     if (isStatic) {
       const type = this.ancestry.isLoose(name) ? ": any" : "";
       const body = this.classBody(name, owner).replace(/\n(?=[^\n])/g, "\n  ");
-      blocks.push(`  static ${shortName(name)}${type} = class${body};`);
+      const note = this.classNote(name).replace(/^(?=.)/, "  ");
+      blocks.push(`${note}  static ${shortName(name)}${type} = class${body};`);
     } else if (owner.values) blocks.push(this.enumFor(name, owner.values));
     else if (owner.class) {
-      blocks.push(`export class ${this.#names.get(name)}${this.classBody(name, owner)}`);
+      const body = this.classBody(name, owner);
+      blocks.push(`${this.classNote(name)}export class ${this.#names.get(name)}${body}`);
     } else blocks.push(this.moduleFor(name));
   }
 
@@ -703,11 +713,7 @@ class ScaffoldedFile {
     return undefined;
   }
 
-  private formOf(
-    method: RubyMethod,
-    name: string,
-    info = this.info,
-  ): { isGetter: boolean; isRefusedWriter?: boolean; refusal?: string; from?: string } {
+  private formOf(method: RubyMethod, name: string, info = this.info): Form {
     const isMethod = { isGetter: false };
     const port = this.portedSuperclass(method.owner, info);
     if (port === undefined || name === "constructor") return isMethod;
@@ -717,21 +723,34 @@ class ScaffoldedFile {
     if (method.name.endsWith("=")) return { isGetter: false, isRefusedWriter: true };
     const isAction = member.isController && method.action === true && !method.singleton;
     const isCalled = member.isCallable || isAction || (method.params ?? []).length > 0;
+    const writer = { ...method, name: `${method.name}=` };
+    const isForwarding = member.isWritable || this.overridden(writer, info).length > 0;
     const [above] = this.overridden(method, info);
     if (above) {
       const { file } = this.homes.get(above.owner)!;
       if (!this.formOf(above, name, this.code[file]).isGetter) return isMethod;
-      if (!isCalled) return { isGetter: true };
-      return method.singleton
-        ? isMethod
-        : { ...isMethod, refusal: "an accessor", from: above.owner };
+      if (!isCalled) return { isGetter: true, isForwarding };
+      const refusal = `${name} is an accessor of ${above.owner}`;
+      return { isGetter: false, refusal, isOnClass: method.singleton };
     }
-    const refusal = member.isAccessor ? "an accessor" : "a property";
-    if (method.singleton) return { isGetter: !isCalled && !member.isGetterRefused };
-    const isGetter = !isCalled;
-    return isGetter && !member.isGetterRefused
-      ? { isGetter }
-      : { isGetter, refusal, from: constant };
+    if (member.isPrivate) {
+      return { isGetter: false, refusal: `${name} is private in ${constant}`, isOnClass: true };
+    }
+    const kind = member.isAccessor ? "an accessor" : "a property";
+    const refusal = `${name} is ${kind} of ${constant}`;
+    if (!isCalled && !member.isGetterRefused) return { isGetter: true, isForwarding };
+    const isGetter = !isCalled && !method.singleton;
+    return { isGetter, isForwarding, refusal, isOnClass: method.singleton };
+  }
+
+  private classNote(owner: string): string {
+    const refusals = [true, false].flatMap((isStatic) =>
+      this.named(this.methodsOf(owner, isStatic)).flatMap(([name, method]) => {
+        const { refusal, isOnClass } = this.formOf(method, name);
+        return refusal && isOnClass ? [refusal] : [];
+      }),
+    );
+    return refusals.length > 0 ? `// @ts-expect-error ${refusals.join(", ")}\n` : "";
   }
 
   private hasOverride(method: RubyMethod, test: (override: RubyMethod) => boolean): boolean {
@@ -849,8 +868,9 @@ class ScaffoldedFile {
       const lead = isConstructor && superCall !== "" ? `${superCall}\n    ` : "";
       const type = isConstructor ? "" : ": never";
       const body = (line: number) => `{\n    ${lead}${this.raise(line)}\n  }${end}`;
-      const { isGetter, isRefusedWriter, refusal, from } = this.formOf(method, name);
-      const note = refusal ? `  // @ts-expect-error ${name} is ${refusal} of ${from}\n` : "";
+      const { isGetter, isForwarding, isRefusedWriter, ...form } = this.formOf(method, name);
+      const { refusal, isOnClass } = form;
+      const note = refusal && !isOnClass ? `  // @ts-expect-error ${refusal}\n` : "";
       if (!isGetter) {
         const setter = candidatesFor(method).find((c) => c.startsWith("set") && !isTaken(c));
         const written = (isRefusedWriter && setter) || name;
@@ -859,7 +879,10 @@ class ScaffoldedFile {
       }
       const getter = `${note}  ${prefix}get ${name}()${type} ${body(method.line)}`;
       const writer = methods.filter((m) => m.name === `${method.name}=`).at(-1);
-      if (writer?.params?.map((p) => p.kind).join() !== "req") return { method, text: getter };
+      if (writer?.params?.map((p) => p.kind).join() !== "req") {
+        const forward = `  ${prefix}set ${name}(value: any) {\n    super.${name} = value;\n  }${end}`;
+        return { method, text: isForwarding ? `${getter}\n\n${forward}` : getter };
+      }
       paired.add(writer);
       const signature = `${prefix}set ${name}(${this.parameters(writer)})`;
       return { method, text: `${getter}\n\n  ${signature} ${body(writer.line)}` };
