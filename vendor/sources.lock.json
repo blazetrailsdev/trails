@@ -364,6 +364,10 @@
       "ref": "v1.0.1",
       "sha": "fc4b05267986bb49ae05b109a7a2a82c74fade73"
     },
+    "puma": {
+      "ref": "v8.0.2",
+      "sha": "8085b75e79e3f7f1a96e5b488d74a71f62edd24d"
+    },
     "pundit": {
       "ref": "v2.5.2",
       "sha": "2d665d67a26f794987df926e49676948fe115289"

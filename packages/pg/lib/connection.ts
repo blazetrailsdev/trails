@@ -493,6 +493,7 @@ export class Connection {
   async finish(): Promise<void> {
     _rbCheckFrozen(this);
     if (this.isFinished()) throw new ConnectionBad("connection is closed", { connection: this });
+    this._abandonConnect();
     try {
       await this.client.end();
     } catch (error) {
@@ -814,38 +815,66 @@ export class Connection {
    * @noRailsEquivalent PERMANENT
    */
   _connectStart(): void {
-    this._errorMessage = "";
+    this._errorMessage = engine!._connectOptions2(this.connParams) ?? "";
     this._connectError = null;
+    if (this._errorMessage !== "") {
+      this.bad = true;
+      return;
+    }
     this._pollStatus = PG.PGRES_POLLING_WRITING;
     this._whichhost = 0;
     const nhosts = engine!._connhost(this.connParams).length;
-    this._connecting = (async () => {
+    const connect = async (): Promise<void> => {
       let sslTries = engine!._sslTries(this.connParams, 0);
       let attempt = 0;
+      let failures = "";
       for (;;) {
-        const failure = await engine!._connect(this.client, sslTries[attempt]);
+        const { client, connParams } = this;
+        this._errorMessage =
+          failures + engine!._hostIdentityInfo(client, connParams, this._whichhost);
+        const failure = await engine!._connect(
+          client,
+          connParams,
+          this._whichhost,
+          sslTries[attempt],
+        );
+        if (this._connecting !== connecting) return;
         if (failure === null) {
+          this._errorMessage = "";
           this._pollStatus = PG.PGRES_POLLING_OK;
           return;
         }
-        const { error, isSslRetried, isSslRefused } = failure;
-        if (!isSslRefused || sslTries.length === 1) {
-          this._connectError = error;
-          this._errorMessage += `${(error as { message?: string })?.message ?? String(error)}\n`;
+        const isRetried = failure.isSslRetried && ++attempt < sslTries.length;
+        if (!failure.isSslRefused || !isRetried) {
+          this._connectError = failure.error;
+          failures += failure.message;
         }
-        if (isSslRetried && ++attempt < sslTries.length) {
-          this.client.connection?.stream?.destroy();
-          this._swapClient(engine!.newClient(this.connParams, this._whichhost, sslTries[attempt]));
+        this._errorMessage = failures;
+        if (isRetried) {
+          client.connection?.stream?.destroy();
+          this._swapClient(engine!.newClient(connParams, this._whichhost, sslTries[attempt]));
           continue;
         }
-        if (this._whichhost + 1 >= nhosts) break;
+        if (!failure.isNextHostTried || this._whichhost + 1 >= nhosts) break;
         this._whichhost += 1;
-        sslTries = engine!._sslTries(this.connParams, this._whichhost);
+        sslTries = engine!._sslTries(connParams, this._whichhost);
         attempt = 0;
-        this._swapClient(engine!.newClient(this.connParams, this._whichhost));
+        this._swapClient(engine!.newClient(connParams, this._whichhost));
       }
       this._pollStatus = PG.PGRES_POLLING_FAILED;
-    })();
+    };
+    const connecting = connect();
+    this._connecting = connecting;
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private _abandonConnect(): void {
+    if (this._pollStatus !== PG.PGRES_POLLING_WRITING) return;
+    this._connecting = null;
+    this.client.connection?.stream?.destroy();
   }
 
   /**
@@ -874,6 +903,7 @@ export class Connection {
   /** @internal */
   async resetStart2(conninfo: string): Promise<null> {
     const client = this.client;
+    this._abandonConnect();
     await client.end().catch(() => null);
 
     this.connParams = _conninfoHashOf(conninfo);
@@ -970,7 +1000,6 @@ export class Connection {
   /**
    * @internal
    * @missingRailsArgs join — PERMANENT
-   * @inventedArm throw — PERMANENT
    */
   private async pollingLoop(pollMeth: "connectPoll" | "resetPoll"): Promise<void> {
     const connectTimeout = this.conninfoHash().connectTimeout;
@@ -1023,11 +1052,10 @@ export class Connection {
     if (this.status() != PG.CONNECTION_OK) {
       const msg = this.errorMessage() ?? "";
       await this.finish();
-      if (this._connectError != null && connectionErrors.length == 0)
-        throw engine!.pgError(this, this._connectError, ConnectionBad);
-      throw new ConnectionBad(connectionErrors.map((e) => e + "\n").join("") + msg, {
+      const error = new ConnectionBad(connectionErrors.map((e) => e + "\n").join("") + msg, {
         connection: this,
       });
+      throw engine!.pgError(this, this._connectError ?? error, error);
     }
   }
 
@@ -1812,6 +1840,7 @@ async function _waitConnecting(
 function _conninfoHashOf(conninfo: string): Record<string, unknown> {
   const hash: Record<string, unknown> = {};
   for (const h of Connection.conninfoParse(conninfo)) if (h.val != null) hash[h.keyword] = h.val;
+  if (hash.sslrootcert === "system") hash.sslmode ??= "verify-full";
   return hash;
 }
 

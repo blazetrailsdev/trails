@@ -1,4 +1,14 @@
-import { checkServerIdentity, type PeerCertificate } from "node:tls";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { File } from "@blazetrails/ruby-compat/file";
+import {
+  checkServerIdentity,
+  type ConnectionOptions,
+  createSecureContext,
+  getCACertificates,
+  type PeerCertificate,
+  type SecureContextOptions,
+} from "node:tls";
 import pg from "pg";
 import { ConnectionBad, Error as PGError, lookupErrorClass, UnableToSend } from "../exceptions.js";
 import { Result } from "../result.js";
@@ -7,6 +17,7 @@ import type { TypeMap } from "../type-map.js";
 import { Constants } from "../pg.js";
 
 export type Protocol = pg.Connection & {
+  ssl?: ConnectionOptions | false;
   connect(portOrPath: string | number, host?: string): void;
   cancel(processID: number, secretKey: number): void;
   parse(query: object): void;
@@ -29,6 +40,7 @@ export type Client = Omit<pg.Client, "connection"> & {
   connection?: Protocol;
   processID?: number | null;
   secretKey?: number | null;
+  enableChannelBinding?: boolean;
   _activeQuery?: unknown;
   _ending?: boolean;
   _ended?: boolean;
@@ -58,28 +70,222 @@ export function _sslTries(connParams: Record<string, unknown>, whichhost: number
 }
 
 /** @noRailsEquivalent PERMANENT */
+export function _connectOptions2(connParams: Record<string, unknown>): string | null {
+  const { channelBinding, sslmode, sslcertmode, sslrootcert } = connParams;
+  if (channelBinding != null && !CHANNEL_BINDINGS.includes(String(channelBinding)))
+    return `invalid channel_binding value: "${channelBinding}"\n`;
+  if (sslmode != null && !SSLMODES.includes(String(sslmode)))
+    return `invalid sslmode value: "${sslmode}"\n`;
+  if (sslrootcert === "system" && sslmode !== "verify-full")
+    return `weak sslmode "${sslmode}" may not be used with sslrootcert=system (use "verify-full")\n`;
+  if (sslcertmode != null && !SSLCERTMODES.includes(String(sslcertmode)))
+    return `invalid sslcertmode value: "${sslcertmode}"\n`;
+  return null;
+}
+
+const CHANNEL_BINDINGS = ["disable", "prefer", "require"];
+const SSLMODES = ["disable", "allow", "prefer", "require", "verify-ca", "verify-full"];
+const SSLCERTMODES = ["disable", "allow", "require"];
+
+async function _initializeSsl(connParams: Record<string, unknown>): Promise<ConnectionOptions> {
+  const filename = (value: unknown, name: string): string =>
+    value == null || value === "" ? `${Dir.home()}/.postgresql/${name}` : String(value);
+  const reason = (error: unknown): string =>
+    (error as { reason?: string }).reason ?? (error as Error).message;
+  const options: SecureContextOptions = {};
+
+  const rootcert = filename(connParams.sslrootcert, "root.crt");
+  if (rootcert === "system") {
+    options.ca = getCACertificates("system");
+  } else if (await File.isExistAsync(rootcert)) {
+    const ca = await File.readAsync(rootcert).catch((error: unknown) => {
+      throw new Error(`could not read root certificate file "${rootcert}": ${reason(error)}`, {
+        cause: error,
+      });
+    });
+    if (!/-----BEGIN (?:X509 |TRUSTED )?CERTIFICATE-----/.test(ca))
+      throw new Error(
+        `could not read root certificate file "${rootcert}": no certificate or crl found`,
+      );
+    options.ca = ca;
+  } else if (String(connParams.sslmode).startsWith("verify")) {
+    throw new Error(
+      `root certificate file "${rootcert}" does not exist\n` +
+        "Either provide the file, use the system's trusted roots with sslrootcert=system, " +
+        "or change sslmode to disable server certificate verification.",
+    );
+  }
+
+  const cert = filename(connParams.sslcert, "postgresql.crt");
+  if (connParams.sslcertmode !== "disable" && (await File.isExistAsync(cert))) {
+    try {
+      options.cert = await File.readAsync(cert);
+      createSecureContext(options);
+    } catch (error) {
+      throw new Error(`could not read certificate file "${cert}": ${reason(error)}`, {
+        cause: error,
+      });
+    }
+    const key = filename(connParams.sslkey, "postgresql.key");
+    const buf = await File.statAsync(key).catch((error: unknown) => {
+      throw new Error(
+        (error as { code?: string }).code === "ENOENT"
+          ? `certificate present, but not private key file "${key}"`
+          : `could not stat private key file "${key}": ${reason(error)}`,
+        { cause: error },
+      );
+    });
+    if (!buf.isFile()) throw new Error(`private key file "${key}" is not a regular file`);
+    if (!File.ALT_SEPARATOR && (buf.mode & (buf.uid === 0 ? 0o037 : 0o077)) !== 0)
+      throw new Error(
+        `private key file "${key}" has group or world access; file must have permissions ` +
+          "u=rw (0600) or less if owned by the current user, or permissions u=rw,g=r (0640) " +
+          "or less if owned by root",
+      );
+    try {
+      options.key = await File.readAsync(key);
+      if (connParams.sslpassword != null) options.passphrase = String(connParams.sslpassword);
+      createSecureContext(options);
+    } catch (error) {
+      throw new Error(`could not load private key file "${key}": ${reason(error)}`, {
+        cause: error,
+      });
+    }
+  }
+
+  return {
+    secureContext: createSecureContext(options),
+    ...(options.ca === undefined ? {} : { rejectUnauthorized: true }),
+  };
+}
+
+function _requireChannelBinding(client: Client, connection: Protocol): void {
+  let isBound = false;
+  const refuse = (message: string): void => {
+    connection.emit("error", new Error(message));
+    connection.stream.destroy();
+  };
+  for (const event of ["authenticationCleartextPassword", "authenticationMD5Password"]) {
+    connection.on(event, () =>
+      refuse("channel binding required but not supported by server's authentication request"),
+    );
+  }
+  connection.on("authenticationSASL", ({ mechanisms }: { mechanisms: string[] }) => {
+    if (!client.ssl) refuse("channel binding required, but SSL not in use");
+    else if (client.enableChannelBinding !== true || !mechanisms.includes("SCRAM-SHA-256-PLUS"))
+      refuse(
+        "channel binding is required, but server did not offer an authentication method " +
+          "that supports channel binding",
+      );
+  });
+  connection.on("authenticationSASLFinal", () => (isBound = true));
+  connection.on("authenticationOk", () => {
+    if (!isBound)
+      refuse("channel binding required, but server authenticated client without channel binding");
+  });
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function _hostIdentityInfo(
+  client: Client,
+  connParams: Record<string, unknown>,
+  whichhost: number,
+): string {
+  const { hostaddr, ...ch } = _connhost(connParams)[whichhost];
+  const host = ch.host !== "" ? ch.host : String(client.host);
+  if (hostaddr === "" && host.startsWith("/"))
+    return `connection to server on socket "${host}/.s.PGSQL.${client.port}" failed: `;
+  const displayed = hostaddr !== "" ? hostaddr : host;
+  const addr = (client.connection?.stream as { remoteAddress?: string } | undefined)?.remoteAddress;
+  const resolved = addr == null || addr === displayed ? "" : ` (${addr})`;
+  return `connection to server at "${displayed}"${resolved}, port ${client.port} failed: `;
+}
+
+function _connectFailureReason(error: unknown, isHandshake: boolean, isSocket: boolean): string {
+  if (error instanceof pg.DatabaseError) return emptyResult(error).errorMessage();
+  const { code, message } = error as { code?: string; message: string };
+  if (message === "The server does not support SSL connections")
+    return "server does not support SSL, but SSL was required\n";
+  if (message === "Connection terminated unexpectedly")
+    return (
+      "server closed the connection unexpectedly\n" +
+      "\tThis probably means the server terminated abnormally\n" +
+      "\tbefore or while processing the request.\n"
+    );
+  if (isHandshake && code != null && code !== "ERR_TLS_CERT_ALTNAME_INVALID")
+    return `SSL error: ${message}\n`;
+  if (code == null || !Object.hasOwn(Errno, code)) return `${message}\n`;
+  const strerror = new Errno[code as keyof typeof Errno]().message;
+  if (code !== "ECONNREFUSED" && code !== "ENOENT") return `${strerror}\n`;
+  return isSocket
+    ? `${strerror}\n\tIs the server running locally and accepting connections on that socket?\n`
+    : `${strerror}\n\tIs the server running on that host and accepting TCP/IP connections?\n`;
+}
+
+/** @noRailsEquivalent PERMANENT */
 export async function _connect(
   client: Client,
+  connParams: Record<string, unknown>,
+  whichhost: number,
   useSsl: boolean,
-): Promise<{ error: unknown; isSslRetried: boolean; isSslRefused: boolean } | null> {
+): Promise<{
+  error: unknown;
+  message: string;
+  isSslRetried: boolean;
+  isSslRefused: boolean;
+  isNextHostTried: boolean;
+} | null> {
   const { connection } = client;
+  const { channelBinding } = connParams;
+  let sslError: unknown = null;
+  let connected = false;
   let reply: Uint8Array | null = null;
   let secured = false;
   let authenticated = false;
-  connection?.stream?.once?.("data", (chunk: Uint8Array) => (reply = chunk));
-  connection?.once?.("sslconnect", () =>
-    connection.stream.once("secureConnect", () => (secured = true)),
-  );
+  let identity = _hostIdentityInfo(client, connParams, whichhost);
+  connection?.once?.("connect", () => {
+    connected = true;
+    identity = _hostIdentityInfo(client, connParams, whichhost);
+  });
+  connection?.stream?.once?.("data", (chunk: Uint8Array) => {
+    reply = chunk;
+    if (sslError === null || Buffer.from(chunk).toString() !== "S") return;
+    connection.emit("error", sslError);
+    connection.stream.destroy();
+  });
+  connection?.once?.("sslconnect", () => {
+    const stream = connection.stream as { getPeerCertificate?: unknown };
+    client.enableChannelBinding =
+      channelBinding !== "disable" && typeof stream.getPeerCertificate === "function";
+    connection.stream.once("secureConnect", () => (secured = true));
+  });
   connection?.once?.("authenticationOk", () => (authenticated = true));
+  if (channelBinding === "require" && connection != null)
+    _requireChannelBinding(client, connection);
   try {
+    if (useSsl && connection?.ssl) {
+      await _initializeSsl(connParams).then(
+        (options) => Object.assign(connection.ssl as ConnectionOptions, options),
+        (error: unknown) => (sslError = error),
+      );
+      if (connection.stream.destroyed) throw new Error("Connection terminated");
+    }
     await client.connect();
     return null;
   } catch (error) {
     const isHandshake = useSsl && reply !== null && !secured;
+    const isServerError = error instanceof pg.DatabaseError && !authenticated;
+    const { host, hostaddr } = _connhost(connParams)[whichhost];
+    const isUntranslated = (error as { syscall?: string } | null)?.syscall === "getaddrinfo";
     return {
       error,
-      isSslRetried: isHandshake || (error instanceof pg.DatabaseError && !authenticated),
+      message: isUntranslated
+        ? `could not translate host name "${host}" to address: ${(error as Error).message}\n`
+        : identity +
+          _connectFailureReason(error, isHandshake, hostaddr === "" && host.startsWith("/")),
+      isSslRetried: isHandshake || isServerError,
       isSslRefused: isHandshake && Buffer.from(reply!).toString() === "N",
+      isNextHostTried: !connected || (isServerError && error.code === "57P03"),
     };
   }
 }
@@ -210,7 +416,7 @@ function param(
   return value;
 }
 
-export function pgError(conn: Connection, error: unknown, klass?: typeof PGError): unknown {
+export function pgError(conn: Connection, error: unknown, connectionBad?: ConnectionBad): unknown {
   if (
     !(error instanceof Error) ||
     error instanceof PGError ||
@@ -223,8 +429,8 @@ export function pgError(conn: Connection, error: unknown, klass?: typeof PGError
   }
   const { _ending, _ended, _queryable, _connectionError } = conn.client;
   let wrapped: PGError;
-  if (klass != null) {
-    wrapped = new klass(`${error.message}\n`, { connection: conn });
+  if (connectionBad != null) {
+    wrapped = connectionBad;
   } else if (error instanceof pg.DatabaseError) {
     wrapped = new (lookupErrorClass(error.code ?? null))(error.message, {
       connection: conn,
@@ -266,14 +472,21 @@ export function _clientConfig(
       : {};
   let ssl: pg.ClientConfig["ssl"];
   if (!useSsl) ssl = false;
-  else if (sslmode === "verify-ca") ssl = { checkServerIdentity: () => undefined, ...sni };
   else if (sslmode === "verify-full") {
     ssl = {
       checkServerIdentity: (_host: string, cert: PeerCertificate) =>
-        checkServerIdentity(ch.host, cert),
+        ch.host === ""
+          ? new Error("host name must be specified for a verified SSL connection")
+          : checkServerIdentity(ch.host, cert),
       ...sni,
     };
-  } else ssl = { rejectUnauthorized: false, ...sni };
+  } else {
+    ssl = {
+      rejectUnauthorized: sslmode === "verify-ca",
+      checkServerIdentity: () => undefined,
+      ...sni,
+    };
+  }
   return {
     user: connParams.user as string | undefined,
     database: connParams.dbname as string | undefined,
@@ -284,7 +497,6 @@ export function _clientConfig(
     client_encoding: connParams.clientEncoding as string | undefined,
     application_name: connParams.applicationName as string | undefined,
     fallback_application_name: connParams.fallbackApplicationName as string | undefined,
-    connectionTimeoutMillis: seconds(connParams.connectTimeout),
     keepAlive: connParams.keepalives == null ? undefined : String(connParams.keepalives) !== "0",
     keepAliveInitialDelayMillis: seconds(connParams.keepalivesIdle),
     ...(connParams.replication == null ? {} : { replication: connParams.replication }),

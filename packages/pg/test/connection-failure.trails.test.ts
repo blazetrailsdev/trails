@@ -1,0 +1,311 @@
+import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer, type AddressInfo, type Server, type Socket } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { TLSSocket } from "node:tls";
+import { fileURLToPath } from "node:url";
+import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
+import pg from "pg";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { PG } from "../lib/index.js";
+
+const SSL_REQUEST = 80877103;
+const SERVER_CRT = fileURLToPath(new URL("./support/ssl/server.crt", import.meta.url));
+const SERVER_KEY = fileURLToPath(new URL("./support/ssl/server.key", import.meta.url));
+const IS_RUNNING = "\n\tIs the server running on that host and accepting TCP/IP connections?\n";
+
+const message = (type: string, body: Buffer | string) => {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(Buffer.byteLength(body) + 4);
+  return Buffer.concat([Buffer.from(type), length, Buffer.from(body)]);
+};
+const authentication = (code: number, body = "") =>
+  message("R", Buffer.concat([Buffer.from([0, 0, 0, code]), Buffer.from(body)]));
+const TRUST = Buffer.concat([authentication(0), message("Z", "I")]);
+const CLEARTEXT = authentication(3);
+const SCRAM = authentication(10, "SCRAM-SHA-256\0\0");
+const SCRAM_PLUS = authentication(10, "SCRAM-SHA-256-PLUS\0SCRAM-SHA-256\0\0");
+const fatal = (code: string, fields: string) =>
+  message("E", `SFATAL\0VFATAL\0C${code}\0${fields}\0\0`);
+const REFUSED = fatal("28000", "Mno pg_hba.conf entry");
+
+const servers: Server[] = [];
+const sockets = new Set<Socket>();
+
+const pghost = env["PGHOST"];
+beforeAll(() => setEnv("PGHOST", undefined));
+afterAll(() => setEnv("PGHOST", pghost));
+
+afterEach(async () => {
+  for (const socket of sockets) socket.destroy();
+  sockets.clear();
+  for (const server of servers.splice(0)) await new Promise((resolve) => server.close(resolve));
+});
+
+async function serve(
+  reply: Buffer | null,
+  { offersTls = false } = {},
+): Promise<{ port: number; received: string[]; clientCerts: (string | undefined)[] }> {
+  const received: string[] = [];
+  const clientCerts: (string | undefined)[] = [];
+  const tls = { key: await readFile(SERVER_KEY), cert: await readFile(SERVER_CRT) };
+  const startup = (socket: Socket) => {
+    socket.on("data", (data: Buffer) => received.push(data.toString("latin1")));
+    if (reply === null) return;
+    if (reply[0] === "E".charCodeAt(0)) socket.end(reply);
+    else socket.write(reply);
+  };
+  const server = createServer((socket) => {
+    sockets.add(socket);
+    socket.on("error", () => {});
+    const first = (data: Buffer) => {
+      if (data.readUInt32BE(4) !== SSL_REQUEST) return startup(socket);
+      if (!offersTls) {
+        socket.write("N");
+        socket.once("data", first);
+        return;
+      }
+      socket.write("S");
+      const secure = new TLSSocket(socket, {
+        isServer: true,
+        requestCert: true,
+        rejectUnauthorized: false,
+        ...tls,
+      });
+      secure.on("error", () => {});
+      secure.once("data", () => {
+        clientCerts.push(secure.getPeerX509Certificate()?.subject);
+        startup(secure);
+      });
+    };
+    socket.once("data", first);
+  });
+  servers.push(server);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return { port: (server.address() as AddressInfo).port, received, clientCerts };
+}
+
+async function connect(options: Record<string, unknown>): Promise<void> {
+  const conn = await PG.connect({ user: "u", dbname: "d", password: "secret", ...options });
+  await conn.finish();
+}
+
+async function failure(options: Record<string, unknown>): Promise<Error> {
+  const error = await connect(options).then(
+    () => null,
+    (e: unknown) => e,
+  );
+  expect(error).toBeInstanceOf(PG.ConnectionBad);
+  return error as Error;
+}
+
+const at = (address: string, port: number) =>
+  `connection to server at "${address}", port ${port} failed: `;
+
+describe("PG::ConnectionBad from a failed connect", () => {
+  it("holds the reason of every address tried, in order", async () => {
+    const { port } = await serve(REFUSED);
+    const error = await failure({
+      host: "a,b",
+      hostaddr: "127.0.0.2,127.0.0.1",
+      port: `1,${port}`,
+    });
+    expect(error.message).toBe(
+      `${at("127.0.0.2", 1)}Connection refused${IS_RUNNING}` +
+        `${at("127.0.0.1", port)}FATAL:  no pg_hba.conf entry\n`,
+    );
+  });
+
+  it("keeps the driver's last error as its cause", async () => {
+    const { port } = await serve(REFUSED);
+    const { cause } = await failure({ hostaddr: "127.0.0.2,127.0.0.1", port: `1,${port}` });
+    expect(cause).toBeInstanceOf(pg.DatabaseError);
+    expect((cause as pg.DatabaseError).code).toBe("28000");
+  });
+
+  it("stops at an address whose server refuses the login", async () => {
+    const { port } = await serve(REFUSED);
+    const error = await failure({ hostaddr: "127.0.0.1,127.0.0.2", port: `${port},1` });
+    expect(error.message).toBe(`${at("127.0.0.1", port)}FATAL:  no pg_hba.conf entry\n`);
+  });
+
+  it("tries the next address when the server cannot accept connections now", async () => {
+    const { port } = await serve(fatal("57P03", "Mstarting up\0Ddet\0Hhint"));
+    const error = await failure({
+      hostaddr: "127.0.0.1,127.0.0.2",
+      port: `${port},1`,
+      sslmode: "disable",
+    });
+    expect(error.message).toBe(
+      `${at("127.0.0.1", port)}FATAL:  starting up\nDETAIL:  det\nHINT:  hint\n` +
+        `${at("127.0.0.2", 1)}Connection refused${IS_RUNNING}`,
+    );
+  });
+
+  it("holds both attempts of sslmode=allow", async () => {
+    const { port } = await serve(REFUSED);
+    const error = await failure({ hostaddr: "127.0.0.1", port, sslmode: "allow" });
+    expect(error.message).toBe(
+      `${at("127.0.0.1", port)}FATAL:  no pg_hba.conf entry\n` +
+        `${at("127.0.0.1", port)}server does not support SSL, but SSL was required\n`,
+    );
+  });
+
+  it("names a host that does not resolve", async () => {
+    const error = await failure({ host: "nope.invalid,127.0.0.2", port: 1 });
+    expect(error.message).toMatch(/^could not translate host name "nope.invalid" to address: /);
+    expect(error.message).toContain(`\n${at("127.0.0.2", 1)}Connection refused`);
+  });
+
+  it("names a Unix socket", async () => {
+    const error = await failure({ host: "/nonexistent", port: 5 });
+    expect(error.message).toBe(
+      'connection to server on socket "/nonexistent/.s.PGSQL.5" failed: No such file or ' +
+        "directory\n\tIs the server running locally and accepting connections on that socket?\n",
+    );
+  });
+
+  it("names the host beside the address it resolved to", async () => {
+    const { port } = await serve(REFUSED);
+    const conn = await PG.Connection.connectStart({ host: "localhost", port, sslmode: "disable" });
+    while (conn.connectPoll() !== PG.PGRES_POLLING_FAILED)
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(conn.errorMessage()).toBe(
+      `connection to server at "localhost" (127.0.0.1), port ${port} failed: ` +
+        "FATAL:  no pg_hba.conf entry\n",
+    );
+    await conn.finish();
+  });
+
+  it("goes on to the remaining hosts once connect_timeout expires", async () => {
+    const { port } = await serve(null);
+    const error = await failure({
+      hostaddr: "127.0.0.1,127.0.0.2",
+      port: `${port},1`,
+      sslmode: "disable",
+      connectTimeout: 1,
+    });
+    expect(error.message).toBe(
+      `${at("127.0.0.1", port)}timeout expired\n` +
+        `${at("127.0.0.2", 1)}Connection refused${IS_RUNNING}`,
+    );
+  });
+});
+
+describe("PG::Connection TLS files", () => {
+  let dir: string;
+  const verified = { hostaddr: "127.0.0.1", host: "db.example.test", sslmode: "verify-full" };
+
+  beforeAll(async () => {
+    dir = await mkdtemp(join(tmpdir(), "pg-ssl-"));
+    await writeFile(join(dir, "junk"), "junk", { mode: 0o600 });
+    await writeFile(join(dir, "client.key"), await readFile(SERVER_KEY), { mode: 0o600 });
+    await writeFile(join(dir, "open.key"), await readFile(SERVER_KEY));
+    await chmod(join(dir, "open.key"), 0o644);
+  });
+  afterAll(() => rm(dir, { recursive: true }));
+
+  it("verify-full trusts a server only sslrootcert vouches for", async () => {
+    const { port } = await serve(TRUST, { offersTls: true });
+    await connect({ ...verified, port, sslrootcert: SERVER_CRT });
+    expect((await failure({ ...verified, port, sslrootcert: "system" })).message).toContain(
+      `${at("127.0.0.1", port)}SSL error: self-signed certificate`,
+    );
+  });
+
+  it.each(["verify-ca", "verify-full"])("%s needs its root certificate file", async (sslmode) => {
+    const { port } = await serve(TRUST, { offersTls: true });
+    const sslrootcert = join(dir, "missing.crt");
+    expect((await failure({ ...verified, port, sslmode, sslrootcert })).message).toBe(
+      `${at("127.0.0.1", port)}root certificate file "${sslrootcert}" does not exist\n` +
+        "Either provide the file, use the system's trusted roots with sslrootcert=system, " +
+        "or change sslmode to disable server certificate verification.\n",
+    );
+    await connect({ ...verified, port, sslmode: "require", sslrootcert });
+  });
+
+  it("raises for a root certificate file that holds none", async () => {
+    const { port } = await serve(TRUST, { offersTls: true });
+    const sslrootcert = join(dir, "junk");
+    expect((await failure({ ...verified, port, sslrootcert })).message).toContain(
+      `could not read root certificate file "${sslrootcert}"`,
+    );
+  });
+
+  it("verify-full with only hostaddr has no host name to check", async () => {
+    const { port } = await serve(TRUST, { offersTls: true });
+    const options = { hostaddr: "127.0.0.1", port, sslrootcert: SERVER_CRT };
+    expect((await failure({ ...options, sslmode: "verify-full" })).message).toBe(
+      `${at("127.0.0.1", port)}host name must be specified for a verified SSL connection\n`,
+    );
+    await connect({ ...options, sslmode: "verify-ca" });
+  });
+
+  it("sslrootcert=system refuses a weaker sslmode", async () => {
+    expect(
+      (await failure({ hostaddr: "127.0.0.1", sslmode: "require", sslrootcert: "system" })).message,
+    ).toBe('weak sslmode "require" may not be used with sslrootcert=system (use "verify-full")\n');
+  });
+
+  it("sends sslcert and sslkey", async () => {
+    const { port, clientCerts } = await serve(TRUST, { offersTls: true });
+    const options = { hostaddr: "127.0.0.1", port, sslmode: "require", sslcert: SERVER_CRT };
+    await connect({ ...options, sslkey: join(dir, "client.key") });
+    await connect({ ...options, sslkey: join(dir, "missing.key"), sslcertmode: "disable" });
+    await connect({ ...options, sslcert: join(dir, "missing.crt") });
+    expect(clientCerts).toEqual(["CN=db.example.test", undefined, undefined]);
+  });
+
+  it.each([
+    ["missing.key", (key: string) => `certificate present, but not private key file "${key}"`],
+    ["junk", (key: string) => `could not load private key file "${key}"`],
+    ["open.key", (key: string) => `private key file "${key}" has group or world access`],
+    ["", (key: string) => `private key file "${key}" is not a regular file`],
+  ])("raises for an unusable sslkey %j", async (name, expected) => {
+    const { port } = await serve(TRUST, { offersTls: true });
+    const sslkey = join(dir, name);
+    const options = { hostaddr: "127.0.0.1", port, sslcert: SERVER_CRT, sslkey };
+    expect((await failure({ ...options, sslmode: "require" })).message).toContain(
+      at("127.0.0.1", port) + expected(sslkey),
+    );
+  });
+});
+
+describe("PG::Connection channel_binding", () => {
+  const options = { hostaddr: "127.0.0.1", sslmode: "require" };
+
+  it.each([
+    ["require", "p=tls-server-end-point,,"],
+    ["prefer", "p=tls-server-end-point,,"],
+    ["disable", "n,,"],
+  ])("channel_binding=%s starts SCRAM with %s", async (channelBinding, gs2Header) => {
+    const { port, received } = await serve(SCRAM_PLUS, { offersTls: true });
+    await failure({ ...options, port, channelBinding, connectTimeout: 1 });
+    expect(received.join("")).toContain(gs2Header);
+  });
+
+  it.each([
+    ["trust", TRUST, "channel binding required, but server authenticated client without"],
+    ["cleartext", CLEARTEXT, "channel binding required but not supported by server's"],
+    ["SCRAM", SCRAM, "channel binding is required, but server did not offer"],
+  ])("require refuses a server that asks for %s", async (_name, reply, expected) => {
+    const { port, received } = await serve(reply, { offersTls: true });
+    expect((await failure({ ...options, port, channelBinding: "require" })).message).toContain(
+      at("127.0.0.1", port) + expected,
+    );
+    expect(received.join("")).toBe("");
+  });
+
+  it("require refuses an unencrypted connection", async () => {
+    const { port } = await serve(SCRAM_PLUS);
+    expect(
+      (await failure({ ...options, port, sslmode: "disable", channelBinding: "require" })).message,
+    ).toBe(`${at("127.0.0.1", port)}channel binding required, but SSL not in use\n`);
+  });
+
+  it("raises for a value libpq does not know", async () => {
+    expect((await failure({ ...options, channelBinding: "maybe" })).message).toBe(
+      'invalid channel_binding value: "maybe"\n',
+    );
+  });
+});

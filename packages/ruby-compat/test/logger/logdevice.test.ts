@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync, utimesSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { mkdtempSync, readdirSync, rmSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,6 +18,51 @@ const strftime = (time: Date, format: string) => {
 };
 const local = (format: string) =>
   strftime(new Date(Date.now() - new Date().getTimezoneOffset() * 60_000), format);
+
+const lib = (file: string) =>
+  JSON.stringify(new URL(`../../lib/${file}`, import.meta.url).pathname);
+
+async function runChild(args: string[], src: string, env = {}): Promise<string> {
+  const script = `import { Logger } from ${lib("logger.ts")};
+    import { TEMPORAL_METHOD_TABLE } from ${lib("object.ts")};
+    import { utimesSync, writeFileSync } from "node:fs";
+    TEMPORAL_METHOD_TABLE.Date = {
+      ...TEMPORAL_METHOD_TABLE.Date,
+      strftime: (time) => time.toISOString().slice(0, 10).replaceAll("-", ""),
+    };
+    const ARGV = process.argv.slice(1);
+    ${src}`;
+  const node = ["--import", "tsx", "--no-warnings", "--input-type=module", "-e", script, "--"];
+  const child = spawn(process.execPath, [...node, ...args], { env: { ...process.env, ...env } });
+  let stderr = "";
+  child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
+  const status = await new Promise((resolve) => child.on("close", resolve));
+  expect([status, stderr]).toEqual([0, expect.any(String)]);
+  return stderr;
+}
+
+const runChildren = async (n: number, args: string[], src: string) =>
+  (await Promise.all(Array.from({ length: n }, () => runChild(args, src)))).join("");
+
+const FAKE_TIME = `
+  const [log] = ARGV;
+  let now;
+  const mktime = Date;
+  globalThis.Date = class extends Date {
+    constructor(...args) {
+      super(...(args.length === 0 ? [now] : args));
+    }
+    static now() {
+      return +now;
+    }
+  };
+  const utime = (time) => utimesSync(log, time, time);
+  const inspect = (time) => {
+    const pad = (n) => String(n).padStart(2, "0");
+    return [time.getFullYear(), pad(time.getMonth() + 1), pad(time.getDate())].join("-");
+  };
+  writeFileSync(log, "");
+`;
 
 beforeAll(() => void (TEMPORAL_METHOD_TABLE.Date = { ...seat, strftime }));
 afterAll(() => void (TEMPORAL_METHOD_TABLE.Date = seat));
@@ -202,6 +248,45 @@ describe("TestLogDevice", () => {
     }
   });
 
+  it("test_shifting_size_in_multiprocess", async () => {
+    const stderr = await runChildren(
+      2,
+      [filename],
+      `const logger = new Logger(ARGV[0], 4, 10);
+       for (let i = 0; i < 10; i++) logger.info("0".repeat(15));`,
+    );
+    expect(stderr).not.toMatch(/log shifting failed/);
+    expect(stderr).not.toMatch(/log writing failed/);
+    expect(stderr).not.toMatch(/log rotation inter-process lock failed/);
+  }, 60_000);
+
+  it("test_shifting_age_in_multiprocess", async () => {
+    const stderr = await runChildren(
+      2,
+      [filename],
+      `const logger = new Logger(ARGV[0], "now");
+       for (let i = 0; i < 10; i++) logger.info("0".repeat(15));`,
+    );
+    expect(stderr).not.toMatch(/log shifting failed/);
+    expect(stderr).not.toMatch(/log writing failed/);
+    expect(stderr).not.toMatch(/log rotation inter-process lock failed/);
+  }, 60_000);
+
+  it("test_open_logfile_in_multiprocess", async () => {
+    const round = async (logfile: string) => {
+      await runChildren(
+        2,
+        [logfile],
+        `const logdev = new Logger.LogDevice(ARGV[0]);
+         logdev.openLogfile(ARGV[0]);`,
+      );
+      expect(File.read(logfile).match(/# Logfile created on/g)).toHaveLength(1);
+    };
+    for (let i = 0; i < 20; i += 4) {
+      await Promise.all([0, 1, 2, 3].map((j) => round(`${filename}_${i + j}`)));
+    }
+  }, 120_000);
+
   it("test_shifting_size_not_rotate_too_much", () => {
     d(filename).close();
     const headerSize = File.size(filename);
@@ -267,4 +352,127 @@ describe("TestLogDevice", () => {
     expect(File.read(filename)).not.toMatch(/hello-1/);
     expect(File.read(`${filename}.${suffix}`)).toMatch(/hello-1/);
   });
+
+  it.each<[string, string, Date, Date | null, Date, Date, string]>([
+    [
+      "test_shifting_midnight_exist_file",
+      "daily",
+      new Date(2014, 0, 2),
+      null,
+      new Date(2014, 0, 2, 23, 59, 59, 999),
+      new Date(2014, 0, 3, 1, 1, 1),
+      "20140102",
+    ],
+    [
+      "test_shifting_weekly_exist_file",
+      "weekly",
+      new Date(2015, 11, 14, 0, 1, 1),
+      new Date(2015, 11, 14, 0, 1, 1),
+      new Date(2015, 11, 19, 12, 34, 56),
+      new Date(2015, 11, 20, 0, 1, 1),
+      "20151219",
+    ],
+    [
+      "test_shifting_monthly_exist_file",
+      "monthly",
+      new Date(2015, 11, 14, 0, 1, 1),
+      new Date(2015, 11, 14, 0, 1, 1),
+      new Date(2015, 11, 31, 12, 34, 56),
+      new Date(2016, 0, 1, 0, 1, 1),
+      "20151231",
+    ],
+  ])("%s", (_name, shiftAge, created, opened, hello1, hello2, suffix) => {
+    File.open(filename, "w").close();
+    utimesSync(filename, created, created);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(opened ?? hello1);
+    let dev = d(filename, { shiftAge });
+    vi.setSystemTime(hello1);
+    dev.write("hello-1\n");
+    dev.close();
+    utimesSync(filename, hello1, hello1);
+
+    vi.setSystemTime(hello2);
+    dev = d(filename, { shiftAge });
+    dev.write("hello-2\n");
+    dev.close();
+
+    expect(File.read(filename)).toMatch(/hello-2/);
+    expect(File.read(filename)).not.toMatch(/hello-1/);
+    expect(readdirSync(tmp).sort()).toEqual(["log", `log.${suffix}`]);
+    expect(File.read(`${filename}.${suffix}`)).toMatch(/hello-1/);
+  });
+
+  it("test_shifting_dst_change", async () => {
+    await runChild(
+      [filename],
+      `${FAKE_TIME}
+       now = new mktime(2014, 2, 30, 0, 1, 1);
+       utime(now);
+
+       const dev = new Logger.LogDevice(log, { shiftAge: "daily" });
+       dev.write(inspect(now) + " hello-1\\n");
+       utime(new mktime(2014, 2, 30, 0, 2, 3));
+
+       now = new mktime(2014, 2, 31, 0, 1, 1);
+       dev.write(inspect(now) + " hello-2\\n");
+       utime(now);
+       dev.close();`,
+      { TZ: "Europe/London" },
+    );
+    const cont = File.read(filename);
+    expect(cont).toMatch(/hello-2/);
+    expect(cont).not.toMatch(/hello-1/);
+    expect(File.isExist(`${filename}.20140330`)).toBe(true);
+  }, 60_000);
+
+  it("test_shifting_weekly_dst_change", async () => {
+    await runChild(
+      [filename],
+      `${FAKE_TIME}
+       now = new mktime(2015, 9, 25, 0, 1, 1);
+       utime(now);
+
+       const dev = new Logger.LogDevice(log, { shiftAge: "weekly" });
+       dev.write(inspect(now) + " hello-1\\n");
+       utime(now);
+       dev.close();`,
+      { TZ: "Europe/London" },
+    );
+    expect(File.read(filename)).toMatch(/hello-1/);
+  }, 60_000);
+
+  it("test_shifting_monthly_dst_change", async () => {
+    await runChild(
+      [filename],
+      `${FAKE_TIME}
+       now = new mktime(Date.UTC(2016, 8, 1, 0, 1, 1));
+       utime(now);
+
+       const dev = new Logger.LogDevice(log, { shiftAge: "monthly" });
+
+       now = new mktime(Date.UTC(2016, 8, 8, 7, 6, 5));
+       dev.write(inspect(now) + " hello-1\\n");
+       utime(now);
+
+       now = new mktime(Date.UTC(2016, 9, 9, 8, 7, 6));
+       dev.write(inspect(now) + " hello-2\\n");
+       utime(now);
+
+       now = new mktime(Date.UTC(2016, 9, 9, 8, 7, 7));
+       dev.write(inspect(now) + " hello-3\\n");
+       utime(now);
+       dev.close();`,
+      { TZ: "Europe/London" },
+    );
+    let cont = File.read(filename);
+    expect(cont).toMatch(/hello-2/);
+    expect(cont).not.toMatch(/hello-1/);
+    const logs = readdirSync(tmp).filter((name) => name.startsWith("log."));
+    expect(logs).toHaveLength(1);
+    cont = File.read(join(tmp, logs[0]));
+    expect(cont).toMatch(/hello-1/);
+    expect(/^[-\d]+/m.exec(cont)?.[0]).toBe("2016-09-08");
+    expect(/\d+$/.exec(logs[0])?.[0]).toBe("20160930");
+  }, 60_000);
 });
