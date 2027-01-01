@@ -15,17 +15,13 @@ function greeting(capabilities: number): Buffer {
   const flags = Buffer.alloc(4);
   flags.writeUInt32LE(capabilities >>> 0);
   return Buffer.concat([
-    Buffer.from([10]),
-    Buffer.from("8.4.0\0"),
-    Buffer.from([1, 0, 0, 0]),
-    Buffer.from("12345678\0"),
+    Buffer.from("\x0a8.4.0\0\x01\0\0\x0012345678\0"),
     flags.subarray(0, 2),
     Buffer.from([45, 2, 0]),
     flags.subarray(2),
     Buffer.from([21]),
     Buffer.alloc(10),
-    Buffer.from("123456789012\0"),
-    Buffer.from("caching_sha2_password\0"),
+    Buffer.from("123456789012\0caching_sha2_password\0"),
   ]);
 }
 
