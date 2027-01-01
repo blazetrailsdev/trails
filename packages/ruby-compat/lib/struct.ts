@@ -7,6 +7,7 @@ import { NameError } from "./name-error.js";
 import { rbInspect, rbObjClassname } from "./object.js";
 import { rbEql, rbEqual } from "./rb-equal.js";
 import { rbHash } from "./rb-hash.js";
+import { Thread } from "./thread.js";
 import { TypeError } from "./type-error.js";
 
 /**
@@ -198,7 +199,14 @@ function recursiveEqual(s: StructInstance, s2: StructInstance, recur: boolean): 
   if (recur) return true;
   const len = (s as unknown as { [RSTRUCT]: unknown[] })[RSTRUCT].length;
   for (let i = 0; i < len; i++) {
-    if (!rbEqual(rstructGet(s, i), rstructGet(s2, i))) return false;
+    const result: unknown = rbEqual(rstructGet(s, i), rstructGet(s2, i));
+    /** @inventedArm if — PERMANENT */
+    if (result instanceof Promise) {
+      throw new TypeError("== answered a promise for a Struct member: await its equals", {
+        cause: new Thread(() => result),
+      });
+    }
+    if (!result) return false;
   }
   return true;
 }

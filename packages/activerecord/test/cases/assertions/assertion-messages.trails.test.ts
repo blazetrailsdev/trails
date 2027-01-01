@@ -14,6 +14,7 @@ import {
   Minitest,
 } from "@blazetrails/activesupport/testing/assertions";
 import { rbAnyToS } from "@blazetrails/ruby-compat/object";
+import { Struct } from "@blazetrails/ruby-compat/struct";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Author } from "../../models/author.js";
 import { Post } from "../../models/post.js";
@@ -222,6 +223,14 @@ describe("an assertion that compares a relation", () => {
     assertIncludes([1, relation()] as unknown[], relation());
     expect(() => assertIncludes([1, relation()] as unknown[], Post.all())).toThrow("to include");
     expect(() => assertEqual({ posts: relation() }, { posts: [] })).toThrow(TypeError);
+  });
+
+  it("raises where a comparison of Struct members cannot be awaited", () => {
+    const S = Struct.new("posts");
+    expect(() => assertEqual(new S(Post.all()), new S([]))).toThrow(TypeError);
+    expect(() => assertEqual(new S([]), new S(Post.all()))).toThrow(TypeError);
+    assertEqual(new S(Post.all()), new S(Post.all()));
+    assertNotEqual(new S(Post.all()), new S(Post.limit(1)));
   });
 
   it("compares before with to: only once the value did not change", async () => {
