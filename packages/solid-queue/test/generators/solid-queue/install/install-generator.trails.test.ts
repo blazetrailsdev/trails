@@ -219,40 +219,26 @@ await new Promise((resolve) => connect(${(server.address() as AddressInfo).port}
       fs.writeFileSync(environment, source);
     });
 
-    async function status(jobs: ReturnType<typeof run>): Promise<unknown> {
-      const status = await Promise.race([
-        jobs.exited,
-        new Promise((resolve) => setTimeout(resolve, 20_000, "still running")),
-      ]);
-      jobs.child.kill("SIGKILL");
-      return status;
-    }
-
     it.each([
-      ["check", ["check", "--skip-recurring"], "Solid Queue configuration is valid."],
-      ["help", ["help"], "Commands:"],
+      ["check --skip-recurring", 0, /Solid Queue configuration is valid\./, /^$/],
+      ["help", 0, /Commands:/, /^$/],
+      ["check --recurring_schedule_file config/invalid.yml", 1, /^/, /^Solid Queue .* is invalid/],
     ])(
-      "bin/jobs %s exits 0",
-      async (_, args, printed) => {
-        const jobs = run(app, ["bin/jobs", ...args]);
+      "bin/jobs %s exits %i, printing no stack trace",
+      async (args, code, printed, errors) => {
+        const jobs = run(app, ["bin/jobs", ...args.split(" ")]);
+        const status = await Promise.race([
+          jobs.exited,
+          new Promise((resolve) => setTimeout(resolve, 20_000, "still running")),
+        ]);
+        jobs.child.kill("SIGKILL");
 
-        expect(await status(jobs), jobs.output()).toBe(0);
-        expect(jobs.output()).toContain(printed);
+        expect(status, jobs.output()).toBe(code);
+        expect(jobs.output()).toMatch(printed);
+        expect(jobs.errors()).toMatch(errors);
+        expect(jobs.errors()).not.toMatch(/SystemExit|^\s+at /m);
       },
       60_000,
     );
-
-    it("bin/jobs check exits 1 on an invalid configuration, printing only its errors", async () => {
-      const jobs = run(app, [
-        "bin/jobs",
-        "check",
-        "--recurring_schedule_file",
-        "config/invalid.yml",
-      ]);
-
-      expect(await status(jobs), jobs.output()).toBe(1);
-      expect(jobs.errors()).toMatch(/^Solid Queue configuration is invalid/);
-      expect(jobs.errors()).not.toMatch(/SystemExit|^\s+at /m);
-    }, 60_000);
   });
 });

@@ -214,7 +214,7 @@ export class LogDevice {
         try {
           return File.open(this.filename!, File.WRONLY | File.APPEND, (lock) => {
             if (!this.lockEx(lock)) {
-              this.skippedSize = lock.stat().size;
+              this.skippedSize = this.dev!.stat!().size;
               warn(`log rotation skipped. ${this.filename}.lock is held`);
             } else if (
               File.isIdentical(this.filename!, lock) &&
