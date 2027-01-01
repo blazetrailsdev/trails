@@ -7,7 +7,7 @@ import { Concurrent } from "./map.js";
  * `concurrent/atomic/mutex_atomic_fixnum.rb:9-75`, concurrent-ruby 1.3.6): an
  * Integer behind a mutex (`vendor/ruby/v3.3.11/thread_sync.c:697`
  * `rb_mutex_synchronize_m`). A JS turn is never preempted, so the plain field
- * is the whole of it. Only the readers Action Cable calls are ported.
+ * is the whole of it. Only the members trails calls are ported.
  *
  * @noRailsEquivalent PERMANENT
  */
@@ -33,6 +33,11 @@ export class AtomicFixnum {
   /** @noRailsEquivalent PERMANENT */
   decrement(delta = 1): number {
     return (this._value -= delta);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  update(block: (value: number) => number): number {
+    return (this._value = block(this._value));
   }
 }
 

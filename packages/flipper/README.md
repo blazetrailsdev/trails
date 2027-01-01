@@ -97,6 +97,18 @@ const flipper = Flipper.new(
 `flipper-cloud-token` headers are redacted before they reach it; any other header is
 written as it is sent.
 
+To answer checks from memory and fetch the flags in the background, give a poller the
+Http adapter and read through the Poll adapter:
+
+```ts
+import { Poll } from "@blazetrails/flipper/adapters/poll";
+
+const poller = Flipper.Poller.get("flags", { remoteAdapter: http, interval: 30 });
+const flipper = Flipper.new(new Poll(poller, new Flipper.Adapters.Memory()));
+```
+
+The first check waits for the first fetch. The interval is in seconds, 10 or more.
+
 ## In a trails app
 
 `Flipper::Engine` loads with the app: it sets `Flipper` up, adds the `Memoizer`

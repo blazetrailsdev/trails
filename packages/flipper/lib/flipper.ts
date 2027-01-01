@@ -85,6 +85,7 @@ import { Memoizer } from "./middleware/memoizer.js";
 import { SetupEnv } from "./middleware/setup-env.js";
 import { NamedConfiguration } from "./named-configuration.js";
 import { NamedProxy } from "./named-proxy.js";
+import { Poller } from "./poller.js";
 import { Registry } from "./registry.js";
 import { SemVer as FlipperSemVer } from "./sem-ver.js";
 import { Gzip } from "./serializers/gzip.js";
@@ -614,6 +615,7 @@ export class Flipper {
   static readonly Identifier: typeof Identifier = Identifier;
   static readonly NamedConfiguration: typeof NamedConfiguration = NamedConfiguration;
   static readonly NamedProxy: typeof NamedProxy = NamedProxy;
+  static readonly Poller: typeof Poller = Poller;
   static readonly Registry: typeof Registry = Registry;
   static readonly SemVer: typeof FlipperSemVer = FlipperSemVer;
   static readonly SyncVersion: typeof SyncVersion = SyncVersion;

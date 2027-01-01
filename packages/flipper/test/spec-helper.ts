@@ -27,11 +27,13 @@ beforeEach(async () => {
     return await request.call(this, req, ...args);
   });
   await Telemetry.reset();
+  await Flipper.Poller.reset();
   Flipper.unregisterGroups();
   Flipper.configuration = null;
 });
 
 afterEach(async () => {
+  await Flipper.Poller.reset();
   await Telemetry.reset();
   telemetryStub.mockRestore();
 });
