@@ -15,6 +15,7 @@ import {
   Minitest,
 } from "@blazetrails/activesupport/testing/assertions";
 import {
+  Mock,
   MockExpectationError,
   assertCalledWith,
 } from "@blazetrails/activesupport/testing/method-call-assertions";
@@ -275,7 +276,7 @@ describe("the message of an assertion that fails on a relation in a Data", () =>
 });
 
 describe("an assertion that compares a relation", () => {
-  fixtures(["authors", "posts"]);
+  const { self } = fixtures(["authors", "posts"]);
 
   it("awaits the comparison in assertEqual and assertNotEqual", async () => {
     const post = (await Post.first())!;
@@ -318,9 +319,6 @@ describe("an assertion that compares a relation", () => {
     const post = (await Post.first())!;
     const relation = () => Post.where({ id: post.id });
     expect(() => rbEqual([relation()], [[]])).toThrow(TypeError);
-    expect(() => assertIncludes([relation()], [])).toThrow(TypeError);
-    assertIncludes([1, relation()] as unknown[], relation());
-    expect(() => assertIncludes([1, relation()] as unknown[], Post.all())).toThrow("to include");
     expect(() => rbEqual({ posts: relation() }, { posts: [] })).toThrow(TypeError);
   });
 
@@ -404,6 +402,70 @@ describe("an assertion that compares a relation", () => {
     await expect(run(assertNoChanges, [[]], [[]], { from: [relation()] })).rejects.toThrow(
       "Expected initial value of",
     );
+  });
+
+  it("awaits a relation inside an Array in assertIncludes and assertNotIncludes", async () => {
+    const post = (await Post.first())!;
+    const relation = () => Post.where({ id: post.id });
+    const S = Struct.new("posts");
+    const containers: ((posts: unknown) => unknown)[] = [
+      (posts) => posts,
+      (posts) => [posts],
+      (posts) => ({ posts }),
+      (posts) => new S(posts),
+    ];
+
+    for (const hold of containers) {
+      for (const [collection, obj, included] of [
+        [[1, hold(relation())], hold([post]), true],
+        [[hold([]), hold([post])], hold(relation()), true],
+        [[hold(Post.where({ id: -1 })), hold(relation())], hold([post]), true],
+        [[hold(relation()), 1], hold([]), false],
+        [[hold([])], hold(relation()), false],
+      ] as [unknown[], unknown, boolean][]) {
+        const run = async (assertion: typeof assertIncludes) => assertion(collection, obj);
+        const [passing, failing] = included
+          ? [assertIncludes, assertNotIncludes]
+          : [assertNotIncludes, assertIncludes];
+        expect(await run(passing)).toBe(true);
+        await expect(run(failing)).rejects.toThrow(post.inspect());
+      }
+    }
+  });
+
+  it("stops at the first match in an Array, before a later relation is queried", async () => {
+    const post = (await Post.first())!;
+    const relation = () => Post.where({ id: post.id });
+    const invalid = () => Post.where("no_such_column = 1");
+
+    const sql = await self().captureSql({}, async () => {
+      expect(await assertIncludes([relation(), invalid()], [post])).toBe(true);
+    });
+    expect(sql).toHaveLength(1);
+    await expect((async () => assertIncludes([relation(), invalid()], []))()).rejects.toThrow(
+      "no_such_column",
+    );
+  });
+
+  it("answers at once in assertIncludes where no comparison is pending", () => {
+    expect(assertIncludes([1, Post.all()], Post.all())).toBe(true);
+    expect(assertNotIncludes([1, Post.all()], Post.limit(1))).toBe(true);
+    expect(() => assertIncludes([1, Post.all()], Post.limit(1))).toThrow("to include");
+    expect(assertIncludes([1, [2]], [2])).toBe(true);
+  });
+
+  it("types assertIncludes on an Array of relations as one to await", async () => {
+    const post = (await Post.first())!;
+    const held = assertIncludes([Post.where({ id: post.id })], [post]);
+    const nested = assertNotIncludes([[Post.where({ id: post.id })]], [[]]);
+    const obj = assertIncludes([[post]], Post.where({ id: post.id }));
+    expectTypeOf(held).toEqualTypeOf<true | Promise<true>>();
+    expectTypeOf(nested).toEqualTypeOf<true | Promise<true>>();
+    expectTypeOf(obj).toEqualTypeOf<true | Promise<true>>();
+    for (const answer of [held, nested, obj]) expect(await answer).toBe(true);
+    expectTypeOf(assertIncludes([post], post)).toEqualTypeOf<true>();
+    expectTypeOf(assertIncludes(Post.all(), post)).toEqualTypeOf<Promise<true>>();
+    await assertIncludes(Post.all(), post);
   });
 
   it("types an assertion on a container of a relation as one to await", async () => {
@@ -615,6 +677,59 @@ describe("assertCalledWith on a relation", () => {
       );
       await (error.cause as Thread).value();
     }
+  });
+
+  describe("a block that deletes the rows after the call", () => {
+    const first = () => Post.where({ id: 1 });
+    const second = () => Post.where({ id: 2 });
+
+    it("compares every relation in one argument", async () => {
+      const posts = [[await Post.find(1)], [await Post.find(2)]];
+      await assertCalledWith(object, "foo", [posts], {}, async () => {
+        object.foo([first(), second()]);
+        await Post.deleteAll();
+      });
+    });
+
+    it("compares the relations of every argument", async () => {
+      const posts = [await Post.find(1)];
+      const others = [await Post.find(2)];
+      await assertCalledWith(object, "foo", [[posts, others], [others]], {}, async () => {
+        const called = [second()];
+        object.foo([first(), second()], called);
+        called.length = 0;
+        await Post.deleteAll();
+      });
+    });
+
+    it("compares every relation in one keyword", async () => {
+      const posts = [[await Post.find(1)], [await Post.find(2)]];
+      await assertCalledWith(object, "foo", [], { posts: [first(), second()] }, async () => {
+        object.foo({ posts });
+        await Post.deleteAll();
+      });
+    });
+
+    it("compares a relation with an association, which both query", async () => {
+      const author = (await Author.first())!;
+      const posts = () => Post.where({ author_id: author.id }).order("id");
+      await assertCalledWith(object, "foo", [[first(), posts()]], {}, async () => {
+        object.foo([first(), author.posts.order("id")]);
+        await Post.deleteAll();
+      });
+    });
+  });
+
+  it("does not query a relation after the first unequal one", async () => {
+    const relation = await Post.where({ id: 1 }).load();
+    const unqueried = Post.where({ id: 2 });
+    const mock = new Mock();
+    mock.expect("call", null, [[[], []]]);
+    const sql = await self().captureSql({}, async () => {
+      mock.call([relation, unqueried]);
+      await expect(mock.awaitComparisons()).rejects.toThrow(MockExpectationError);
+    });
+    expect(sql).toHaveLength(1);
   });
 
   it("compares a container as it was when the method was called", async () => {

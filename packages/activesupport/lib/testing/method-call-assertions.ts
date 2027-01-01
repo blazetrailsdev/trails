@@ -454,7 +454,7 @@ function caseEqual(expected: unknown, actual: unknown): unknown {
     if (expected.prototype === undefined) return expected(actual) as unknown;
     return actual instanceof expected;
   }
-  return equal(expected, actual);
+  return equal(expected, actual, { atCall: true });
 }
 
 function assertEqual(expected: unknown, actual: unknown, message: string): void {
