@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   assertChanges,
   assertEmpty,
@@ -20,7 +20,8 @@ import {
 } from "@blazetrails/activesupport/testing/method-call-assertions";
 import { aryIncludes } from "@blazetrails/ruby-compat/array";
 import { rbAnyToS, rbInspect } from "@blazetrails/ruby-compat/object";
-import { Struct } from "@blazetrails/ruby-compat/struct";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { Data, Struct } from "@blazetrails/ruby-compat/struct";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Author } from "../../models/author.js";
@@ -247,6 +248,32 @@ describe("the message of an assertion that fails on a relation in a struct", () 
   });
 });
 
+describe("the message of an assertion that fails on a relation in a Data", () => {
+  const { self } = fixtures(["posts"]);
+
+  const Holder = Data.define("posts");
+
+  it("starts no query and shows no promise when the assertion is synchronous", async () => {
+    const sql = await self().captureSql({}, async () => {
+      for (const holder of [new Holder(Post.all()), new Holder([Post.all()])]) {
+        const failing = () => assertNil(holder);
+        expect(failing).toThrow(/posts=\[?#<Post::ActiveRecord_Relation:0x\w+>\]?> to be nil\.$/);
+        expect(failing).not.toThrow("[object Promise]");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(sql).toEqual([]);
+  });
+
+  it("shows the records when the assertion awaits its answer", async () => {
+    const post = (await Post.first())!;
+    const holder = new Holder(Post.where({ id: post.id }));
+    await expect(assertIncludes(Post.where({ id: -1 }), holder)).rejects.toThrow(
+      `posts=#<ActiveRecord::Relation [${post.inspect()}]>>.`,
+    );
+  });
+});
+
 describe("an assertion that compares a relation", () => {
   fixtures(["authors", "posts"]);
 
@@ -290,16 +317,128 @@ describe("an assertion that compares a relation", () => {
   it("raises where a nested comparison cannot be awaited", async () => {
     const post = (await Post.first())!;
     const relation = () => Post.where({ id: post.id });
-    expect(() => assertEqual([relation()], [[]])).toThrow(TypeError);
+    expect(() => rbEqual([relation()], [[]])).toThrow(TypeError);
     expect(() => assertIncludes([relation()], [])).toThrow(TypeError);
     assertIncludes([1, relation()] as unknown[], relation());
     expect(() => assertIncludes([1, relation()] as unknown[], Post.all())).toThrow("to include");
-    expect(() => assertEqual({ posts: relation() }, { posts: [] })).toThrow(TypeError);
+    expect(() => rbEqual({ posts: relation() }, { posts: [] })).toThrow(TypeError);
+  });
+
+  it("awaits the comparison of a relation inside a container", async () => {
+    const post = (await Post.first())!;
+    const relation = () => Post.where({ id: post.id });
+    const S = Struct.new("posts");
+    const D = Data.define("posts");
+    const containers: ((posts: unknown) => unknown)[] = [
+      (posts) => [1, posts],
+      (posts) => ({ posts }),
+      (posts) => new Map([["posts", posts]]),
+      (posts) => new S(posts),
+      (posts) => new D(posts),
+      (posts) => [{ posts: new S(new D([posts])) }],
+    ];
+
+    for (const hold of containers) {
+      const assertions: [unknown, unknown, boolean][] = [
+        [hold(relation()), hold([post]), true],
+        [hold([post]), hold(relation()), true],
+        [hold(relation()), hold(relation()), true],
+        [hold(relation()), hold([]), false],
+        [hold([]), hold(relation()), false],
+        [hold(await relation().load()), hold([post]), true],
+      ];
+      for (const [exp, act, equal] of assertions) {
+        const run = async (assertion: typeof assertEqual) => assertion(exp, act);
+        if (equal) {
+          expect(await run(assertEqual)).toBe(true);
+          await expect(run(assertNotEqual)).rejects.toThrow("to not be equal to");
+        } else {
+          expect(await run(assertNotEqual)).toBe(true);
+          await expect(run(assertEqual)).rejects.toThrow(post.inspect());
+        }
+      }
+    }
+    await assertNotEqual([relation()], [null]);
+    await expect((async () => assertEqual([relation(), 1], [[post], 2]))()).rejects.toThrow(
+      post.inspect(),
+    );
+    await expect(
+      (async () => assertEqual([relation(), relation()], [[post], []]))(),
+    ).rejects.toThrow(post.inspect());
+  });
+
+  it("stops at the first unequal element, before a later relation is queried", async () => {
+    const post = (await Post.first())!;
+    const relation = () => Post.where({ id: post.id });
+    const invalid = () => Post.where("no_such_column = 1");
+
+    expect(await assertNotEqual([relation(), invalid()], [[], []])).toBe(true);
+    expect(await assertNotEqual([relation(), Post.all()], [[post], Post.limit(1)])).toBe(true);
+    await expect(
+      (async () => assertNotEqual([relation(), invalid()], [[post], []]))(),
+    ).rejects.toThrow("no_such_column");
+  });
+
+  it("awaits a nested relation in assertChanges and assertNoChanges", async () => {
+    const post = (await Post.first())!;
+    const relation = () => Post.where({ id: post.id });
+    const run = (assertion: typeof assertChanges, from: unknown, to: unknown, options: object) => {
+      let value = from;
+      return assertion(
+        () => value,
+        null,
+        options,
+        () => {
+          value = to;
+        },
+      );
+    };
+
+    await run(assertChanges, [relation()], [[]], {});
+    await run(assertChanges, { posts: [post] }, {}, { from: { posts: relation() } });
+    await run(assertChanges, {}, { posts: [post] }, { to: { posts: relation() } });
+    await expect(run(assertChanges, [relation()], [[post]], {})).rejects.toThrow("didn't change");
+    await run(assertNoChanges, [relation()], [[post]], {});
+    await run(assertNoChanges, [[post]], [[post]], { from: [relation()] });
+    await expect(run(assertNoChanges, [relation()], [[]], {})).rejects.toThrow("changed");
+    await expect(run(assertNoChanges, [[]], [[]], { from: [relation()] })).rejects.toThrow(
+      "Expected initial value of",
+    );
+  });
+
+  it("types an assertion on a container of a relation as one to await", async () => {
+    const relation = () => Post.limit(1);
+    const posts = await relation();
+    const S = Struct.new<"posts", { posts: ReturnType<typeof relation> }>("posts");
+    type Awaited = true | Promise<true>;
+    const answers = [
+      assertEqual([relation()], [posts]),
+      assertEqual({ held: [relation()] }, { held: [posts] }),
+      assertEqual(new Map([["posts", posts]]), new Map([["posts", relation()]])),
+      assertEqual(new S(relation()), new S(posts)),
+      assertNotEqual([relation()], [[]]),
+    ] as const;
+    expectTypeOf(answers[0]).toEqualTypeOf<Awaited>();
+    expectTypeOf(answers[1]).toEqualTypeOf<Awaited>();
+    expectTypeOf(answers[2]).toEqualTypeOf<Awaited>();
+    expectTypeOf(answers[3]).toEqualTypeOf<Awaited>();
+    expectTypeOf(answers[4]).toEqualTypeOf<Awaited>();
+    for (const answer of answers) expect(await answer).toBe(true);
+    expectTypeOf(assertEqual([1, { a: "b" }], [1, { a: "b" }])).toEqualTypeOf<true>();
+    expectTypeOf(assertEqual(posts, [...posts])).toEqualTypeOf<true>();
+  });
+
+  it("leaves the equals of a relation's class as it was", async () => {
+    const relation = Post.all();
+    const proto = Object.getPrototypeOf(relation) as object;
+    const before = Object.getOwnPropertyDescriptor(proto, "equals");
+    await expect((async () => assertEqual([relation], [[]]))()).rejects.toThrow("+[[]]");
+    expect(Object.getOwnPropertyDescriptor(proto, "equals")).toEqual(before);
   });
 
   it("raises where a comparison of Struct members cannot be awaited", () => {
     const S = Struct.new("posts");
-    const failing = () => assertEqual(new S(Post.all()), new S([]));
+    const failing = () => rbEqual(new S(Post.all()), new S([]));
     expect(failing).toThrow(TypeError);
     expect(failing).toThrow("== answered a promise for a Struct member");
     assertEqual(new S(Post.all()), new S(Post.all()));
@@ -429,6 +568,64 @@ describe("assertCalledWith on a relation", () => {
     ).rejects.toThrow(
       `called with unexpected arguments [#<ActiveRecord::Relation [${post.inspect()}]>]`,
     );
+  });
+
+  it("awaits the comparison of a relation inside a container", async () => {
+    const post = (await Post.first())!;
+    const relation = () => Post.where({ id: post.id });
+    const S = Struct.new("posts");
+    const D = Data.define("posts");
+    const containers: ((posts: unknown) => unknown)[] = [
+      (posts) => [{ posts }],
+      (posts) => ({ posts }),
+      (posts) => new S(posts),
+      (posts) => new D(posts),
+    ];
+
+    for (const hold of containers) {
+      await assertCalledWith(object, "foo", [hold(relation()), 1], {}, async () => {
+        object.foo(hold([post]), 1);
+      });
+      await assertCalledWith(object, "foo", [hold([post])], {}, async () => {
+        object.foo(hold(relation()));
+      });
+      await assertCalledWith(object, "foo", [], { held: hold(relation()) }, async () => {
+        object.foo({ held: hold([post]) });
+      });
+
+      const argument = assertCalledWith(object, "foo", [hold([])], {}, async () => {
+        object.foo(hold(relation()));
+      });
+      await expect(argument).rejects.toThrow(MockExpectationError);
+      await expect(argument).rejects.toThrow(`#<ActiveRecord::Relation [${post.inspect()}]>`);
+      await expect(
+        assertCalledWith(object, "foo", [], { held: hold(relation()) }, async () => {
+          object.foo({ held: hold([]) });
+        }),
+      ).rejects.toThrow(MockExpectationError);
+
+      const error = await assertRaises([TypeError], {}, () =>
+        assertCalledWith(
+          object,
+          "foo",
+          [hold(relation())],
+          {},
+          () => void object.foo(hold([post])),
+        ),
+      );
+      await (error.cause as Thread).value();
+    }
+  });
+
+  it("compares a container as it was when the method was called", async () => {
+    const post = (await Post.first())!;
+    await assertCalledWith(object, "foo", [[Post.where({ id: post.id }), 1]], {}, async () => {
+      const posts = [post];
+      const called = [posts, 1];
+      object.foo(called);
+      posts.length = 0;
+      called.length = 0;
+    });
   });
 
   it("compares and shows an Array as it was when the method was called", async () => {

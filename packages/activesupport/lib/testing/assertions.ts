@@ -36,7 +36,7 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { SignalException } from "@blazetrails/ruby-compat/signal-exception";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { rbStrRespondTo } from "@blazetrails/ruby-compat/string/method-table";
-import { isStruct, rstructGet } from "@blazetrails/ruby-compat/struct";
+import { Data, isStruct, rstructGet, type StructInstance } from "@blazetrails/ruby-compat/struct";
 import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
@@ -443,6 +443,25 @@ type AsyncEquals =
   | { equals(other: unknown): Promise<unknown> }
   | { records(): Promise<unknown>; equals(other: unknown): unknown };
 type NotAny<T> = 0 extends 1 & T ? never : T;
+type KnownKeys<T> = keyof {
+  [K in keyof T as string extends K ? never : number extends K ? never : K]: never;
+};
+type HoldsAsyncEquals<T, Depth extends unknown[] = []> = 0 extends 1 & T
+  ? false
+  : Depth["length"] extends 5
+    ? false
+    : T extends AsyncEquals
+      ? true
+      : T extends readonly (infer E)[]
+        ? HoldsAsyncEquals<E, [...Depth, E]>
+        : T extends ReadonlyMap<infer K, infer V>
+          ? HoldsAsyncEquals<K | V, [...Depth, V]>
+          : T extends StructInstance | Data
+            ? HoldsAsyncEquals<T[KnownKeys<T> & keyof T], [...Depth, T]>
+            : T extends Record<string, unknown>
+              ? HoldsAsyncEquals<T[keyof T], [...Depth, T]>
+              : false;
+type EqualityResult<T> = true extends HoldsAsyncEquals<T> ? true | Promise<true> : true;
 
 export function assertNot(object: unknown, message?: string | (() => string) | null): true {
   message ||= () => `Expected ${muPp(object)} to be nil or false`;
@@ -1136,6 +1155,15 @@ function isObjInspected(obj: unknown): obj is Record<string, unknown> {
   );
 }
 
+function elements(obj: unknown): unknown[] | null {
+  if (Array.isArray(obj)) return obj;
+  if (obj instanceof Map) return [...obj].flat();
+  if (isPlainHash(obj) && !isModuleObject(obj)) return Object.entries(obj).flat();
+  if (isStruct(obj)) return obj.members().map((_, i) => rstructGet(obj, i));
+  if (obj instanceof Data) return obj.members().map((k) => obj[k]);
+  return null;
+}
+
 /** @noRailsEquivalent PERMANENT */
 export function asyncInspects(
   obj: unknown,
@@ -1146,17 +1174,9 @@ export function asyncInspects(
     found.add(obj);
   } else if (!seen.has(obj)) {
     seen.add(obj);
-    if (Array.isArray(obj) || obj instanceof Set) {
-      for (const element of obj) asyncInspects(element, found, seen);
-    } else if (obj instanceof Map || (isPlainHash(obj) && !isModuleObject(obj))) {
-      for (const pair of obj instanceof Map ? obj : Object.entries(obj)) {
-        for (const element of pair) asyncInspects(element, found, seen);
-      }
-    } else if (isStruct(obj)) {
-      for (const i of obj.members().keys()) asyncInspects(rstructGet(obj, i), found, seen);
-    } else if (isObjInspected(obj)) {
-      for (const name of Object.keys(obj)) asyncInspects(obj[name], found, seen);
-    }
+    const shown =
+      obj instanceof Set ? obj : (elements(obj) ?? (isObjInspected(obj) ? Object.values(obj) : []));
+    for (const element of shown) asyncInspects(element, found, seen);
   }
   return found;
 }
@@ -1169,21 +1189,22 @@ async function awaitInspects(...objs: unknown[]): Promise<Map<unknown, string>> 
 
 const _inspects = new Map<unknown, string>();
 
-function withInspects<T>(
-  objs: unknown[],
-  inspects: Map<unknown, string> | undefined,
+function withMethod<T>(
+  objs: object[],
+  name: string,
+  method: (self: unknown, original: (...args: unknown[]) => unknown, args: unknown[]) => unknown,
   block: () => T,
 ): T {
-  const shown = [...asyncInspects(objs)].filter((obj) => !_inspects.has(obj));
-  const protos = [...new Set(shown.map((obj) => Object.getPrototypeOf(obj) as object))];
-  const originals = protos.map((proto) => Object.getOwnPropertyDescriptor(proto, "inspect"));
+  const protos = [...new Set(objs.map((obj) => Object.getPrototypeOf(obj) as object))];
+  const originals = protos.map((proto) => Object.getOwnPropertyDescriptor(proto, name));
+  const methods = protos.map(
+    (proto) => (proto as Record<string, (...args: unknown[]) => unknown>)[name],
+  );
   try {
-    for (const obj of shown) _inspects.set(obj, inspects?.get(obj) ?? rbAnyToS(obj));
-    for (const proto of protos) {
-      const { inspect } = proto as { inspect(): unknown };
-      Object.defineProperty(proto, "inspect", {
-        value(this: unknown) {
-          return _inspects.get(this) ?? inspect.call(this);
+    for (const [i, proto] of protos.entries()) {
+      Object.defineProperty(proto, name, {
+        value(this: unknown, ...args: unknown[]) {
+          return method(this, methods[i], args);
         },
         configurable: true,
       });
@@ -1192,9 +1213,27 @@ function withInspects<T>(
   } finally {
     protos.forEach((proto, i) => {
       const original = originals[i];
-      if (original) Object.defineProperty(proto, "inspect", original);
-      else Reflect.deleteProperty(proto, "inspect");
+      if (original) Object.defineProperty(proto, name, original);
+      else Reflect.deleteProperty(proto, name);
     });
+  }
+}
+
+function withInspects<T>(
+  objs: unknown[],
+  inspects: Map<unknown, string> | undefined,
+  block: () => T,
+): T {
+  const shown = [...asyncInspects(objs)].filter((obj) => !_inspects.has(obj));
+  try {
+    for (const obj of shown) _inspects.set(obj, inspects?.get(obj) ?? rbAnyToS(obj));
+    return withMethod(
+      shown,
+      "inspect",
+      (self, inspect) => _inspects.get(self) ?? inspect.call(self),
+      block,
+    );
+  } finally {
     for (const obj of shown) _inspects.delete(obj);
   }
 }
@@ -1249,13 +1288,50 @@ function isRecords(obj: unknown): obj is AsyncEquals {
   );
 }
 
+function nestedRecords(
+  obj: unknown,
+  found = new Set<AsyncEquals>(),
+  seen = new Set<unknown>(),
+): Set<AsyncEquals> {
+  if (isRecords(obj)) {
+    found.add(obj);
+  } else if (!seen.has(obj)) {
+    seen.add(obj);
+    for (const element of elements(obj) ?? []) nestedRecords(element, found, seen);
+  }
+  return found;
+}
+
 /** @noRailsEquivalent PERMANENT */
 export function equal(
   exp: unknown,
   act: unknown,
 ): boolean | undefined | Promise<boolean | undefined> {
-  if (Array.isArray(exp) && isRecords(act)) return equal(act, exp);
-  return rbEqual(exp, isRecords(exp) && Array.isArray(act) ? [...act] : act);
+  const comparisons: (() => unknown)[] = [];
+  const result = withMethod(
+    [...nestedRecords([exp, act])],
+    "equals",
+    (self, equals, [other]) => {
+      const operand = Array.isArray(other) ? [...(other as unknown[])] : other;
+      const compare = () => equals.call(self, operand);
+      if (comparisons.length > 0) {
+        comparisons.push(compare);
+        return true;
+      }
+      const answer = compare();
+      if (!(answer instanceof Promise)) return answer;
+      comparisons.push(() => answer);
+      return true;
+    },
+    () => rbEqual(exp, act),
+  );
+  if (comparisons.length === 0) return result;
+  return (async () => {
+    for (const compare of comparisons) {
+      if (isFalsy(await compare())) return false;
+    }
+    return result;
+  })();
 }
 
 function equalAsync(exp: unknown, act: unknown): unknown {
@@ -1273,7 +1349,11 @@ export function assertEqual<T extends AsyncEquals>(
   act: NotAny<T>,
   msg?: string | (() => string) | null,
 ): Promise<true>;
-export function assertEqual(exp: unknown, act: unknown, msg?: string | (() => string) | null): true;
+export function assertEqual<E, A>(
+  exp: E,
+  act: A,
+  msg?: string | (() => string) | null,
+): EqualityResult<E | A>;
 export function assertEqual(
   exp: unknown,
   act: unknown,
@@ -1334,11 +1414,11 @@ export function assertNotEqual<T extends AsyncEquals>(
   act: NotAny<T>,
   msg?: string | (() => string) | null,
 ): Promise<true>;
-export function assertNotEqual(
-  exp: unknown,
-  act: unknown,
+export function assertNotEqual<E, A>(
+  exp: E,
+  act: A,
   msg?: string | (() => string) | null,
-): true;
+): EqualityResult<E | A>;
 export function assertNotEqual(
   exp: unknown,
   act: unknown,
