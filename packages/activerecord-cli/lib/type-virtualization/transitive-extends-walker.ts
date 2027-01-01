@@ -16,6 +16,7 @@ import { memo } from "./value-flow.js";
 import { includesOf, skipListFlags } from "./included-calls.js";
 import {
   declaresInherited,
+  declaresInheritedColumns,
   inheritedDeclarations,
   declaringClasses,
   type InheritedDeclarations,
@@ -232,11 +233,12 @@ export function collectBaseDescendants(configPath: string, macros?: ModelMacros)
 
     const skipListWrites = skipListFlags(listWrites, superKeys, link);
     const modules = includesOf(link);
-    const usesInherited = [...superKeys.keys()].some(
-      (key) =>
-        modules.has(key) ||
-        declaresInherited(program.getSourceFile(classKeyFile(key))?.text ?? "", macros),
-    );
+    const textOf = (fileName: string) => program.getSourceFile(fileName)?.text;
+    const usesInherited =
+      declaresInheritedColumns(superKeys, textOf) ||
+      [...superKeys.keys()].some(
+        (key) => modules.has(key) || declaresInherited(textOf(classKeyFile(key)) ?? "", macros),
+      );
     return {
       modelRegistry,
       defaultModels,

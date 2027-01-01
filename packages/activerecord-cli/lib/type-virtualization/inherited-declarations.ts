@@ -6,8 +6,11 @@ import {
   readChangedConstants,
   walk,
   type AssociationCall,
+  type AttributeCall,
   type ClassInfo,
+  type EnumCall,
   type RuntimeCall,
+  type SerializeCall,
   type SkippedAttributes,
 } from "./walker.js";
 
@@ -16,6 +19,7 @@ export interface InheritedDeclarations {
   declaring?: readonly CallingClass[];
   writtenStatics?: readonly string[];
   reflections?: readonly Reflection[];
+  columnCalls?: readonly ColumnCall[];
   ancestors?: readonly SkippingAncestor[];
   skipTimeZoneConversionForAttributes?: SkippedAttributes;
   includedCalls?: readonly RuntimeCall[];
@@ -34,6 +38,22 @@ export interface Reflection {
   call: AssociationCall;
 }
 
+/** @noRailsEquivalent PERMANENT */
+export type ColumnCall = AttributeCall | EnumCall | SerializeCall;
+
+/** @noRailsEquivalent PERMANENT */
+export function applyColumnCalls(
+  inherited: readonly ColumnCall[] = [],
+  calls: readonly RuntimeCall[] = [],
+): ColumnCall[] {
+  const own = calls.filter(
+    (c) => c.kind === "attribute" || c.kind === "serialize" || c.kind === "enum",
+  );
+  const nameOf = (call: ColumnCall): string => (call.kind === "enum" ? call.attr : call.name);
+  const replaced = new Set(own.filter(({ kind }) => kind === "attribute").map(nameOf));
+  return [...inherited.filter((call) => !replaced.has(nameOf(call))), ...own];
+}
+
 export function inheritDeclarations(
   inherited: InheritedDeclarations | undefined,
   info: ClassInfo,
@@ -47,6 +67,7 @@ export function inheritDeclarations(
       },
       ...(inherited?.ancestors ?? []),
     ],
+    columnCalls: applyColumnCalls(inherited?.columnCalls, info.calls),
     writtenStatics: [
       ...(inherited?.writtenStatics ?? []),
       ...info.existingStaticMembers,
@@ -80,6 +101,18 @@ export function callsMacro(text: string, macros: ModelMacros | undefined): boole
 export function declaresInherited(text: string, macros: ModelMacros | undefined): boolean {
   return (
     /through|\binclude\(|skipTimeZoneConversionForAttributes/.test(text) || callsMacro(text, macros)
+  );
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function declaresInheritedColumns(
+  superKeys: ReadonlyMap<string, string>,
+  textOf: (fileName: string) => string | undefined,
+): boolean {
+  return [...superKeys.values()].some(
+    (key) =>
+      superKeys.has(key) &&
+      /\b(attribute|serialize|enum)\(/.test(textOf(key.slice(0, key.lastIndexOf("#"))) ?? ""),
   );
 }
 
@@ -177,6 +210,7 @@ export function inheritedDeclarations(
       superclasses: [...(above.superclasses ?? []), ...registered(own)],
       writtenStatics: [...(above.writtenStatics ?? []), ...(own.writtenStatics ?? [])],
       reflections: [...(own.reflections ?? []), ...(above.reflections ?? [])],
+      columnCalls: applyColumnCalls(above.columnCalls, own.columnCalls),
       ancestors: [...(own.ancestors ?? []), ...(above.ancestors ?? [])],
     };
     chains.set(key, chain);
@@ -186,7 +220,7 @@ export function inheritedDeclarations(
   for (const key of superKeys.keys()) {
     const chain = chainOf(key);
     const reflections = [...(ownOf(key)?.reflections ?? []), ...(chain.reflections ?? [])];
-    const { ancestors = [] } = chain;
+    const { ancestors = [], columnCalls = [] } = chain;
     const skips = [...(ownOf(key)?.ancestors ?? []), ...ancestors].some(
       (klass) => klass.skipTimeZoneConversionForAttributes,
     );
@@ -206,13 +240,19 @@ export function inheritedDeclarations(
     const above = {
       reflections,
       ancestors,
+      ...(columnCalls.length > 0 && { columnCalls }),
       ...(hasMacros && {
         superclasses: chain.superclasses,
         declaring: registered(declaredBy(key)),
         writtenStatics: chain.writtenStatics,
       }),
     };
-    if (reflections.length > 0 || includedCalls.length > 0 || skips || hasMacros)
+    if (
+      reflections.length + columnCalls.length > 0 ||
+      includedCalls.length > 0 ||
+      skips ||
+      hasMacros
+    )
       inherited.set(key, { ...above, ...own });
   }
   return inherited;

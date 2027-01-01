@@ -17,7 +17,12 @@ import {
   SCOPE_RELATION,
 } from "./walker.js";
 import type { ConstantTableRows } from "./constant-table.js";
-import type { InheritedDeclarations, SkippingAncestor } from "./inherited-declarations.js";
+import {
+  applyColumnCalls,
+  type ColumnCall,
+  type InheritedDeclarations,
+  type SkippingAncestor,
+} from "./inherited-declarations.js";
 import {
   isInheritedConcern,
   membersOf,
@@ -80,7 +85,9 @@ export function synthesizeDeclares(
   const interfaceLines: string[] = [];
   const relationScopeLines: string[] = [];
   const mergeAttributeInterface = opts.mergeAttributeInterface ?? true;
-  const enumKeys = enumKeyUnions(info);
+  const columnCalls = applyColumnCalls(opts.inheritedDeclarations?.columnCalls, info.calls);
+  const enumKeys = enumKeyUnions(columnCalls);
+  const serialized = new Set(columnCalls.filter((c) => c.kind === "serialize").map((c) => c.name));
   const superclasses = opts.inheritedDeclarations?.superclasses ?? [];
   const stringNames = stringAttributes(info, superclasses, opts.modelMacros);
   const attributeTypes = new Map<string, NonNullable<RenderedLine["attribute"]>>();
@@ -88,7 +95,7 @@ export function synthesizeDeclares(
   const declaredStaticNames = new Set(info.existingStaticMembers);
   const emit = (l: RenderedLine): void => {
     (l.isStatic ? declaredStaticNames : declaredNames).add(l.declaredName);
-    if (l.attribute?.attributeMethods && info.serializedColumns.has(l.declaredName)) {
+    if (l.attribute?.attributeMethods && serialized.has(l.declaredName)) {
       l = attributeLine(l.attribute.memberName, "unknown", l.declaredName);
     }
     const keys = l.attribute?.attributeMethods && enumKeys.get(l.declaredName);
@@ -200,7 +207,12 @@ export function synthesizeDeclares(
       }
     }
   }
-  for (const line of renderSchemaColumnDeclares(info, synthesizedInstanceNames, opts)) {
+  for (const line of renderSchemaColumnDeclares(
+    info,
+    synthesizedInstanceNames,
+    opts,
+    columnCalls,
+  )) {
     emit(line);
   }
   const columns = Object.keys(opts.schemaColumnsByTable?.[tableNameFor(info)] ?? {}).sort();
@@ -325,9 +337,11 @@ function attributeMethodFamily(attr: string, type: string): [string, string][] {
   ];
 }
 
-function enumKeyUnions(info: ClassInfo): Map<string, { keys: string; values: string }> {
+function enumKeyUnions(
+  calls: readonly ColumnCall[],
+): Map<string, { keys: string; values: string }> {
   const out = new Map<string, { keys: string; values: string }>();
-  for (const call of info.calls) {
+  for (const call of calls) {
     if (call.kind === "enum" && call.values.length > 0) {
       out.set(call.attr, {
         keys: call.values.map((v) => JSON.stringify(v)).join(" | "),
@@ -366,6 +380,7 @@ function renderSchemaColumnDeclares(
   info: ClassInfo,
   synthesizedInstanceNames: Set<string>,
   opts: SynthesizeOptions,
+  columnCalls: readonly ColumnCall[],
 ): RenderedLine[] {
   const map = opts.schemaColumnsByTable;
   if (!map) return [];
@@ -373,6 +388,9 @@ function renderSchemaColumnDeclares(
   if (!cols) return [];
   const out: RenderedLine[] = [];
   const entries = Object.entries(cols).sort(([a], [b]) => a.localeCompare(b));
+  const attributes = new Map(
+    columnCalls.filter((c) => c.kind === "attribute").map((c) => [c.name, c]),
+  );
   const composedCols = opts.composedOfColumns?.get(info.name);
   const pkTypes = Object.values(cols)
     .filter(
@@ -401,6 +419,12 @@ function renderSchemaColumnDeclares(
     if (col === "id") continue;
     if (composedCols?.has(col)) continue;
     if (info.skipSchemaColumns.has(col)) continue;
+    const attribute = attributes.get(col);
+    if (attribute) {
+      const timeZoneAware = createTimeZoneConversionAttribute(col, info, opts);
+      out.push(...renderAttribute(attribute, opts.attributesNullable ?? false, timeZoneAware));
+      continue;
+    }
     const trailsType = typeof value === "string" ? value : value.type;
     const keyLike = isForeignKeyColumn(col, value) || isDefaultTypedPrimaryKey(value);
     const tsType = keyLike

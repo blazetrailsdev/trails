@@ -186,7 +186,6 @@ export interface ClassInfo {
   abstract: boolean;
   dynamicTableName: boolean;
   skipSchemaColumns: Set<string>;
-  serializedColumns: Set<string>;
   calledAt: Map<RuntimeCall, number>;
   includedCalls: readonly RuntimeCall[];
   includedLists: IncludedList[];
@@ -405,7 +404,6 @@ function buildClassInfo(
     abstract: false,
     dynamicTableName: false,
     skipSchemaColumns: parseSkipColumns(cls, sourceFile),
-    serializedColumns: new Set(),
     calledAt: new Map(
       included?.calledAt ??
         inheritedDeclarations?.get(constantKey(sourceFile, cls.name!.text))?.calledAt,
@@ -449,8 +447,6 @@ function buildClassInfo(
     info.calls = lastAssociations(info);
     info.calls.push(...(macroAssociations?.get(info.name) ?? []));
   }
-  for (const call of info.calls)
-    if (call.kind === "serialize") info.serializedColumns.add(call.name);
 
   return info;
 }

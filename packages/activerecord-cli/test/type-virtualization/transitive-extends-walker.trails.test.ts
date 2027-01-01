@@ -1497,6 +1497,26 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
       expect(inherits(`this.x = ["sent_at"];`, "this.x = [];", SENT_AT)).toEqual([TWZ, TWZ]);
     });
 
+    test.each([
+      ["serialize", `this.serialize("sent_at");`, "unknown"],
+      ["attribute", `this.attribute("sent_at", "string");`, "string"],
+      ["enum", `this.enum("sent_at", { a: 0, b: 1 });`, `"a" | "b"`],
+    ])("types a column by a superclass's %s", (_, call, expected) => {
+      const typed = (parent: string, body: string) => {
+        const app = concern("", "", body);
+        app["app/models/post/acc.ts"] =
+          `export const Acc = extend({}, Concern);\nAcc.included(null, function () { ${call} });\n`;
+        app["app/models/application-record.ts"] =
+          `import { Acc } from "./post/acc.js";\n${record(` static { ${parent} } `)}`;
+        return readers(app, "post", SENT_AT);
+      };
+      const OWN = `\n  static { this.attribute("sent_at", "integer"); }\n`;
+      expect(typed("include(this, Acc);", INCLUDE)).toEqual([expected, expected]);
+      expect(typed("include(this, Acc);", "")).toEqual([expected, expected]);
+      expect(typed(call, "")).toEqual([expected, expected]);
+      expect(typed(call, OWN)).toEqual(["number", "number"]);
+    });
+
     test("types a module's hook beside a superclass's concern that includes it", () => {
       const app = concern("");
       app["app/models/post/acc.ts"] =
