@@ -84,7 +84,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
     });
 
     it("maps ER_ACCESS_DENIED_ERROR (1045) to DatabaseConnectionError", async () => {
-      const a = new Mysql2Adapter({ host: "localhost", user: "baduser", database: "test" });
+      const a = new Mysql2Adapter({ host: "localhost", username: "baduser", database: "test" });
       stubCreateConnection(makeDriverError(1045));
       try {
         const err = (await a.execute("SELECT 1").catch((e: Error) => e)) as Error;

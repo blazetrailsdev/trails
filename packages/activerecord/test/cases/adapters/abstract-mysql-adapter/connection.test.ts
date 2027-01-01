@@ -42,8 +42,9 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
 
   describe("ConnectionTest", () => {
     it("bad connection", async () => {
+      const dbConfig = Base.configurations().configsFor({ envName: "arunit", name: "primary" })!;
       const badAdapter = new Mysql2Adapter({
-        ...MYSQL_TEST_CONFIG,
+        ...dbConfig.configurationHash,
         database: "inexistent_activerecord_unittest",
       });
       try {

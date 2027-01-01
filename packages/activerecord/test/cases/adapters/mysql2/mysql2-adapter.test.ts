@@ -92,9 +92,10 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2AdapterTest", () => {
   });
 
   it("database exists returns false if database does not exist", async () => {
+    const dbConfig = Base.configurations().configsFor({ envName: "arunit", name: "primary" })!;
     assertNot(
       await Mysql2Adapter.databaseExists({
-        ...MYSQL_TEST_CONFIG,
+        ...dbConfig.configurationHash,
         database: "inexistent_activerecord_unittest",
       }),
       "expected database to not exist",
@@ -102,9 +103,10 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2AdapterTest", () => {
   });
 
   it("database exists returns true when the database exists", async () => {
+    const dbConfig = Base.configurations().configsFor({ envName: "arunit", name: "primary" })!;
     assert(
-      await Mysql2Adapter.databaseExists({ ...MYSQL_TEST_CONFIG }),
-      "expected database to exist",
+      await Mysql2Adapter.databaseExists(dbConfig.configurationHash),
+      `expected database ${dbConfig.database} to exist`,
     );
   });
 
