@@ -27,7 +27,7 @@ export const es = {
     failure: {
       teammate: {
         already_authenticated:
-          "Ya has iniciado sesión como compañero, y un navegador solo mantiene la sesión de un compañero a la vez. Si has seguido el enlace de una invitación, cierra la sesión en la parte superior de la página y vuelve a seguirlo.",
+          "Ya has iniciado sesión como compañero, y un navegador solo mantiene la sesión de un compañero a la vez. Si has seguido el enlace de una invitación, cierra la sesión más abajo en esta página y vuelve a seguirlo.",
       },
       two_factor_user: {
         invalid: "Email, contraseña o código inválidos.",

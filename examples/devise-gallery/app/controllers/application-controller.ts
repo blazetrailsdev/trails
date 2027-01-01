@@ -1,6 +1,10 @@
 import { ActionController } from "@blazetrails/actionpack";
 
 export class ApplicationController extends ActionController.Base {
+  static {
+    this.helperMethod("signedInRootPath");
+  }
+
   /**
    * An expired password or a pending verification code holds back the strict account's page and
    * no other. devise-security checks every signed-in account on every page otherwise.

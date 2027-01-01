@@ -1,6 +1,5 @@
-import { camelize, Duration, seconds } from "@blazetrails/activesupport";
+import { Duration, seconds } from "@blazetrails/activesupport";
 import { Devise } from "@blazetrails/devise";
-import { rbFSend } from "@blazetrails/ruby-compat/object";
 
 const REPOSITORY = "https://github.com/blazetrailsdev/trails/blob/main";
 const SOURCE = `${REPOSITORY}/examples/devise-gallery`;
@@ -17,6 +16,7 @@ export interface SignedInAccount {
 interface DeviseHelpers {
   destroySessionPath(scope: string): string;
   isSignedIn(scope: string): Promise<boolean>;
+  signedInRootPath(scope: string): string;
   warden: { user(scope: string): Promise<unknown> };
 }
 
@@ -48,7 +48,7 @@ export const ApplicationHelper = {
     for (const scope of Object.keys(Devise.mappings)) {
       if (!(await this.isSignedIn(scope))) continue;
       const { email } = (await this.warden.user(scope)) as { email: string };
-      const pagePath = rbFSend(this, `${camelize(scope, "lower")}RootPath`) as string;
+      const pagePath = this.signedInRootPath(scope);
       accounts.push({ scope, email, signOutPath: this.destroySessionPath(scope), pagePath });
     }
     return accounts;

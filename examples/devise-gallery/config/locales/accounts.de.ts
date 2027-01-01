@@ -24,7 +24,7 @@ export const de = {
     failure: {
       teammate: {
         already_authenticated:
-          "Sie sind bereits als Teammitglied angemeldet, und ein Browser hält immer nur ein Teammitglied angemeldet. Wenn Sie dem Link in einer Einladung gefolgt sind, melden Sie sich oben auf der Seite ab und folgen Sie ihm erneut.",
+          "Sie sind bereits als Teammitglied angemeldet, und ein Browser hält immer nur ein Teammitglied angemeldet. Wenn Sie dem Link in einer Einladung gefolgt sind, melden Sie sich weiter unten ab und folgen Sie ihm erneut.",
       },
       two_factor_user: {
         invalid: "E-Mail, Passwort oder Code ist ungültig.",

@@ -27,7 +27,7 @@ export const fr = {
     failure: {
       teammate: {
         already_authenticated:
-          "Vous êtes déjà connecté en tant que coéquipier, et un navigateur ne garde qu'un coéquipier connecté à la fois. Si vous avez suivi le lien d'une invitation, déconnectez-vous en haut de la page, puis suivez-le à nouveau.",
+          "Vous êtes déjà connecté en tant que coéquipier, et un navigateur ne garde qu'un coéquipier connecté à la fois. Si vous avez suivi le lien d'une invitation, déconnectez-vous ci-dessous, puis suivez-le à nouveau.",
       },
       two_factor_user: {
         invalid: "Email, mot de passe ou code incorrect.",
