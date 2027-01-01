@@ -7,6 +7,8 @@ export interface Override {
   name: string;
 }
 
+export type Setter = "super" | "refusedSuper" | "reflect";
+
 export interface InheritedMember {
   isAccessor: boolean;
   isCallable: boolean;
@@ -14,7 +16,7 @@ export interface InheritedMember {
   isController: boolean;
   isMethodRefused: boolean;
   isGetterRefused: boolean;
-  isWritable: boolean;
+  setter: Setter | null;
 }
 
 export const overrideKey = ({ base, isStatic, name }: Override): string =>
@@ -79,15 +81,16 @@ export function inheritedMembers(
     const construct = type.getConstructSignatures()[0];
     const owner = override.isStatic ? type : construct?.getReturnType();
     const member = owner && checker.getPropertyOfType(owner, override.name);
-    const isPrivate = (member?.declarations ?? []).some(
-      (node) => (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Private) !== 0,
-    );
+    const isMarked = (flag: ts.ModifierFlags): boolean =>
+      (member?.declarations ?? []).some((node) => (ts.getCombinedModifierFlags(node) & flag) !== 0);
+    const isPrivate = isMarked(ts.ModifierFlags.Private);
     if (!member || (member.flags & ts.SymbolFlags.Method && !isPrivate)) return [];
     const read = checker.getNonNullableType(checker.getTypeOfSymbol(member));
     const isCallable = read.getCallSignatures().length > 0;
     const isAccessor = (member.flags & ts.SymbolFlags.Accessor) !== 0;
     const isController = checker.getPropertyOfType(owner, "processAction") !== undefined;
-    return [{ override, isCallable, isAccessor, isPrivate, isController }];
+    const isReadonly = isMarked(ts.ModifierFlags.Readonly);
+    return [{ override, isReadonly, isCallable, isAccessor, isPrivate, isController }];
   });
   if (members.length === 0) return new Map();
 
@@ -104,24 +107,32 @@ export function inheritedMembers(
     ];
   });
   const { source, program } = programOf(file, [...imports, ...probes], first.program);
-  const refused = new Set(
-    program.getSemanticDiagnostics(source).flatMap(({ start, code }) => {
-      const line = source.getLineAndCharacterOfPosition(start!).line - imports.length;
-      const isMember = line % 2 === 1;
-      return isMember || CLASS_SIDE.includes(code) ? [line - Number(isMember)] : [];
-    }),
-  );
+  const refused = new Map<number, number[]>();
+  for (const { start, code } of program.getSemanticDiagnostics(source)) {
+    const line = source.getLineAndCharacterOfPosition(start!).line - imports.length;
+    const isMember = line % 2 === 1;
+    if (!isMember && !CLASS_SIDE.includes(code)) continue;
+    const probe = line - Number(isMember);
+    refused.set(probe, [...(refused.get(probe) ?? []), code]);
+  }
+  const setterOf = ({ override, isReadonly, isAccessor }: (typeof members)[number], i: number) => {
+    const codes = refused.get(6 * i + 4) ?? [];
+    if (isReadonly || codes.some((code) => code !== SUPER_FIELD)) return null;
+    if (override.isStatic && !isAccessor) return "reflect";
+    return codes.length > 0 ? "refusedSuper" : "super";
+  };
   return new Map(
-    members.map(({ override, ...member }, i) => [
+    members.map(({ override, isReadonly, ...member }, i) => [
       overrideKey(override),
       {
         ...member,
         isMethodRefused: refused.has(6 * i),
         isGetterRefused: refused.has(6 * i + 2),
-        isWritable: !refused.has(6 * i + 4),
+        setter: setterOf({ override, isReadonly, ...member }, i),
       },
     ]),
   );
 }
 
 const CLASS_SIDE = [2415, 2417];
+const SUPER_FIELD = 2855;

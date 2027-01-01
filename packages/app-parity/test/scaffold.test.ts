@@ -990,7 +990,16 @@ end
         "class Book < ActiveRecord::Base; def self.table_name=(value); end; end",
       "rails/app/channels/page_channel.rb":
         "class PageChannel < ActionCable::Channel::Base; def extract_action(data) = 1; end",
-      "rails/app/models/page.rb": "class Page < ActiveRecord::Base; def self.table_name = 1; end",
+      "rails/app/models/page.rb": `class Page < ActiveRecord::Base
+  def self.table_name = 1
+  def id = 1
+end
+class Cover < ActiveRecord::Base; def id=(value); end; end
+class Spine < Cover; def id = 1; end
+class Edge < Page; def id = 1; end
+`,
+      "rails/app/mailers/page_mailer.rb":
+        "class PageMailer < ActionMailer::Base; def self.delivery_method = :file; end",
       "rails/app/models/leaf.rb": `class Leaf < ActiveRecord::Base
   def self.table_name(scope = nil) = "leaves"
   class Missing < StandardError; def message = "no leaf"; end
@@ -1016,6 +1025,11 @@ end
     const app = await appFor();
     const cwd = await link();
     await scaffold(app, []);
+    const NOTED_ID = [
+      "// @ts-expect-error id is a property of ActiveRecord::Base",
+      "get id(): never",
+      "set id(value: any)",
+    ];
     const members = async (file: string) =>
       (await read(file))
         .match(/^(?: {2}|(?=\/\/))(\/\/ @ts.*|\w.*(?= \{$))/gm)!
@@ -1041,6 +1055,15 @@ end
     expect(await members("app/models/page.ts")).toEqual([
       "static get tableName(): never",
       "static set tableName(value: any)",
+      ...NOTED_ID,
+      "setId(value: unknown): never",
+      ...NOTED_ID,
+      "get id(): never",
+      "set id(value: any)",
+    ]);
+    expect(await members("app/mailers/page-mailer.ts")).toEqual([
+      "static get deliveryMethod(): never",
+      "static set deliveryMethod(value: any)",
     ]);
     expect(await members("app/models/leaf.ts")).toEqual([
       "// @ts-expect-error tableName is an accessor of ActiveRecord::Base",
@@ -1070,12 +1093,21 @@ end
     const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
     expect(tsc).toMatchObject({ status: 0, stdout: "" });
     const script = `${BOOT}const { Page } = await import("./app/models/page.ts");
-Page.tableName = "leaves"; process.stdout.write(Page._tableName);`;
+const { PageMailer } = await import("./app/mailers/page-mailer.ts");
+Page.tableName = "leaves";
+PageMailer.deliveryMethod = "test";
+const writeFromUser = (name, value) => process.stdout.write(name + value + " ");
+Object.create(Page.prototype, { _attributes: { value: { writeFromUser } } }).id = 51;
+process.stdout.write(Page._tableName + " " + PageMailer.__class_attr_deliveryMethod + " ");
+try { PageMailer.deliveryMethod; } catch (e) { process.stdout.write(e.message); }`;
     const node = spawnSync("node", ["--input-type=module", "-e", script], {
       cwd,
       encoding: "utf8",
     });
-    expect(node).toMatchObject({ stderr: "", stdout: "leaves" });
+    expect(node).toMatchObject({
+      stderr: "",
+      stdout: "id51 leaves test app/mailers/page_mailer.rb:1",
+    });
     for (const level of Object.values((await report(app)).levels)) {
       expect(level.items.filter((i) => i.status !== "matched")).toEqual([]);
     }
