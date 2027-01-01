@@ -204,6 +204,48 @@ describe("a database written by the Rails gems", () => {
     },
   );
 
+  it("signs in with a passkey and leaves its row as it is", async () => {
+    const { t } = spec;
+    const passkey = JSON.parse(
+      readFileSync(join(import.meta.dirname, "fixtures/ruby-written/passkey.json"), "utf8"),
+    );
+    WebAuthn.configuration().allowedOrigins = [passkey.origin];
+    const connection = await Account.leaseConnection();
+    const now = passkey.webauthn_credential.created_at;
+    await connection.insertFixturesSet({
+      accounts: [{ ...passkey.account, created_at: now, updated_at: now }],
+    });
+    const user = (await Account.findBy({ email: passkey.account.email }))!;
+    await connection.insertFixturesSet({
+      webauthn_credentials: [{ ...passkey.webauthn_credential, account_id: user.id }],
+    });
+    const credential = (await WebauthnCredential.findBy({ account_id: user.id }))!;
+    const written = credential.attributes;
+    expect(written).toMatchObject({
+      external_id: passkey.sign_in.id,
+      name: "From Rails",
+      sign_count: 0,
+      authentication_factor: "first_factor",
+      discoverable: true,
+      uv_initialized: true,
+    });
+
+    await t.post(t.accountPasskeyAuthenticationOptionsPath(), { as: ":json" });
+    const { Session } = Devise.Webauthn.ChallengeStores;
+    vi.spyOn(Session!.prototype, "consume").mockResolvedValue(passkey.challenge);
+    await t.post(t.accountSessionPath(), {
+      params: { publicKeyCredential: JSON.stringify(passkey.sign_in) },
+    });
+
+    expect(await t.currentAccount()).toEqual(user);
+    const { attributes } = await credential.reload();
+    expect(attributes).toEqual({
+      ...written,
+      sign_count: 7,
+      updated_at: attributes["updated_at"],
+    });
+  });
+
   it("reads a sign count back as a number", async () => {
     const user = await createAccount();
     const credential = await WebauthnCredential.createBang({
