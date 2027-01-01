@@ -147,3 +147,5 @@ packages/ember-cli-trails/test/assets/dummy/tmp/
 # A byte-for-byte copy of vendor/devise-webauthn/v0.6.0/app/assets/javascript/devise/webauthn.js.
 packages/devise-webauthn/app/assets/javascript/
 packages/devise-webauthn/lib/generators/devise/webauthn/templates/controllers/README
+
+packages/flipper/lib/ui/public/

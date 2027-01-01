@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -7,13 +8,21 @@ import {
   Base64DecodeError,
   EncodeError,
   ImmatureSignature,
+  ClaimValidationError,
   IncorrectAlgorithm,
+  InvalidAudError,
   InvalidIatError,
+  InvalidIssuerError,
+  InvalidJtiError,
+  InvalidSubError,
   JWA,
   JWT,
   MalformedTokenError,
+  MissingRequiredClaim,
   SignatureError,
+  Token,
   VerificationError,
+  VerificationKeyError,
   X5cKeyFinder,
 } from "../lib/jwt.js";
 
@@ -21,6 +30,12 @@ type Payload = Record<string, unknown>;
 
 const testPkey = <T = InstanceType<typeof OpenSSL.PKey.RSA>>(name: string): T =>
   OpenSSL.PKey.read(readFileSync(join(import.meta.dirname, "fixtures", "keys", name), "utf8")) as T;
+
+const raisedWith = (klass: new (message: string) => Error, message: RegExp) =>
+  expect.toSatisfy((e) => e instanceof klass && message.test(e.message));
+const missingIss = raisedWith(InvalidIssuerError, /received <none>/);
+const missingJti = new InvalidJtiError("Missing jti");
+const isMe = (iss: string) => iss.startsWith("me");
 
 describe("JWT", () => {
   const payload: Payload = { user_id: "some@user.tld" };
@@ -298,6 +313,68 @@ describe("JWT", () => {
           JWT.decode(token(), ["not_the_secret", "not_the_secret_2"], true, { algorithm: "HS256" }),
         ).toThrow(new VerificationError("Signature verification failed"));
       });
+
+      it("should be able to verify signature when a key of another type comes first", () => {
+        const decodedToken = JWT.decode(token(), [testPkey("ec256-private.pem"), secret], true, {
+          algorithm: "HS256",
+        });
+        expect(decodedToken[0]).toEqual(payload);
+      });
+
+      it("should be able to verify signature when the block returns a key of another type first", () => {
+        const decodedToken = JWT.decode(token(), null, true, { algorithm: "HS256" }, () => [
+          testPkey("ec256-private.pem"),
+          secret,
+        ]);
+        expect(decodedToken[0]).toEqual(payload);
+      });
+
+      it("should report the key of another type if no key matches", () => {
+        expect(() =>
+          JWT.decode(token(), [testPkey("ec256-private.pem"), "not_the_secret"], true, {
+            algorithm: "HS256",
+          }),
+        ).toThrow(new VerificationKeyError("HMAC key expected to be a String"));
+      });
+
+      it("should be able to verify signature when an EC key on another curve comes first", () => {
+        const es384Token = JWT.encode(payload, testPkey("ec384-private.pem"), "ES384");
+        const keys = [testPkey("ec256-public.pem"), testPkey("ec384-public.pem")];
+        const algorithms = ["ES256", "ES384"];
+
+        expect(JWT.decode(es384Token, keys, true, { algorithm: "ES384" })[0]).toEqual(payload);
+        expect(JWT.decode(es384Token, keys, true, { algorithms })[0]).toEqual(payload);
+      });
+    });
+
+    describe("when a public key in PEM is one of the keys and HMAC is allowed", () => {
+      const publicPem = rsaPrivate.publicKey.toPem();
+      const algorithms = ["RS256", "HS256"];
+
+      it("decodes an RS256 token", () => {
+        const token = JWT.encode({ sub: "alice" }, rsaPrivate, "RS256");
+        const keys = [publicPem, rsaPrivate.publicKey];
+        expect(JWT.decode(token, keys, true, { algorithms })[0]).toEqual({ sub: "alice" });
+      });
+
+      for (const [arrangement, keys] of Object.entries({
+        pem_first: [publicPem, rsaPrivate.publicKey],
+        pem_last: [rsaPrivate.publicKey, publicPem],
+        pem_only: publicPem,
+      })) {
+        it(`rejects an HS256 token signed with the PEM as the secret (${arrangement})`, () => {
+          const signingInput = [{ alg: "HS256" }, { admin: true }]
+            .map((part) => Base64.urlEncode(JSON.stringify(part)))
+            .join(".");
+          const signature = OpenSSL.HMAC.digest("SHA256", publicPem, signingInput);
+
+          expect(() =>
+            JWT.decode(`${signingInput}.${Base64.urlEncode(signature)}`, keys, true, {
+              algorithms,
+            }),
+          ).toThrow(VerificationKeyError);
+        });
+      }
     });
 
     describe("when encoded payload is used to extract key through find_key", () => {
@@ -470,9 +547,9 @@ describe("JWT", () => {
 
       describe("no algorithm provided", () => {
         it("should use the default decode algorithm", () => {
-          const token = JWT.encode(payload, rsaPublic.toPem());
+          const token = JWT.encode(payload, secret);
 
-          const [jwtPayload, header] = JWT.decode(token, rsaPublic.toPem());
+          const [jwtPayload, header] = JWT.decode(token, secret);
 
           expect(header["alg"]).toBe("HS256");
           expect(jwtPayload).toEqual(payload);
@@ -546,6 +623,123 @@ describe("JWT", () => {
             JWT.decode(token(), secret, true, { verifyAud: true, algorithm: "HS256" }),
           ).not.toThrow();
         });
+      });
+    });
+
+    describe("when the payload is not a JSON object", () => {
+      const decode = (payload: unknown, options: Record<string, unknown> = {}) => {
+        const token = new Token({ payload });
+        token.signBang({ algorithm: "HS256", key: secret });
+        return JWT.decode(token.jwt(), secret, true, { algorithm: "HS256", ...options });
+      };
+
+      for (const payload of [["x"], 42, null, "string"]) {
+        describe(`when the payload is ${rbInspect(payload)}`, () => {
+          it("decodes the payload when no claim needs a JSON object", () => {
+            expect(decode(payload)).toEqual([payload, { alg: "HS256" }]);
+          });
+
+          it("raises JWT::InvalidIssuerError when the issuer is verified", () => {
+            expect(() => decode(payload, { verifyIss: true, iss: "me" })).toThrow(
+              new InvalidIssuerError('Invalid issuer. Expected ["me"], received <none>'),
+            );
+          });
+
+          it("raises JWT::InvalidAudError when the audience is verified", () => {
+            expect(() => decode(payload, { verifyAud: true, aud: "me" })).toThrow(
+              new InvalidAudError("Invalid audience. Expected me, received <none>"),
+            );
+          });
+
+          it("raises JWT::InvalidSubError when the subject is verified", () => {
+            expect(() => decode(payload, { verifySub: true, sub: "me" })).toThrow(
+              new InvalidSubError("Invalid subject. Expected me, received <none>"),
+            );
+          });
+
+          it("raises JWT::InvalidJtiError when the jti is verified", () => {
+            expect(() => decode(payload, { verifyJti: true })).toThrow(missingJti);
+          });
+
+          it("raises JWT::InvalidIssuerError without calling an issuer Proc", () => {
+            expect(() => decode(payload, { verifyIss: true, iss: isMe })).toThrow(missingIss);
+          });
+
+          it("raises JWT::InvalidJtiError without calling a jti validator that takes the payload", () => {
+            const verifyJti = (_jti: unknown, payload: Payload) => payload["iat"];
+            expect(() => decode(payload, { verifyJti })).toThrow(missingJti);
+          });
+
+          it("raises JWT::MissingRequiredClaim when a claim is required", () => {
+            expect(() => decode(payload, { requiredClaims: ["exp"] })).toThrow(
+              new MissingRequiredClaim("Missing required claim exp"),
+            );
+          });
+        });
+      }
+
+      for (const [claim, verifyClaim] of [
+        ["iss", "verifyIss"],
+        ["aud", "verifyAud"],
+        ["sub", "verifySub"],
+      ]) {
+        describe(`when the payload is the String ${rbInspect(claim)}`, () => {
+          it(`raises when the ${claim} claim is verified against ${rbInspect(claim)}`, () => {
+            expect(() => decode(claim, { [verifyClaim]: true, [claim]: claim })).toThrow(
+              raisedWith(ClaimValidationError, /received <none>/),
+            );
+          });
+        });
+      }
+    });
+
+    describe("when a verified claim is missing", () => {
+      const decode = (options: Record<string, unknown>) =>
+        JWT.decode(JWT.encode({ data: "test" }, secret, "HS256"), secret, true, {
+          algorithm: "HS256",
+          ...options,
+        });
+
+      it("raises JWT::InvalidIssuerError when nil is one of the expected issuers", () => {
+        expect(() => decode({ verifyIss: true, iss: [null] })).toThrow(
+          new InvalidIssuerError("Invalid issuer. Expected [nil], received <none>"),
+        );
+      });
+
+      it("raises JWT::InvalidIssuerError without calling an issuer Proc", () => {
+        expect(() => decode({ verifyIss: true, iss: isMe })).toThrow(missingIss);
+      });
+
+      it("raises JWT::InvalidSubError when the expected subject is blank", () => {
+        expect(() => decode({ verifySub: true, sub: "" })).toThrow(
+          new InvalidSubError("Invalid subject. Expected , received <none>"),
+        );
+      });
+    });
+
+    describe("when the issuer is not a String", () => {
+      const decode = (iss: unknown) =>
+        JWT.decode(JWT.encode({ iss: 42 }, secret, "HS256"), secret, true, {
+          algorithm: "HS256",
+          verifyIss: true,
+          iss,
+        });
+
+      it("decodes the token when the expected issuer is the same value", () => {
+        expect(decode(42)[0]).toEqual({ iss: 42 });
+      });
+
+      it("raises JWT::InvalidIssuerError without calling an issuer Proc", () => {
+        expect(() => decode(isMe)).toThrow(raisedWith(InvalidIssuerError, /received 42$/));
+      });
+    });
+
+    describe("when the audience is [nil]", () => {
+      it("raises JWT::InvalidAudError when nil is one of the expected audiences", () => {
+        const token = JWT.encode({ aud: [null] }, secret, "HS256");
+        expect(() =>
+          JWT.decode(token, secret, true, { algorithm: "HS256", verifyAud: true, aud: [null] }),
+        ).toThrow(InvalidAudError);
       });
     });
 

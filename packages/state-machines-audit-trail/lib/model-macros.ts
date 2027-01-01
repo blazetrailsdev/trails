@@ -1,9 +1,5 @@
 import { camelize, tableize } from "@blazetrails/activesupport";
-import {
-  machinesOf,
-  readCall,
-  type MacroModel,
-} from "@blazetrails/state-machines/macro-machines.js";
+import { machinesOf, type MacroModel } from "@blazetrails/state-machines/macro-machines.js";
 
 const CONSTANT = Symbol.for("@blazetrails/constant");
 
@@ -14,9 +10,7 @@ type Options = Readonly<Record<string | symbol, unknown>>;
 export function stateMachine(args: readonly unknown[], model: MacroModel) {
   const call = model.partialCalls[model.calls.indexOf(args)];
   const block = call.find((arg): arg is Block => typeof arg === "function");
-  const { name } = readCall(call);
-  const machines = machinesOf(model);
-  const machine = name === undefined ? machines[0] : machines.find((m) => m.name === name);
+  const machine = machinesOf(model).find(({ calls }) => calls.includes(args));
 
   const associations: { kind: string; name: string; className: string; inScope: boolean }[] = [];
   const hasMany = (className: string, inScope: boolean): void => {

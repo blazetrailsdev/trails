@@ -2,7 +2,7 @@ import { NameError } from "./name-error.js";
 import { checkArity, rbCheckStringType } from "./string/support.js";
 import { isSymbol, symbolToS } from "./symbol.js";
 import { TypeError } from "./type-error.js";
-import { FL_SINGLETON, rbCClass, rbInspect, rbObjClass, rbObjClassname } from "./object.js";
+import { FL_SINGLETON, rbCClass, rbInspect, rbObjClass, rbObjClassname, rtest } from "./object.js";
 import { methodOwner } from "./include.js";
 import { syncBuiltinLoader } from "./fs-adapter.js";
 
@@ -36,6 +36,15 @@ export class Method {
    */
   call(...args: unknown[]): unknown {
     return this.#func.apply(this.#receiver, args);
+  }
+
+  /**
+   * `Method#===` (`vendor/ruby/v3.3.11/proc.c:4347`): `call`, read with Ruby truthiness.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  caseEquals(...args: unknown[]): boolean {
+    return rtest(this.call(...args));
   }
 
   /**

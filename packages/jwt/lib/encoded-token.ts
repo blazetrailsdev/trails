@@ -235,7 +235,7 @@ export class EncodedToken {
     if (this.encodedPayload === "") throw new MalformedTokenError("Encoded payload is empty");
 
     if (this.isUnencodedPayload()) {
-      this.verifyClaimsBang({ crit: ["b64"] });
+      Verifier.verifyBang(new ClaimsContext(this), { crit: ["b64"] });
       return this.parse(this.encodedPayload as string);
     }
 

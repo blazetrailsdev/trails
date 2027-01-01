@@ -2,6 +2,7 @@ import { Session } from "node:inspector";
 import { runInThisContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
 import { ArgumentError } from "../lib/argument-error.js";
+import { rbEqq } from "../lib/rb-equal.js";
 import {
   excBacktraceLocations,
   Location,
@@ -57,6 +58,13 @@ describe("rbObjMethod", () => {
     expect(() => rbObjMethod(new Missing(), "nope")).toThrow(
       "undefined method 'nope' for an instance of Missing",
     );
+  });
+});
+
+describe("Method#===", () => {
+  it("calls the method and reads its result with Ruby truthiness", () => {
+    const method = rbObjMethod({ self: (value: unknown) => value }, "self");
+    expect([0, null].map((value) => rbEqq(method, value))).toEqual([true, false]);
   });
 });
 

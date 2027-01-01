@@ -873,6 +873,36 @@ describe("Net::HTTP over Net::BufferedIO", () => {
     );
   });
 
+  it("request sends the proxy credentials to an http proxy", async () => {
+    const seen: unknown[] = [];
+    const port = await listen(
+      createServer((req, res) => {
+        seen.push(req.headers["proxy-authorization"]);
+        res.end();
+      }),
+    );
+    await new Net.HTTP("origin.invalid", 80, "127.0.0.1", port, "u", "p").get("/");
+    await new Net.HTTP("origin.invalid", 80, "127.0.0.1", port, "u").get("/");
+    await new Net.HTTP("origin.invalid", 80, "127.0.0.1", port).get("/");
+    expect(seen).toEqual([`Basic ${btoa("u:p")}`, `Basic ${btoa("u:")}`, undefined]);
+  });
+
+  it("connect sends an empty proxy user to the tunnel", async () => {
+    let head = "";
+    const port = await listen(
+      createNetServer((socket) => {
+        socket.once("data", (chunk) => {
+          head = String(chunk);
+          socket.end("HTTP/1.1 407 Proxy Authentication Required\r\n\r\n");
+        });
+      }),
+    );
+    const http = new Net.HTTP("origin.invalid", 443, "127.0.0.1", port, "");
+    http.useSsl = true;
+    await expect(http.get("/")).rejects.toThrow("407");
+    expect(head).toContain(`Proxy-Authorization: Basic ${btoa(":")}\r\n`);
+  });
+
   it("edit_path sends an absolute URI through a proxy", async () => {
     const { seen, server } = rawServer(
       (r) => r.endsWith("\r\n\r\n"),

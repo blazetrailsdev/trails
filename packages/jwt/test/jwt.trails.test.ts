@@ -7,6 +7,7 @@ import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import {
   Base64,
   Ecdsa,
+  EncodeError,
   EncodedToken,
   ExpiredSignature,
   ImmatureSignature,
@@ -21,6 +22,27 @@ import {
   SignatureError,
   VerificationError,
 } from "../lib/jwt.js";
+
+describe("ruby-jwt 3.3.2 checks on JS values", () => {
+  const openssh = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb9 user@host";
+
+  it("refuses public key material as bytes, and separates the key type with ASCII whitespace only", () => {
+    const key = new TextEncoder().encode(openssh);
+    expect(() => JWT.encode({ pay: "load" }, key, "HS256")).toThrow(
+      new EncodeError("HMAC key cannot be a public key or certificate"),
+    );
+
+    const secret = `\u00a0${openssh}`;
+    const token = JWT.encode({ pay: "load" }, secret, "HS256");
+    expect(JWT.decode(token, secret, true, { algorithm: "HS256" })[0]).toEqual({ pay: "load" });
+  });
+
+  it("matches a Symbol issuer by its name", () => {
+    const token = JWT.encode({ iss: "me" }, "secret", "HS256");
+    const iss = Symbol.for("me");
+    expect(JWT.decode(token, "secret", true, { verifyIss: true, iss })[0]).toEqual({ iss: "me" });
+  });
+});
 
 describe("JWT.encode with a Symbol in the payload", () => {
   it("writes it by its name", () => {
@@ -197,7 +219,11 @@ describe("JWT.decode with an async jwks loader", () => {
 
   it("refuses a disallowed algorithm before it asks the loader", async () => {
     const loader = vi.fn(async () => jwks);
-    const token = JWT.encode(claims, signingKey.publicKey.toPem(), "HS256", { kid: "current" });
+    const signingInput = [{ alg: "HS256", kid: "current" }, claims]
+      .map((part) => Base64.urlEncode(JSON.stringify(part)))
+      .join(".");
+    const signature = OpenSSL.HMAC.digest("SHA256", signingKey.publicKey.toPem(), signingInput);
+    const token = `${signingInput}.${Base64.urlEncode(signature)}`;
     await expect(async () => await decode(token, loader)).rejects.toThrow(
       new IncorrectAlgorithm("Expected a different algorithm"),
     );

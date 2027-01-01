@@ -1,5 +1,6 @@
 import { JWA as JWTJWASeat } from "../namespaces.js";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { IncorrectAlgorithm, VerificationError } from "../error.js";
 import type { SigningAlgorithm } from "./signing-algorithm.js";
 
 export class VerifierContext {
@@ -12,7 +13,19 @@ export class VerifierContext {
   }
 
   verify(kwargs: Record<string, unknown>): boolean {
-    return this.keys.some((key) => this.jwa.verify({ ...kwargs, verificationKey: key }));
+    const errors: unknown[] = [];
+    const verified = this.keys.some((key) => {
+      try {
+        return this.jwa.verify({ ...kwargs, verificationKey: key });
+      } catch (e) {
+        if (!(e instanceof VerificationError || e instanceof IncorrectAlgorithm)) throw e;
+        errors.push(e);
+        return false;
+      }
+    });
+    if (!verified && errors.length !== 0) throw errors[0];
+
+    return verified;
   }
 }
 

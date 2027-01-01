@@ -1,5 +1,8 @@
 import { Claims as JWTClaimsSeat } from "../namespaces.js";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { InvalidSubError } from "../error.js";
 
 export class Subject {
@@ -9,13 +12,21 @@ export class Subject {
     this._expectedSubject = rbObjAsString(expectedSubject);
   }
 
-  verifyBang({ context }: { context: { payload: unknown }; [arg: string]: unknown }): void {
-    const sub = (context.payload as Record<string, unknown>)["sub"];
-    if (!(rbObjAsString(sub) === this.expectedSubject)) {
-      throw new InvalidSubError(
-        `Invalid subject. Expected ${this.expectedSubject}, received ${sub != null && sub !== false ? rbObjAsString(sub) : "<none>"}`,
-      );
+  verifyBang({ context }: { context: { payload: unknown }; [arg: string]: unknown }): null {
+    const sub = rbObjIsKindOf(context.payload, Hash)
+      ? (context.payload as Record<string, unknown>)["sub"]
+      : null;
+    if (
+      sub != null &&
+      strip(this.expectedSubject) !== "" &&
+      rbObjAsString(sub) === this.expectedSubject
+    ) {
+      return null;
     }
+
+    throw new InvalidSubError(
+      `Invalid subject. Expected ${this.expectedSubject}, received ${sub == null ? "<none>" : rbObjAsString(sub)}`,
+    );
   }
 
   /** @internal */

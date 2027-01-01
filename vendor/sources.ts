@@ -1734,7 +1734,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       type: "git",
       url: "https://github.com/jwt/ruby-jwt.git",
       // web-push's Request#build_vapid_header signs with JWT.encode ES256 (RFC 0262).
-      ref: "v3.3.1",
+      ref: "v3.3.2",
     },
     packages: [
       {

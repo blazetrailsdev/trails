@@ -193,8 +193,8 @@ export const IO = {
     outputs: ["dist/generators"],
   },
   "flipper build:templates": {
-    inputs: ["lib/generators", ...VIEWS],
-    outputs: ["dist/generators"],
+    inputs: ["lib/generators", "lib/ui/public", ...VIEWS],
+    outputs: ["dist/generators", "dist/ui/public"],
   },
   "activestorage build:templates": { inputs: ["lib/image-magick"], outputs: ["dist/image-magick"] },
   "mail build:values": {

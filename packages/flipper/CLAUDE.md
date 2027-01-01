@@ -155,6 +155,42 @@ own. So a Ruby app and a trails app must not share a cache prefix: give each its
 borrowed connection. Borrowing is async here, so the port reads it from the `Redis`
 class directly.
 
+## The UI's version check is off by default (`version_check_enabled`)
+
+Upstream defaults it to `true`: the page asks flippercloud.io for the latest version of
+the Ruby gem, which says nothing about this package. Here it is `false`, a deliberate
+difference. The `Content-Security-Policy` header is upstream's either way.
+
+## UI assets are byte-for-byte copies (`lib/ui/public`)
+
+The layout sends the integrity hashes in `lib/ui/sources.json`, so a reformatted file
+would not load in a browser. Prettier, ESLint and git's line-ending conversion skip
+the directory.
+
+## A decorated feature's `compareTo` is async (`Decorators::Feature#<=>`)
+
+It compares states, and reading a state is async. So the class does not include
+`Comparable`, and a caller reads the states before it sorts.
+
+## `Poll` does its first sync on a `Thread` (`Adapters::Poll#initialize`)
+
+Upstream's constructor blocks: it reads the local adapter, syncs the poller if the
+adapter is empty, and starts the poller. All three are async here, and `Flipper.instance`
+builds its adapter synchronously (RFC 0407, Open question 3). So the constructor does
+that work on a `Thread`, and every read and write joins the thread first. Once that
+work has succeeded, nothing joins it again. If reading the local adapter raises, Ruby's
+constructor raises and the next `Flipper.instance` tries again. Here the read that joined
+the thread raises, and the next one starts the work again.
+
+## A poller that has never synced polls at once (`Poller#run`)
+
+`synced_at` is 0 until the first sync. Ruby's monotonic clock counts from boot, so 0 is
+more than an interval ago. In JS it counts from the start of the process, so `run` reads
+0 as never.
+
+The worker does not hold the process open while it sleeps (`holdsProcess = false`), and
+the `at_exit` hook calls the async `stop` on a `Thread`.
+
 ## The HTTP client names its own host (`client-language`)
 
 Upstream sends `client-language: ruby`, the Ruby version and `RUBY_ENGINE`. The port

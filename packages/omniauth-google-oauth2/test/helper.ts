@@ -1,5 +1,7 @@
+import { Base64 } from "@blazetrails/jwt";
 import { OAuth2 } from "@blazetrails/oauth2";
 import { OmniAuth } from "@blazetrails/omniauth";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { Logger } from "@blazetrails/ruby-compat/logger";
 import "../lib/omniauth-google-oauth2.js";
 
@@ -16,6 +18,13 @@ export const json = (body: unknown): Reply => [
   { "content-type": "application/json" },
   typeof body === "string" ? body : JSON.stringify(body),
 ];
+
+export function signUnchecked(payload: object, secret: string, kid: string): string {
+  const input = [{ alg: "HS256", kid }, payload]
+    .map((part) => Base64.urlEncode(JSON.stringify(part)))
+    .join(".");
+  return `${input}.${Base64.urlEncode(OpenSSL.HMAC.digest("SHA256", secret, input))}`;
+}
 
 export function connectionBuild(stubs: Stubs): (builder: Builder) => void {
   return (builder) => {

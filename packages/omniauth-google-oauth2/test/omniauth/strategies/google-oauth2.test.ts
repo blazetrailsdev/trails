@@ -16,7 +16,7 @@ import { SocketError } from "@blazetrails/ruby-compat/socket";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { GoogleOauth2 } from "../../../lib/omniauth-google-oauth2.js";
-import { connectionBuild, json, stubClient, type Reply } from "../../helper.js";
+import { connectionBuild, json, signUnchecked, stubClient, type Reply } from "../../helper.js";
 
 type Params = Record<string, unknown>;
 type AccessToken = NonNullable<GoogleOauth2["accessToken"]>;
@@ -1304,11 +1304,10 @@ describe("OmniAuth::Strategies::GoogleOauth2", () => {
     });
 
     it("discards an id_token signed with the public key as an HMAC secret", async () => {
-      const forged = JWT.encode(
+      const forged = signUnchecked(
         { ...claims, email: "victim@example.com" },
         key.publicKey.toPem(),
-        "HS256",
-        { kid: "test-key" },
+        "test-key",
       );
       expect((await buildToken(forged)).aref("id_token")).toBeNull();
     });
