@@ -138,9 +138,9 @@ from `@blazetrails/flipper/test-help`.
 
 [Flipper Cloud](https://www.flippercloud.io) syncs an app's features with the hosted
 service. In a trails app, set `FLIPPER_CLOUD_TOKEN`. Features are then polled every 10
-seconds. Set `FLIPPER_CLOUD_SYNC_SECRET` too, and Cloud sends a webhook to `/_flipper`
-(`config.flipper.cloudPath`) instead. A webhook needs a valid signature less than 5
-minutes old.
+seconds. Set `FLIPPER_CLOUD_SYNC_SECRET` too, and Cloud also sends a webhook to
+`/_flipper` (`config.flipper.cloudPath`) on each change, so polling drops to every 5
+minutes. A webhook needs a valid signature no more than 5 minutes old.
 
 Anywhere else, import it yourself:
 
