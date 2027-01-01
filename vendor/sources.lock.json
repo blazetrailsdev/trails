@@ -489,8 +489,8 @@
       "sha": "1f2d15125a2dc701e1822ed2900eb17899500ec7"
     },
     "ruby-jwt": {
-      "ref": "v3.3.1",
-      "sha": "e8622566efecc6115fd20dedfa599e08d7b96171"
+      "ref": "v3.3.2",
+      "sha": "593a41b78aff38a6fd8b36113b9fce485163a768"
     },
     "ruby-openid": {
       "ref": "v2.9.2",

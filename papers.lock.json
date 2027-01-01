@@ -719,7 +719,7 @@
         "@blazetrails/ruby-compat"
       ],
       "upstreams": [
-        "ruby-jwt@v3.3.1"
+        "ruby-jwt@v3.3.2"
       ]
     },
     "@blazetrails/kaminari": {

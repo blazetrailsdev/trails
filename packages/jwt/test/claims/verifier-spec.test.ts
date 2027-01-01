@@ -11,7 +11,7 @@ describe("JWT::Claims::Verifier", () => {
         "iat",
         "jti",
         { aud: "aud" },
-        "sub",
+        { sub: "subject" },
         "crit",
         { required: [] },
         "numeric",
@@ -19,7 +19,7 @@ describe("JWT::Claims::Verifier", () => {
 
       it("verifies all claims", () => {
         const token = {
-          payload: { iss: "issuer", jti: 1, aud: "aud" },
+          payload: { iss: "issuer", jti: 1, aud: "aud", sub: "subject" },
           header: { crit: [] },
         };
         expect(Verifier.verifyBang(token, ...options)).toBe(null);

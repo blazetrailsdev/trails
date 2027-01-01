@@ -110,8 +110,8 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1273792,
-      "reason": "OpenSSL's certificate readers, Ed25519 keys and native signature verification for the webauthn port (RFC 0480) add 15,224; drift already on main at 0a8e7500e3 is left out of the value"
+      "value": 1279277,
+      "reason": "Logger's file rotation and SSL certificate files (trails#12156), == that answers a promise raising in Array and Hash searches (trails#12160), trails#12154 and trails#12158 add 5,485 together; drift already on main at 3bfc205c5b (1281424) is left out of the value"
     },
     "unpacked": {
       "value": 6291864,
@@ -124,8 +124,8 @@
   },
   "bundle:Base": {
     "minified": {
-      "value": 2935272,
-      "reason": "The msgpack fuzz fixes add 10,824, 9,336 of it within this value: Rational() and Complex() conversion, <=> coercion and Regexp.new's errors (trails#12064); the other 19,934 was on main already. Measured as the chunks that load with the entry under --splitting"
+      "value": 2941708,
+      "reason": "Logger's file rotation and SSL certificate files (trails#12156), == that answers a promise raising in Array and Hash searches (trails#12160), trails#12154 and trails#12158 add 6,436 together; drift already on main at 3bfc205c5b (2958904) is left out of the value. Measured as the chunks that load with the entry under --splitting"
     },
     "gzip": {
       "value": 818672,

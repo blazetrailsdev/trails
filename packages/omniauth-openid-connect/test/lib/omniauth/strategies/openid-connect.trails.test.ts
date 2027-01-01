@@ -21,7 +21,7 @@ import {
   InvalidIssuer,
   InvalidNonce,
 } from "../../../../lib/openid-connect/id-token.js";
-import { rsaKey, sign } from "../../../strategy-test-case.js";
+import { rsaKey, sign, signUnchecked } from "../../../strategy-test-case.js";
 import "../../../test-helper.js";
 
 type Params = Record<string, unknown>;
@@ -490,7 +490,7 @@ describe("OmniAuth::Strategies::OpenIDConnect", () => {
       [
         "an HMAC token signed with the public key",
         (nonce) =>
-          sign(claims(nonce), rsaKey(0).publicKey.toPem(), "HS256", { kid: kid(rsaKey(0)) }),
+          signUnchecked(claims(nonce), rsaKey(0).publicKey.toPem(), { kid: kid(rsaKey(0)) }),
         null,
         VerificationFailed,
       ],

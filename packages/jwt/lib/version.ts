@@ -8,7 +8,7 @@ export function gemVersion(): InstanceType<typeof Gem.Version> {
 
 const MAJOR = 3;
 const MINOR = 3;
-const TINY = 1;
+const TINY = 2;
 const PRE: string | null = null;
 
 export const VERSION = Object.freeze({
