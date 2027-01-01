@@ -1282,14 +1282,27 @@ function refute(test: unknown, msg: string | (() => string) | null = null): true
 const E = "";
 
 /** @noRailsEquivalent PERMANENT */
-export interface LockedPool {
-  isActiveConnection(): unknown;
-  withConnectionSync<T>(
-    block: (c: { lock: { synchronize(block: () => unknown): unknown } }) => T,
-  ): T;
+export interface AsyncRelation {
+  model: {
+    connectionPool(): {
+      isActiveConnection(): unknown;
+      withConnectionSync<T>(
+        block: (c: { lock: { synchronize(block: () => unknown): unknown } }) => T,
+      ): T;
+    };
+  };
+  loaded: boolean;
+  _loadResult: Promise<unknown> | null;
+  skipPreloadingValue: boolean;
+  includesValues: unknown[];
+  preloadValues: unknown[];
+  proxyAssociation?: { reflection: { options: { disableJoins?: boolean } } };
+  loadTarget?(): Promise<unknown>;
+  records(): Promise<unknown[]>;
+  preloadAssociations(records: unknown[]): Promise<void>;
 }
 
-type Records = AsyncEquals & { model: { connectionPool(): LockedPool } };
+type Records = AsyncEquals & AsyncRelation;
 
 function isRecords(obj: unknown): obj is Records {
   return (
@@ -1323,9 +1336,9 @@ function isQueried(relation: Records, other: unknown): boolean {
 export function equal(
   exp: unknown,
   act: unknown,
-  { queue }: { queue?: (pool: LockedPool, compare: () => unknown) => Promise<unknown> } = {},
+  { load }: { load?: (relation: AsyncRelation) => Promise<unknown> } = {},
 ): boolean | undefined | Promise<boolean | undefined> {
-  const comparisons: { compare: () => unknown; pool?: LockedPool }[] = [];
+  const comparisons: (() => unknown)[] = [];
   let result = false;
   try {
     result = withMethod(
@@ -1333,38 +1346,33 @@ export function equal(
       "equals",
       (self, equals, [other]) => {
         const operand = Array.isArray(other) ? [...(other as unknown[])] : other;
-        const relation = self as Records;
-        comparisons.push({
-          compare: () => equals.call(relation, operand),
-          pool: queue && isQueried(relation, operand) ? relation.model.connectionPool() : undefined,
-        });
+        const compare = () => equals.call(self, operand);
+        if (load && isQueried(self as Records, operand)) {
+          const loads = Promise.allSettled([self, operand].filter(isRecords).map(load));
+          comparisons.push(() => loads.then(compare));
+        } else {
+          comparisons.push(compare);
+        }
         return true;
       },
       () => rbEqual(exp, act),
     );
   } catch (error) {
     if (comparisons.length === 0) throw error;
-    comparisons.push({
-      compare: () => {
-        throw error;
-      },
+    comparisons.push(() => {
+      throw error;
     });
   }
-  comparisons.push({ compare: () => result });
+  comparisons.push(() => result);
 
   let answer: unknown = true;
-  for (const { compare, pool } of comparisons) {
-    const previous = answer;
-    if (isFalsy(previous)) break;
-    const settled = previous instanceof Promise ? Promise.allSettled([previous]) : null;
-    const next = () =>
-      settled
-        ? settled.then(([outcome]) => {
-            if (outcome.status === "rejected") throw outcome.reason;
-            return isFalsy(outcome.value) ? outcome.value : compare();
-          })
-        : compare();
-    answer = queue && pool ? queue(pool, next) : next();
+  for (const compare of comparisons) {
+    if (answer instanceof Promise) {
+      answer = answer.then((equals) => (isFalsy(equals) ? equals : compare()));
+    } else {
+      answer = compare();
+      if (isFalsy(answer)) break;
+    }
   }
   return answer as boolean | undefined | Promise<boolean | undefined>;
 }

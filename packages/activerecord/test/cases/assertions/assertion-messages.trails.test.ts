@@ -737,13 +737,41 @@ describe("assertCalledWith on a relation", () => {
     });
   });
 
-  it("does not query a relation after the first unequal one", async () => {
-    const unqueried = Post.where({ id: 2 });
+  it("raises for the first unequal relation, not for the error of a later one", async () => {
     const mock = new Mock();
-    mock.expect("call", null, [[[], [await Post.find(2)]]]);
-    mock.call([Post.where({ id: 1 }), unqueried]);
+    mock.expect("call", null, [[[], []]]);
+    let raised = 0;
+    const failing = Object.assign(Post.where({ id: 2 }), {
+      records: async () => {
+        if (raised++ === 0) throw new Error("raised by the later query");
+        return [];
+      },
+    });
+    mock.call([await Post.where({ id: 1 }).load(), failing]);
     await expect(mock.awaitComparisons()).rejects.toThrow(MockExpectationError);
-    expect(unqueried.loaded).toBe(false);
+    expect(raised).toBeGreaterThan(0);
+  });
+
+  it("loads and preloads the relation it compares", async () => {
+    const author = (await Author.first())!;
+    const relation = Author.where({ id: author.id }).includes("posts");
+    await assertCalledWith(object, "foo", [[author]], {}, async () => {
+      object.foo(relation);
+      await Post.deleteAll();
+    });
+    expect(relation.loaded).toBe(true);
+    expect(relation.skipPreloadingValue).toBe(false);
+    expect((await relation.records())[0].association("posts").isLoaded()).toBe(true);
+  });
+
+  it("compares a relation inside a transaction that deletes the rows", async () => {
+    const author = [(await Author.first())!];
+    await Author.transaction(async () => {
+      await assertCalledWith(object, "foo", [[author]], {}, async () => {
+        object.foo([Author.where({ id: author[0].id }).includes("posts")]);
+        await Author.deleteAll();
+      });
+    });
   });
 
   describe("relations of two databases", () => {
@@ -794,6 +822,51 @@ describe("assertCalledWith on a relation", () => {
           Course.where({ id: 1 }).includes("entrants"),
         );
         await Course.deleteAll();
+      });
+    });
+
+    it("compares while the block holds the database a preload waits for", async () => {
+      const entrant = [await Entrant.find(1)];
+      await assertCalledWith(object, "foo", [entrant], {}, async () => {
+        object.foo(Entrant.where({ id: 1 }).includes("course"));
+        await Course.transaction(async () => {
+          await Course.find(1);
+          await Entrant.find(1);
+        });
+      });
+    });
+
+    it("compares a relation the block is already loading", async () => {
+      const entrant = [await Entrant.find(1)];
+      await assertCalledWith(object, "foo", [entrant], {}, async () => {
+        const relation = Entrant.where({ id: 1 }).includes("course");
+        const loading = relation.load();
+        object.foo(relation);
+        await Course.transaction(async () => {
+          await Course.find(1);
+          await Entrant.find(1);
+        });
+        await loading;
+      });
+    });
+
+    it("compares a nested call inside a transaction the outer call waits for", async () => {
+      const other = { bar: (..._args: unknown[]): unknown => "original" };
+      const first = [await Post.find(1)];
+      const second = [await Post.find(2)];
+      await assertCalledWith(object, "foo", [first], {}, async () => {
+        let called = () => {};
+        const outer = new Promise<void>((resolve) => (called = resolve));
+        const transaction = Post.transaction(async () => {
+          await outer;
+          await assertCalledWith(other, "bar", [second], {}, async () => {
+            other.bar(Post.where({ id: 2 }));
+          });
+        });
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        object.foo(Post.where({ id: 1 }));
+        called();
+        await transaction;
       });
     });
 
