@@ -321,7 +321,7 @@ const NO_PROGRAM = new Set([
 
 let flockProgram: FlockProgram | null | undefined;
 
-function withFlock<T extends FlockableFs>(
+function _withFlock<T extends FlockableFs>(
   nodeFs: T,
   nodeAsyncFs: FlockableAsyncFs,
   childProcess: () => FlockChildProcess | undefined,
@@ -734,7 +734,7 @@ function tryAutoRegisterNode(): boolean {
       lchown: (p: string, uid: number, gid: number) => fsPromises.lchown(p, uid, gid),
       utimes: (p: string, atime: Date, mtime: Date) => fsPromises.utimes(p, atime, mtime),
       readlink: (p: string) => fsPromises.readlink(p),
-      ...withFlock(
+      ..._withFlock(
         nodeFs as unknown as FlockableFs,
         fsPromises,
         () => req("node:child_process") as FlockChildProcess | undefined,

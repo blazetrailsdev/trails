@@ -33,7 +33,7 @@ export class LogDevice {
   private shiftPeriodSuffix: string | null;
   private binmode: boolean;
   private nextRotateTime: Date | null = null;
-  private skippedSize = 0;
+  private _skippedSize = 0;
 
   /** @noRailsEquivalent PERMANENT */
   constructor(
@@ -90,9 +90,9 @@ export class LogDevice {
   /** @noRailsEquivalent PERMANENT */
   close(): void {
     try {
-      void synchronize.call(this, () => this.closeDev());
+      void synchronize.call(this, () => this._closeDev());
     } catch {
-      this.closeDev();
+      this._closeDev();
     }
   }
 
@@ -102,7 +102,7 @@ export class LogDevice {
     if (log != null) {
       void synchronize.call(this, () => {
         if (this.filename != null && this.dev != null) {
-          this.closeDev();
+          this._closeDev();
           this.filename = null;
         }
         this.setDev(log);
@@ -112,7 +112,7 @@ export class LogDevice {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  private closeDev(): void {
+  private _closeDev(): void {
     try {
       this.dev!.close!();
     } catch {
@@ -152,7 +152,7 @@ export class LogDevice {
     let logdev: File;
     try {
       logdev = File.open(filename, File.WRONLY | File.APPEND | File.CREAT | File.EXCL);
-      const locked = this.lockEx(logdev);
+      const locked = this._lockEx(logdev);
       if (!locked) warn(`log file ${filename} is created without a lock. ${filename}.lock is held`);
       logdev.sync = true;
       if (this.binmode) logdev.binmode();
@@ -190,9 +190,9 @@ export class LogDevice {
     if (typeof this.shiftAge === "number") {
       if (this.filename != null && this.shiftAge > 0) {
         const { size } = this.dev!.stat!();
-        if (size < this.skippedSize) this.skippedSize = 0;
-        if (size - this.skippedSize > this.shiftSize!) {
-          this.skippedSize = 0;
+        if (size < this._skippedSize) this._skippedSize = 0;
+        if (size - this._skippedSize > this.shiftSize!) {
+          this._skippedSize = 0;
           this.lockShiftLog(() => this.shiftLogAge());
         }
       }
@@ -213,8 +213,8 @@ export class LogDevice {
       while (true) {
         try {
           return File.open(this.filename!, File.WRONLY | File.APPEND, (lock) => {
-            if (!this.lockEx(lock)) {
-              this.skipRotation();
+            if (!this._lockEx(lock)) {
+              this._skipRotation();
               warn(`log rotation skipped. ${this.filename}.lock is held`);
             } else if (
               File.isIdentical(this.filename!, lock) &&
@@ -222,7 +222,7 @@ export class LogDevice {
             ) {
               block();
             } else {
-              this.closeDev();
+              this._closeDev();
               const dev = this.openLogfile(this.filename!);
               dev.sync = true;
               this.dev = dev;
@@ -231,7 +231,7 @@ export class LogDevice {
         } catch (error) {
           if (!(error instanceof Errno.ENOENT)) throw error;
           if (retryLimit <= 0) {
-            this.skipRotation();
+            this._skipRotation();
             warn(`log rotation inter-process lock failed. ${error.message}`);
             return;
           }
@@ -246,15 +246,15 @@ export class LogDevice {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  private skipRotation(): void {
-    this.skippedSize = this.dev!.stat!().size;
+  private _skipRotation(): void {
+    this._skippedSize = this.dev!.stat!().size;
     if (this.nextRotateTime != null) {
       this.nextRotateTime = new Date(Math.max(+this.nextRotateTime, Date.now() + 60_000));
     }
   }
 
   /** @noRailsEquivalent PERMANENT */
-  private lockEx(file: File): boolean {
+  private _lockEx(file: File): boolean {
     for (let ms = 5; file.flock(File.LOCK_EX | File.LOCK_NB) === false; ms *= 2) {
       if (ms > 320 && File.isExist(`${file.path()}.lock`)) return false;
       _sleepSync(Math.min(ms, 320));
@@ -268,7 +268,7 @@ export class LogDevice {
         File.rename(`${this.filename}.${i}`, `${this.filename}.${i + 1}`);
       }
     }
-    this.closeDev();
+    this._closeDev();
     File.rename(this.filename!, `${this.filename}.0`);
     this.dev = this.createLogfile(this.filename!);
     return true;
@@ -289,7 +289,7 @@ export class LogDevice {
         if (!File.isExist(ageFile)) break;
       }
     }
-    this.closeDev();
+    this._closeDev();
     File.rename(this.filename!, ageFile);
     this.dev = this.createLogfile(this.filename!);
     return true;
