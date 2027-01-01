@@ -76,7 +76,7 @@ describe("ActionCable::Engine", () => {
     expect(server.cable).toEqual({ adapter: "async" });
     expect(server.disableRequestForgeryProtection).toBe(true);
 
-    const http = await Handler.Node.run(application, { Host: "127.0.0.1", Port: 0 });
+    const http = await Handler.Node.start(application, { Host: "127.0.0.1", Port: 0 });
     try {
       const port = (http.address() as { port: number }).port;
       expect(await welcome(port)).toMatchObject({ type: "welcome" });
@@ -91,7 +91,7 @@ describe("ActionCable::Engine", () => {
     (application.config.get("actionCable") as Record<string, unknown>).mountPath = null;
     await application.initializeBang();
 
-    const http = await Handler.Node.run(application, { Host: "127.0.0.1", Port: 0 });
+    const http = await Handler.Node.start(application, { Host: "127.0.0.1", Port: 0 });
     try {
       const port = (http.address() as { port: number }).port;
       await expect(welcome(port)).rejects.toThrow("websocket error");

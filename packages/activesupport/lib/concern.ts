@@ -3,7 +3,9 @@ import {
   isModuleIncluded,
   prepend,
   rbModAppendFeatures,
+  rbModAppendFeaturesBelow,
   rbModPrependFeatures,
+  rbModReopenedIncluders,
 } from "@blazetrails/ruby-compat/include";
 
 export class MultipleIncludedBlocks extends Error {
@@ -40,14 +42,27 @@ function sourceLocation(block: object): string {
   return location;
 }
 
+/** @noRailsEquivalent PERMANENT */
+function _appendFeaturesBelow(concern: ConcernHost, klass: AnyClass, mod: object): void {
+  if (isModuleIncluded(klass, concern)) return;
+  for (const dep of concern._dependencies ?? []) _appendFeaturesBelow(dep, klass, mod);
+  rbModAppendFeaturesBelow(klass, mod, concern);
+  if (Object.hasOwn(concern, "ClassMethods")) extend(klass, concern.ClassMethods!);
+  concern._includedBlock?.call(klass);
+}
+
 export const Concern = {
   [extended](base: ConcernHost): void {
     Object.defineProperty(base, "_dependencies", { value: [], writable: true, configurable: true });
   },
 
+  /** @inventedArm for — PERMANENT */
   appendFeatures(this: ConcernHost, base: AnyClass | ConcernHost): boolean | void {
     if (Object.hasOwn(base, "_dependencies")) {
       (base as ConcernHost)._dependencies!.push(this);
+      for (const klass of rbModReopenedIncluders(base, this)) {
+        _appendFeaturesBelow(this, klass, base);
+      }
       return false;
     } else {
       if (isModuleIncluded(base, this)) return false;

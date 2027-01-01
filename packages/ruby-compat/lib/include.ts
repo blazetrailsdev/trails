@@ -775,10 +775,7 @@ function classSearchAncestor(cl: { prototype: object }, c: object): boolean {
 export function rbModInstanceMethod(mod: { prototype: object }, mid: string): UnboundMethod {
   const method = mnewUnbound(mod.prototype, mid);
   if (method !== null) return method;
-  throw new NameError(
-    `undefined method '${mid}' for class '${rbModToS(mod as unknown as new () => unknown)}'`,
-    mid,
-  );
+  throw new NameError(`undefined method '${mid}' for class '${rbModToS(mod)}'`, mid);
 }
 
 /**
@@ -1166,7 +1163,8 @@ function _includeIntoIncluders(mod: object, other: object): void {
       }
       rbModPrependFeatures(klass, other);
     } else {
-      rbModAppendFeatures(klass, other);
+      rbModAppendFeaturesBelow(klass, mod, other);
+      continue;
     }
     /** @perf 9% — PERMANENT */
     const seats: PropertyDescriptorMap = Object.create(null) as PropertyDescriptorMap;
@@ -1178,6 +1176,108 @@ function _includeIntoIncluders(mod: object, other: object): void {
     }
     Object.defineProperties(proto, seats);
   }
+}
+
+/**
+ * `include_modules_at` (vendor/ruby/v3.3.11/class.c:1253) for an includer of
+ * `mod` that already holds it: `other` goes right below `mod`, so the methods
+ * of `mod`, of each module `klass` included after it, and of `klass` itself
+ * outrank `other`'s, which outrank those of the modules included before `mod`.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbModAppendFeaturesBelow(
+  klass: AnyClass,
+  mod: ModuleObject | AnyClass,
+  other: ModuleObject | AnyClass,
+): void {
+  const proto = klass.prototype as object;
+  const tableOf = (m: object): object => (typeof m === "function" ? (m as AnyClass).prototype : m);
+  const ancestry = (proto as Record<symbol, unknown>)[includedModulesKey] as Set<object>;
+  const order = [...ancestry];
+  const below = [
+    ...order.slice(0, order.indexOf(mod)).map(tableOf),
+    ..._superclassPrototypes(proto),
+  ];
+  const halves = ["value", "get", "set"] as const;
+  const previous = Object.getOwnPropertyDescriptors(proto);
+  const slotOf = (fn: AnyFunction, name: string): symbol => {
+    const { slot } = superSlotFor(fn, name);
+    return Object.hasOwn(previous, slot) ? slot : (displacedSlotFor(fn) ?? slot);
+  };
+
+  rbModAppendFeatures(klass, other);
+
+  for (const [name, desc] of Object.entries(previous)) {
+    const appended = Object.getOwnPropertyDescriptor(proto, name)!;
+    const isBelow = (half: (typeof halves)[number], fn: unknown): boolean =>
+      below.some((table) => Object.getOwnPropertyDescriptor(table, name)?.[half] === fn);
+    if ("value" in desc !== "value" in appended) {
+      const isNearer = halves.some((half) => desc[half] != null && !isBelow(half, desc[half]));
+      if (isNearer) Object.defineProperty(proto, name, desc);
+      continue;
+    }
+    for (const half of halves) {
+      const method = appended[half] as unknown;
+      if (typeof method !== "function" || method === desc[half]) continue;
+      let last: AnyFunction | null = null;
+      let next = desc[half] as unknown;
+      while (typeof next === "function" && !isBelow(half, next)) {
+        last = next as AnyFunction;
+        next = previous[slotOf(last, name) as unknown as string]?.value as unknown;
+      }
+      if (last === null) continue;
+      const entry = superSlotFor(last, name);
+      const slot = slotOf(last, name);
+      if (slot === entry.slot && !Object.hasOwn(previous, slot))
+        entry.seats = (entry.seats ?? 0) + 1;
+      Object.defineProperty(proto, slot, { value: method, configurable: true });
+      const seat = superSlotFor(method as AnyFunction, name).slot;
+      if (typeof next === "function") {
+        Object.defineProperty(proto, seat, { value: next, configurable: true });
+      } else {
+        delete (proto as Record<symbol, unknown>)[seat];
+      }
+      appended[half] = desc[half] as never;
+    }
+    Object.defineProperty(proto, name, appended);
+  }
+
+  const added = [...ancestry].filter((m) => !order.includes(m));
+  ancestry.clear();
+  for (const m of order) {
+    if (m === mod) for (const nested of added) ancestry.add(nested);
+    ancestry.add(m);
+  }
+  rbClearMethodCache();
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _superclassPrototypes(proto: object): object[] {
+  const result: object[] = [];
+  for (
+    let link = Object.getPrototypeOf(proto) as object | null;
+    link;
+    link = Object.getPrototypeOf(link) as object | null
+  )
+    result.push(link);
+  return result;
+}
+
+/**
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbModReopenedIncluders(mod: object, other: object): AnyClass[] {
+  return [..._reopenableIncluders(mod)].flatMap((proto) => {
+    const klass = (Object.hasOwn(proto, "constructor") ? proto.constructor : undefined) as
+      AnyClass | undefined;
+    return klass?.prototype === proto && !isModuleMethodTablePresent(klass, other) ? [klass] : [];
+  });
 }
 
 /**

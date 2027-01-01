@@ -1,3 +1,4 @@
+import { eachPair } from "@blazetrails/ruby-compat/hash";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel, isPlainHash, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Error, ParseError } from "./common.js";
@@ -79,7 +80,7 @@ export const Lines = {
 
   load(source: unknown, proc: Proc | null = null, options: ParseOptions = {}): unknown {
     if (rbObjRespondTo(source, "toStr")) {
-      source = (source as { toStr(): string }).toStr();
+      source = typeof source === "string" ? source : (source as { toStr(): string }).toStr();
     } else if (rbObjRespondTo(source, "toIo")) {
       source = (source as { toIo(): { read(): string } }).toIo().read();
     } else if (rbObjRespondTo(source, "read")) {
@@ -95,11 +96,12 @@ export const Lines = {
     if (Array.isArray(result)) {
       for (const x of result) Lines.recurseProc(x, proc);
       proc(result);
-    } else if (isPlainHash(result)) {
-      for (const [x, y] of Object.entries(result)) {
+    } else if (isPlainHash(result) || result instanceof Map) {
+      // eslint-disable-next-line blazetrails/ruby-compat-native-required -- result may be a Hash (Map)
+      eachPair(result as Record<string, unknown>, (x, y) => {
         Lines.recurseProc(x, proc);
         Lines.recurseProc(y, proc);
-      }
+      });
       proc(result);
     } else {
       proc(result);

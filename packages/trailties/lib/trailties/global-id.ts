@@ -1,6 +1,7 @@
 import "../constants.trailties-global-id.generated.js";
 import {
   ArgumentError,
+  type Duration,
   dasherize,
   extend,
   include,
@@ -20,7 +21,7 @@ import { Trailtie as BaseTrailtie } from "../trailtie.js";
 
 export interface GlobalIdConfig {
   app?: string;
-  expiresIn?: number | null;
+  expiresIn?: Duration | null;
   verifier?: MessageVerifier;
 }
 
@@ -32,7 +33,7 @@ export class Trailtie extends BaseTrailtie {
     this.config.eagerLoadNamespaces.push(GlobalID);
 
     this.initializer("global_id", (app) => {
-      const defaultExpiresIn = months(1).toI();
+      const defaultExpiresIn = months(1);
       const defaultAppName = dasherize(app.railtieName.replace("_application", ""));
 
       const config = app.config.get("globalId") as GlobalIdConfig;

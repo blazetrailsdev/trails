@@ -32,11 +32,11 @@ it("keeps two overlapping requests' memos apart, without the running twice warni
   };
 
   const Node = (await Handler.get("node")) as unknown as {
-    run(app: unknown, options: object): Promise<{ address(): { port: number } }>;
+    start(app: unknown, options: object): Promise<{ address(): { port: number } }>;
     shutdown(): Promise<void>;
   };
   const output = await captureOutput(async () => {
-    const server = await Node.run(new Memoizer(app), {
+    const server = await Node.start(new Memoizer(app), {
       Port: 0,
       Host: "127.0.0.1",
     });

@@ -114,8 +114,8 @@
       "reason": "Logger's file rotation and SSL certificate files (trails#12156), == that answers a promise raising in Array and Hash searches (trails#12160), trails#12154 and trails#12158 add 5,485 together; drift already on main at 3bfc205c5b (1281424) is left out of the value"
     },
     "unpacked": {
-      "value": 6291864,
-      "reason": "Interruptible socket, pipe and Net::HTTP waits, Logger's file rotation and SSL_CERT_FILE / SSL_CERT_DIR add 23,168 (RFC 0479); drift already on main at 3bfc205c5b (6313740) is left out of the value"
+      "value": 6304986,
+      "reason": "A reopened module's include reaching its live includers, a callable Pathname, Socket.ipAddressList and NameError#localVariables add 13,122 with their .d.ts and maps (RFC 0489); drift already on main at 24012d8159 (6353711) is left out of the value"
     },
     "entries": {
       "value": 705,
@@ -128,8 +128,8 @@
       "reason": "Logger's file rotation and SSL certificate files (trails#12156), == that answers a promise raising in Array and Hash searches (trails#12160), trails#12154 and trails#12158 add 6,436 together; drift already on main at 3bfc205c5b (2958904) is left out of the value. Measured as the chunks that load with the entry under --splitting"
     },
     "gzip": {
-      "value": 818672,
-      "reason": "Interruptible waits, Logger's file rotation and SSL_CERT_FILE / SSL_CERT_DIR add 1,448 (RFC 0479); drift already on main at 3bfc205c5b (824497) is left out of the value. Measured as the chunks that load with the entry under --splitting"
+      "value": 819358,
+      "reason": "A reopened module's include reaching its live includers, a callable Pathname, Socket.ipAddressList and NameError#localVariables add 686 (RFC 0489); drift already on main at 24012d8159 (826526) is left out of the value. Measured as the chunks that load with the entry under --splitting"
     }
   }
 }

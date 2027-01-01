@@ -1,4 +1,4 @@
-import type { Document } from "@blazetrails/nokogiri";
+import type { Document, Node } from "@blazetrails/nokogiri";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { ReceivedMessage, type QueryOptions } from "./received-message.js";
 import type { Settings } from "./settings.js";
@@ -17,6 +17,8 @@ export class SloLogoutrequest extends ReceivedMessage {
   readonly request: string;
   readonly document: Document | null;
 
+  private decryptedNameId: Node | null = null;
+
   constructor(
     request: string,
     readonly options: SloLogoutrequestOptions,
@@ -30,6 +32,7 @@ export class SloLogoutrequest extends ReceivedMessage {
 
   async isValid(collectErrors = false): Promise<boolean> {
     this.errors = [];
+    this.decryptedNameId = null;
     if (this.document == null) return this.appendError("Blank logout request");
 
     return await this.runValidations(
@@ -40,14 +43,18 @@ export class SloLogoutrequest extends ReceivedMessage {
         this.validateNotOnOrAfter,
         this.validateIssuer,
         this.validateSignature,
+        this.validateEncryptedId,
       ],
       collectErrors,
     );
   }
 
   get nameId(): string | null {
-    if (this.xpathFirst(this.document, "/p:LogoutRequest/a:EncryptedID") != null) {
-      throw new ValidationError("An EncryptedID found, which is not supported");
+    if (this.encryptedIdNode() != null) {
+      if (this.decryptedNameId == null) {
+        throw new ValidationError("nameId was read before the EncryptedID was decrypted");
+      }
+      return Utils.elementText(this.decryptedNameId);
     }
     return Utils.elementText(this.xpathFirst(this.document, "/p:LogoutRequest/a:NameID"));
   }
@@ -68,6 +75,23 @@ export class SloLogoutrequest extends ReceivedMessage {
     return this.xpathMatch(this.document, "/p:LogoutRequest/p:SessionIndex").map((node) =>
       Utils.elementText(node),
     );
+  }
+
+  private encryptedIdNode(): Node | null {
+    return this.xpathFirst(this.document, "/p:LogoutRequest/a:EncryptedID");
+  }
+
+  private async validateEncryptedId(): Promise<boolean> {
+    const encryptedNode = this.encryptedIdNode();
+    if (encryptedNode == null) return true;
+
+    try {
+      this.decryptedNameId = await this.decryptNameid(encryptedNode);
+    } catch (e) {
+      if (!(e instanceof ValidationError)) throw e;
+      return this.appendError(e.message);
+    }
+    return true;
   }
 
   private validateId(): boolean {

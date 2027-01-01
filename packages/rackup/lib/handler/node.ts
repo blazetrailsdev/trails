@@ -18,7 +18,7 @@ import {
 } from "@blazetrails/ruby-compat/process-adapter";
 import { Queue } from "@blazetrails/ruby-compat/queue";
 import { RbConfig } from "@blazetrails/ruby-compat/rb-config";
-import { TCPSocket } from "@blazetrails/ruby-compat/socket";
+import { Socket, TCPSocket } from "@blazetrails/ruby-compat/socket";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Thread, rbFSleep } from "@blazetrails/ruby-compat/thread";
@@ -82,6 +82,12 @@ const hijackedSockets = new WeakSet<HttpSocket>();
 
 /** @noRailsEquivalent PERMANENT */
 let halting = false;
+
+/** @noRailsEquivalent PERMANENT */
+let stopping: Promise<unknown> | null = null;
+
+/** @noRailsEquivalent PERMANENT */
+const listeners = new WeakMap<HttpServer, HttpServer[]>();
 
 /** @perf 7us — PERMANENT */
 class _ThreadPool {
@@ -175,7 +181,20 @@ export class Node {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  static async run(app: RackApp | RackMiddleware, options: Options = {}): Promise<HttpServer> {
+  static async run(
+    app: RackApp | RackMiddleware,
+    options: Options = {},
+    block: ((server: HttpServer) => unknown) | null = null,
+  ): Promise<void> {
+    const server = await Node.start(app, options);
+    const closed = new Promise<void>((resolve) => server.on("close", resolve));
+    await block?.(server);
+    await closed;
+    await stopping;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  static async start(app: RackApp | RackMiddleware, options: Options = {}): Promise<HttpServer> {
     let persistentTimeout = options.persistentTimeout;
     let launcher: Launcher | null = null;
     const connections = new Set<HttpSocket>();
@@ -212,14 +231,16 @@ export class Node {
         logWriter: new LogWriter(),
         restart: async () => {
           await events.fireBeforeRestart();
-          await halt();
-          const argv = options.restartCmd?.split(/\s+/) ?? [
-            RbConfig.ruby(),
-            ...rbExecArgv(),
-            rbProgname(),
-            ...ARGV,
-          ];
-          exec(...(argv as [string, ...string[]]));
+          stopping = halt().then(() => {
+            const argv = options.restartCmd?.split(/\s+/) ?? [
+              RbConfig.ruby(),
+              ...rbExecArgv(),
+              rbProgname(),
+              ...ARGV,
+            ];
+            exec(...(argv as [string, ...string[]]));
+          });
+          await stopping;
         },
       };
       const plugins = new PluginLoader();
@@ -260,8 +281,9 @@ export class Node {
     });
     Node.server = server;
     halting = false;
+    stopping = null;
     const stop = (): void => {
-      halt()
+      stopping = halt()
         .then(() => launcher?.events.fireAfterStopped())
         .then(
           () => exit(),
@@ -277,9 +299,31 @@ export class Node {
     if (isPlugged || Cluster.workerIndex() !== null) trap("TERM", stop);
     if (isPlugged) trap("INT", stop);
     const host = options.Host ?? "localhost";
+    const loopback = Socket.ipAddressList()
+      .filter((addrinfo) => addrinfo.isIpv6Loopback() || addrinfo.isIpv4Loopback())
+      .map((addrinfo) => addrinfo.ipAddress);
+    const [address0, ...addresses] = host === "localhost" ? new Set(loopback) : [host];
+    const ios: HttpServer[] = [];
+    const closeAll = (error: unknown): never => {
+      for (const io of ios) io.close();
+      throw error;
+    };
+    let tcpPort = options.Port ?? 8080;
+    for (const ipAddress of addresses) {
+      const io = http.createServer();
+      io.removeAllListeners("connection");
+      io.on("connection", (socket) => server.emit("connection", socket));
+      ios.push(io);
+      await new Promise<void>((resolve, reject) => {
+        io.once("error", reject);
+        io.listen(tcpPort, ipAddress, resolve);
+      }).catch(closeAll);
+      tcpPort = (io.address() as { port: number }).port;
+    }
+    listeners.set(server, ios);
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
-      server.listen(options.Port ?? 8080, host, () => {
+      server.listen(tcpPort, address0, () => {
         server.off("error", reject);
         const address = server.address();
         const port = typeof address === "object" && address !== null ? address.port : options.Port;
@@ -310,7 +354,7 @@ export class Node {
         }
         resolve();
       });
-    });
+    }).catch(closeAll);
     if (launcher !== null) {
       Plugins.fireBackground();
       await launcher.events.fireAfterBooted();
@@ -325,9 +369,14 @@ export class Node {
     Node.server = null;
     for (const socket of unhijacked) socket.destroy();
     unhijacked.clear();
-    await new Promise<void>((resolve, reject) => {
-      server.close((error) => (error ? reject(error) : resolve()));
-    });
+    await Promise.all(
+      [server, ...(listeners.get(server) ?? [])].map(
+        (io) =>
+          new Promise<void>((resolve, reject) => {
+            io.close((error) => (error ? reject(error) : resolve()));
+          }),
+      ),
+    );
   }
 
   /** @noRailsEquivalent PERMANENT */

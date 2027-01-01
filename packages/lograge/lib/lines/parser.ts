@@ -1,9 +1,9 @@
 import { Time } from "@blazetrails/date";
-import { hashAset } from "@blazetrails/ruby-compat/hash";
+import { Hash, hashAset } from "@blazetrails/ruby-compat/hash";
 import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { toI } from "@blazetrails/ruby-compat/numeric";
-import { rbObjAsString, toSym } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { StringScanner } from "@blazetrails/ruby-compat/string-scanner";
 import {
   DOT_DOT_DOT,
@@ -79,17 +79,17 @@ export class Parser {
 
   protected innerObj(): Record<string, unknown> {
     this.dbg("inner_obj");
+    const obj = (this.opts.symbolizeNames ? new Hash() : {}) as Record<string, unknown>;
     if (this.s.scan(Parser.DOT_DOT_DOT_MATCH) !== null) {
-      return { [DOT_DOT_DOT]: "" };
+      hashAset(obj, DOT_DOT_DOT, "");
+      return obj;
     }
 
-    if (this.s.isEos() || this.s.peek(1) === SHUT_BRACE) return {};
+    if (this.s.isEos() || this.s.peek(1) === SHUT_BRACE) return obj;
 
     let k = this.key();
     this.expect(EQUAL);
-    const obj: Record<string, unknown> = {
-      [k]: this.value(),
-    };
+    hashAset(obj, k, this.value());
 
     while (this.accept(SPACE) && !this.s.isEos()) {
       k = this.key();
@@ -100,7 +100,7 @@ export class Parser {
     return obj;
   }
 
-  protected key(): string {
+  protected key(): string | symbol {
     this.dbg("key");
 
     let ret: string;
@@ -114,7 +114,7 @@ export class Parser {
       default:
         ret = this.literal(false) as string;
     }
-    return this.opts.symbolizeNames ? toSym(ret) : ret;
+    return this.opts.symbolizeNames ? Symbol.for(ret) : ret;
   }
 
   protected singleQuotedString(): string {

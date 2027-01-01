@@ -6,7 +6,6 @@ import { TopLevel } from "@blazetrails/activesupport";
 import { Trails } from "@blazetrails/trailties";
 import "../../../test-helper.js";
 import { InboundEmail } from "../../../../lib/app/models/action-mailbox/inbound-email.js";
-import "../../../../lib/app/controllers/trails/conductor/action-mailbox/inbound-emails-controller.js";
 
 const routes = TopLevel.Trails!.application!.routes() as unknown as RouteSet;
 const urlHelpers = routes.urlHelpers() as unknown as Record<string, (...args: unknown[]) => string>;

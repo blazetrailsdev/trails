@@ -49,6 +49,8 @@ export class Response extends ReceivedMessage {
 
   private readonly drift: number;
   private signedAssertion: Node | null = null;
+  private nameIdNode: Node | null = null;
+  private attributeNodes: Node[] = [];
   private validated = false;
 
   constructor(
@@ -85,6 +87,7 @@ export class Response extends ReceivedMessage {
       [
         this.validateSupported,
         this.validateStructure,
+        this.validateEncryptedElements,
         this.validateNoDuplicatedAttributes,
         this.validateInResponseTo,
         this.validateOneConditions,
@@ -106,7 +109,7 @@ export class Response extends ReceivedMessage {
 
   get nameId(): string | null {
     this.assertValidated("nameId");
-    return Utils.elementText(this.nameIdNode());
+    return Utils.elementText(this.nameIdNode);
   }
 
   get sessionindex(): string | null {
@@ -312,8 +315,8 @@ export class Response extends ReceivedMessage {
     return this.xpathFirst(this.signedAssertion, "./a:Conditions");
   }
 
-  private nameIdNode(): Node | null {
-    return this.xpathFirst(this.signedAssertion, "./a:Subject/a:NameID");
+  private decryptAttribute(encryptedAttributeNode: Node): Promise<Node> {
+    return this.decryptElement(encryptedAttributeNode, "Attribute", /(.*<\/(\w+:)?Attribute>)/s);
   }
 
   private audiences(): string[] {
@@ -347,8 +350,7 @@ export class Response extends ReceivedMessage {
 
   private verifiedAttributes(): Attributes {
     const attributes = new Attributes();
-    const elements = this.xpathMatch(this.signedAssertion, "./a:AttributeStatement/a:Attribute");
-    for (const node of elements) {
+    for (const node of this.attributeNodes) {
       const name = node.getAttribute("Name") ?? "";
       if (rtest(this.options.checkDuplicatedAttributes) && attributes.isInclude(name)) {
         throw new ValidationError("Found an Attribute element with duplicated Name");
@@ -472,6 +474,8 @@ export class Response extends ReceivedMessage {
 
   private async validateSignature(): Promise<boolean> {
     this.signedAssertion = null;
+    this.nameIdNode = null;
+    this.attributeNodes = [];
     try {
       const { root } = BaseDocument.safeLoadXml(await this.verifiedAssertionXml());
       if (this.xpathFirst(root, "self::a:Assertion") == null) {
@@ -499,10 +503,29 @@ export class Response extends ReceivedMessage {
       );
     }
 
-    for (const name of ["EncryptedID", "EncryptedAttribute"]) {
-      if (this.xpathFirst(this.signedAssertion, `.//a:${name}`) != null) {
-        return this.appendError(`An ${name} found, which is not supported`);
+    return true;
+  }
+
+  private async validateEncryptedElements(): Promise<boolean> {
+    try {
+      const encryptedNode = this.xpathFirst(this.signedAssertion, "./a:Subject/a:EncryptedID");
+      this.nameIdNode =
+        encryptedNode != null
+          ? await this.decryptNameid(encryptedNode)
+          : this.xpathFirst(this.signedAssertion, "./a:Subject/a:NameID");
+
+      const elements = this.xpathMatch(
+        this.signedAssertion,
+        "./a:AttributeStatement/a:Attribute | ./a:AttributeStatement/a:EncryptedAttribute",
+      );
+      for (const node of elements) {
+        this.attributeNodes.push(
+          node.name === "EncryptedAttribute" ? await this.decryptAttribute(node) : node,
+        );
       }
+    } catch (e) {
+      if (!(e instanceof ValidationError)) throw e;
+      return this.appendError(e.message);
     }
     return true;
   }
@@ -516,7 +539,7 @@ export class Response extends ReceivedMessage {
     const { namespace } = root;
     const declared = root.namespaceScopes.map((scope) => scope.prefix);
     for (const { prefix, href } of this.messageNode(this.document!)!.namespaceScopes) {
-      if (!declared.includes(prefix)) root.addNamespaceDefinition(prefix, href!);
+      if (!declared.includes(prefix)) root.addNamespaceDefinition(prefix, href);
     }
     root.namespace = namespace;
     if (this.signatureOf("/p:Response") != null) {
@@ -703,7 +726,7 @@ export class Response extends ReceivedMessage {
 
   private validateNameId(): boolean {
     const { spEntityId, security } = this.settings!;
-    const nameIdNode = this.nameIdNode();
+    const { nameIdNode } = this;
     if (nameIdNode == null) {
       if (rtest(security.wantNameId)) {
         return this.appendError("No NameID element found in the assertion of the Response");

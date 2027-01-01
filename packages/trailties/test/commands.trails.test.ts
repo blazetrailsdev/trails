@@ -3,7 +3,6 @@ import { rbAryReplace } from "@blazetrails/ruby-compat/array";
 import { File } from "@blazetrails/ruby-compat/file";
 import { rbFLoad } from "@blazetrails/ruby-compat/load";
 import { SystemExit, rbArgv, getProcessAdapter } from "@blazetrails/ruby-compat/process-adapter";
-import { Handler } from "@blazetrails/rackup";
 import { invoke } from "../lib/command.js";
 
 vi.mock("@blazetrails/activesupport/node", () => ({}));
@@ -51,15 +50,16 @@ describe("trails/commands", () => {
     expect(exit).toHaveBeenCalledOnce();
   });
 
-  it("does not end the process while the Node handler is serving", async () => {
-    const node = (await Handler.get("node")) as typeof Handler.Node;
-    node.server = {} as never;
-    onTestFinished(() => {
-      node.server = null;
-    });
+  it("does not end the process while the command is running", async () => {
+    let stop!: () => void;
+    vi.mocked(invoke).mockReturnValue(new Promise<void>((resolve) => (stop = resolve)));
 
-    await load("server");
-
+    const loading = load("server");
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalled());
     expect(exit).not.toHaveBeenCalled();
+
+    stop();
+    await loading;
+    expect(exit).toHaveBeenCalledOnce();
   });
 });

@@ -1,5 +1,4 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { FloatDomainError } from "@blazetrails/ruby-compat/float-domain-error";
 import { LocalJumpError } from "@blazetrails/ruby-compat/local-jump-error";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
@@ -348,17 +347,18 @@ export class Client {
   }
 
   /** @inventedArm fork — PERMANENT */
+  /** @inventedArm forkLocal — PERMANENT */
   async quiet<T>(block: () => T | Promise<T>): Promise<T> {
-    return await Fiber.fork(QUIET, async () => {
-      const old = Fiber.get(QUIET);
-      Fiber.set(QUIET, Fiber.current());
+    return await Thread.forkLocal(QUIET, async () => {
+      const old = Thread.current().get(QUIET);
+      Thread.current().set(QUIET, true);
       try {
         return await block();
       } finally {
         if (!rtest(this._options.deferDrain)) {
           await this._ring?.pipelineConsumeAndIgnoreResponses();
         }
-        Fiber.set(QUIET, old);
+        Thread.current().set(QUIET, old);
       }
     });
   }

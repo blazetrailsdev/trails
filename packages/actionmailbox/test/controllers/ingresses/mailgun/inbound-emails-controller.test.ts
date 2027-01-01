@@ -6,16 +6,15 @@ import {
   assertDifference,
   assertNoDifference,
 } from "@blazetrails/activesupport/testing/assertions";
-import { travelBack, travelTo } from "@blazetrails/activesupport/testing/time-helpers";
+import { travelTo } from "@blazetrails/activesupport/testing/time-helpers";
 import { Mail, type Field } from "@blazetrails/mail";
 import { ArgumentError, File, env, setEnv } from "@blazetrails/ruby-compat";
 import "../../../test-helper.js";
 import { ActionMailbox } from "../../../../lib/action-mailbox.js";
 import { InboundEmail } from "../../../../lib/app/models/action-mailbox/inbound-email.js";
-import "../../../../lib/app/controllers/action-mailbox/ingresses/mailgun/inbound-emails-controller.js";
 
 const routes = TopLevel.Trails!.application!.routes() as unknown as RouteSet;
-let t: IntegrationTest;
+let t: InboundEmailsControllerTest;
 
 function trailsMailgunInboundEmailsUrl(): string {
   return (
@@ -44,20 +43,33 @@ async function rawEmailOf(inboundEmail: InboundEmail): Promise<Uint8Array> {
 const TOKEN = "7VwW7k6Ak7zcTwoSoNm7aTtbk1g67MKAnsYLfUB7PdszbgR5Xi";
 const SIGNATURE = "ef24c5225322217bb065b80bb54eb4f9206d764e3e16abab07f0a64d1cf477cc";
 
-describe("ActionMailbox::Ingresses::Mailgun::InboundEmailsControllerTest", () => {
-  let previousKey: string | undefined;
+class InboundEmailsControllerTest extends IntegrationTest {
+  previousKey: string | undefined;
 
+  static {
+    this.setup((t: InboundEmailsControllerTest) => {
+      t.previousKey = env.MAILGUN_INGRESS_SIGNING_KEY;
+      setEnv("MAILGUN_INGRESS_SIGNING_KEY", "tbsy84uSV1Kt3ZJZELY2TmShPRs91E3yL4tzf96297vBCkDWgL");
+      ActionMailbox.ingress = "mailgun";
+    });
+
+    this.teardown((t: InboundEmailsControllerTest) => {
+      setEnv("MAILGUN_INGRESS_SIGNING_KEY", t.previousKey);
+    });
+  }
+
+  receivingAnInboundEmail(): void {}
+}
+
+describe("ActionMailbox::Ingresses::Mailgun::InboundEmailsControllerTest", () => {
   beforeEach(async () => {
-    previousKey = env.MAILGUN_INGRESS_SIGNING_KEY;
-    setEnv("MAILGUN_INGRESS_SIGNING_KEY", "tbsy84uSV1Kt3ZJZELY2TmShPRs91E3yL4tzf96297vBCkDWgL");
-    ActionMailbox.ingress = "mailgun";
-    t = new IntegrationTest(expect.getState().currentTestName!);
+    t = new InboundEmailsControllerTest("receivingAnInboundEmail");
+    await t.beforeSetup();
     t.app = routes;
   });
 
   afterEach(async () => {
-    setEnv("MAILGUN_INGRESS_SIGNING_KEY", previousKey);
-    travelBack();
+    await t.afterTeardown();
   });
 
   it("receiving an inbound email from Mailgun", async () => {

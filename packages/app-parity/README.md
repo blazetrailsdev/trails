@@ -181,9 +181,8 @@ pnpm trails-parity scaffold
   away. A controller action, a method with parameters, or one that replaces a private member or a property that holds
   a function stays a method, under a `// @ts-expect-error` line that names the member if TypeScript refuses it. That
   line is above the class where TypeScript reports the class, as it does for a static method. An instance property
-  that the superclass's constructor sets, such as `params` of `ActionCable::Channel::Base`, hides a getter of that
-  name: redeclare the field (`override readonly params = …`) or pass the value to `super(…)` instead. This is read
-  from the types of the packages installed in the port, so install them before you run `scaffold`.
+  that the superclass's constructor sets hides a getter of that name: redeclare the field (`override readonly name = …`)
+  or pass the value to `super(…)` instead. This is read from the types of the packages installed in the port, so install them before you run `scaffold`.
 - A method that overrides a method of a class trails ports keeps its Ruby parameters too. Ruby does not check them
   against the superclass and TypeScript does, so where it refuses them they are written with the type `any`, and none is
   required: `detailedMessage({ highlight = false }: any = {})`. Where that is refused as well, such as an override of a type

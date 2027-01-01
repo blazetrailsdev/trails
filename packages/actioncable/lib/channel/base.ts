@@ -97,9 +97,12 @@ export class Base {
   /** @internal */
   protected static _actionMethods?: Set<string> | null;
 
-  readonly params: HashWithIndifferentAccess;
-  readonly connection: ChannelConnection;
-  readonly identifier: string;
+  /** @internal */
+  private readonly _params: HashWithIndifferentAccess;
+  /** @internal */
+  private readonly _connection: ChannelConnection;
+  /** @internal */
+  private readonly _identifier: string;
   /** @internal */
   private _deferSubscriptionConfirmationCounter: AtomicFixnum;
   /** @internal */
@@ -110,6 +113,18 @@ export class Base {
   private _unsubscribed: boolean;
   /** @internal */
   private _parameterFilter?: ParameterFilter;
+
+  get params(): HashWithIndifferentAccess {
+    return this._params;
+  }
+
+  get connection(): ChannelConnection {
+    return this._connection;
+  }
+
+  get identifier(): string {
+    return this._identifier;
+  }
 
   get logger(): Logger {
     return this.connection.logger;
@@ -144,9 +159,9 @@ export class Base {
     identifier: string,
     params: HashWithIndifferentAccess = withIndifferentAccess({}),
   ) {
-    this.connection = connection;
-    this.identifier = identifier;
-    this.params = params;
+    this._connection = connection;
+    this._identifier = identifier;
+    this._params = params;
 
     this._deferSubscriptionConfirmationCounter = new AtomicFixnum(1);
 
@@ -206,7 +221,7 @@ export class Base {
 
     const payload = { channelClass: rbObjClassname(this), data, via };
     return Notifications.instrument("transmit.action_cable", payload, () =>
-      this.connection.transmit({ identifier: this.identifier, message: data }),
+      this.connection.transmit({ identifier: this._identifier, message: data }),
     );
   }
 
@@ -309,10 +324,10 @@ export class Base {
 
       return Notifications.instrument(
         "transmit_subscription_confirmation.action_cable",
-        { channelClass: rbObjClassname(this), identifier: this.identifier },
+        { channelClass: rbObjClassname(this), identifier: this._identifier },
         () => {
           this.connection.transmit({
-            identifier: this.identifier,
+            identifier: this._identifier,
             type: INTERNAL.messageTypes.confirmation,
           });
           return (this._subscriptionConfirmationSent = true);
@@ -334,10 +349,10 @@ export class Base {
 
     return Notifications.instrument(
       "transmit_subscription_rejection.action_cable",
-      { channelClass: rbObjClassname(this), identifier: this.identifier },
+      { channelClass: rbObjClassname(this), identifier: this._identifier },
       () =>
         this.connection.transmit({
-          identifier: this.identifier,
+          identifier: this._identifier,
           type: INTERNAL.messageTypes.rejection,
         }),
     );

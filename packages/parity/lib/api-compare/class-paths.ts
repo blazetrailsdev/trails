@@ -1129,6 +1129,9 @@ export async function writeSeatBlocks(
   return wrote;
 }
 
+/** Packages whose engine's loader defines the namespaces of these `dist` directories. */
+const LOADER_ROOTS: Record<string, string> = { actionmailbox: "app/controllers" };
+
 /**
  * Imports the package's built entry in a fresh `node`, as the entry-import TDZ
  * tests do, and reds on a generated path that disagrees with the one a
@@ -1169,6 +1172,15 @@ async function checkSeatedPaths(
     `await import(${JSON.stringify(await entryFile(cwd))});`,
     ...requires.map((file) => `await import(${JSON.stringify(file)});`),
     'const { classPathMismatches, constGet } = await import("@blazetrails/ruby-compat");',
+    ...(Object.hasOwn(LOADER_ROOTS, dir)
+      ? [
+          'const { Loader } = await import("@blazetrails/zeitwerk");',
+          "const loader = new Loader();",
+          `await loader.pushDir(${JSON.stringify(path.join(cwd, distDir, LOADER_ROOTS[dir]))});`,
+          "await loader.setup();",
+          "await loader.eagerLoad();",
+        ]
+      : []),
     `for (const [p, file, binding] of ${JSON.stringify(rows)}) {`,
     "  try { constGet(Object, p); } catch (e) {",
     "    if (file !== null && binding !== null && (await import(file))[binding] === undefined) continue;",

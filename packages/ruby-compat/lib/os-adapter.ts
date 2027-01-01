@@ -6,6 +6,7 @@ export interface OsAdapter {
   cwd(): string;
   availableParallelism(): number;
   userInfo?(): { username: string; homedir: string } | null;
+  ipAddressList?(): string[];
 }
 
 const registry = new Map<string, OsAdapter>();
@@ -37,6 +38,7 @@ type NodeOs = {
   platform: () => string;
   availableParallelism: () => number;
   userInfo: () => { username: string; homedir: string };
+  networkInterfaces: () => Record<string, { address: string; scopeid?: number }[] | undefined>;
 };
 
 function wrap(os: NodeOs): OsAdapter {
@@ -56,6 +58,10 @@ function wrap(os: NodeOs): OsAdapter {
         return null;
       }
     },
+    ipAddressList: () =>
+      Object.entries(os.networkInterfaces()).flatMap(([name, addresses]) =>
+        (addresses ?? []).map(({ address, scopeid }) => (scopeid ? `${address}%${name}` : address)),
+      ),
   };
 }
 

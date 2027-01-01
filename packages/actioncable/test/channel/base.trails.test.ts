@@ -1,4 +1,8 @@
-import { Notifications, type NotificationEvent } from "@blazetrails/activesupport";
+import {
+  Notifications,
+  type NotificationEvent,
+  withIndifferentAccess,
+} from "@blazetrails/activesupport";
 import { describe, expect, it } from "vitest";
 import "../support/test-helper.js";
 import { TestConnection } from "../support/stubs/test-connection.js";
@@ -40,6 +44,22 @@ class ChatChannel extends BasicChannel {
 }
 
 describe("ActionCable::Channel::Base", () => {
+  it("reads params through an accessor a subclass overrides", () => {
+    class ParamsChannel extends Base {
+      override get params() {
+        return super.params.merge({ overridden: true });
+      }
+    }
+    const channel = new ParamsChannel(
+      new TestConnection() as never,
+      "{id: 1}",
+      withIndifferentAccess({ id: 1 }),
+    );
+    expect(channel.params.toHash()).toEqual({ id: 1, overridden: true });
+    expect(channel.identifier).toBe("{id: 1}");
+    expect(Object.hasOwn(channel, "params")).toBe(false);
+  });
+
   it("counts subclass members, getters and predicates, not Base or #private ones", () => {
     expect([...ChatChannel.actionMethods()].sort()).toEqual(
       [

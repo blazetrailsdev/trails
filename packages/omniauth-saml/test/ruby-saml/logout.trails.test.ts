@@ -22,6 +22,7 @@ import {
   SP,
   at,
   encode,
+  encryptElement,
   type KeyPair,
 } from "../support/messages.js";
 
@@ -211,11 +212,22 @@ describe("OneLogin::RubySaml::SloLogoutrequest", () => {
     );
   });
 
-  it("names an EncryptedID as unsupported", () => {
-    const body = "<saml:EncryptedID/>";
-    expect(() => receive(unsigned(request({ body }))).nameId).toThrow(
-      new ValidationError("An EncryptedID found, which is not supported"),
-    );
+  it("extract the value of the name id element inside an EncryptedId", async () => {
+    const body = await encryptElement("EncryptedID", `<saml:NameID>${NAME_ID}</saml:NameID>`);
+    const params = signedParams("SAMLRequest", request({ body }));
+    const received = receive(params, { privateKey: SP.key.toPem() });
+    expect(() => received.nameId).toThrow(ValidationError);
+    expect(await received.isValid()).toBe(true);
+    expect(received.nameId).toBe(NAME_ID);
+
+    for (const [options, error] of [
+      [{ privateKey: OTHER.key.toPem() }, "The EncryptedID could not be decrypted"],
+      [{}, "An EncryptedID found and no SP private key found on the settings to decrypt it"],
+    ] as const) {
+      const rejected = receive(params, options);
+      expect(await errorsOf(rejected)).toEqual([error]);
+      expect(() => rejected.nameId).toThrow(ValidationError);
+    }
   });
 });
 

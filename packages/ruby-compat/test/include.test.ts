@@ -2627,6 +2627,32 @@ describe("include() of a reopenable module", () => {
     expect(Object.keys(mod)).toContain("wave");
   });
 
+  it("puts a module a reopen includes right below it in the ancestry", () => {
+    const named = (name: string) => {
+      const mod = {
+        greet(this: object): string {
+          return `${name}+${String(rbCallSuper(this, mod.greet))}`;
+        },
+      };
+      return mod;
+    };
+    const [before, mod, after, other] = ["before", "mod", "after", "other"].map(named);
+    Object.defineProperty(mod, reopenable, { value: true });
+    class Root {
+      greet(): string {
+        return "root";
+      }
+    }
+    class Klass extends Root {}
+    class Alone extends Root {}
+    for (const m of [before, mod, after]) include(Klass, m);
+    include(Alone, mod);
+    include(mod, other);
+    expect(new Klass().greet()).toBe("after+mod+other+before+root");
+    expect(new Alone().greet()).toBe("mod+other+root");
+    expect(includedModules(Klass).slice(0, 4)).toEqual([after, mod, other, before]);
+  });
+
   it("declares a later ivar's field on an existing includer", () => {
     class Mod {
       static readonly [classModule] = true;

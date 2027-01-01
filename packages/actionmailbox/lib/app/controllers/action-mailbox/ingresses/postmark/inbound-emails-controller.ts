@@ -1,5 +1,4 @@
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
-import { constSet } from "@blazetrails/ruby-compat/include";
 import { rbStrPlus } from "@blazetrails/ruby-compat/string/method-table";
 import { ActionController, ActionDispatch } from "@blazetrails/actionpack";
 import type { Logger } from "@blazetrails/activesupport";
@@ -39,9 +38,3 @@ labeled "Include raw email content in JSON payload".
     return rawEmail;
   }
 }
-
-constSet(
-  (ActionMailbox as unknown as Record<string, Record<string, object>>).Ingresses.Postmark,
-  "InboundEmailsController",
-  InboundEmailsController,
-);

@@ -1,4 +1,5 @@
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { rtest } from "@blazetrails/ruby-compat/object";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
@@ -292,7 +293,7 @@ export class Parser {
         }
 
         case "comment":
-          if (!options.excludeComments) {
+          if (!rtest(options.excludeComments)) {
             this.stringifyToken(string, state, node.raw, null, null, node);
           }
           break;
@@ -504,7 +505,9 @@ export class Parser {
     }
 
     this._depth = 0;
-    this._maximumDepth = options.maximumDepth ?? Parser.DEFAULT_MAXIMUM_DEPTH;
+    this._maximumDepth = rtest(options.maximumDepth)
+      ? options.maximumDepth
+      : Parser.DEFAULT_MAXIMUM_DEPTH;
     this.tokens = new TokenScanner(input);
   }
 
@@ -627,7 +630,7 @@ export class Parser {
         case "comment":
         case "semicolon":
         case "whitespace":
-          if (!options.strict) declarations.push(token);
+          if (!rtest(options.strict)) declarations.push(token);
           break;
 
         case "at_keyword":

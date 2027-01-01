@@ -2,6 +2,7 @@ import "./helper.js";
 import { GlobalID } from "../lib/global-id.js";
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import { assertEqual } from "@blazetrails/activesupport/testing/assertions";
+import { hours, minutes, seconds } from "@blazetrails/activesupport";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
 import { SignedGlobalID, ExpiredMessage } from "../lib/signed-global-id.js";
 
@@ -17,7 +18,10 @@ describe("SignedGlobalIDExpirationTest", () => {
   afterEach(() => (GlobalID["_app"] = undefined));
 
   it("emits Ruby's snake_case expires_in query key and parses it back", () => {
-    const sgid = SignedGlobalID.create(person(), { expiresIn: 60, verifier: makeVerifier() });
+    const sgid = SignedGlobalID.create(person(), {
+      expiresIn: minutes(1),
+      verifier: makeVerifier(),
+    });
     expect(sgid.uri.toString()).toBe("gid://bcx/Person/5?expires_in=60");
     expect(GlobalID.parse(sgid.uri.toString())!.params!.get("expires_in")).toBe("60");
   });
@@ -32,7 +36,7 @@ describe("SignedGlobalIDExpirationTest", () => {
     const sgid = SignedGlobalID.create(person(5), {
       verifier,
       expiresAt: undefined,
-      expiresIn: 3600,
+      expiresIn: hours(1),
     });
     expect(sgid.expiresAt).toBeDefined();
   });
@@ -42,7 +46,7 @@ describe("SignedGlobalIDExpirationTest", () => {
     const sgid = SignedGlobalID.create(person(5), {
       verifier,
       expiresAt: null,
-      expiresIn: -1,
+      expiresIn: seconds(-1),
     });
     expect(sgid.expiresAt).toBeUndefined();
     expect(SignedGlobalID.parse(sgid.toString(), { verifier })).not.toBeNull();
@@ -55,9 +59,24 @@ describe("SignedGlobalIDExpirationTest", () => {
     expect(SignedGlobalID.parse(sgid.toString(), { verifier })).toBeNull();
   });
 
+  it("reads the default expires_in from the receiver's class", () => {
+    class LoginSignedGlobalID extends SignedGlobalID {}
+    const verifier = makeVerifier();
+    try {
+      SignedGlobalID.expiresIn = hours(1);
+      expect(LoginSignedGlobalID.expiresIn).toBeUndefined();
+      expect(LoginSignedGlobalID.create(person(5), { verifier }).expiresAt).toBeUndefined();
+      LoginSignedGlobalID.expiresIn = seconds(-1);
+      const sgid = LoginSignedGlobalID.create(person(5), { verifier });
+      expect(SignedGlobalID.parse(sgid.toString(), { verifier })).toBeNull();
+    } finally {
+      SignedGlobalID.expiresIn = undefined;
+    }
+  });
+
   it("returns null for token expired via expires_in (already-elapsed)", () => {
     const verifier = makeVerifier();
-    const sgid = SignedGlobalID.create(person(5), { verifier, expiresIn: -1 });
+    const sgid = SignedGlobalID.create(person(5), { verifier, expiresIn: seconds(-1) });
     expect(SignedGlobalID.parse(sgid.toString(), { verifier })).toBeNull();
   });
 });

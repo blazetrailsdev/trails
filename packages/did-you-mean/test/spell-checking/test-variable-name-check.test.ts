@@ -31,11 +31,15 @@ function captureNameError(block: () => unknown): CorrectableNameError {
   throw new Error("expected NameError");
 }
 
-function raiseUndefined(name: string, receiver: unknown = {}): never {
+function raiseUndefined(
+  name: string,
+  receiver: unknown = {},
+  localVariables: string[] = [],
+): never {
   throw new NameError(
     `undefined local variable or method '${name}' for an instance of Object`,
     name,
-    { receiver },
+    { receiver, localVariables },
   );
 }
 
@@ -88,6 +92,16 @@ describe("VariableNameCheckTest", () => {
 
     assertCorrection("fromModule", error.corrections);
     expect(getMessage(error)).toMatch("Did you mean?  fromModule");
+  });
+
+  it("corrections include local variable name", () => {
+    const person = null;
+    const error = captureNameError(() =>
+      raiseUndefined("eprson", {}, Object.keys({ person, error: null })),
+    );
+
+    assertCorrection("person", error.corrections);
+    expect(getMessage(error)).toMatch("Did you mean?  person");
   });
 
   it("corrections include ruby predefined objects", () => {
@@ -159,5 +173,16 @@ describe("VariableNameCheckTest", () => {
     expect(() => raiseUndefined("foo")).toThrow(NameError);
     const error = captureNameError(() => raiseUndefined("foo"));
     expect(error.corrections).toBeEmpty();
+  });
+
+  it("exclude duplicates with same name", () => {
+    const block = () => {
+      const bar = 1;
+      raiseUndefined("zar", Object.create({ bar() {} }), Object.keys({ bar }));
+    };
+    expect(block).toThrow(NameError);
+    const error = captureNameError(block);
+
+    assertCorrection(["bar"], error.corrections);
   });
 });

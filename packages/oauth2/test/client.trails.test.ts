@@ -4,9 +4,11 @@ import { createServer as createHttpsServer, type ServerOptions } from "node:http
 import { connect, createServer as createNetServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Mash } from "@blazetrails/hashie/mash.js";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Logger } from "@blazetrails/ruby-compat/logger";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -181,6 +183,60 @@ describe("OAuth2::Client over fetch", () => {
     expect(revoked).toBe("/oauth/revoke?a=1&token=tok&token_type_hint=access_token");
   });
 
+  describe.each([
+    ["Hash", (entries: Record<string, unknown>) => new Hash<string, unknown>().update(entries)],
+    ["Mash", (entries: Record<string, unknown>) => new Mash(entries)],
+  ])("with %s options", (_name, build) => {
+    it("reads every client option and leaves the caller's object unchanged", () => {
+      const connectionOpts = build({ headers: { "X-A": "1" }, request: { timeout: 3 } });
+      const options = build({
+        site: "https://api.example.com",
+        authorizeUrl: "/custom",
+        ssl: { verify: false },
+        connectionOpts,
+      });
+      const client = new OAuth2.Client("a", "b", options as never);
+      expect(client.site).toBe("https://api.example.com");
+      expect(client.authorizeUrl()).toBe("https://api.example.com/custom");
+      expect(client.options.tokenUrl).toBe("oauth/token");
+      expect(client.connection.headers.get("X-A")).toBe("1");
+      expect(client.connection.options.timeout).toBe(3);
+      expect(client.connection.ssl.verify).toBe(false);
+      expect(options.get("site")).toBe("https://api.example.com");
+      expect(options.get("ssl")).toBeTruthy();
+    });
+
+    it("reads every request option, on the first request and on each redirect", async () => {
+      const seen: unknown[] = [];
+      const other = await listen((req, res, body) => {
+        seen.push([req.url, req.headers["x-a"], req.headers.authorization, body]);
+        res.writeHead(404).end();
+      });
+      const site = await listen((req, res, body) => {
+        seen.push([req.url, req.headers["x-a"], req.headers.authorization, body]);
+        const Location = req.url!.startsWith("/p") ? "/moved" : `${other}/landing`;
+        res.writeHead(307, { Location }).end();
+      });
+      const client = new OAuth2.Client("a", "b", { site, allowCrossOriginRedirects: true });
+      const response = await client.request(
+        "post",
+        "/p",
+        build({
+          params: { q: "1" },
+          body: "data",
+          headers: { "X-A": "1", Authorization: "Bearer t" },
+          raiseErrors: false,
+        }) as never,
+      );
+      expect(response.status()).toBe(404);
+      expect(seen).toEqual([
+        ["/p?q=1", "1", "Bearer t", "data"],
+        ["/moved?q=1", "1", "Bearer t", "data"],
+        ["/landing", "1", undefined, ""],
+      ]);
+    });
+  });
+
   const adapted = (
     adapter: (init: AdapterRequest) => void,
     connectionOpts: Record<string, unknown> = {},
@@ -320,6 +376,16 @@ describe("OAuth2::Client over Net::HTTP", () => {
     await expect(over(site, { request: { openTimeout: 5 } }).request("get", "/")).rejects.toThrow(
       OAuth2.ConnectionError,
     );
+  });
+
+  it("bounds a slow response by readTimeout, whatever timeout is", async () => {
+    const site = await listen((_req, res) => void setTimeout(() => res.end("slow"), 400));
+    await expect(
+      over(site, { request: { readTimeout: 0.05, timeout: 5 } }).request("get", "/"),
+    ).rejects.toThrow(OAuth2.TimeoutError);
+    for (const request of [{ readTimeout: 5, timeout: 0.1 }, { writeTimeout: 0.1 }]) {
+      expect((await over(site, { request }).request("get", "/")).body()).toBe("slow");
+    }
   });
 
   it("raises ConnectionError for a gzip body it cannot inflate", async () => {
@@ -462,6 +528,32 @@ describe("OAuth2::Client over Net::HTTP", () => {
     const client = over(site, { proxy, ssl: { certStore } });
     expect((await client.request("get", "/")).body()).toBe("secure");
     expect(seen).toEqual([new URL(site).host, `Basic ${btoa("u:p@s+s")}`]);
+  });
+
+  it("sends a request through the environment's proxy unless no_proxy names the host", async () => {
+    const seen: unknown[] = [];
+    const proxy = await listen((req, res) => {
+      seen.push(req.url);
+      res.end("proxied");
+    });
+    const other = await listen((_req, res) => res.end("option"));
+    const names = ["http_proxy", "HTTP_PROXY", "no_proxy", "NO_PROXY", "REQUEST_METHOD"];
+    const old = names.map((name): [string, string | null] => [name, env[name] ?? null]);
+    for (const name of names) setEnv(name, null);
+    setEnv("http_proxy", proxy);
+    setEnv("no_proxy", "skipped.invalid");
+    try {
+      const client = over("http://provider.invalid", {});
+      expect((await client.request("get", "/a")).body()).toBe("proxied");
+      expect(seen).toEqual(["http://provider.invalid/a"]);
+      await expect(over("http://skipped.invalid", {}).request("get", "/")).rejects.toThrow();
+      expect(
+        (await over("http://provider.invalid", { proxy: other }).request("get", "/")).body(),
+      ).toBe("option");
+      expect(seen).toHaveLength(1);
+    } finally {
+      for (const [name, value] of old) setEnv(name, value);
+    }
   });
 
   it("refuses a proxy it cannot speak to", async () => {

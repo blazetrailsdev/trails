@@ -1,6 +1,6 @@
 import { ActionController } from "../../namespaces.js";
 import { Concern, extend, include } from "@blazetrails/activesupport";
-import { rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { rbCallSuper, reopenable } from "@blazetrails/ruby-compat/include";
 import { Rendering } from "../metal/rendering.js";
 
 export function renderToBody(
@@ -12,6 +12,8 @@ export function renderToBody(
 }
 
 export const ApiRendering = { renderToBody };
+/** @noRailsEquivalent PERMANENT */
+Object.defineProperty(ApiRendering, reopenable, { value: true });
 extend(ApiRendering, Concern);
 Concern.included.call(ApiRendering, null, function (this: object) {
   include(this, Rendering);

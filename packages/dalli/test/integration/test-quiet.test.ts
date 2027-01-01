@@ -32,7 +32,7 @@ describe("Quiet behavior", () => {
       return dc;
     }
 
-    function assertOperator(o1: typeof Fiber, _operator: "[]", o2: string) {
+    function assertOperator(o1: Thread, _operator: "[]", o2: string) {
       expect(o1.get(o2)).toBeTruthy();
     }
 
@@ -40,14 +40,14 @@ describe("Quiet behavior", () => {
       const dc = await flushedClient();
       const [key, value] = [hex(), hex()];
 
-      expect(Fiber.get(QUIET)).toBeFalsy();
+      expect(Thread.current().get(QUIET)).toBeFalsy();
       await dc.quiet(async () => {
-        assertOperator(Fiber, "[]", QUIET);
+        assertOperator(Thread.current(), "[]", QUIET);
 
         expect(await dc.set(key, value)).toBeNull();
       });
 
-      expect(Fiber.get(QUIET)).toBeFalsy();
+      expect(Thread.current().get(QUIET)).toBeFalsy();
 
       expect(await dc.get(key)).toBe(value);
     });
@@ -82,16 +82,16 @@ describe("Quiet behavior", () => {
       const [key, existing, oldvalue, value] = [hex(), SecureRandom.hex(4), hex(), hex()];
       await dc.set(existing, oldvalue);
 
-      expect(Fiber.get(QUIET)).toBeFalsy();
+      expect(Thread.current().get(QUIET)).toBeFalsy();
       await dc.quiet(async () => {
-        assertOperator(Fiber, "[]", QUIET);
+        assertOperator(Thread.current(), "[]", QUIET);
 
         expect(await dc.add(key, value)).toBeNull();
 
         expect(await dc.add(existing, value)).toBeNull();
       });
 
-      expect(Fiber.get(QUIET)).toBeFalsy();
+      expect(Thread.current().get(QUIET)).toBeFalsy();
 
       expect(await dc.get(key)).toBe(value);
       expect(await dc.get(existing)).toBe(oldvalue);
@@ -102,16 +102,16 @@ describe("Quiet behavior", () => {
       const [key, nonexistent, oldvalue, value] = [hex(), SecureRandom.hex(4), hex(), hex()];
       await dc.set(key, oldvalue);
 
-      expect(Fiber.get(QUIET)).toBeFalsy();
+      expect(Thread.current().get(QUIET)).toBeFalsy();
       await dc.quiet(async () => {
-        assertOperator(Fiber, "[]", QUIET);
+        assertOperator(Thread.current(), "[]", QUIET);
 
         expect(await dc.replace(key, value)).toBeNull();
 
         expect(await dc.replace(nonexistent, value)).toBeNull();
       });
 
-      expect(Fiber.get(QUIET)).toBeFalsy();
+      expect(Thread.current().get(QUIET)).toBeFalsy();
 
       expect(await dc.get(key)).toBe(value);
       expect(await dc.get(nonexistent)).toBeNull();
@@ -122,16 +122,16 @@ describe("Quiet behavior", () => {
       const [key, existing, value] = [hex(), SecureRandom.hex(4), hex()];
       await dc.set(existing, value);
 
-      expect(Fiber.get(QUIET)).toBeFalsy();
+      expect(Thread.current().get(QUIET)).toBeFalsy();
       await dc.quiet(async () => {
-        assertOperator(Fiber, "[]", QUIET);
+        assertOperator(Thread.current(), "[]", QUIET);
 
         expect(await dc.delete(existing)).toBeNull();
 
         expect(await dc.delete(key)).toBeNull();
       });
 
-      expect(Fiber.get(QUIET)).toBeFalsy();
+      expect(Thread.current().get(QUIET)).toBeFalsy();
 
       expect(await dc.get(existing)).toBeNull();
       expect(await dc.get(key)).toBeNull();
@@ -142,14 +142,14 @@ describe("Quiet behavior", () => {
       const [key, value] = [hex(), hex()];
       await dc.set(key, value, 90, { raw: true });
 
-      expect(Fiber.get(QUIET)).toBeFalsy();
+      expect(Thread.current().get(QUIET)).toBeFalsy();
       await dc.quiet(async () => {
-        assertOperator(Fiber, "[]", QUIET);
+        assertOperator(Thread.current(), "[]", QUIET);
 
         expect(await dc.append(key, "abc")).toBeNull();
       });
 
-      expect(Fiber.get(QUIET)).toBeFalsy();
+      expect(Thread.current().get(QUIET)).toBeFalsy();
 
       expect(bytes(await dc.get(key))).toBe(`${value}abc`);
     });
@@ -159,14 +159,14 @@ describe("Quiet behavior", () => {
       const [key, value] = [hex(), hex()];
       await dc.set(key, value, 90, { raw: true });
 
-      expect(Fiber.get(QUIET)).toBeFalsy();
+      expect(Thread.current().get(QUIET)).toBeFalsy();
       await dc.quiet(async () => {
-        assertOperator(Fiber, "[]", QUIET);
+        assertOperator(Thread.current(), "[]", QUIET);
 
         expect(await dc.prepend(key, "abc")).toBeNull();
       });
 
-      expect(Fiber.get(QUIET)).toBeFalsy();
+      expect(Thread.current().get(QUIET)).toBeFalsy();
 
       expect(bytes(await dc.get(key))).toBe(`abc${value}`);
     });
@@ -176,14 +176,14 @@ describe("Quiet behavior", () => {
       const [key, value, incr] = [hex(), "546", 134];
       await dc.set(key, value, 90, { raw: true });
 
-      expect(Fiber.get(QUIET)).toBeFalsy();
+      expect(Thread.current().get(QUIET)).toBeFalsy();
       await dc.quiet(async () => {
-        assertOperator(Fiber, "[]", QUIET);
+        assertOperator(Thread.current(), "[]", QUIET);
 
         expect(await dc.incr(key, incr)).toBeNull();
       });
 
-      expect(Fiber.get(QUIET)).toBeFalsy();
+      expect(Thread.current().get(QUIET)).toBeFalsy();
 
       expect(Number(bytes(await dc.get(key)))).toBe(680);
     });
@@ -193,9 +193,9 @@ describe("Quiet behavior", () => {
       const [key, value, incr] = [hex(), "546", 134];
       await dc.set(key, value, 90, { raw: true });
 
-      expect(Fiber.get(QUIET)).toBeFalsy();
+      expect(Thread.current().get(QUIET)).toBeFalsy();
       await dc.quiet(async () => {
-        assertOperator(Fiber, "[]", QUIET);
+        assertOperator(Thread.current(), "[]", QUIET);
 
         expect(await dc.decr(key, incr)).toBeNull();
       });
@@ -207,9 +207,9 @@ describe("Quiet behavior", () => {
       const dc = await flushedClient();
       onTestFinished(async () => void (await dc.flush()));
 
-      expect(Fiber.get(QUIET)).toBeFalsy();
+      expect(Thread.current().get(QUIET)).toBeFalsy();
       await dc.quiet(async () => {
-        assertOperator(Fiber, "[]", QUIET);
+        assertOperator(Thread.current(), "[]", QUIET);
 
         const arr = await dc.flush(90);
 
@@ -217,7 +217,7 @@ describe("Quiet behavior", () => {
         expect(arr.every((r) => r === null)).toBeTruthy();
       });
 
-      expect(Fiber.get(QUIET)).toBeFalsy();
+      expect(Thread.current().get(QUIET)).toBeFalsy();
     });
 
     it("does not corrupt the underlying response buffer when a memcached error occurs in a quiet block", async () => {
@@ -228,14 +228,14 @@ describe("Quiet behavior", () => {
       expect(await dc.get("a")).toBe("av");
       expect(await dc.get("b")).toBe("bv");
 
-      expect(Fiber.get(QUIET)).toBeFalsy();
+      expect(Thread.current().get(QUIET)).toBeFalsy();
       await dc.multi(async () => {
-        assertOperator(Fiber, "[]", QUIET);
+        assertOperator(Thread.current(), "[]", QUIET);
 
         await dc.delete("non_existent_key");
       });
 
-      expect(Fiber.get(QUIET)).toBeFalsy();
+      expect(Thread.current().get(QUIET)).toBeFalsy();
 
       expect(await dc.get("a")).toBe("av");
       expect(await dc.get("b")).toBe("bv");
@@ -249,14 +249,14 @@ describe("Quiet behavior", () => {
       expect(await dc.get("a")).toBe("av");
       expect(await dc.get("b")).toBe("bv");
 
-      expect(Fiber.get(QUIET)).toBeFalsy();
+      expect(Thread.current().get(QUIET)).toBeFalsy();
       await dc.multi(async () => {
-        assertOperator(Fiber, "[]", QUIET);
+        assertOperator(Thread.current(), "[]", QUIET);
 
         await expect(dc.get("a")).rejects.toThrow(NotPermittedMultiOpError);
       });
 
-      expect(Fiber.get(QUIET)).toBeFalsy();
+      expect(Thread.current().get(QUIET)).toBeFalsy();
     });
 
     describe("on a multi-server ring", () => {
@@ -472,7 +472,7 @@ describe("Quiet behavior", () => {
         });
 
         expect(await fiber.resume()).toBe("in_quiet_block");
-        expect(Fiber.get(QUIET)).toBeFalsy();
+        expect(Thread.current().get(QUIET)).toBeFalsy();
 
         expect(isOpAddsetSucceeds(await dc.set("k2", "v2"))).toBeTruthy();
         expect(await dc.get("k3")).toBe("value3");

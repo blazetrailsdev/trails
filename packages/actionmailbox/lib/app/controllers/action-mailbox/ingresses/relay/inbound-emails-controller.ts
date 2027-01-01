@@ -1,5 +1,4 @@
 import { ActionDispatch } from "@blazetrails/actionpack";
-import { constSet } from "@blazetrails/ruby-compat/include";
 import { ActionMailbox } from "../../../../../action-mailbox.js";
 import { BaseController } from "../../base-controller.js";
 
@@ -25,9 +24,3 @@ export class InboundEmailsController extends BaseController {
     }
   }
 }
-
-constSet(
-  (ActionMailbox as unknown as Record<string, Record<string, object>>).Ingresses.Relay,
-  "InboundEmailsController",
-  InboundEmailsController,
-);

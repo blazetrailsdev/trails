@@ -1,7 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { flatten, sort } from "@blazetrails/ruby-compat/array";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
-import { constSet } from "@blazetrails/ruby-compat/include";
 import { JSON } from "@blazetrails/ruby-compat/json";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { env } from "@blazetrails/ruby-compat/process-adapter";
@@ -115,9 +114,3 @@ export class InboundEmailsController extends BaseController {
     }
   };
 }
-
-constSet(
-  (ActionMailbox as unknown as Record<string, Record<string, object>>).Ingresses.Mandrill,
-  "InboundEmailsController",
-  InboundEmailsController,
-);

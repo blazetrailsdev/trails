@@ -1,6 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Errno } from "@blazetrails/ruby-compat/errno";
-import { Hash, eachPair } from "@blazetrails/ruby-compat/hash";
+import { Hash, eachPair, merge } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { IOError } from "@blazetrails/ruby-compat/io-error";
 import { HTTP, HTTPBadResponse, HTTPHeaderSyntaxError } from "@blazetrails/ruby-compat/net/http";
@@ -8,9 +8,10 @@ import { HTTPRequest } from "@blazetrails/ruby-compat/net/http/request";
 import type { HTTPResponse } from "@blazetrails/ruby-compat/net/http/response";
 import { ProtocolError } from "@blazetrails/ruby-compat/net/protocol";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
-import { rbObjAsString, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjAsString, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { SocketError } from "@blazetrails/ruby-compat/socket";
+import { stringToSym } from "@blazetrails/ruby-compat/symbol";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -33,6 +34,8 @@ export interface ParamsEncoder {
 export interface RequestOptions {
   timeout?: number;
   openTimeout?: number;
+  readTimeout?: number;
+  writeTimeout?: number;
   paramsEncoder?: ParamsEncoder;
 }
 
@@ -506,6 +509,12 @@ interface ProxyOptions {
   password: string | null;
 }
 
+const TIMEOUT_KEYS = {
+  read: "readTimeout",
+  open: "openTimeout",
+  write: "writeTimeout",
+} as const;
+
 const SSL_OPTIONS = new Set([
   "verify",
   "verifyHostname",
@@ -671,14 +680,21 @@ class NetHttp {
   }
 
   configureRequest(http: HTTP, req: RequestOptions): void {
-    if (req.timeout != null) {
-      http.readTimeout = req.timeout;
-      http.writeTimeout = req.timeout;
-    }
-    const sec = req.openTimeout ?? req.timeout;
-    if (sec != null) http.openTimeout = sec;
+    let sec: number | null;
+    if ((sec = this.requestTimeout("read", req)) != null) http.readTimeout = sec;
+    if ((sec = this.requestTimeout("write", req)) != null) http.writeTimeout = sec;
+    if ((sec = this.requestTimeout("open", req)) != null) http.openTimeout = sec;
 
     http.maxRetries = 0;
+  }
+
+  requestTimeout(type: string, options: RequestOptions): number | null {
+    if (!Object.hasOwn(TIMEOUT_KEYS, type)) {
+      throw new ArgumentError(
+        `Expected :read, :write, :open. Got ${rbInspect(stringToSym(type))} :(`,
+      );
+    }
+    return options[TIMEOUT_KEYS[type as keyof typeof TIMEOUT_KEYS]] ?? options.timeout ?? null;
   }
 
   sslCertStore(ssl: Record<string, unknown>): unknown {
@@ -714,11 +730,13 @@ export class Connection {
     options: ConnectionOptions = {},
     block?: (builder: Connection) => void,
   ) {
-    this.options = { ...options.request };
-    this.ssl = { ...options.ssl };
+    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- options may be a Hash or Mash (Map), which merge dispatches
+    options = merge({} as Params, options as Params);
+    this.options = _mergeParams({}, options.request ?? {});
+    this.ssl = _mergeParams({}, options.ssl ?? {});
     this.proxy = options.proxy ?? null;
     this.urlPrefix = url ?? "http:/";
-    if (options.params != null) Object.assign(this.params, options.params);
+    if (options.params != null) _mergeParams(this.params, options.params);
     if (options.headers != null) this.headers.update(options.headers);
     if (block) block(this);
   }
@@ -837,13 +855,26 @@ export class Connection {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
+  async _proxyForRequest(url: Generic): Promise<unknown> {
+    if (this.proxy != null) return this.proxy;
+
+    return await url.findProxy();
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   async _perform(env: Env): Promise<void> {
+    const proxy = this.#fetch === null ? await this._proxyForRequest(env.url) : null;
     const isNetHttp =
-      Object.keys(this.ssl).length > 0 || this.proxy != null || env.request.openTimeout != null;
+      Object.keys(this.ssl).length > 0 ||
+      proxy != null ||
+      Object.values(TIMEOUT_KEYS).some((key) => env.request[key] != null);
     const adapter: Adapter =
       this.#fetch ??
       (isNetHttp
-        ? () => new NetHttp(this.ssl, this.proxy).call(env)
+        ? () => new NetHttp(this.ssl, proxy).call(env)
         : (globalThis.fetch as unknown as Adapter));
     const { timeout, openTimeout } = env.request;
     const init: AdapterRequest = {

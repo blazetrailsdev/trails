@@ -59,9 +59,9 @@ export class VariableNameChecker {
   /** @internal */
   _corrections?: string[];
 
-  constructor(exception: NameError & { localVariables?(): string[] }) {
+  constructor(exception: NameError) {
     this.name = (exception.constantName ?? "").replaceAll("@", "");
-    this.lvarNames = rbObjRespondTo(exception, "localVariables") ? exception.localVariables!() : [];
+    this.lvarNames = rbObjRespondTo(exception, "localVariables") ? exception.localVariables() : [];
     const receiver = exception.receiver();
 
     this.methodNames = rbObjMethods(receiver);

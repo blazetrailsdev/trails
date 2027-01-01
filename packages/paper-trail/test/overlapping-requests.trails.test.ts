@@ -80,7 +80,7 @@ constSet(TopLevel, "OverlapController", OverlapController);
 
 async function serving(body: (url: string) => Promise<void>): Promise<void> {
   const Node = (await Handler.get("node")) as typeof Handler.Node;
-  const server = await Node.run(Trails.application as unknown as RackApp, {
+  const server = await Node.start(Trails.application as unknown as RackApp, {
     Port: 0,
     Host: "127.0.0.1",
   });

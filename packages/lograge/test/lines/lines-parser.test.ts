@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Time } from "@blazetrails/date";
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { Parser, type ParseOptions } from "../../lib/lines/parser.js";
 
 describe("Lines::Parser", () => {
@@ -51,7 +52,9 @@ describe("Lines::Parser", () => {
   });
 
   it("can symbolize the names", () => {
-    expectLoad("foo=bar", { symbolizeNames: true }).toEqual({ ":foo": "bar" });
+    expectLoad("foo=bar", { symbolizeNames: true }).toEqual(
+      new Hash<symbol, unknown>().set(Symbol.for("foo"), "bar"),
+    );
   });
 
   it.fails("restores escaped characters from a string", () => {
