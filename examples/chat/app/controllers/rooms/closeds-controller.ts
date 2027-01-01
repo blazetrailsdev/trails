@@ -1,4 +1,5 @@
 import type { UserRelation } from "../../models/user.ts";
+import type { Relation } from "@blazetrails/activerecord";
 import { partition } from "@blazetrails/ruby-compat";
 import { RoomsController } from "../rooms-controller.ts";
 import { Current } from "../../models/current.ts";
@@ -31,7 +32,7 @@ export class ClosedsController extends RoomsController {
   }
 
   async create(): Promise<void> {
-    const room = await Closed.createFor(this.roomParams() as never, { users: this.grantees() });
+    const room = await Closed.createFor(this.roomParams(), { users: this.grantees() });
 
     await this.broadcastCreateRoom(room);
     await this.redirectTo(this.roomUrl(room));
@@ -47,7 +48,7 @@ export class ClosedsController extends RoomsController {
 
   async update(): Promise<void> {
     await this.room.updateBang(this.roomParams());
-    await (this.room.memberships as unknown as RevisableMemberships).revise({
+    await this.room.memberships.revise({
       granted: this.grantees(),
       revoked: this.revokees(),
     });
@@ -61,18 +62,14 @@ export class ClosedsController extends RoomsController {
   }
 
   protected override roomScope(): { findBy(attrs: Record<string, unknown>): Promise<Room | null> } {
-    return (
-      Current.user!.rooms as unknown as {
-        withoutDirects(): ReturnType<RoomsController["roomScope"]>;
-      }
-    ).withoutDirects();
+    return Current.user!.rooms.withoutDirects();
   }
 
   private grantees(): ReturnType<typeof User.where> {
     return User.where({ id: this.granteeIds() });
   }
 
-  private revokees(): unknown {
+  private revokees(): Relation<User, boolean> {
     return this.room.users.where().not({ id: this.granteeIds() });
   }
 
@@ -105,8 +102,4 @@ export class ClosedsController extends RoomsController {
     for (const user of users) await block(user, html);
     return users;
   }
-}
-
-interface RevisableMemberships {
-  revise(options: { granted: unknown; revoked: unknown }): Promise<void>;
 }

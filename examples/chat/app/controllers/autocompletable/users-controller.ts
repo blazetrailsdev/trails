@@ -1,10 +1,11 @@
 import type { Page } from "@blazetrails/geared-pagination";
 import { presence, isPresent, stripThenable } from "@blazetrails/activesupport";
+import type { Relation } from "@blazetrails/activerecord";
 import { ApplicationController } from "../application-controller.ts";
 import { Current } from "../../models/current.ts";
-import { User, type UserRelation } from "../../models/user.ts";
+import { User } from "../../models/user.ts";
 
-type Scope = Omit<UserRelation, "then">;
+type Scope = Omit<Relation<User>, "then">;
 
 export class UsersController extends ApplicationController {
   declare page: Page;
@@ -38,7 +39,7 @@ export class UsersController extends ApplicationController {
     return stripThenable(
       (isPresent(this.params.get("room_id"))
         ? (await Current.user!.rooms.find(this.params.get("room_id"))).users
-        : User.all()) as unknown as UserRelation,
+        : User.all()) as Relation<User>,
     );
   }
 }

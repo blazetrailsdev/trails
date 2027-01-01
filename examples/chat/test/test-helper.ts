@@ -177,9 +177,7 @@ export function useTestCase<T extends Hooks>(
     current = new klass("test");
     await current.beforeSetup();
     ((ActionCable.server() as { pubsub: unknown }).pubsub as { clear(): void }).clear();
-    const x = TrailsApp.application.config.x as unknown as {
-      webPushPool: InstanceType<typeof Pool>;
-    };
+    const { x } = TrailsApp.application.config;
     await x.webPushPool.shutdown();
     x.webPushPool = new Pool({
       invalidSubscriptionHandler: x.webPushPool.invalidSubscriptionHandler,

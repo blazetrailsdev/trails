@@ -18,11 +18,7 @@ export class SearchesController extends ApplicationController {
   }
 
   async create(): Promise<void> {
-    const active = this.book.leaves.active() as unknown as {
-      search(terms: unknown): {
-        favoringTitle(): { limit(n: number): { toArray(): Promise<Leaf[]> } };
-      };
-    };
+    const active = this.book.leaves.active();
     this.leaves = await active
       .search(this.params.get("search"))
       .favoringTitle()

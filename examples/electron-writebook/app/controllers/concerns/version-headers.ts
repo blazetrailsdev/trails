@@ -11,10 +11,7 @@ export const VersionHeaders = defineModule(
   undefined,
   {
     setVersionHeaders(this: ActionController.Base): void {
-      const config = Trails.application.config as unknown as {
-        appVersion: string;
-        gitRevision?: string;
-      };
+      const config = Trails.application.config;
       this.response.headers.set("X-Version", config.appVersion);
       this.response.headers.set("X-Rev", config.gitRevision as string);
     },

@@ -15,28 +15,27 @@ import {
   EDITOR_FORMATTING_TAGS,
 } from "./content-filters.ts";
 import { DropTargetHelper } from "./drop-target-helper.ts";
-import { AttachmentPresentation } from "./messages/attachment-presentation.ts";
-
-type SafeList = { allowedTags: Iterable<string>; allowedAttributes: Iterable<string> };
+import { AttachmentPresentation, type Context } from "./messages/attachment-presentation.ts";
 
 const AUTO_LINK_ALLOWED_TAGS = Object.freeze([
-  ...(HTML5.SafeListSanitizer as unknown as SafeList).allowedTags,
+  ...HTML5.SafeListSanitizer.allowedTags,
   ...EDITOR_FORMATTING_TAGS,
 ]);
 const AUTO_LINK_ALLOWED_ATTRIBUTES = Object.freeze([
-  ...(HTML5.SafeListSanitizer as unknown as SafeList).allowedAttributes,
+  ...HTML5.SafeListSanitizer.allowedAttributes,
   ...EDITOR_FORMATTING_ATTRIBUTES,
 ]);
 
 const LINKABLE_TEXT = /:|@|www\./i;
 
-type Host = ViewHost & {
-  roomMessagesUrl(room: Room): string;
-  roomRefreshUrl(room: Room): string;
-  localDatetimeTag(datetime: unknown, attributes?: Record<string, unknown>): SafeBuffer;
-  autoLink(text: string, options: object): string;
-  h(value: unknown): string;
-};
+type Host = ViewHost &
+  Context & {
+    roomMessagesUrl(room: Room): string;
+    roomRefreshUrl(room: Room): string;
+    localDatetimeTag(datetime: unknown, attributes?: Record<string, unknown>): SafeBuffer;
+    autoLink(text: string, options: object): string;
+    h(value: unknown): string;
+  };
 
 export const MessagesHelper = {
   AUTO_LINK_ALLOWED_TAGS,
@@ -179,7 +178,7 @@ export const MessagesHelper = {
       }
     }
 
-    return htmlSafe(fragment.toHtml({ preserveNewline: true } as never));
+    return htmlSafe(fragment.toHtml({ preserveNewline: true }));
   },
 
   /** @internal */
@@ -204,7 +203,7 @@ export const MessagesHelper = {
 
   /** @internal */
   async messageAttachmentPresentation(this: Host, message: Message): Promise<SafeBuffer | null> {
-    return await new AttachmentPresentation(message, { context: this as never }).render();
+    return await new AttachmentPresentation(message, { context: this }).render();
   },
 
   /**

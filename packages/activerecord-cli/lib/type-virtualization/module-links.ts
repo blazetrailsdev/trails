@@ -581,7 +581,19 @@ const isUsed = bySource((link: Link) =>
   }),
 );
 
-function holdersOf(used: ts.Node, isStaticMember: boolean, link: Link): (Holder | undefined)[] {
+type Holders = readonly (Holder | undefined)[];
+
+const holdersIn = bySource((link: Link) =>
+  memo((isStaticMember: boolean) =>
+    memo((used: ts.Node): Holders => readHolders(used, isStaticMember, link)),
+  ),
+);
+
+function holdersOf(used: ts.Node, isStaticMember: boolean, link: Link): Holders {
+  return holdersIn(link)(isStaticMember)(used);
+}
+
+function readHolders(used: ts.Node, isStaticMember: boolean, link: Link): Holders {
   const access = isAccess(used) ? used : used.parent;
   const holder = isAccess(access) ? access.expression : holderOf(used);
   const values = holder ? valuesOf(link)(holder) : [];
@@ -632,22 +644,39 @@ export function isCallable(callee: ts.Node, member: ts.ClassElement, link: Link)
   return holders.length === 0 || holders.some((held) => !held || canReach(member, held, link));
 }
 
-/** @noRailsEquivalent PERMANENT */
-export const isRunBy = bySource((link: Link) =>
-  memo((made: ts.Expression) =>
+const runnersOf = bySource((link: Link) =>
+  memo((name: string) => {
+    const runners = new Map<ClassNode | undefined, Map<boolean, Holder | undefined>>();
+    for (const used of accessesOf(name, link)) {
+      for (const holder of holdersOf(used, false, link)) {
+        if (!holder && !isNamed(used)) continue;
+        const known = runners.get(holder?.from) ?? new Map<boolean, Holder | undefined>();
+        runners.set(holder?.from, known.set(holder?.isSuper ?? false, holder));
+      }
+    }
+    return runners;
+  }),
+);
+
+const isRunOn = bySource((link: Link) =>
+  memo((cls: ClassNode) =>
     memo((member: ts.ClassElement): boolean => {
-      const classes = classesNamed(made, link);
-      const name = lastName(member);
-      if (classes.length === 0 || !isMethod(member) || isStatic(member)) return true;
-      if (isInOneFile(made, member)) return true;
-      const isRun = (holder?: Holder): boolean =>
-        classes.some((from) => isReached(member, { from, isSuper: false, ...holder }, from, link));
-      return accessesOf(name!, link).some((used) =>
-        holdersOf(used, false, link).some((h) => (h || isNamed(used)) && isRun(h)),
+      const runners = runnersOf(link)(lastName(member)!);
+      return [undefined, ...ancestorsOf(cls, link)].some((from) =>
+        [...(runners.get(from)?.values() ?? [])].some((holder) =>
+          isReached(member, holder ?? { from: cls, isSuper: false }, cls, link),
+        ),
       );
     }),
   ),
 );
+
+/** @noRailsEquivalent PERMANENT */
+export function isRunBy(made: ts.Expression, member: ts.ClassElement, link: Link): boolean {
+  const classes = classesNamed(made, link);
+  if (classes.length === 0 || !isMethod(member) || isStatic(member)) return true;
+  return isInOneFile(made, member) || classes.some((cls) => isRunOn(link)(cls)(member));
+}
 
 function isSelf(node: ts.Node): boolean {
   return /^(This|Super)Keyword$/.test(ts.SyntaxKind[node.kind]);
@@ -712,11 +741,17 @@ const membersOf = bySource((sourceFile) => {
   return { members, news, classes };
 });
 
-function accessesOf(name: string, link: Link): ts.Node[] {
-  return link.sources
-    .filter(({ text }) => text.includes(name) || /\]\s*\(/.test(text))
-    .flatMap(({ sourceFile }) => [name, ""].map((key) => membersOf(sourceFile).members.get(key)))
-    .flatMap((used) => used ?? []);
+const accessesIn = bySource((link: Link) =>
+  memo((name: string): readonly ts.Node[] =>
+    link.sources
+      .filter(({ text }) => text.includes(name) || /\]\s*\(/.test(text))
+      .flatMap(({ sourceFile }) => [name, ""].map((key) => membersOf(sourceFile).members.get(key)))
+      .flatMap((used) => used ?? []),
+  ),
+);
+
+function accessesOf(name: string, link: Link): readonly ts.Node[] {
+  return accessesIn(link)(name);
 }
 
 function usersOfMember(member: ts.ClassElement, link: Link): ts.Node[] {
@@ -931,6 +966,40 @@ const sharersOf = bySource((link: Link) =>
   }),
 );
 
+const nodeIds = bySource((_node: ts.Node) => ({ id: 0 }));
+let lastId = 0;
+
+function idOf(node: ts.Node): number {
+  const held = nodeIds(node);
+  return (held.id ||= ++lastId);
+}
+
+const upOf = bySource((link: Link) =>
+  memo((start: Unit): ReadonlySet<Unit> => {
+    const up = new Set([start]);
+    for (const unit of up) {
+      for (const { other, isUp } of neighborsOf(unit.root.getSourceFile())(unit))
+        if (isUp) up.add(other);
+      for (const caller of callersOf(link)(unit)) up.add(caller);
+    }
+    return up;
+  }),
+);
+
+type Whole = { start: Unit; linked: ReadonlySet<Unit>; nodes: ReadonlySet<ts.Node> };
+
+const wholesIn = bySource((_link: Link): Whole[] => []);
+
+function wholeOf(start: Unit, link: Link): ReadonlySet<ts.Node> {
+  const up = upOf(link)(start);
+  const held = [...up, ...unitsOf(start.root.getSourceFile())];
+  const isWholeFor = (whole: Whole): boolean =>
+    up.has(whole.start) && held.every((unit) => whole.linked.has(unit));
+  const wholes = wholesIn(link);
+  if (!wholes.some(isWholeFor)) importedBy(link)(true)([...up].at(-1)!);
+  return wholes.find(isWholeFor)?.nodes ?? importedBy(link)(true)(start);
+}
+
 const importedBy = bySource((link: Link) => {
   const known = new Map<string, ReadonlySet<ts.Node>>();
   return memo((isWhole: boolean) => memo((start: Unit) => nodesFrom(start, link, isWhole, known)));
@@ -938,7 +1007,8 @@ const importedBy = bySource((link: Link) => {
 
 /** @noRailsEquivalent PERMANENT */
 export function importedNodes(start: ts.Node, link: Link, isWhole: boolean): ReadonlySet<ts.Node> {
-  return importedBy(link)(isWhole)(unitAt(start)[0] ?? unitsOf(start.getSourceFile())[0]);
+  const unit = unitAt(start)[0] ?? unitsOf(start.getSourceFile())[0];
+  return isWhole ? wholeOf(unit, link) : importedBy(link)(false)(unit);
 }
 
 function nodesFrom(
@@ -953,10 +1023,14 @@ function nodesFrom(
   const pending: [ClassNode, Access][] = [];
   const inStatics = new Set<Unit>();
   const file = start.root.getSourceFile();
-  const linked = new Set([start, ...(isWhole ? unitsOf(file) : [])]);
+  const linked = new Set([start]);
+  const done = new Set<Unit>();
   const callers = new Set([start]);
   const follow = (unit: Unit, isUp: boolean): void => {
-    if (isUp && !callers.has(unit) && callers.add(unit)) linked.delete(unit);
+    if (isUp && !callers.has(unit) && callers.add(unit)) {
+      linked.delete(unit);
+      done.delete(unit);
+    }
     linked.add(unit);
   };
   const enter = (method: ts.Node): void => {
@@ -992,7 +1066,9 @@ function nodesFrom(
       for (const text of names) nearest(classes, text, false).forEach(enter);
     }
   };
-  for (const unit of linked) {
+  const reach = (unit: Unit): void => {
+    if (done.has(unit)) return;
+    done.add(unit);
     for (const { other, isUp } of neighborsOf(unit.root.getSourceFile())(unit)) {
       if (inStatics.has(unit) && ts.isClassDeclaration(other.root)) continue;
       follow(other, (callers.has(unit) && isUp) || (isWhole && isStore(other)));
@@ -1006,12 +1082,27 @@ function nodesFrom(
       enterCalled();
     }
     for (const other of reached.units) follow(other, isWhole && isStore(other));
-  }
-  const others = [...linked].filter(({ root }) => root.getSourceFile() !== file);
-  const roots = [...others.map(({ root }) => root), ...statics];
-  const at = roots.map((root) => `${root.getSourceFile().fileName}:${root.pos}`);
-  const nodes = others.flatMap(({ nodes }) => nodes);
-  const id = at.sort().join();
-  if (!known.has(id)) known.set(id, new Set([...nodes, ...[...statics].flatMap(nodesIn)]));
+  };
+  linked.forEach(reach);
+  const own = isWhole ? unitsOf(file) : [];
+  const isOwnReached = own.every((unit) => linked.has(unit));
+  for (const unit of own) linked.add(unit);
+  linked.forEach(reach);
+  if (isWhole)
+    for (const { parent } of statics) for (const unit of unitAt(parent)) linked.add(unit);
+  const units = isWhole
+    ? [...linked]
+    : [...linked].filter(({ root }) => root.getSourceFile() !== file);
+  const roots = [...units.map(({ root }) => root), ...statics];
+  const id = roots.map(idOf).sort().join();
+  if (!known.has(id))
+    known.set(
+      id,
+      new Set([
+        ...units.flatMap(({ nodes }) => nodes),
+        ...[...statics].flatMap((node) => nodesOf(link)(node)),
+      ]),
+    );
+  if (isWhole && isOwnReached) wholesIn(link).push({ start, linked, nodes: known.get(id)! });
   return known.get(id)!;
 }

@@ -27,7 +27,7 @@ export class Book extends ApplicationRecord {
   declare slug: string;
   declare everyone_access: boolean;
   declare theme: (typeof THEMES)[number];
-  declare leaves: CollectionProxy<Leaf> & LeafScopes;
+  declare leaves: LeafScopes & CollectionProxy<Leaf>;
   declare cover: One;
 
   declare static published: () => BookRelation;

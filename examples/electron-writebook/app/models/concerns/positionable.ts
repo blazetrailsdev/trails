@@ -6,7 +6,7 @@ export const ELEMENT_GAP = 1;
 
 /** The readers `positionedWithin` defines on the including class. */
 export interface PositionedWithin {
-  positioningParent(): Promise<Base>;
+  positioningParent(): Promise<Base & Record<string, Record<string, () => Scoped>>>;
   allPositionedSiblings(): Promise<Siblings>;
   otherPositionedSiblings(): Promise<Siblings>;
 }
@@ -49,13 +49,8 @@ export const ClassMethods = {
       },
       allPositionedSiblings: {
         value: async function (this: Positioned) {
-          const owner = (await this.positioningParent()) as unknown as Record<
-            string,
-            Relation<Base>
-          >;
-          const filtered = (owner[association] as unknown as Record<string, () => Scoped>)[
-            filter
-          ]();
+          const owner = await this.positioningParent();
+          const filtered = owner[association][filter]();
           return stripThenable(filtered.positioned());
         },
         writable: true,

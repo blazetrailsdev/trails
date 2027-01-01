@@ -15,10 +15,6 @@ export interface Payload {
 
 type SubscriptionScope = Omit<Relation<Subscription>, "then"> | Relation<Subscription>;
 
-interface WebPushPool {
-  queue(payload: Payload, subscriptions: SubscriptionScope): unknown;
-}
-
 export class MessagePusher {
   readonly room: Room;
   readonly message: Message;
@@ -47,9 +43,7 @@ export class MessagePusher {
     return {
       title: (await this.message.creator).name,
       body: await this.message.plainTextBody(),
-      path: (
-        Trails.application.routes().urlHelpers() as unknown as { roomPath(r: Room): string }
-      ).roomPath(this.room),
+      path: Trails.application.routes().urlHelpers().roomPath(this.room),
     };
   }
 
@@ -57,9 +51,7 @@ export class MessagePusher {
     return {
       title: this.room.name,
       body: `${(await this.message.creator).name}: ${await this.message.plainTextBody()}`,
-      path: (
-        Trails.application.routes().urlHelpers() as unknown as { roomPath(r: Room): string }
-      ).roomPath(this.room),
+      path: Trails.application.routes().urlHelpers().roomPath(this.room),
     };
   }
 
@@ -82,9 +74,7 @@ export class MessagePusher {
   > {
     return stripThenable(
       (await this.relevantSubscriptions()).merge(
-        (
-          Membership as unknown as { involvedInEverything(): Relation<Membership> }
-        ).involvedInEverything(),
+        Membership.involvedInEverything(),
       ) as Relation<Subscription>,
     );
   }
@@ -94,11 +84,7 @@ export class MessagePusher {
   ): Promise<Omit<Relation<Subscription>, "then">> {
     return stripThenable(
       (await this.relevantSubscriptions())
-        .merge(
-          (
-            Membership as unknown as { involvedInMentions(): Relation<Membership> }
-          ).involvedInMentions(),
-        )
+        .merge(Membership.involvedInMentions())
         .where({ user_id: await mentionees.ids() }),
     );
   }
@@ -122,9 +108,6 @@ export class MessagePusher {
     payload: Payload,
     subscriptions: SubscriptionScope,
   ): Promise<void> {
-    await (Trails.configuration!.x as unknown as { webPushPool: WebPushPool }).webPushPool.queue(
-      payload,
-      subscriptions,
-    );
+    await Trails.configuration!.x.webPushPool.queue(payload, subscriptions);
   }
 }

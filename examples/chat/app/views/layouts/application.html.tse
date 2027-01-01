@@ -14,7 +14,7 @@
     <%= currentUserMetaTags() %>
     <%= scriptAwareActionCableMetaTag() %>
 
-    <%= tag().meta({ name: "vapid-public-key", content: (TopLevel.Trails!.configuration as unknown as { x: { vapid: { publicKey: string } } }).x.vapid.publicKey }) %>
+    <%= tag().meta({ name: "vapid-public-key", content: TopLevel.Trails!.configuration!.x.vapid.publicKey }) %>
     <%= tag().meta({ name: "turbo-prefetch", content: "true" }) %>
 
     <%= tag().link({ rel: "manifest", href: webmanifestPath({ format: "json" }) }) %>

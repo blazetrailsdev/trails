@@ -21,10 +21,6 @@ export class Search extends ApplicationRecord {
 
   private async trimRecentSearches(): Promise<void> {
     const searches = (await this.user).searches;
-    await searches
-      .excluding(
-        (searches as unknown as { ordered(): { limit(n: number): unknown } }).ordered().limit(10),
-      )
-      .destroyAll();
+    await searches.excluding(searches.ordered().limit(10)).destroyAll();
   }
 }

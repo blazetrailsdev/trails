@@ -1,5 +1,6 @@
 import { Time } from "@blazetrails/date";
 import type { RichText } from "@blazetrails/actiontext/rich-text";
+import type { Parameters } from "@blazetrails/actionpack";
 import type { One } from "@blazetrails/activestorage";
 import { include, inquiry, isPresent, presence, type Included } from "@blazetrails/activesupport";
 import { SecureRandom } from "@blazetrails/ruby-compat";
@@ -28,7 +29,8 @@ export interface MessageScopes {
   search(query: string): MessageScopes & Relation<Message>;
   lastPageOfMatches(size: number): Promise<Page>;
   isPaged(): Promise<boolean>;
-  createWithAttachmentBang(attributes: Record<string, unknown>): Promise<Message>;
+  createWithAttachmentBang(attributes: Parameters | Record<string, unknown>): Promise<Message>;
+  pageAround(message: Message): Promise<Page>;
 }
 
 export interface Message
@@ -97,14 +99,7 @@ export class Message extends ApplicationRecord {
       return this.preload({ creator: "avatarAttachment" });
     });
     this.scope("withAttachmentDetails", function () {
-      return (
-        this as unknown as {
-          withRichTextBodyAndEmbeds(): {
-            withAttachedAttachment(): { includes(a: object): unknown };
-          };
-        }
-      )
-        .withRichTextBodyAndEmbeds()
+      return this.withRichTextBodyAndEmbeds()
         .withAttachedAttachment()
         .includes({ attachmentBlob: "variantRecords" });
     });
@@ -112,17 +107,7 @@ export class Message extends ApplicationRecord {
       return this.includes({ boosts: { booster: "avatarAttachment" } });
     });
     this.scope("withPresentation", function () {
-      return (
-        this as unknown as {
-          withCreator(): {
-            withAttachmentDetails(): { withBoosts(): { preload(a: string): unknown } };
-          };
-        }
-      )
-        .withCreator()
-        .withAttachmentDetails()
-        .withBoosts()
-        .preload("room");
+      return this.withCreator().withAttachmentDetails().withBoosts().preload("room");
     });
   }
 

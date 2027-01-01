@@ -18,14 +18,12 @@ export class SearchesController extends ApplicationController {
 
   async index(): Promise<void> {
     if (isPresent(this._query())) this.query = this._query();
-    this.recentSearches = (
-      Current.user!.searches as unknown as { ordered(): Relation<Search> }
-    ).ordered();
+    this.recentSearches = Current.user!.searches.ordered();
     this.returnToRoom = await this.lastRoomVisited();
   }
 
   async create(): Promise<void> {
-    await (Current.user!.searches as unknown as typeof Search).record(this._query()!);
+    await Current.user!.searches.record(this._query()!);
     await this.redirectTo(this.searchesUrl({ q: this._query() }));
   }
 
@@ -36,11 +34,7 @@ export class SearchesController extends ApplicationController {
 
   private async setMessages(): Promise<void> {
     if (isPresent(this._query())) {
-      this.messages = await Message.searchReachable.call(
-        Message as never,
-        Current.user!,
-        this._query()!,
-      );
+      this.messages = await Message.searchReachable.call(Message, Current.user!, this._query()!);
     } else {
       this.messages = await Message.none();
     }

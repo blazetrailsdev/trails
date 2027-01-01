@@ -28,7 +28,7 @@ export class OpensController extends RoomsController {
   }
 
   async create(): Promise<void> {
-    const room = await Open.createFor(this.roomParams() as never, { users: Current.user! });
+    const room = await Open.createFor(this.roomParams(), { users: Current.user! });
 
     await this.broadcastCreateRoom(room);
     await this.redirectTo(this.roomUrl(room));
@@ -50,11 +50,7 @@ export class OpensController extends RoomsController {
   }
 
   protected override roomScope(): { findBy(attrs: Record<string, unknown>): Promise<Room | null> } {
-    return (
-      Current.user!.rooms as unknown as {
-        withoutDirects(): ReturnType<RoomsController["roomScope"]>;
-      }
-    ).withoutDirects();
+    return Current.user!.rooms.withoutDirects();
   }
 
   private async broadcastCreateRoom(room: Room): Promise<void> {

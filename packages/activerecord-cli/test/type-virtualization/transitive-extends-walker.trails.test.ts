@@ -1521,16 +1521,25 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         annotated: "(): Relation<User> => User.where()",
         local: "() => { const q: Relation<User> = User.where(); return q; }",
         cast: "() => User.where() as Relation<User>",
+        picked: "() => pick().where()",
+        taken: "() => { const { User: V } = ns; return V.where(); }",
+        indexed: '() => ns["User"].where()',
+        held: "() => holder.user.where()",
+        called: "() => admins()",
         bare: "() => String(1)",
         own: "() => Post.where()",
+        ownPicked: "() => pickOwn().where()",
+        ownHeld: "() => holder.latest.where()",
         same: "function () { return this.where(); }",
         arrow: "() => this.where()",
         base: "function () { return this as Relation<Base>; }",
       };
       const body = Object.entries(scopes).map(([name, fn]) => `this.scope("${name}", ${fn});\n`);
-      const app = models(`\n  static {\n${body.join("")}  }\n`);
+      const app: Record<string, string> = models(`\n  static {\n${body.join("")}  }\n`);
       app["app/models/post.ts"] +=
-        `import { User } from "./user.js";\nimport * as ns from "./user.js";\nimport { Base, Relation } from "@blazetrails/activerecord";\n`;
+        `import { User } from "./user.js";\nimport * as ns from "./user.js";\nimport { Base, Relation } from "@blazetrails/activerecord";\nimport { admins, holder, pick, pickOwn } from "./held.js";\n`;
+      app["app/models/held.ts"] =
+        `import { Relation } from "@blazetrails/activerecord";\nimport { Post } from "./post.js";\nimport { User } from "./user.js";\nexport const holder = { user: User, latest: Post };\nexport function pick() { return User; }\nexport function pickOwn() { return Post; }\nexport function admins(): Relation<User> { return User.where(); }\n`;
       const dir = stubbedDir();
       const main = path.join(dir, "main.ts");
       const texts = readers(app, "post", /([^]*)/);
@@ -1540,7 +1549,7 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
           RegExp(`static (${name}): (\\{.*\\});`).exec(text!)![2],
           `{ ${RegExp(` (${name}<__Relation .*;)`).exec(text!)![1]} }`,
         ]);
-        const models = `import { Base, Relation } from "@blazetrails/activerecord";\ndeclare class User extends Base ${user}\ndeclare const ns: { User: typeof User };\ndeclare class Post extends Base { title: string }\ndeclare class Special extends Post { kind: string }\n`;
+        const models = `import { Base, Relation } from "@blazetrails/activerecord";\ndeclare class User extends Base ${user}\ndeclare const ns: { User: typeof User };\ndeclare const holder: { user: typeof User; latest: typeof Post };\ndeclare function pick(): typeof User;\ndeclare function pickOwn(): typeof Post;\ndeclare function admins(): Relation<User>;\ndeclare class Post extends Base { title: string }\ndeclare class Special extends Post { kind: string }\n`;
         const reads = Object.keys(scopes).flatMap((name, i) => [
           `declare const c${i}: typeof Special & { ${name}: ${types[2 * i]} };\nconst s${i} = c${i}.${name}();\n`,
           `declare const r${i}: Relation<Special> & ${types[2 * i + 1]};\nconst t${i} = r${i}.${name}();\n`,
@@ -1557,7 +1566,7 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         const [other, special] = ["User", "Special"].map((m) => `Relation<${m}, false, ${m}>`);
         const sorted = read.map((type) => type.split(" | ").sort().join(" | "));
         const both = `${special} | ${other}`;
-        const expected = [both, ...Array(6).fill(other), "string", ...Array(4).fill(special)];
+        const expected = [both, ...Array(11).fill(other), "string", ...Array(6).fill(special)];
         expect(sorted).toEqual(expected.flatMap((type) => [type, type]));
       }
       fs.rmSync(dir, { recursive: true, force: true });
@@ -1640,7 +1649,7 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         ],
         [
           "class L { a; b: Hidden; c: Hidden = {}; d() { return a; } next(): this { return this; } }\nreturn new L();",
-          "{ a: unknown; b: unknown; c: unknown; d: (...args: any) => unknown; next: (...args: any) => unknown; }",
+          "{ a: unknown; b: unknown; c: unknown; d: (...args: any) => unknown; next: (...args: any) => any; }",
         ],
         ["class L { constructor(public q: Page, y: Page) {} }\nreturn new L();", "{ q: Page; }"],
         [
@@ -1657,10 +1666,13 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
           "class L { a = 1; b(): typeof this.a { return this.a; } }\nreturn new L().b();",
           "unknown",
         ],
-        ["class L { a = this; b() { return this; } }\nreturn new L().a;", "unknown"],
+        [
+          "class L { a = this; b() { return this; } }\nreturn new L().a;",
+          "{ a: any; b: (...args: any) => any; }",
+        ],
         ["class L { static a; static { this.a = this.b; } }\nreturn L.a;", "unknown"],
         ["class L { *a() {} async b() { return 1; } }\nreturn new L().b();", "Promise<number>"],
-        ["class L { *a() {} }\nreturn new L().a();", "unknown"],
+        ["class L { *a() {} }\nreturn new L().a();", "Generator<never, undefined, unknown>"],
         [
           "class L { [Symbol.iterator]() { return b!; } }\nreturn new L()[Symbol.iterator];",
           "(...args: any) => Page",
@@ -1675,7 +1687,10 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         ["class L { a = 1; }\nconst l = new L();\nreturn [l, l.a];", "(number | { a: number; })[]"],
         ["class L { a = this.b; b = this.a; }\nreturn new L();", "{ a: unknown; b: unknown; }"],
         ["class L { a() { return new L(); } b = 1; }\nreturn new L().b;", "number"],
-        ["class L { a() { return new L(); } b = 1; }\nreturn new L().a();", "unknown"],
+        [
+          "class L { a() { return new L(); } b = 1; }\nreturn new L().a();",
+          "{ a: (...args: any) => any; b: number; }",
+        ],
         ["class L { a(): string; a(): number; a() {} b = 1; }\nreturn new L().a;", "unknown"],
         ["class L { a(x: 1): Page; a(x: 2): Page; a() {} }\nreturn new L().a();", "Page"],
         ["class L extends Page { run() { return 1; } }\nreturn new L().title;", "string"],
@@ -2035,6 +2050,200 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         ["let q = 1;\nif (a) q = Page.load();\nelse return q;", "number | Page | null"],
         ["return { title: 1, ...b }.title;", "string | number"],
         ["return { n: a + '', ...Page.some() }.n;", "string | number | undefined"],
+        [
+          "const self = this; class L { rel = self; g?: (() => Page) | null; }\nreturn new L()!.g?.();",
+          "Page | undefined",
+        ],
+        [
+          "const self = this; class L { rel = self; g?: (() => Page) | null; }\nreturn (a ? new L() : null)?.g?.();",
+          "Page | undefined",
+        ],
+        [
+          "const self = this; class L { rel = self; constructor(public g?: (() => Page) | null) {} }\nreturn new L()!.g?.();",
+          "Page | undefined",
+        ],
+        [
+          "const self = this; class L { rel = self; g?: (() => Page) | (() => Big); }\nreturn new L()!.g?.();",
+          "Page | Big | undefined",
+        ],
+        ["return new Map<string, Page>();", "Map<string, Page>"],
+        ["return new Set<Page>();", "Set<Page>"],
+        ["return new Box<Page>();", "Box<Page>"],
+        ["return new Map<string, Hidden>();", "Map<string, any>"],
+        [
+          "class L { m = new Map<string, Page>(); s = new Set<Page>(); b = new Box<Page>(); }\nreturn new L();",
+          "{ m: Map<string, Page>; s: Set<Page>; b: Box<Page>; }",
+        ],
+        [
+          "class L { m = new Map<string, Page>(); }\nreturn new L().m.get('a');",
+          "Page | undefined",
+        ],
+        ["class L { 3 = 'x'; }\nreturn new L()[3];", "string"],
+        ["return { 3: 'x' }[3];", "string"],
+        [
+          "class L extends Array<Page> { first() { return this[0]; } }\nreturn new L().first();",
+          "Page",
+        ],
+        [
+          "class L extends Array<Page> { 1 = ''; first() { return this[1]; } }\nreturn new L().first();",
+          "string",
+        ],
+        [
+          "class L extends Array<Page> { at2(i: number) { return this[i]; } }\nreturn new L().at2(1);",
+          "Page",
+        ],
+        [
+          "class L extends Page { title = 1; x(k: 'title') { return this[k]; } }\nreturn new L().x('title');",
+          "unknown",
+        ],
+        [
+          "class L extends Page { a = 1; x(k: 'title') { return this[k]; } }\nreturn new L().x('title');",
+          "string",
+        ],
+        [
+          "class L extends Array<Page> { a = 1; x(k) { return this[k]; } }\nreturn new L().x(1);",
+          "Page",
+        ],
+        [
+          "class L { static a = 1; static b() { const x = L; return x.a; } }\nreturn L.b();",
+          "number",
+        ],
+        ["class L { a: Record<string, any> = {}; }\nreturn new L().a[a];", "any"],
+        ["class L { a: Record<string, Page> = {}; }\nreturn new L().a[a];", "Page"],
+        ["const q: Record<string, any> = {};\nreturn q[a];", "any"],
+        ["const q: Record<string, Page> = {};\nreturn q[a];", "Page"],
+        ["class L { z = 1; }\nreturn new L()!.toString();", "string"],
+        [
+          "class L { z = 1; }\nreturn (a ? new L() : null)?.constructor.name;",
+          "string | undefined",
+        ],
+        ["class L { a: any = 1; }\nreturn new L().a.toString();", "any"],
+        ["class L { a: any = 1; }\nreturn new L().a!.constructor.name;", "any"],
+        ["class L { a: any = 1; ps: Page[] = []; }\nreturn new L().ps[new L().a];", "Page"],
+        ["return Page.all()[Page.any()];", "Page"],
+        ["class L extends Sec { t() { return this.toString(); } }\nreturn new L().t();", "string"],
+        [
+          "class L extends Sec { t() { return this.constructor.name; } }\nreturn new L().t();",
+          "string",
+        ],
+        ["class L extends Sec { static t() { return this.name; } }\nreturn L.t();", "string"],
+        ["class L extends Sec { static t() { return L.name; } }\nreturn L.t();", "string"],
+        [
+          "class L extends Sec { toString() { return super.toString(); } }\nreturn new L().toString();",
+          "string",
+        ],
+        [
+          "class L extends Error { t() { return this.toString(); } }\nreturn new L().t();",
+          "string",
+        ],
+        [
+          "class L extends Box<Page> { t() { return this.toString(); } static u() { return this.name; } }\nreturn [new L().t(), L.u()];",
+          "string[]",
+        ],
+        [
+          "class L extends Page.any() { t() { return this.toString(); } }\nreturn new L().t();",
+          "any",
+        ],
+        ["class L extends Page.any() { static t() { return this.name; } }\nreturn L.t();", "any"],
+        ["class L { a; constructor() { this.a = 1; } }\nreturn new L().a;", "number"],
+        [
+          "class L { a; constructor() { if (b) this.a = 1; else this.a = ''; } }\nreturn new L().a;",
+          "string | number",
+        ],
+        [
+          "class L { a; constructor() { if (b) this.a = 1; } }\nreturn new L().a;",
+          "number | undefined",
+        ],
+        [
+          "class L { a; constructor() { this.a = null; if (b) this.a = 1; } }\nreturn new L().a;",
+          "number | null",
+        ],
+        ["class L { a; constructor() { this.a = ''; this.a = 1; } }\nreturn new L().a;", "number"],
+        ["class L { a; constructor(q: Page) { this.a = q; } }\nreturn new L(b!).a;", "Page"],
+        ["class L { a; constructor() { this.a += 1; } }\nreturn new L().a;", "unknown"],
+        ["class L { static a; static { this.a = 1; } }\nreturn L.a;", "number"],
+        ["class L extends Pro { run() { return this.q; } }\nreturn new L().run();", "any"],
+        [
+          "class K { protected q = 1; }\nclass L extends K { run() { return this.q; } }\nreturn new L().run();",
+          "number",
+        ],
+        [
+          "class K<T> { protected q!: T; }\nclass L extends K<Page> { run() { return this.q; } }\nreturn new L().run();",
+          "Page",
+        ],
+        [
+          "class K { protected q = 1; }\nclass L extends K { a = 1; }\nreturn new L();",
+          "{ a: number; }",
+        ],
+        [
+          "class K { protected q = 1; }\nclass L extends K { a = 1; }\nreturn new L().q;",
+          "unknown",
+        ],
+        ["class L { e<T>(x: T): T { return x; } }\nreturn new L().e(1);", "number"],
+        [
+          "class L { e<T>(x: T): T { return x; } f() { return this.e(b!); } }\nreturn new L().f();",
+          "Page",
+        ],
+        [
+          "class L<U> { e<T>(x: T): Map<T, U> {} }\nreturn new L<Page>().e(1);",
+          "Map<number, Page>",
+        ],
+        ["class L { static e<T>(x: T) { return [x]; } }\nreturn L.e(1);", "number[]"],
+        ["class L { a = 1; next() { return this; } }\nreturn new L().next().a;", "number"],
+        [
+          "class L { a = 1; next(): this { return this; } }\nreturn new L().next().next().a;",
+          "number",
+        ],
+        [
+          "class L { a = 1; next() { return this; } }\nreturn new L().next();",
+          "{ a: number; next: (...args: any) => any; }",
+        ],
+        ["class L { a = 1; static make() { return new L(); } }\nreturn L.make().a;", "number"],
+        ["class L { a = 1; static make() { return new this(); } }\nreturn L.make().a;", "number"],
+        [
+          "class L { a = 1; clone() { return new L(); } }\nreturn new L().clone().clone().a;",
+          "number",
+        ],
+        [
+          "class L { a = 1; clone() { return new L(); } next() { return this; } }\nclass M extends L { a = ''; b = 2; }\nreturn [new M().clone().a, new M().next().b, new M().next().a];",
+          "(string | number)[]",
+        ],
+        [
+          "class L { a = 1; clone() { return new L(); } }\nclass M extends L { a = ''; }\nreturn new M().clone().a;",
+          "number",
+        ],
+        [
+          "class L { a = 1; next() { return this; } }\nclass M extends L { b = ''; go() { return this.next().b; } }\nreturn new M().go();",
+          "string",
+        ],
+        [
+          "class L extends Sec { a = 1; next() { return this; } }\nreturn new L().next().next().run();",
+          "number",
+        ],
+        ["class L<T> { a!: T; next() { return this; } }\nreturn new L<Page>().next().a;", "Page"],
+        [
+          "class L<T> { a!: T; clone() { return new L<T>(); } }\nreturn new L<Page>().clone().a;",
+          "any",
+        ],
+        ["class L { b = 1; o() { return { l: this }; } }\nreturn new L().o().l.b;", "number"],
+        [
+          "class L { *[Symbol.iterator]() { yield 1; } }\nfor (const x of new L()) return x;\nreturn '';",
+          "string | number",
+        ],
+        [
+          "class L { *a() { yield* Page.all(); return 1; } }\nreturn new L().a();",
+          "Generator<Page, number, unknown>",
+        ],
+        [
+          "class L extends Sec { a = 1; }\nreturn h(new L()).toString();\nfunction h<T extends Sec>(v: T): T {}",
+          "string",
+        ],
+        ["class L { [a]() {} q = 1; }\nreturn new L().zz;", "unknown"],
+        [`${line(8, " extends Sec")}\nreturn [new C8()][0]${".a".repeat(8)}.k;`, "number"],
+        [
+          `${holders(6).replaceAll(" {", " extends Sec {")}\nreturn [new C6()][0]${".a".repeat(6)}.run();`,
+          "number",
+        ],
       ];
       const scopes = forms.map(
         ([body], i) =>
@@ -2057,6 +2266,7 @@ export class Big extends Page { big = 1; }
 export class Bigger extends Big { bigger = 1; }
 export class Ov { over(x: 1): Page; over(x: 2): Page; over(x: any): any {} two(x: string): Page; two(x: number): string; two(x: any): any {} }
 export class Box<T> { v!: T; }
+export class Pro { protected q = 1; }
 export class Sec { private s = 1; run(): number { return this.s; } page(): Page { return new Page(); } }\n`;
       const app: Record<string, string> = concern(
         `interface Local {}\nclass Outer { o() { return 1; } }\n${scopes.join("\n")}`,

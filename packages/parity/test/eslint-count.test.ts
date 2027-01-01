@@ -4,7 +4,14 @@ import { promisify } from "util";
 import * as fs from "fs/promises";
 import * as os from "os";
 import * as path from "path";
-import { ROOT_DIR, exceedances, main, measure, measureAt } from "../lib/eslint-count.js";
+import {
+  ROOT_DIR,
+  changedFiles,
+  exceedances,
+  main,
+  measure,
+  measureAt,
+} from "../lib/eslint-count.js";
 
 const run = promisify(execFile);
 const ANY = "@typescript-eslint/no-explicit-any";
@@ -15,6 +22,9 @@ const CAST = "blazetrails/no-double-cast";
 const GROWN = "packages/actionview/lib/routing-url-for.ts";
 const SHRUNK = "packages/actionview/lib/lookup-context.ts";
 const ADDED = "packages/actionview/lib/helpers/form-helper.ts";
+const APP_GROWN = "examples/chat/config/environments/production.ts";
+const APP_SHRUNK = "examples/chat/lib/web-push/pool.ts";
+const APP_TEST = "examples/chat/test/lib/web-push/pool.test.ts";
 
 describe("exceedances", () => {
   it("flags a file above its base count and a file new at a non-zero count", () => {
@@ -50,6 +60,16 @@ describe("main", () => {
     );
     await fs.appendFile(path.join(dir, SHRUNK), "\nexport const _x = (1 as unknown as string);\n");
     await git(dir, "rm", "-q", ADDED);
+    const appGrown = path.join(dir, APP_GROWN);
+    await fs.writeFile(
+      appGrown,
+      (await fs.readFile(appGrown, "utf-8")).replace(/ as unknown as /g, " as "),
+    );
+    await fs.appendFile(
+      path.join(dir, APP_SHRUNK),
+      "\nexport const _x = [1 as never, 1 as any, 1 as unknown as string];\n",
+    );
+    await fs.appendFile(path.join(dir, APP_TEST), "\nexport const _x = 1;\n");
     await git(dir, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qam", "base");
     base = (await git(dir, "rev-parse", "HEAD")).stdout.trim();
   }, 60_000);
@@ -88,6 +108,17 @@ describe("main", () => {
     expect(exceedances(atBase, current)).toEqual([
       { key: `${ADDED}::${CAST}`, base: 0, current: current[`${ADDED}::${CAST}`] },
       { key: `${GROWN}::${CAST}`, base: 0, current: current[`${GROWN}::${CAST}`] },
+    ]);
+  }, 60_000);
+
+  it("counts an example app's sources against the base, and not its tests", async () => {
+    const changed = await changedFiles(base);
+    expect(changed).toEqual(expect.arrayContaining([APP_GROWN, APP_SHRUNK]));
+    expect(changed).not.toContain(APP_TEST);
+    const atBase = await measureAt(base, [APP_GROWN, APP_SHRUNK]);
+    expect(atBase).toEqual({ [`${APP_SHRUNK}::${CAST}`]: 2, [`${APP_SHRUNK}::${ANY}`]: 1 });
+    expect(exceedances(atBase, await measure([APP_GROWN, APP_SHRUNK]))).toEqual([
+      { key: `${APP_GROWN}::${CAST}`, base: 0, current: 1 },
     ]);
   }, 60_000);
 

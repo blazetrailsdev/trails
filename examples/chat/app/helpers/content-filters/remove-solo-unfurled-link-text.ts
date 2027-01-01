@@ -73,14 +73,14 @@ export class RemoveSoloUnfurledLinkText extends Filter {
 
   private async removeLinkTextFromWrappingDiv(): Promise<unknown> {
     return await this.fragment.replace("div", (node) => {
-      (node as unknown as Node).setInnerHtml(this.unfurledLinks()[0].toString());
+      node.setInnerHtml(this.unfurledLinks()[0].toString());
       return node;
     });
   }
 
   private async removeLinkParagraphs(): Promise<unknown> {
     return await this.fragment.replace("p", (node) =>
-      (node as unknown as Node).atCss("action-text-attachment") ? node : null,
+      node.atCss("action-text-attachment") ? node : null,
     );
   }
 }

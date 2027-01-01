@@ -25,8 +25,7 @@ export const TagHelper = {
       ...options
     }: { value?: string | null; data?: Record<string, unknown> } & Record<string, unknown> = {},
   ): SafeBuffer {
-    const modelName = (record.constructor as unknown as { modelName: { paramKey: string } })
-      .modelName;
+    const modelName = record.constructor.modelName;
     const fieldName = `${modelName.paramKey}[${name}]`;
 
     const merged = {
@@ -95,16 +94,11 @@ export const TagHelper = {
 
 Object.defineProperty(FormBuilder.prototype, "markdownArea", {
   value: function (
-    this: { _template: typeof TagHelper; object: MarkdownRecord },
+    this: { _template: ViewHost; object: MarkdownRecord },
     method: string,
     options: Record<string, unknown> = {},
   ) {
-    return TagHelper.markdownArea.call(
-      this._template as unknown as ViewHost,
-      this.object,
-      method,
-      options,
-    );
+    return TagHelper.markdownArea.call(this._template, this.object, method, options);
   },
   writable: true,
   configurable: true,

@@ -1,6 +1,7 @@
 import { Time } from "@blazetrails/date";
 import { constGet, TopLevel } from "@blazetrails/ruby-compat";
 import { isPresent, kernelArray } from "@blazetrails/activesupport";
+import type { ActionController } from "@blazetrails/actionpack";
 import type { CollectionProxy, Relation } from "@blazetrails/activerecord";
 import { ApplicationRecord } from "./application-record.ts";
 import { Current } from "./current.ts";
@@ -23,8 +24,11 @@ export type RoomRelation = RoomScopes & Relation<Room>;
 
 export interface MembershipsExtension {
   grantTo(users: User | User[] | Relation<User>): Promise<unknown>;
-  revokeFrom(users: User | User[] | Relation<User>): Promise<unknown>;
-  revise(options?: { granted?: User[]; revoked?: User[] }): Promise<void>;
+  revokeFrom(users: User | User[] | Relation<User, boolean>): Promise<unknown>;
+  revise(options?: {
+    granted?: User[] | Relation<User>;
+    revoked?: User[] | Relation<User, boolean>;
+  }): Promise<void>;
 }
 
 interface ExtensionHost {
@@ -73,7 +77,10 @@ export class Room extends ApplicationRecord {
 
           async revise(
             this: ExtensionHost & MembershipsExtension,
-            { granted = [], revoked = [] }: { granted?: User[]; revoked?: User[] } = {},
+            {
+              granted = [],
+              revoked = [],
+            }: NonNullable<Parameters<MembershipsExtension["revise"]>[0]> = {},
           ): Promise<void> {
             await this.transaction(async () => {
               if (isPresent(granted)) await this.grantTo(granted);
@@ -111,7 +118,7 @@ export class Room extends ApplicationRecord {
 
   static async createFor<T extends typeof Room>(
     this: T,
-    attributes: Record<string, unknown>,
+    attributes: ActionController.Parameters | Record<string, unknown>,
     { users }: { users: User | User[] | Relation<User> },
   ): Promise<InstanceType<T>> {
     return (await this.transaction(async () => {

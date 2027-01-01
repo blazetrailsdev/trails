@@ -9,9 +9,7 @@ export class TransfersController extends ApplicationController {
   async show(): Promise<void> {}
 
   async update(): Promise<void> {
-    const user = await (User.active() as unknown as typeof User).findByTransferId(
-      String(this.params.get("id")),
-    );
+    const user = await User.active().findByTransferId(String(this.params.get("id")));
     if (user) {
       await this.startNewSessionFor(user);
       await this.redirectTo(await this.postAuthenticatingUrl());

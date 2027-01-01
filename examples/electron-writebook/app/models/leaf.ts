@@ -24,9 +24,10 @@ import type { Book } from "./book.ts";
 export interface LeafScopes {
   active(): LeafRelation;
   withLeafables(): LeafRelation;
+  search(terms: unknown): LeafRelation;
 }
 
-export type LeafRelation = Relation<Leaf> & LeafScopes;
+export type LeafRelation = LeafScopes & Relation<Leaf>;
 
 export interface Leaf
   extends

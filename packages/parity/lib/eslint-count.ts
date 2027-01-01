@@ -46,6 +46,11 @@ export const RULES = [
  */
 export const ZERO_BASELINE = new Set(["blazetrails/rails-error-parity::inventedMessage"]);
 
+/** The example apps' sources, their tests and nested packages excluded. */
+const EXAMPLE_SOURCES = ["app", "config", "lib", "electron"].flatMap((dir) =>
+  ["ts", "tsx"].map((ext) => `:(glob)examples/*/${dir}/**/*.${ext}`),
+);
+
 /** Violations per `<file>::<rule>` with a non-zero count. */
 export type RuleCounts = Record<string, number>;
 
@@ -71,7 +76,7 @@ function tally(
 /** Source files whose working-tree content differs from `ref`, deletions excluded. */
 export async function changedFiles(ref: string, cwd = ROOT_DIR): Promise<string[]> {
   const dirs = ["packages/*/src", "packages/*/lib", "packages/*/test", ...ROOT_PACKAGE_DIRS];
-  const spec = ["--", ...dirs.map((dir) => `${dir}/*.ts`)];
+  const spec = ["--", ...dirs.map((dir) => `${dir}/*.ts`), ...EXAMPLE_SOURCES];
   const diffed = await git(["diff", "--name-only", "--diff-filter=d", ref, ...spec], cwd);
   const untracked = await git(["ls-files", "--others", "--exclude-standard", ...spec], cwd);
   return [...new Set(`${diffed}${untracked}`.split("\n").filter((f) => f !== ""))].sort();
@@ -94,7 +99,9 @@ export async function measure(files: string[], cwd = ROOT_DIR): Promise<RuleCoun
 export async function measureAt(ref: string, files: string[], cwd = ROOT_DIR): Promise<RuleCounts> {
   const eslint = linter(cwd);
   const present = new Set(
-    (await git(["ls-tree", "-r", "--name-only", ref, "--", ...PACKAGE_TREES], cwd)).split("\n"),
+    (
+      await git(["ls-tree", "-r", "--name-only", ref, "--", ...PACKAGE_TREES, "examples"], cwd)
+    ).split("\n"),
   );
   const movedFromSrc = new Map<string, string>();
   for (const line of (await git([...RENAMES, ref, "--", ...PACKAGE_TREES], cwd)).split("\n")) {

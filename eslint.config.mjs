@@ -1389,6 +1389,13 @@ export default defineConfig(
     rules: { "blazetrails/no-double-cast": "warn" },
   },
   {
+    files: ["examples/*/{app,config,lib,electron}/**/*.{ts,tsx}"],
+    rules: {
+      "blazetrails/no-double-cast": "warn",
+      "blazetrails/no-explicit-any-disable": "warn",
+    },
+  },
+  {
     files: ["packages/{rack,thor,trailties}/lib/**/*.ts"],
     rules: { "@typescript-eslint/no-explicit-any": "warn" },
   },

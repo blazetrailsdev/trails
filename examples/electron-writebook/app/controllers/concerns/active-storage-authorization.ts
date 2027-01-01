@@ -47,14 +47,14 @@ export const ActiveStorageAuthorization = defineModule({}, undefined, {
     for (const attachment of await ActiveStorage.Attachment!.where({
       blob_id: blob.id,
     }).toArray()) {
-      const record = await (attachment as unknown as { record: Promise<unknown> }).record;
+      const record = await attachment.record;
       if (record instanceof VariantRecord) {
-        const variantBlob = await (record as unknown as { blob: Promise<Blob> }).blob;
+        const variantBlob = await record.blob;
         books.push(...(await this.owningBooksOf(variantBlob)));
       } else if (record instanceof Book) {
         books.push(record);
       } else if (record instanceof Markdown) {
-        const owner = await (record as unknown as { record: Promise<OwningBook | null> }).record;
+        const owner = (await record.record) as OwningBook | null;
         books.push(await owner?.owningBook?.());
       } else {
         books.push(await (record as OwningBook | null)?.owningBook?.());

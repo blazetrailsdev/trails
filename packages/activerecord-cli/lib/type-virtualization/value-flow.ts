@@ -207,17 +207,12 @@ const collected = bySource((sourceFile) => {
 export const valueFlow = bySource((sourceFile) => flowOver(sourceFile));
 
 const linkedFlow = bySource((link: Link) =>
-  memo((others: ReadonlySet<ts.Node>) =>
-    bySource((sourceFile) => flowOver(sourceFile, others, link)),
-  ),
+  memo((nodes: ReadonlySet<ts.Node>) => flowOver(undefined, nodes, link)),
 );
 
 /** @noRailsEquivalent PERMANENT */
 export function flowFrom(node: ts.Node, link: Link | undefined): ReturnType<typeof flowOver> {
-  const sourceFile = node.getSourceFile();
-  return link
-    ? linkedFlow(link)(importedNodes(node, link, true))(sourceFile)
-    : valueFlow(sourceFile);
+  return link ? linkedFlow(link)(importedNodes(node, link, true)) : valueFlow(node.getSourceFile());
 }
 
 function isCarried(node: ts.Node): boolean {
@@ -230,18 +225,20 @@ function isCarried(node: ts.Node): boolean {
 }
 
 function flowOver(
-  sourceFile: ts.SourceFile,
-  others: ReadonlySet<ts.Node> = new Set(),
+  sourceFile: ts.SourceFile | undefined,
+  linked: ReadonlySet<ts.Node> = new Set(),
   link?: Link,
 ) {
   const isLinked = (name: ts.Node): boolean => {
-    if (others.has(name) || name.getSourceFile() === sourceFile) return true;
+    if (sourceFile || linked.has(name)) return true;
     let node = name;
-    while (node.parent && !isClassNode(node.parent)) node = node.parent;
-    return node.kind === ts.SyntaxKind.HeritageClause && others.has(node.parent);
+    while (node.parent && !isClassNode(node.parent) && !ts.isImportDeclaration(node))
+      node = node.parent;
+    if (ts.isImportDeclaration(node)) return true;
+    return node.kind === ts.SyntaxKind.HeritageClause && linked.has(node.parent);
   };
-  const sources = new Set([sourceFile, ...[...others].map((node) => node.getSourceFile())]);
-  const files = [...sources].map(collected);
+  const sources = sourceFile ? [sourceFile] : [...linked].map((node) => node.getSourceFile());
+  const files = [...new Set(sources)].map(collected);
   const names = files.flatMap((file) => file.names).filter(isLinked);
   const elements = files.flatMap((file) => file.elements).filter(isLinked);
 
@@ -452,6 +449,12 @@ function flowOver(
   };
   const functionsOf: (callee: ts.Node) => FunctionNode[] = memo((callee) => {
     const direct = unwrapped(callee as ts.Expression);
+    if (direct.kind === ts.SyntaxKind.SuperKeyword) {
+      let node: ts.Node = direct;
+      while (node.parent && !isClassNode(node)) node = node.parent;
+      const base = isClassNode(node) ? classOf(baseOf(node)) : undefined;
+      return base ? constructorsOf(base) : [];
+    }
     if (isClassNode(direct)) return constructorsOf(direct);
     if (isFunction(direct)) return [direct];
     const known = resolved(direct)?.parent;
@@ -557,7 +560,7 @@ function flowOver(
   };
 
   const referencesTo = memo((fn: ts.Node) =>
-    fn.kind === ts.SyntaxKind.SetAccessor ? [{} as Reference] : callsOf(fn),
+    fn.kind === ts.SyntaxKind.SetAccessor ? [{}] : callsOf(fn),
   );
   const isClass = (name: ts.Identifier): boolean =>
     /^ClassD/.test(boundAs(name)) ||
@@ -576,6 +579,17 @@ function flowOver(
     return modules.get(node)!;
   };
   const classed = new Set<ts.Node>();
+  const makersOf = memo((call: Called): readonly Reference[] => {
+    if (call.expression.kind !== ts.SyntaxKind.SuperKeyword) return [{ call }];
+    let node: ts.Node = call;
+    while (node.parent && node.kind !== ts.SyntaxKind.Constructor) node = node.parent;
+    return node.parent ? referencesTo(node) : [{}];
+  });
+  const isRun = (call: Called, member: ts.ClassElement): boolean =>
+    makersOf(call).some(
+      ({ call: made }) =>
+        !made || !ts.isNewExpression(made) || isRunBy(made.expression, member, link!),
+    );
   const reaching = (value: ts.Node, deep = false, seen: Seen = new Map()): Reached => {
     const nodes = new Set<ts.Node>();
     const classes: Reached["classes"] = [];
@@ -615,8 +629,7 @@ function flowOver(
       for (const { call, callback } of referencesTo(fn)) {
         if (!call) classes.push({ node: fn, instance: false });
         if (!call || !isSelf(call, fn)) continue;
-        const isMade = start && ts.isNewExpression(call);
-        if (isMade && !isRunBy(link)(call.expression)(start)) continue;
+        if (start && !isRun(call, start)) continue;
         const args = argumentsOf(call);
         const isSpread = args.some((arg) => arg.kind === ts.SyntaxKind.SpreadElement);
         if (callback) {

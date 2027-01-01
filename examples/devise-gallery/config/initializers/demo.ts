@@ -14,7 +14,7 @@ if (!Trails.env.isProduction()) {
     const authenticationHash = strategy?.authenticationHash;
     if (authenticationHash == null) return;
 
-    const klass = Devise.mappings.user.to as unknown as typeof User;
+    const klass = Devise.mappings.user.to as typeof User;
     const user = await klass.findForDatabaseAuthentication(authenticationHash);
     if (user?.failed_attempts !== klass.maximumAttempts) return;
     await warden.request.session.set("locked_out_user", {

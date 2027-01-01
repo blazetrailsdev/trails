@@ -48,8 +48,6 @@ export class DirectsController extends RoomsController {
   }
 
   protected override roomScope(): { findBy(attrs: Record<string, unknown>): Promise<Room | null> } {
-    return (
-      Current.user!.rooms as unknown as { directs(): ReturnType<RoomsController["roomScope"]> }
-    ).directs();
+    return Current.user!.rooms.directs();
   }
 }

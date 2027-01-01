@@ -36,13 +36,7 @@ export class SidebarsController extends ApplicationController {
     return [
       ...new Set(
         (await Membership.where({
-          room_id: await (
-            Current.user!.rooms as unknown as {
-              directs(): { pluck(c: string): Promise<unknown[]> };
-            }
-          )
-            .directs()
-            .pluck("id"),
+          room_id: await Current.user!.rooms.directs().pluck("id"),
         }).pluck("user_id")) as unknown[],
       ),
     ];

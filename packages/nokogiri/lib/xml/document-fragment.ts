@@ -82,7 +82,9 @@ export class DocumentFragment extends Node {
     return this.children.toString();
   }
 
-  toHtml(options: { saveWith?: number; encoding?: string | null } = {}): string {
+  toHtml(
+    options: { preserveNewline?: boolean; saveWith?: number; encoding?: string | null } = {},
+  ): string {
     return this.children.toHtml(options);
   }
 

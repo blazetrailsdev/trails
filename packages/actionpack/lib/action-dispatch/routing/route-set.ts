@@ -983,6 +983,8 @@ export class RouteSet {
     return rbAnyToS(this);
   }
 
+  urlHelpers(): UrlHelpersModule & Record<`${string}Path`, (...args: unknown[]) => string>;
+  urlHelpers(supportsPath?: boolean): UrlHelpersModule;
   urlHelpers(supportsPath = true): UrlHelpersModule {
     if (supportsPath) {
       return (this._urlHelpersWithPaths ??= this.generateUrlHelpers(true));

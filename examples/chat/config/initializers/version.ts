@@ -1,10 +1,7 @@
 import { isPresent } from "@blazetrails/activesupport";
 import { Trails } from "@blazetrails/trailties";
 
-const config = Trails.application.config as unknown as {
-  appVersion: string;
-  gitRevision: string | undefined;
-};
+const config = Trails.application.config;
 
 config.appVersion = isPresent(process.env.APP_VERSION)
   ? process.env.APP_VERSION!

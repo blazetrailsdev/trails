@@ -5,12 +5,6 @@ import { RawRequestBody } from "../concerns/raw-request-body.ts";
 import { Current } from "../../models/current.ts";
 import type { Room } from "../../models/room.ts";
 
-interface MessagesScope {
-  count(): Promise<number>;
-  after(message: unknown): { isExists(): Promise<boolean> };
-  before(message: unknown): { isExists(): Promise<boolean> };
-}
-
 export class ByBotsController extends MessagesController {
   /** @internal */
   declare protected rawRequestBody: (typeof RawRequestBody)["rawRequestBody"];
@@ -55,7 +49,7 @@ export class ByBotsController extends MessagesController {
   }
 
   private async setPaginationHeaders(): Promise<void> {
-    const messages = this.room.messages as unknown as MessagesScope;
+    const messages = this.room.messages;
     this.headers.set("X-Total-Count", String(await messages.count()));
 
     const nextPage = await this.nextPageParams();
@@ -68,10 +62,10 @@ export class ByBotsController extends MessagesController {
   }
 
   private async nextPageParams(): Promise<Record<string, unknown> | null> {
-    const messages = this.room.messages as unknown as MessagesScope;
+    const messages = this.room.messages;
     if (this.messages.length > 0) {
       if (isPresent(this.params.get("after"))) {
-        if (await messages.after(this.messages.at(-1)).isExists()) {
+        if (await messages.after(this.messages.at(-1)!).isExists()) {
           return { after: this.messages.at(-1)!.id };
         }
       } else {
