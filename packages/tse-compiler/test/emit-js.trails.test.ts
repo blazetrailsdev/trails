@@ -1579,12 +1579,22 @@ describe("a layout yield in an output tag", () => {
       ["yield // (c)\n", "(await yield) // (c)"],
       ["yield; // c\n", "(await yield) // c"],
       ["yield /* c */ ", "(await yield) /* c */"],
-      ['yield "a" // c\n', '(await _("a"))'],
-      ['yield ("a") // (c)\n', '(await _("a"))'],
-      ['yield("a") // c\n', '(await _("a"))'],
+      ['yield "a" // c\n', '(await _("a")) // c'],
+      ['yield ("a") // (c)\n', '(await _("a")) // (c)'],
+      ['yield("a") // c\n', '(await _("a")) // c'],
+      ["yield() // c\n", "(await _()) // c"],
       ['yield "http://x" ', '(await _("http://x"))'],
     ]) {
       expect(emitted(`<%= ${tag}%>`)).toBe(value);
+    }
+  });
+
+  it("lets a line comment with no newline take the append's closing parenthesis", () => {
+    for (const tag of ["name // c", "name // c;", "yield // c", 'yield "a" // c', "yield() // c"]) {
+      const { diagnostics } = ts.transpileModule(code(`<%= ${tag} %>`), {
+        reportDiagnostics: true,
+      });
+      expect([tag, diagnostics?.[0]?.messageText]).toEqual([tag, "')' expected."]);
     }
   });
 
@@ -1596,6 +1606,16 @@ describe("a layout yield in an output tag", () => {
       ["take({ nope, yield })", "take({ nope, yield: (await yield) })"],
       ["take({ yield(a) { return a } })", "take({ yield(a) { return a } })"],
       ["take(nope as { yield: string })", "take(nope as { yield: string })"],
+      ["nope as { yield(): string }", "nope as { yield(): string }"],
+      ["nope as { a: 1; readonly yield: string }", "nope as { a: 1; readonly yield: string }"],
+      ["nope as {\n a: 1\n yield: string }", "nope as {\n a: 1\n yield: string }"],
+      ["new (class { yield() { return 1 } })()", "new (class { yield() { return 1 } })()"],
+      ["new (class { a() {} static yield = 1 })()", "new (class { a() {} static yield = 1 })()"],
+      [
+        "new (class { contentFor(a) { return 1 } })()",
+        "new (class { contentFor(a) { return 1 } })()",
+      ],
+      ["f({ a: b ?\n yield : c })", "f({ a: b ?\n (await yield) : c })"],
       ["take({ a: `${yield}` })", "take({ a: `${(await yield)}` })"],
       ["take({ a: b ? yield : c })", "take({ a: b ? (await yield) : c })"],
       ["a ? yield : b", "a ? (await yield) : b"],

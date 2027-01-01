@@ -294,16 +294,26 @@ function ownYieldBodies(code: string, prior: string): Set<number> {
   return bodies;
 }
 
+const MEMBER_START_RE =
+  /[{},;]\s*(?:(?:get|set|async|static|readonly|public|private|protected|override|accessor)(?![\w$])\s*)*\*?\s*$/;
+
 function isPropertyName(code: string, prior: string, at: number): boolean {
   const { whole, groups, substitutions } = scanned(code, prior);
   const head = whole.slice(0, prior.length + at);
-  if (!/[{,;]\s*(?:(?:get|set|async)(?![\w$])\s*)?\*?\s*$/.test(head)) return false;
+  const startsLine = /\n\s*$/.test(head) && !CONTINUES_AFTER_RE.test(head.trimEnd());
+  if (!startsLine && !MEMBER_START_RE.test(head)) return false;
   const brace = enclosing(head, groups);
   const isSubstituted = [...substitutions].some(
     ([open, close]) => open < at && at < close && prior.length + open > brace,
   );
   if (whole[brace] !== "{" || isSubstituted) return false;
-  return isObject(whole, groups, brace) || /^[\w$]+\s*\??\s*:/.test(whole.slice(head.length));
+  if (isObject(whole, groups, brace)) return true;
+  const rest = whole.slice(head.length);
+  if (/^[\w$]+\s*(?:\??\s*:|=(?![=>]))/.test(rest)) return true;
+  const open = /^[\w$]+\s*\??\s*\(/.exec(rest);
+  if (open === null) return false;
+  const close = closedBrackets(whole).get(head.length + open[0].length - 1);
+  return close !== undefined && /^\s*:|^[^\S\n]*\{/.test(whole.slice(close + 1));
 }
 
 export function awaitFlowReads(
@@ -2683,8 +2693,11 @@ export function layoutSection(value: string, prior = ""): string | null {
 
 function blockCall(value: string, prior = "§="): string {
   const section = layoutSection(value, prior);
-  if (section === "") return withoutComments(value).includes("(") ? "_()" : value;
-  return section === null ? sectionCalls(value, prior) : `_(${sectionCalls(section, prior)})`;
+  if (section === null) return sectionCalls(value, prior);
+  const code = withoutTrailingComments(value);
+  if (section === "" && !withoutComments(code).includes("(")) return value;
+  const comment = value.slice(code.length);
+  return `_(${sectionCalls(section, prior)})${comment.trim() === "" ? "" : comment}`;
 }
 
 function sectionCalls(value: string, prior: string): string {

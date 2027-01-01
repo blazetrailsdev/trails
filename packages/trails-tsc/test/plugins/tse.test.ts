@@ -379,12 +379,18 @@ describe("virtualizeTse", () => {
     });
 
     it("reads a yield followed only by comments as a bare yield", () => {
-      expectAppended("yield // c\n", "context.yield()");
-      expectAppended("yield; // c\n", "context.yield()");
-      expectAppended("yield /* c */ ", "context.yield()");
-      expectAppended('yield "a" // c\n', 'context.yield("a")');
-      expectAppended('yield ("a") // (c)\n', 'context.yield("a")');
+      expectAppended("yield // c\n", "context.yield() // c\n");
+      expectAppended("yield; // c\n", "context.yield() // c\n");
+      expectAppended("yield /* c */ ", "context.yield() /* c */");
+      expectAppended('yield "a" // c\n', 'context.yield("a") // c\n');
+      expectAppended('yield ("a") // (c)\n', 'context.yield("a") // (c)\n');
       expectAppended('yield "http://x" ', 'context.yield("http://x")');
+    });
+
+    it("lets a line comment with no newline take the append's closing parenthesis", () => {
+      for (const tag of ["name // c", "name // c;", "yield // c", 'yield "a" // c']) {
+        expect(() => transpileTse(virtualizeTse(`<%= ${tag} %>`))).toThrow("')' expected.");
+      }
     });
 
     it("keeps a property named yield", () => {
@@ -392,6 +398,14 @@ describe("virtualizeTse", () => {
       expectAppended("take({ yield: yield }) ", "take({ yield: context.yield() })");
       expectAppended("take({ yield, nope }) ", "take({ yield: context.yield(), nope })");
       expectAppended("take({ yield(a) { return a } }) ", "take({ yield(a) { return a } })");
+      for (const tag of [
+        "nope as { yield(): string }",
+        "nope as { readonly yield: string }",
+        "new (class { yield() { return 1 } })()",
+        "new (class { contentFor(a) { return 1 } })()",
+      ]) {
+        expectAppended(`${tag} `, tag);
+      }
       expectAppended("a ? yield : b ", "a ? context.yield() : b");
     });
 
@@ -659,6 +673,8 @@ describe("virtualizeTse", () => {
         ["yield nope", "nope"],
         ["yield nope // nope\n", "nope"],
         ["yield // c\n", "yield"],
+        ['yield "a" +\n nope // c\n', '"a" +\n nope'],
+        ['yield(\n f("x")) // c\n', '\n f("x"))'],
         ['yield(\n f("x"))', '\n f("x"))'],
         ["yield(\n nope\n)", "\n nope\n)"],
         ['yield\n ("a", nope)', '\n ("a", nope)'],

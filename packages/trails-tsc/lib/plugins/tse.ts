@@ -187,7 +187,7 @@ function lineMappings(
   const text = section === null ? source.value.trim() : withoutTail(source.value);
   const opened = text.replace(/^(yield\s*\n\s*)\(/, "$1 ");
   const srcLines = (section && opened.includes(section) ? opened : text).split("\n");
-  const genLines = written.trim().split("\n");
+  const genLines = (section === null ? written.trim() : withoutTail(written)).split("\n");
   const first = base.find((m) => m.genLine === genLine);
   const from = section ? srcLines[0].lastIndexOf(section.split("\n")[0]) : 0;
   const to = section ? "context.yield(".length : 0;
@@ -260,7 +260,7 @@ function contextYield(value: string, prior?: string): string {
   const section = layoutSection(value, prior);
   return section === null
     ? embeddedYields(value, prior)
-    : `context.yield(${embeddedYields(section, prior)})`;
+    : `context.yield(${embeddedYields(section, prior)})${value.slice(withoutTrailingComments(value).length)}`;
 }
 
 const YIELD_NAME = "_tseY";
@@ -314,10 +314,11 @@ function emitNode(
   awaits: Awaits,
   escapeIgnore: boolean,
 ): string {
+  const endsLine = /\n\s*$/.test(node.value);
   if (node.kind !== "text") node = { ...node, value: node.value.trim() };
   const value = (expr: string): string => {
     const isCommented = withoutTrailingComments(`${expr})`) !== `${expr})`;
-    return awaitedValue(isCommented ? `${expr}\n` : expr, awaits, node.prior);
+    return awaitedValue(isCommented && endsLine ? `${expr}\n` : expr, awaits, node.prior);
   };
   switch (node.kind) {
     case "text":
