@@ -12,8 +12,9 @@ import {
 import {
   isAssociationCall,
   type InheritedDeclarations,
+  type Reflection,
 } from "../type-virtualization/inherited-declarations.js";
-import type { AssociationCall, WalkOptions } from "../type-virtualization/walker.js";
+import type { AssociationCall, RuntimeCall, WalkOptions } from "../type-virtualization/walker.js";
 import {
   computeType,
   computeRelativeImport,
@@ -22,6 +23,7 @@ import {
 } from "../type-virtualization/auto-import.js";
 import {
   constantTableTargets,
+  cpathOf,
   type ConstantTableRows,
 } from "../type-virtualization/constant-table.js";
 import {
@@ -30,7 +32,11 @@ import {
 } from "../type-virtualization/url-helpers-included.js";
 import * as ts from "../type-virtualization/ts-ast.js";
 import { walk } from "../type-virtualization/walker.js";
-import { membersOf, type ModelMacros } from "../type-virtualization/model-macros.js";
+import {
+  membersOf,
+  type CallingClass,
+  type ModelMacros,
+} from "../type-virtualization/model-macros.js";
 import type { SchemaColumnValue } from "../type-virtualization/synthesize.js";
 
 const STATIC_BLOCK_PATTERN = /\bstatic\s*\{/;
@@ -57,65 +63,101 @@ export interface ArModelsPluginOptions {
   root?: string;
 }
 
+type MacroOptions = Pick<WalkOptions, "inheritedDeclarations"> &
+  Pick<ArModelsPluginOptions, "modelRegistry" | "modelMacros" | "constantTable" | "root"> & {
+    modelKeys: { has(key: string): boolean };
+  };
+
+function macroReflectionsOf(
+  info: CallingClass,
+  superclasses: readonly CallingClass[],
+  { modelKeys, modelRegistry, modelMacros, constantTable = new Map(), root }: MacroOptions,
+): Reflection[] {
+  const { fileName, name: owner } = info;
+  const isModel = (file: string, name: string): boolean => modelKeys.has(classKey(file, name));
+  const isResolved = (call: AssociationCall, className: string): boolean =>
+    constantTableTargets(
+      constantTable,
+      fileName,
+      [{ name: owner, calls: [call] }],
+      computeRelativeImport,
+      isModel,
+    ).size > 0 ||
+    computeType(modelRegistry, fileName, className, { constantTable, root }) !== undefined;
+  return info.calls
+    .filter((call) => call.kind === "macro")
+    .flatMap((macro) => {
+      const isIncluded = info.includedCalls?.includes(macro) ?? false;
+      return membersOf(macro, info, superclasses, modelMacros, undefined, constantTable)
+        .flatMap(({ associations = [] }) => associations)
+        .flatMap(({ kind, name, className, inScope = false }) => {
+          const call = (named: string, isInScope = false): AssociationCall => {
+            return {
+              kind,
+              name,
+              options: { className: JSON.stringify(named) },
+              inScope: isInScope,
+            };
+          };
+          const reflection = { fileName, className: owner };
+          if (!isIncluded && isModel(fileName, className)) {
+            return [{ ...reflection, call: call(className, true) }];
+          }
+          if (!inScope) {
+            return isResolved(call(className), className)
+              ? [{ ...reflection, call: call(className) }]
+              : [];
+          }
+          const keys = [...modelRegistry].filter((key) => classKeyName(key) === className);
+          if (!isIncluded)
+            return keys.length > 0 ? [{ ...reflection, call: call(className, true) }] : [];
+          if (keys.length !== 1) return [];
+          const cpath = cpathOf(constantTable, classKeyFile(keys[0]), className);
+          const named = cpath === undefined ? className : `::${cpath}`;
+          return isResolved(call(named), named) ? [{ ...reflection, call: call(named) }] : [];
+        });
+    });
+}
+
 /** @noRailsEquivalent PERMANENT */
 export function macroAssociationsOf(
   filePath: string,
   source: string,
-  {
-    isModelClass,
-    modelKeys,
-    inheritedDeclarations,
-    modelRegistry,
-    modelMacros,
-    constantTable,
-    root,
-  }: Pick<WalkOptions, "isModelClass" | "inheritedDeclarations"> &
-    Pick<ArModelsPluginOptions, "modelRegistry" | "modelMacros" | "constantTable" | "root"> & {
-      modelKeys: { has(key: string): boolean };
-    },
+  options: MacroOptions & Pick<WalkOptions, "isModelClass">,
 ): Map<string, AssociationCall[]> {
+  const { isModelClass, inheritedDeclarations = new Map(), modelMacros = new Map() } = options;
   const out = new Map<string, AssociationCall[]>();
-  if (![...(modelMacros?.keys() ?? [])].some((name) => source.includes(`.${name}(`))) return out;
+  const isMacro = ({ kind }: RuntimeCall): boolean => kind === "macro";
+  if (
+    ![...modelMacros.keys()].some((name) => source.includes(`.${name}(`)) &&
+    ![...inheritedDeclarations].some(
+      ([key, { includedCalls }]) => includedCalls?.some(isMacro) && classKeyFile(key) === filePath,
+    )
+  ) {
+    return out;
+  }
   using retained = ts.tsParser().createSourceFile(filePath, source);
   for (const info of walk(retained.sourceFile, { isModelClass, inheritedDeclarations })) {
     if (info.skip) continue;
     const { superclasses = [], reflections = [] } =
-      inheritedDeclarations?.get(classKey(filePath, info.name)) ?? {};
-    const isResolved = (call: AssociationCall, className: string): boolean => {
-      const isDeclaredHere = modelKeys.has(classKey(filePath, className));
-      if (call.inScope || isDeclaredHere) {
-        return isDeclaredHere || [...modelRegistry].some((key) => classKeyName(key) === className);
-      }
-      const targets = constantTableTargets(
-        constantTable ?? new Map(),
-        filePath,
-        [{ ...info, calls: [call] }],
-        computeRelativeImport,
-        (file, name) => modelKeys.has(classKey(file, name)),
-      );
-      const namespaces = { constantTable, root };
-      return (
-        targets.size > 0 ||
-        computeType(modelRegistry, filePath, className, namespaces) !== undefined
-      );
-    };
+      inheritedDeclarations.get(classKey(filePath, info.name)) ?? {};
+    const inherited = [...reflections, ...macroReflections(superclasses, options)];
     const reflected = new Set(
-      [...info.calls.filter(isAssociationCall), ...reflections.map(({ call }) => call)].map(
+      [...info.calls.filter(isAssociationCall), ...inherited.map(({ call }) => call)].map(
         ({ name }) => name,
       ),
     );
-    const added = info.calls
-      .filter((call) => call.kind === "macro")
-      .flatMap((call) => membersOf(call, info, superclasses, modelMacros, undefined, constantTable))
-      .flatMap(({ associations = [] }) => associations);
-    for (const { kind, name, className, inScope } of added) {
-      const call = { kind, name, options: { className: JSON.stringify(className) }, inScope };
-      if (reflected.has(name) || !isResolved(call, className)) continue;
-      reflected.add(name);
+    for (const { call } of macroReflectionsOf(info, superclasses, options)) {
+      if (reflected.has(call.name)) continue;
+      reflected.add(call.name);
       out.set(info.name, [...(out.get(info.name) ?? []), call]);
     }
   }
   return out;
+}
+
+function macroReflections(classes: readonly CallingClass[], options: MacroOptions): Reflection[] {
+  return classes.flatMap((klass, i) => macroReflectionsOf(klass, classes.slice(0, i), options));
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -130,6 +172,7 @@ export function associationTargetsOf(
   defaultModels?: ReadonlySet<string>,
   root?: string,
   macroAssociations?: WalkOptions["macroAssociations"],
+  modelMacros?: ModelMacros,
 ): Map<string, string> {
   using retained = ts.tsParser().createSourceFile(filePath, source);
   const classes = walk(retained.sourceFile, {
@@ -140,13 +183,34 @@ export function associationTargetsOf(
   if (constantTable === undefined) {
     return selfNamedTargets(classes, filePath, modelRegistry, defaultModels, { root });
   }
+  const ofConstant = (reflection: Reflection): Reflection => {
+    const { fileName, call } = reflection;
+    if (!call.inScope) return reflection;
+    const name: string = JSON.parse(call.options.className);
+    const keys = modelKeys.has(classKey(fileName, name))
+      ? [classKey(fileName, name)]
+      : [...modelRegistry].filter((key) => classKeyName(key) === name);
+    const cpath =
+      keys.length === 1 ? cpathOf(constantTable, classKeyFile(keys[0]), name) : undefined;
+    if (cpath === undefined) return reflection;
+    return {
+      ...reflection,
+      call: { ...call, options: { className: JSON.stringify(`::${cpath}`) } },
+    };
+  };
   return constantTableTargets(
     constantTable,
     filePath,
     classes,
     computeRelativeImport,
     (file, name) => modelKeys.has(classKey(file, name)),
-    (file, name) => inheritedDeclarations?.get(classKey(file, name))?.reflections,
+    (file, name) => {
+      const inherited = inheritedDeclarations?.get(classKey(file, name)) ?? {};
+      const { superclasses = [], declaring = [], reflections = [] } = inherited;
+      const options = { modelKeys, modelRegistry, modelMacros, constantTable, root };
+      const added = macroReflections([...superclasses, ...declaring], options).reverse();
+      return [...reflections, ...added.map(ofConstant)];
+    },
   );
 }
 
@@ -215,6 +279,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
         defaultModels,
         root,
         macroAssociations,
+        modelMacros,
       );
       const prependImports = resolveAutoImports(
         source,

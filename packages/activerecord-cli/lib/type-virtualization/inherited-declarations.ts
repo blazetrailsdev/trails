@@ -13,6 +13,7 @@ import {
 
 export interface InheritedDeclarations {
   superclasses?: readonly CallingClass[];
+  declaring?: readonly CallingClass[];
   writtenStatics?: readonly string[];
   reflections?: readonly Reflection[];
   ancestors?: readonly SkippingAncestor[];
@@ -55,6 +56,7 @@ export function inheritDeclarations(
         name: info.name,
         fileName: info.fileName,
         calls: info.calls.filter((call) => call.kind === "macro"),
+        includedCalls: info.includedCalls,
         writtenInterfaces: info.writtenInterfaces,
         abstract: info.abstract,
       },
@@ -196,6 +198,7 @@ export function inheritedDeclarations(
       ancestors,
       ...(hasMacros && {
         superclasses: chain.superclasses,
+        declaring: registered(declaredBy(key)),
         writtenStatics: chain.writtenStatics,
       }),
     };

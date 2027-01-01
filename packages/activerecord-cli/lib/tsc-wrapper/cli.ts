@@ -373,6 +373,7 @@ function handlePrintVirtualized(args: string[]): void {
     defaultModels,
     root,
     macroAssociations,
+    modelMacros,
   );
   const { text: virtualized } = virtualize(text, fileName, {
     isModelClass,

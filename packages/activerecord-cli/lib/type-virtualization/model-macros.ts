@@ -117,7 +117,8 @@ export interface MacroCall {
 export type CallingClass = Pick<
   ClassInfo,
   "name" | "fileName" | "calls" | "writtenInterfaces" | "abstract"
->;
+> &
+  Partial<Pick<ClassInfo, "includedCalls">>;
 
 /** @noRailsEquivalent PERMANENT */
 export function modelMacros(modules: Iterable<Readonly<Record<string, unknown>>>): ModelMacros {

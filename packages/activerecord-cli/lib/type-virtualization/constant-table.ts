@@ -95,7 +95,7 @@ function deriveClassName(name: string, collection: boolean): string {
 export function constantTableTargets(
   rows: ConstantTableRows,
   fileName: string,
-  classes: readonly ClassInfo[],
+  classes: readonly Pick<ClassInfo, "name" | "calls">[],
   relativeImport: (from: string, to: string) => string,
   isModel: (fileName: string, exportName: string) => boolean,
   reflections?: (fileName: string, exportName: string) => readonly Reflection[] | undefined,

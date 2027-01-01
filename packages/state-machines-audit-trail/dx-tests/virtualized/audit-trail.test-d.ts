@@ -1,9 +1,10 @@
 import { type AssociationProxy, Base } from "@blazetrails/activerecord";
-import { extend } from "@blazetrails/ruby-compat/include";
+import { extend, include } from "@blazetrails/ruby-compat/include";
 import { MacroMethods } from "@blazetrails/state-machines";
 import "@blazetrails/state-machines-audit-trail";
 import { describe, expectTypeOf, it } from "vitest";
 import Renamed, { RefundAudit } from "./refund-audit.js";
+import { Refundable } from "./refundable.js";
 import type { SubscriptionStateTransition } from "./subscription-state-transition.js";
 
 class ApplicationRecord extends Base {
@@ -54,6 +55,12 @@ class Refund extends Base {
     extend(this, MacroMethods).stateMachine("status", (machine) => {
       machine.auditTrail({ class: RefundAudit });
     });
+  }
+}
+
+class Order extends Base {
+  static {
+    include(this, Refundable);
   }
 }
 
@@ -111,6 +118,10 @@ describe("auditTrail", () => {
 
   it("names the association after an imported class", () => {
     expectTypeOf(new Refund().refundAudits).toEqualTypeOf<AssociationProxy<RefundAudit>>();
+  });
+
+  it("adds the association a concern's included hook asks for", () => {
+    expectTypeOf(new Order().refundAudits).toEqualTypeOf<AssociationProxy<RefundAudit>>();
   });
 
   it("adds nothing for a default import or an ownerClass", () => {
