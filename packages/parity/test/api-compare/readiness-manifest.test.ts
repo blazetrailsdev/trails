@@ -5,7 +5,11 @@ import * as path from "node:path";
 import * as ts from "typescript-5";
 import { expect, it, onTestFinished } from "vitest";
 import { extractFromProgram } from "../../lib/api-compare/extract-ts-api.js";
-import { buildRailsManifest, gemScores } from "../../lib/api-compare/readiness-manifest.js";
+import {
+  buildRailsManifest,
+  gemEntities,
+  gemScores,
+} from "../../lib/api-compare/readiness-manifest.js";
 import { parityConfig } from "../../lib/root.js";
 import { rubyMethodToTs } from "../../lib/conventions.js";
 import type { ApiManifest, ClassInfo } from "../../lib/types.js";
@@ -51,6 +55,32 @@ it("joins each Rails method with its line and whether it is ported", () => {
   const unscoped = { pattern: "z.rb", reason: "in every package" };
   expect(gemScores({ results: split }, gems, [...rows, unscoped])).toEqual({
     actionpack: { total: 10, missing: 4, excluded: [{ file: "y.rb", reason: "no y" }] },
+  });
+});
+
+it("keeps the public classes and modules of a gem, with the names of their methods", () => {
+  const entity = (more: object) => ({
+    ...{ includes: [], extends: [], instanceMethods: [], classMethods: [], ...more },
+  });
+  const classes = {
+    DeviseController: entity({ superclass: null, constantizedSuperclass: true }),
+    "M::Secret": entity({}),
+  };
+  const modules = {
+    M: entity({
+      instanceMethods: [{ name: "go" }, { name: "go" }],
+      classMethods: [...[{ name: "included" }, { name: "kept", included: true, notes: "scope" }]],
+      privateConstants: ["Secret"],
+    }),
+    "M::ClassMethods": entity({ instanceMethods: [{ name: "aasm" }] }),
+  };
+  const ruby = { packages: { dev: { classes, modules }, rails: { classes, modules: {} } } };
+  const found = gemEntities(ruby as unknown as Pick<ApiManifest, "packages">, { dev: "devise" });
+  expect(Object.keys(found)).toEqual(["devise"]);
+  expect(Object.keys(found.devise)).toEqual(["DeviseController", "M", "M::ClassMethods"]);
+  expect(found.devise.DeviseController.superclass).toBe("ApplicationController");
+  expect(found.devise.M).toMatchObject({
+    ...{ instance: ["go"], class: ["included"], included: ["kept", "aasm"], scopes: ["kept"] },
   });
 });
 

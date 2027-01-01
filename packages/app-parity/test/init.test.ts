@@ -78,6 +78,23 @@ export default defineParityConfig({
     );
   });
 
+  it("claims the routes of engines and packs", async () => {
+    await railsApp(
+      ...["app/models/", "engines/pay/config/routes.rb", "engines/pay/config/locales/en.rb"],
+      ...["packs/shop/config/routes/admin.rb"],
+    );
+    await init(port, ["--rails", "../rails"]);
+    const loaded = (await import(path.join(port, "parity.config.ts"))) as Loaded;
+    expect(loaded.default.levels).toEqual({
+      routes: {
+        paths: [
+          ...["config/routes.rb", "config/routes/**"],
+          ...["engines/*/config/routes.rb", "packs/*/config/routes/**"],
+        ],
+      },
+    });
+  });
+
   it("keeps an edited config unless it is forced", async () => {
     await railsApp("app/");
     const args = ["--rails", "../rails"];

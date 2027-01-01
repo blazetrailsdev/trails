@@ -6,8 +6,10 @@ import {
   rubyTestFileToTs,
   type RubyField,
   type RubyFile,
+  type MachineStatement,
   type RubyMacro,
   type RubyMethod,
+  type RubyMixin,
   type RubyOwner,
   type RubyParam,
   type RubyType,
@@ -47,6 +49,8 @@ export const ERRNOS = (
 ).split(" ");
 
 const COMPAT = "@blazetrails/ruby-compat";
+
+const AASM = "@blazetrails/aasm";
 
 const NESTED_ERRORS: Readonly<Record<string, string>> = {
   [COMPAT]:
@@ -95,6 +99,25 @@ export const STDLIB_ERRORS: Readonly<Record<string, Port>> = Object.fromEntries(
   ...portsOf(FLAT_ERRORS, (name) => name.split("::").at(-1)!),
 ]);
 
+export const STDLIB_CLASSES: Readonly<Record<string, Port>> = {
+  ...Object.fromEntries(
+    (
+      "Delegator Enumerator Enumerator::Lazy Hash IPAddr Logger Logger::Formatter Logger::LogDevice " +
+      "Net::Protocol OptionParser Pathname Queue Range SimpleDelegator SizedQueue StringIO " +
+      "StringScanner Thread"
+    )
+      .split(" ")
+      .map((name) => [name, [name.replaceAll("::", "."), COMPAT]]),
+  ),
+  "Net::HTTP": ["HTTP", `${COMPAT}/net/http`],
+};
+
+const MIXINS: Readonly<Record<string, Port>> = {
+  Comparable: ["Comparable", `${COMPAT}/comparable`],
+  Enumerable: ["Enumerable", COMPAT],
+  Singleton: ["Singleton", COMPAT],
+};
+
 const EXTERNAL: Readonly<Record<string, Port>> = {
   ...Object.fromEntries(
     [...CORE_ERRORS, ...ERRNOS.map((name) => `Errno::${name}`)].map((name) => {
@@ -103,6 +126,8 @@ const EXTERNAL: Readonly<Record<string, Port>> = {
     }),
   ),
   ...STDLIB_ERRORS,
+  ...STDLIB_CLASSES,
+  ...MIXINS,
 };
 
 interface Ports {
@@ -136,6 +161,7 @@ const takesNothing = (constant: string): boolean =>
   BASES.test(constant) ||
   (Object.hasOwn(EXTERNAL, constant) &&
     !Object.hasOwn(STDLIB_ERRORS, constant) &&
+    (constant === "StringIO" || !Object.hasOwn(STDLIB_CLASSES, constant)) &&
     !/^(SystemExit|ZeroDivisionError)$/.test(constant));
 
 const AUGMENTED: Readonly<Record<string, string>> = {
@@ -158,6 +184,9 @@ const HOSTS: readonly (readonly [macro: RegExp, host: string])[] = [
 ];
 
 const ASSOCIATION = /^(has_(many|one|and_belongs_to_many)|belongs_to|delegated_type)$/;
+
+const MACHINE_CALLBACK =
+  /^((before|after|error|ensure)(_\w+)?|enter|exit|enum|guards?|if|unless|success|on_transition)$/;
 
 const RESERVED =
   /^(break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|export|extends|false|finally|for|function|if|implements|import|in|instanceof|interface|let|new|null|package|private|protected|public|return|static|super|switch|this|throw|true|try|typeof|var|void|while|with|yield|await|arguments|eval)$/;
@@ -215,7 +244,7 @@ function braced(members: readonly string[]): string {
 
 function ownersOf({ owners = {}, methods, models = {} }: RubyFile): [string, RubyOwner][] {
   return Object.entries(owners).filter(([owner, { superclass, abstract, ...own }]) => {
-    if (own.isExtended || own.fields || own.values) return true;
+    if (own.isExtended || own.fields || own.values || own.mixins) return true;
     if (superclass !== null || abstract || (models[owner] ?? []).length > 0) return true;
     if (methods.some((m) => m.owner === owner)) return true;
     return !Object.keys(owners).some((other) => other.startsWith(`${owner}::`));
@@ -662,7 +691,7 @@ class ScaffoldedFile {
     host: string,
     isTyped: boolean,
   ): string[] {
-    const isPlain = isTyped || rows.every((r) => ["include", "delegate"].includes(r.macro));
+    const isPlain = isTyped || rows.every((r) => ["include", "delegate", "aasm"].includes(r.macro));
     const receiver = isPlain ? host : `(${host} as unknown as typeof ${this.typeOfBase([])})`;
     const calls: RubyMacro[][] = [];
     for (const row of rows) {
@@ -670,10 +699,84 @@ class ScaffoldedFile {
       else calls.push([row]);
     }
     return calls.flatMap((call) => {
-      const { macro } = call[0];
+      const [{ macro, statements }] = call;
+      if (statements) return [this.machine(call[0], owner)];
       if (JOINED.test(macro)) return [this.macro(call, owner, host, receiver)];
       const names = macro === "include" ? [...call].reverse() : call;
       return names.map((row) => this.macro([row], owner, host, receiver));
+    });
+  }
+
+  private machine(row: RubyMacro, owner: string): string {
+    const { name, constant, options, line, statements = [] } = row;
+    const named = constant === undefined ? name : { $constant: constant };
+    const isClass = this.info.owners?.[owner]?.class === true;
+    const host = isClass ? "this" : `(this as unknown as ${this.use("type AASMClass", AASM)})`;
+    const args = [
+      ...(name === "default" ? [] : [this.machineValue(named, "", line, owner)]),
+      ...this.machineOptions(options, line, owner),
+      ...(statements.length > 0 ? [this.machineBlock(statements, "aasm", owner)] : []),
+    ];
+    return `${host}.aasm(${args.join(", ")});`;
+  }
+
+  private machineBlock(
+    statements: readonly MachineStatement[],
+    receiver: string,
+    owner: string,
+  ): string {
+    const lines = statements.map((statement) => {
+      if (statement.call === null) {
+        return `// TODO ${this.rubyFile}:${statement.line}: ${statement.source}`;
+      }
+      const { call, args, options, line, block, statements: nested } = statement;
+      const nestedIn = call === "event" ? "event" : "transition";
+      const given = this.machineOptions(options, line, owner);
+      const written = [
+        ...args.map((arg) => this.machineValue(arg, call, line, owner)),
+        ...(call === "transitions" && block && given.length === 0 ? ["{}"] : given),
+        ...(nested && block ? [this.machineBlock(nested, nestedIn, owner)] : []),
+        ...(nested === undefined && block && call !== "state" ? [this.callable(line)] : []),
+      ];
+      return `${receiver}.${snakeToCamel(call)}(${written.join(", ")});`;
+    });
+    return `(${receiver}) => {\n  ${lines.join("\n").replaceAll("\n", "\n  ")}\n}`;
+  }
+
+  private machineOptions(options: Record<string, unknown>, line: number, owner: string): string[] {
+    const entries = Object.entries(options).map(([name, value]) => {
+      const written = this.machineValue(value, name, line, owner);
+      return name === "**"
+        ? `...(${written} as object)`
+        : `${keyOf(snakeToCamel(name))}: ${written}`;
+    });
+    return entries.length > 0 ? [`{ ${entries.join(", ")} }`] : [];
+  }
+
+  private machineValue(value: unknown, key: string, line: number, owner: string): string {
+    const isCallback = MACHINE_CALLBACK.test(key);
+    if (Array.isArray(value)) {
+      return `[${value.map((v) => this.machineValue(v, key, line, owner)).join(", ")}]`;
+    }
+    if (isOptions(value) && "$constant" in value) {
+      return this.constant(String(value.$constant), owner, line);
+    }
+    if (isCallback && value === NON_LITERAL) return this.callable(line);
+    if (typeof value !== "string" || value === NON_LITERAL || value === LAMBDA) {
+      return this.value(value, "", line, []);
+    }
+    return JSON.stringify(isCallback ? methodName(value) : value);
+  }
+
+  private mixin({ macro, names, line, source }: RubyMixin, owner: string): string[] {
+    if (source !== undefined) return [`// TODO ${this.rubyFile}:${line}: ${source}`];
+    return [...names].reverse().map((name) => {
+      if (!isConstant(name)) return `// TODO ${this.rubyFile}:${line}: ${macro} ${name}`;
+      if (macro === "include") {
+        return this.macro([{ macro, name, options: {}, line }], owner, "this", "this");
+      }
+      const module = this.constant(name, owner, line);
+      return `${this.use("extend", "@blazetrails/activesupport")}(this, ${module});`;
     });
   }
 
@@ -899,15 +1002,17 @@ class ScaffoldedFile {
 
   private named(methods: readonly RubyMethod[], reserved = /^$/): [string, RubyMethod][] {
     const siblings = new Map(methods.map((m) => [m.name, m]));
+    const names = new Set(siblings.keys());
+    names.delete("initialize");
     const found = new Map<string, RubyMethod>();
     for (const m of siblings.values()) {
       const accepted = candidatesFor(m);
-      const name = (rubyMethodToTs(m.name, new Set(siblings.keys())) ?? []).find(
+      const name = (rubyMethodToTs(m.name, names) ?? []).find(
         (c) =>
           accepted.includes(c) &&
           !found.has(c) &&
           !reserved.test(c) &&
-          !(m.singleton && c === "constructor"),
+          !(c === "constructor" && (m.singleton || m.name === "new")),
       );
       if (name !== undefined) found.set(name, m);
     }
@@ -1045,7 +1150,8 @@ class ScaffoldedFile {
     ].join("\n\n");
   }
 
-  private classBody(name: string, { superclass, abstract, line, fields }: RubyOwner): string {
+  private classBody(name: string, owner: RubyOwner): string {
+    const { superclass, abstract, line, fields, mixins = [] } = owner;
     const nested: string[] = [];
     this.#nested.set(name, nested);
     let parent = "";
@@ -1053,8 +1159,9 @@ class ScaffoldedFile {
     if (superclass !== null && isConstant(superclass)) {
       const base = this.constant(superclass, name, line, true);
       const isHome = homeOf(superclass, name, this.homes, true) !== undefined;
-      parent = ` extends ${base}`;
       const external = superclass.replace(/^::/, "");
+      const isGeneric = external === "Hash" && this.portOf(external) && !isHome;
+      parent = ` extends ${base}${isGeneric ? "<any, any>" : ""}`;
       const isLoose = isHome || (this.portOf(external) && !takesNothing(external));
       superCall = isLoose
         ? `super(...([] as unknown as ConstructorParameters<typeof ${base}>));`
@@ -1063,13 +1170,16 @@ class ScaffoldedFile {
       parent = ` /* TODO < ${superclass.replaceAll("*/", "* /")} */`;
     }
     const rows = this.info.models?.[name] ?? [];
-    const macros = this.macros(rows, name, "this", superCall !== "");
+    const macros = [
+      ...mixins.flatMap((mixin) => this.mixin(mixin, name)),
+      ...this.macros(rows, name, "this", superCall !== ""),
+    ];
     if (abstract) {
       macros.unshift(
         abstract === "primary" ? "this.primaryAbstractClass();" : "this.abstractClass = true;",
       );
     }
-    const body = macros.map((m) => `\n    ${m}`).join("");
+    const body = macros.map((m) => `\n${m}`.replaceAll("\n", "\n    ")).join("");
     for (const own of this.#names.keys()) {
       if (this.ancestry.statics.has(own) && outerName(own) === name) this.emit(own);
     }
@@ -1101,7 +1211,8 @@ class ScaffoldedFile {
     if (this.info.owners?.[name]?.concern || included.length > 0 || isPorted) {
       const extend = this.use("extend", "@blazetrails/activesupport");
       const concern = `${extend}(${module}, ${this.use("Concern", "@blazetrails/activesupport")})`;
-      const body = this.macros(included, name, "this", true).map((m) => `\n  ${m}`);
+      const written = this.macros(included, name, "this", true);
+      const body = written.map((m) => `\n${m}`.replaceAll("\n", "\n  "));
       const type = body.length > 0 && this.typeOfBase(rows);
       const block = `.included(null, function (this: typeof ${type}) {${body.join("")}\n})`;
       mixins.unshift(`${concern}${type ? block : ""};`);

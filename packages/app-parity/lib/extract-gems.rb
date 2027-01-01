@@ -20,6 +20,7 @@ class DefinitionVisitor < Prism::Visitor
     @methods = []
     @defs = 0
     @is_module = false
+    @is_reopened = false
   end
 
   def visit_module_node(node) = with_owner(node, true) { super }
@@ -27,7 +28,7 @@ class DefinitionVisitor < Prism::Visitor
 
   def visit_singleton_class_node(node)
     saved = @is_module
-    @is_module = false
+    @is_module = @is_reopened
     super
   ensure
     @is_module = saved
@@ -35,7 +36,18 @@ class DefinitionVisitor < Prism::Visitor
 
   def visit_def_node(node)
     @defs += 1
-    @methods << node.name if @is_module && node.receiver.nil?
+    @methods << node.name if @is_module && (node.receiver.nil? || @is_reopened)
+    super
+  end
+
+  def visit_alias_method_node(node)
+    @methods << node.new_name.unescaped if @is_module && node.new_name.is_a?(Prism::SymbolNode)
+    super
+  end
+
+  def visit_call_node(node)
+    name = node.arguments&.arguments&.first
+    @methods << name.unescaped if @is_module && node.name == :alias_method && (name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode))
     super
   end
 
@@ -47,15 +59,16 @@ class DefinitionVisitor < Prism::Visitor
   private
 
   def with_owner(node, is_module)
-    saved = @is_module
+    saved = [@is_module, @is_reopened]
     name = node.constant_path.slice
     @owners.push(name.start_with?("::") ? name.delete_prefix("::") : [@owners.last, name].compact.join("::"))
     @constants << @owners.last
-    @is_module = is_module
+    @is_reopened = !is_module && node.superclass.nil? && @owners.last.start_with?("ActiveRecord::")
+    @is_module = is_module || @is_reopened
     yield
   ensure
     @owners.pop
-    @is_module = saved
+    @is_module, @is_reopened = saved
   end
 end
 

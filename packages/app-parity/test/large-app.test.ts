@@ -13,6 +13,7 @@ import {
   type ItemResult,
 } from "../lib/app-compare.js";
 import { classifyGems, loadGemRegistry } from "../lib/deps.js";
+import { readGemOrder } from "../lib/gem-order.js";
 import { resolveLevels, type LevelsConfig } from "../lib/levels.js";
 import type { App } from "../lib/load-config.js";
 import { looseLinks, plan } from "../lib/plan.js";
@@ -480,6 +481,12 @@ process.stdout.write(JSON.stringify(wrong), () => process.exit(0));`;
     const unfinished = `  unfinished Rails upgrade: ${defaults}`;
     expect(await heading("rails (8.1.0)", current, defaults)).toBe(unfinished);
     expect(lines).toContain("app config: 0/0 (n/a), 0/0 files ported, 0 excluded");
+    await rm(`${dir}/rails/${defaults}`);
+    const unversioned = "config/initializers/new_framework_defaults.rb";
+    expect(await heading("rails (8.1.0)", current, unversioned)).toBe(
+      `  unfinished Rails upgrade: ${unversioned}`,
+    );
+    expect(lines).toContain("app config: 0/0 (n/a), 0/0 files ported, 0 excluded");
     await main(await appOf({}, { config: { paths: ["config/environments/**"] } }), ["--json"]);
     expect((JSON.parse(lines.at(-1)!) as Report).rails).toEqual({
       ...{ app: "8.1.0", ported: expect.stringMatching(/^8\.1/), loadDefaults: "8.1" },
@@ -805,6 +812,146 @@ class Color < T::Enum; enums do Red = new("r") end; end`;
     const cache = await openCache(app);
     await readCalls(app, cache, await extractRuby(app, cache));
     expect(cache.parsed).toEqual([]);
+  });
+
+  describe("with the gems of the app", () => {
+    const gemOf = (more: object) => ({
+      ...{ includes: [], extends: [], instance: [], class: [], included: [], scopes: [], ...more },
+    });
+    const gemEntities = {
+      devise: {
+        DeviseController: gemOf({ superclass: "ApplicationController", instance: ["resource"] }),
+        "Devise::SessionsController": gemOf({ superclass: "DeviseController" }),
+      },
+      pundit: { "Pundit::Authorization": gemOf({ instance: ["authorize", "policy_scope"] }) },
+      discard: {
+        "Discard::Model": gemOf({
+          ...{ instance: ["discarded?"], included: ["kept"], scopes: ["kept"] },
+        }),
+      },
+      aasm: {
+        AASM: gemOf({ instance: ["aasm"], included: ["aasm"] }),
+        "AASM::Base": gemOf({ instance: ["state", "event", "after_all_transitions"] }),
+        "AASM::Core::Event": gemOf({ instance: ["transitions"] }),
+      },
+      absent: { "ActiveRecord::Base": gemOf({ instance: ["nme"] }) },
+    };
+    const lockOf = (...gems: string[]) =>
+      `GEM\n  specs:\n${gems.map((gem) => `    ${gem} (1.0)\n`).join("")}\nDEPENDENCIES\n${gems.map((gem) => `  ${gem}\n`).join("")}`;
+    const withGems = {
+      ...(JSON.parse(manifest) as object),
+      entities: {
+        ...entities,
+        "ActionController::Base": of({ params: where, before_action: where, redirect_to: where }),
+        "ActionDispatch::IntegrationTest": of({ get: where }),
+      },
+      gemEntities,
+    };
+    const usesOf = async (files: Record<string, string>) => {
+      const { app, levels } = await readinessOf({
+        "rails.json": JSON.stringify(withGems),
+        "rails/app/controllers/application_controller.rb":
+          "class ApplicationController < ActionController::Base; include Pundit::Authorization; end",
+        ...files,
+      });
+      const covered = (level: LevelUses) =>
+        Object.fromEntries(level.coveredGems.map((u) => [u.name, u.at]));
+      return { app, levels, covered };
+    };
+
+    it("follows the classes and modules of ported gems", async () => {
+      const book = `class Book < ApplicationRecord
+  include AASM
+  include Discard::Model
+  aasm do
+    after_all_transitions :a
+    %w[a b].each { |s| state s }
+    event(:shut) { before { zap }; transitions from: :a, to: :b }
+  end
+  def a = [discarded?, self.class.kept.where(a: 1), nme]
+  def event = 1
+  def b = event
+  transitions
+end`;
+      const { app, levels, covered } = await usesOf({
+        "rails/Gemfile.lock": lockOf("aasm", "devise", "discard", "pundit", "zoo"),
+        [`rails/vendor/bundle/ruby/3.3.0/gems/zoo-1.0/lib/zoo.rb`]:
+          "module Zoo; def authorize = 1; def aasm = 1; def transitions = 1; def state = 1; end",
+        "rails/app/models/book.rb": book,
+        "rails/app/controllers/sessions_controller.rb": `class SessionsController < Devise::SessionsController
+  before_action :a
+  def create = [params, redirect_to("/"), resource, authorize(1), policy_scope(Book)]
+end`,
+      });
+      expect(levels.controllers!.calls).toBe(3);
+      expect(namesOf(levels.controllers!)).toEqual([]);
+      expect(covered(levels.controllers!)).toEqual({
+        ...{ resource: "devise", authorize: "pundit", policy_scope: "pundit" },
+      });
+      expect(namesOf(levels.models!).sort()).toEqual(["Book.nme", "Book.transitions", "Book.zap"]);
+      expect(covered(levels.models!)).toEqual({
+        ...{ aasm: "aasm", after_all_transitions: "aasm", before: "aasm", event: "aasm" },
+        ...{ state: "aasm", transitions: "aasm", "discarded?": "discard", "class.kept": "discard" },
+      });
+      const { steps } = await readGemOrder(app);
+      expect(steps.flat().map(({ gem, count }) => [gem, count])).toEqual([["zoo", 1]]);
+    });
+
+    it("knows the methods of RSpec and the names a spec defines", async () => {
+      const spec = `require "rails_helper"
+RSpec.describe Book, type: :model do
+  let(:book) { create(:book) }
+  let!(:get) { 1 }
+  subject(:thing) { build_stubbed(:book) }
+  before { allow(book).to receive(:x).with(1).and_return(2) }
+  it { is_expected.to eq(1) }
+  it "works" do
+    expect(thing).not_to be_open
+    expect { helper_one }.to change(Book, :count).by(1).and have_enqueued_job
+    get
+    nothing_here
+  end
+  def helper_one = 1
+end`;
+      const files = {
+        "rails/app/models/book.rb": "class Book < ApplicationRecord; end",
+        "rails/spec/models/book_spec.rb": spec,
+        "rails/spec/requests/books_spec.rb": 'RSpec.describe("a") { it { get "/" } }',
+        "rails/spec/models/page_spec.rb": 'RSpec.describe("a") { it { get "/" } }',
+        "rails/spec/acceptance/books_spec.rb":
+          'RSpec.describe("a", type: :request) { it { get "/" } }',
+        "rails/spec/acceptance/focused_spec.rb":
+          'RSpec.fdescribe("a", { type: :request }) { it { get "/" } }',
+        "rails/spec/requests/nested_spec.rb":
+          'RSpec.describe("a") { it { get "/" }; describe("j", type: :job) { it { eq(1) } } }',
+        "rails/spec/requests/computed_spec.rb":
+          'RSpec.describe("a", type: KIND) { it { get "/" } }',
+        "rails/spec/requests/page_spec.rb": 'RSpec.describe("a", type: :model) { it { get "/" } }',
+        "rails/lib/own.rb": "class Own; let(:bar) { 1 }; def a = bar; end",
+      };
+      const gems = ["rspec-core", "rspec-expectations", "rspec-mocks", "rspec-rails"];
+      const { levels, covered } = await usesOf({
+        ...files,
+        "rails/Gemfile.lock": lockOf(...gems, "factory_bot"),
+      });
+      expect(levels.tests!.calls).toBe(5);
+      expect(namesOf(levels.tests!)).toEqual([
+        "spec/models/book_spec.rb.nothing_here",
+        "spec/models/page_spec.rb.get",
+        "spec/requests/page_spec.rb.get",
+      ]);
+      expect(namesOf(levels.other!).sort()).toEqual(["Own.bar", "Own.let"]);
+      expect(covered(levels.tests!)).toMatchObject({
+        ...{ let: "rspec-core", it: "rspec-core", expect: "rspec-expectations" },
+        ...{ be_open: "rspec-expectations", "expect.not_to": "rspec-expectations" },
+        ...{ "receive.with.and_return": "rspec-expectations", have_enqueued_job: "rspec-rails" },
+      });
+      const factories = [...levels.tests!.coveredGems, ...levels.tests!.unportedGems];
+      const made = factories.filter((u) => u.at === "factory_bot").map((u) => u.name);
+      expect(made.sort()).toEqual(["build_stubbed", "create"]);
+      const without = await usesOf({ ...files, "rails/Gemfile.lock": lockOf("factory_bot") });
+      expect(namesOf(without.levels.tests!)).toContain("spec/models/book_spec.rb.expect");
+    });
   });
 
   it("shows the first of a long list, and all of it with --all", async () => {
