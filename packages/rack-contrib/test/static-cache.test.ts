@@ -58,6 +58,7 @@ describe("Rack::StaticCache", () => {
     });
 
     it("should set a long-distant Expires header", async () => {
+      travelTo.call(testCase, Time.utc(2020, 3, 28, 23, 51));
       const nextYear = Time.now().year + 1;
       expect((await getRequest("/statics/test")).headers["expires"]).toMatch(
         new RegExp(
@@ -143,6 +144,7 @@ describe("Rack::StaticCache", () => {
     }
 
     it("should change cache duration", async () => {
+      travelTo.call(testCase, Time.utc(2020, 3, 28, 23, 51));
       const nextNextYear = Time.now().year + 2;
       expect((await getRequest("/statics/test")).headers["expires"]).toMatch(
         new RegExp(`${nextNextYear}`),

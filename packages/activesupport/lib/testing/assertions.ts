@@ -4,7 +4,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { excBacktrace, excSetBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
 import { getChildProcess } from "@blazetrails/ruby-compat/child-process-adapter";
-import { isModuleObject } from "@blazetrails/ruby-compat/classpath";
+import { classpaths, isModuleObject } from "@blazetrails/ruby-compat/classpath";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { Exception } from "@blazetrails/ruby-compat/exception";
 import { hashAref, keys } from "@blazetrails/ruby-compat/hash";
@@ -22,6 +22,7 @@ import {
   rbObjClass,
   rbFSend,
   rbObjClassname,
+  rbObjInspect,
   rbObjInstanceVariables,
   rbObjRemoveInstanceVariable,
   rbObjRespondTo,
@@ -29,7 +30,7 @@ import {
 } from "@blazetrails/ruby-compat/object";
 import { env, stderr, SystemExit } from "@blazetrails/ruby-compat/process-adapter";
 import { RbConfig } from "@blazetrails/ruby-compat/rb-config";
-import { hashEntries, rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -663,9 +664,9 @@ export async function assertNoChanges<T>(
   const inspects = isFalsy(await equal(before, after))
     ? await awaitInspects(before, after)
     : undefined;
-  const inspected = [withInspects(before, inspects), withInspects(after, inspects)];
+  const inspected = () => [withInspects(before, inspects), withInspects(after, inspects)];
   const richMessage = () => {
-    const [before, after] = inspected;
+    const [before, after] = inspected();
     const codeString = rbObjRespondTo(expression, "call")
       ? _callableToSourceString(expression)
       : expression;
@@ -1123,6 +1124,18 @@ function isInspectAsync(obj: unknown): obj is { inspect(): Promise<string> } {
   return (obj as { _isRecordsSynchronous?: boolean } | null)?._isRecordsSynchronous === false;
 }
 
+function isObjInspected(obj: unknown): obj is Record<string, unknown> {
+  return (
+    typeof obj === "object" &&
+    obj !== null &&
+    !isPlainHash(obj) &&
+    !(obj instanceof Uint8Array) &&
+    !(obj instanceof Error) &&
+    !classpaths.has(obj) &&
+    typeof (obj as { inspect?: unknown }).inspect !== "function"
+  );
+}
+
 function asyncInspects(
   obj: unknown,
   found = new Set<{ inspect(): Promise<string> }>(),
@@ -1135,9 +1148,11 @@ function asyncInspects(
     if (Array.isArray(obj) || obj instanceof Set) {
       for (const element of obj) asyncInspects(element, found, seen);
     } else if (obj instanceof Map || (isPlainHash(obj) && !isModuleObject(obj))) {
-      for (const pair of hashEntries(obj)!) {
+      for (const pair of obj instanceof Map ? obj : Object.entries(obj)) {
         for (const element of pair) asyncInspects(element, found, seen);
       }
+    } else if (isObjInspected(obj)) {
+      for (const name of Object.keys(obj)) asyncInspects(obj[name], found, seen);
     }
   }
   return found;
@@ -1176,9 +1191,25 @@ function withInspects(
     for (const element of obj) Set.prototype.add.call(set, copyOf(element));
     return set;
   }
+  if (!(obj instanceof Map) && isObjInspected(obj)) {
+    const copy = Object.create(Object.getPrototypeOf(obj) as object) as object;
+    const inspected = Object.create(copy, {
+      inspect: {
+        value: () =>
+          rbAnyToS(obj).slice(0, -1) + rbObjInspect(copy).slice(rbAnyToS(copy).length - 1),
+      },
+    }) as object;
+    copies.set(obj, inspected);
+    for (const name of Object.keys(obj)) {
+      Object.defineProperty(copy, name, { value: copyOf(obj[name]), enumerable: true });
+    }
+    return inspected;
+  }
   const hash = new Map<unknown, unknown>();
   copies.set(obj, hash);
-  for (const [key, value] of hashEntries(obj)!) hash.set(copyOf(key), copyOf(value));
+  for (const [key, value] of obj instanceof Map ? obj : Object.entries(obj as object)) {
+    hash.set(copyOf(key), copyOf(value));
+  }
   return hash;
 }
 
