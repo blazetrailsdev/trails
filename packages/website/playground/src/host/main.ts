@@ -2,7 +2,7 @@ import type { Editor } from "./editor.ts";
 import { EXAMPLES } from "./examples.ts";
 import { installGenerate } from "./generate.ts";
 import { openMail } from "./mail.ts";
-import { requestedApp } from "./requested-app.ts";
+import { opened, reopen } from "./requested-app.ts";
 import { loadDatabase, saveDatabase } from "./storage.ts";
 import { templateFiles as exampleFiles } from "./templates.ts";
 import typeCheckUrl from "virtual:trails-type-check-url";
@@ -12,7 +12,7 @@ import { shareApp } from "./share.ts";
 import { type Changes, WriteQueue } from "./write-queue.ts";
 
 const linked = new URLSearchParams(location.hash.slice(1));
-const example = requestedApp()!;
+const example = opened.app;
 const FILES_KEY = `trails-browser:${example}:files`;
 const COOKIES_KEY = `trails-browser:${example}:cookies`;
 const TMP_KEY = `trails-browser:${example}:tmp`;
@@ -488,9 +488,8 @@ function open(path: string): void {
   saveHash();
 }
 
-let leaving = false;
 function saveHash(): void {
-  if (leaving) return;
+  if (opened.leaving) return;
   const hash = new URLSearchParams({ app: example });
   if (current) hash.set("file", current);
   const path = previewLocation() ?? (urlEdited ? "" : urlInput.value);
@@ -518,7 +517,7 @@ function showPhoneSource(): void {
 phoneFile.addEventListener("change", () => open(phoneFile.value));
 addEventListener("hashchange", () => {
   const hash = new URLSearchParams(location.hash.slice(1));
-  if (!location.hash || (hash.get("app") ?? example) !== example) return location.reload();
+  if (!location.hash || (hash.get("app") ?? example) !== example) return reopen();
   const file = hash.get("file");
   const line = Number(hash.get("line"));
   if (file && (file !== current || line)) openAt(file, line || 1);
@@ -1233,6 +1232,7 @@ addEventListener("message", (event: MessageEvent) => {
     }
     case "console":
       log(data.level!, data.text!);
+      if (data.level === "error") shrinkLoading();
       break;
     case "request":
       log("request", data.text!);
@@ -1473,14 +1473,13 @@ appMenu.addEventListener("click", (event) => {
 });
 
 function switchTo(id: string): void {
-  leaving = true;
   setStatus("Starting…");
   window.history.pushState(null, "", `${location.pathname}#app=${id}`);
-  location.reload();
+  reopen();
 }
 
 function showSplash(): void {
-  leaving = true;
+  opened.leaving = true;
   location.replace(location.pathname);
 }
 
@@ -1614,6 +1613,7 @@ $("delete-app").onclick = () => {
 };
 
 async function start(): Promise<void> {
+  setTimeout(shrinkLoading, 30_000);
   if (!("serviceWorker" in navigator)) {
     throw new Error(
       "this browser does not support service workers, and the playground needs one to serve the app (a private window can also turn them off)",

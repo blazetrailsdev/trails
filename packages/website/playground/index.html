@@ -52,7 +52,10 @@
           },
           true,
         );
-        addEventListener("playground:import-failed", retrySoon);
+        addEventListener("playground:import-failed", () => {
+          if ("started" in document.documentElement.dataset) report();
+          else retrySoon();
+        });
       }
     </script>
     <script type="module" src="/src/host/index.ts"></script>
