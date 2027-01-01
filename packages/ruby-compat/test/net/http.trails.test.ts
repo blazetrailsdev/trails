@@ -887,6 +887,22 @@ describe("Net::HTTP over Net::BufferedIO", () => {
     expect(seen).toEqual([`Basic ${btoa("u:p")}`, `Basic ${btoa("u:")}`, undefined]);
   });
 
+  it("connect sends an empty proxy user to the tunnel", async () => {
+    let head = "";
+    const port = await listen(
+      createNetServer((socket) => {
+        socket.once("data", (chunk) => {
+          head = String(chunk);
+          socket.end("HTTP/1.1 407 Proxy Authentication Required\r\n\r\n");
+        });
+      }),
+    );
+    const http = new Net.HTTP("origin.invalid", 443, "127.0.0.1", port, "");
+    http.useSsl = true;
+    await expect(http.get("/")).rejects.toThrow("407");
+    expect(head).toContain(`Proxy-Authorization: Basic ${btoa(":")}\r\n`);
+  });
+
   it("edit_path sends an absolute URI through a proxy", async () => {
     const { seen, server } = rawServer(
       (r) => r.endsWith("\r\n\r\n"),

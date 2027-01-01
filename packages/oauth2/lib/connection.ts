@@ -8,7 +8,7 @@ import { HTTPRequest } from "@blazetrails/ruby-compat/net/http/request";
 import type { HTTPResponse } from "@blazetrails/ruby-compat/net/http/response";
 import { ProtocolError } from "@blazetrails/ruby-compat/net/protocol";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
-import { rbObjAsString, rtest } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { SocketError } from "@blazetrails/ruby-compat/socket";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
@@ -453,6 +453,7 @@ const TIMEOUT_CODES = new Set([
 const NET_HTTP_EXCEPTIONS = [
   IOError,
   Errno.EADDRNOTAVAIL,
+  Errno.EALREADY,
   Errno.ECONNABORTED,
   Errno.ECONNREFUSED,
   Errno.ECONNRESET,
@@ -495,6 +496,7 @@ interface ProxyOptions {
 const SSL_OPTIONS = new Set([
   "verify",
   "verifyHostname",
+  "hostname",
   "verifyMode",
   "verifyDepth",
   "caFile",
@@ -502,6 +504,8 @@ const SSL_OPTIONS = new Set([
   "certStore",
   "clientCert",
   "clientKey",
+  "certificate",
+  "privateKey",
   "version",
   "minVersion",
   "maxVersion",
@@ -514,17 +518,16 @@ const SSL_OPTIONS = new Set([
  */
 function _proxyOptions(proxy: unknown): ProxyOptions | null {
   if (!rtest(proxy) || proxy === "") return null;
+  if (typeof proxy === "string" && !proxy.includes("://")) proxy = `http://${proxy}`;
   const options = (rbObjIsKindOf(proxy, Hash) ? proxy : { uri: proxy }) as {
     uri?: unknown;
     user?: string | null;
     password?: string | null;
   };
   if (options.uri == null) throw new ArgumentError("proxy has no uri");
-  let value = String(options.uri);
-  if (!value.includes("://")) value = `http://${value}`;
-  const uri = URI.parse(value);
+  const uri = URI.parse(String(options.uri));
   if (uri.scheme !== "http") {
-    throw new NotImplementedError(`The default adapter takes no ${uri.scheme} proxy`);
+    throw new NotImplementedError("The default adapter takes only an http:// proxy");
   }
   return {
     uri,
@@ -543,6 +546,9 @@ class NetHttp {
   #proxy: unknown;
 
   constructor(ssl: Record<string, unknown>, proxy: unknown) {
+    for (const key of Object.keys(ssl)) {
+      if (!SSL_OPTIONS.has(key)) throw new ArgumentError(`${key} is not an ssl option`);
+    }
     this.#ssl = ssl;
     this.#proxy = proxy;
   }
@@ -592,7 +598,9 @@ class NetHttp {
       static override readonly REQUEST_HAS_BODY = hasBody;
       static override readonly RESPONSE_HAS_BODY = method !== "HEAD";
     })((env.url as URIHTTP).requestUri()!, env.requestHeaders.toJSON());
-    if (typeof env.body === "string" || env.body instanceof Uint8Array) {
+    if (hasBody && rbObjRespondTo(env.body, "read")) {
+      request.bodyStream = env.body as HTTPRequest["bodyStream"];
+    } else if (typeof env.body === "string" || env.body instanceof Uint8Array) {
       request.body = env.body;
     } else if (hasBody) {
       const body = new globalThis.Response(env.body as BodyInit);
@@ -606,10 +614,17 @@ class NetHttp {
   }
 
   async performRequest(http: HTTP, env: Env): Promise<AdapterResponse> {
-    const request = await this.createRequest(env);
-    const httpResponse = (await http.start((openedHttp) =>
-      openedHttp.request(request),
+    const httpResponse = await this.requestWithWrappedBlock(http, env);
+    return this.saveHttpResponse(httpResponse);
+  }
+
+  async requestWithWrappedBlock(http: HTTP, env: Env): Promise<HTTPResponse> {
+    return (await http.start(async (openedHttp) =>
+      openedHttp.request(await this.createRequest(env)),
     )) as HTTPResponse;
+  }
+
+  saveHttpResponse(httpResponse: HTTPResponse): AdapterResponse {
     const headers: [string, string][] = [];
     httpResponse.eachHeader((key, value) => headers.push([key, value]));
     const body = httpResponse.body as Uint8Array | null;
@@ -621,9 +636,6 @@ class NetHttp {
   }
 
   configureSsl(http: HTTP, ssl: Record<string, unknown>): void {
-    for (const key of Object.keys(ssl)) {
-      if (!SSL_OPTIONS.has(key)) throw new ArgumentError(`${key} is not an ssl option`);
-    }
     http.useSsl = true;
 
     http.verifyMode = this.sslVerifyMode(ssl);

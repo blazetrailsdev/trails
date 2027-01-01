@@ -495,6 +495,24 @@ class EADDRNOTAVAIL extends SystemCallError {
   }
 }
 
+/** @noRailsEquivalent PERMANENT */
+class EALREADY extends SystemCallError {
+  static readonly Errno = 114;
+  readonly code = "EALREADY";
+
+  constructor(mesg?: string) {
+    super(
+      mesg == null ? "Operation already in progress" : `Operation already in progress - ${mesg}`,
+    );
+    this.name = "Errno::EALREADY";
+    this.errno = EALREADY.Errno;
+  }
+
+  static [Symbol.hasInstance](error: unknown): boolean {
+    return (error as { code?: unknown } | null | undefined)?.code === "EALREADY";
+  }
+}
+
 /**
  * `Errno::ETIMEDOUT`, defined by `set_syserr` (`vendor/ruby/v3.3.11/error.c:2700-2737`)
  * as {@link ENOTTY} is: the host's own error carrying `code: "ETIMEDOUT"` is this
@@ -781,6 +799,7 @@ export const Errno = {
   ESPIPE,
   ESRCH,
   EADDRNOTAVAIL,
+  EALREADY,
   ETIMEDOUT,
   ETXTBSY,
 };

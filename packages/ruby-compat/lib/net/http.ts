@@ -666,7 +666,7 @@ export class HTTP extends Protocol {
             `CONNECT ${this.connAddress()}:${this.port} HTTP/${HTTP.HTTPVersion}\r\n` +
             `Host: ${this.address}:${this.port}\r\n`;
           const proxyUser = await this.proxyUser();
-          if (proxyUser) {
+          if (proxyUser != null) {
             const credential = Base64.strictEncode64(
               `${proxyUser}:${(await this.proxyPass()) ?? ""}`,
             );

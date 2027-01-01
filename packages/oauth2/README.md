@@ -64,7 +64,9 @@ const client = new OAuth2.Client("id", "secret", { site: "https://provider.examp
   - `ssl` takes Faraday's options: `caFile`, `caPath`, `certStore`, `clientCert`,
     `clientKey`, `verify`, `verifyHostname`, `verifyMode`, `verifyDepth`,
     `version`, `minVersion`, `maxVersion` and `ciphers`. `clientCert` and
-    `clientKey` are `OpenSSL` objects. Any other key raises `ArgumentError`.
+    `clientKey` are `OpenSSL` objects. `hostname`, `certificate` and `privateKey`
+    are accepted and not used, as in Faraday's `net_http` adapter. Any other key
+    raises `ArgumentError`.
   - `proxy` is the URL of an `http://` proxy, or `{ uri, user, password }`.
     `HTTP_PROXY` and the like are not read.
 - A TLS certificate failure is not an `OAuth2.ConnectionError`: it is thrown as

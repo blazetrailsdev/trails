@@ -1,6 +1,9 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createServer as createHttpsServer, type ServerOptions } from "node:https";
 import { connect, createServer as createNetServer, type AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
@@ -351,6 +354,12 @@ describe("OAuth2::Client over Net::HTTP", () => {
     const bare = new OAuth2.Client("abc", "def", { site, connectionOpts }, () => {});
     await bare.request("post", "/p", { body: new Blob(["blob"], { type: "text/x" }) });
     expect(seen.slice(-2)).toEqual(["text/x", "blob"]);
+
+    await bare.request("post", "/p", {
+      body: new StringIO("stream"),
+      headers: { "Content-Type": "text/y", "Content-Length": "6" },
+    });
+    expect(seen.slice(-2)).toEqual(["text/y", "stream"]);
   });
 
   it("verifies the server against the given CA unless verify is false", async () => {
@@ -359,6 +368,20 @@ describe("OAuth2::Client over Net::HTTP", () => {
     expect(await get({ certStore })).toBe("secure");
     expect(await get({ verify: false })).toBe("secure");
     await expect(get({ verify: true })).rejects.toThrow(OpenSSL.SSL.SSLError);
+  });
+
+  it("verifies the server against a caFile and a caPath", async () => {
+    const site = await listenTls();
+    const caPath = await mkdtemp(join(tmpdir(), "oauth2-ca-"));
+    try {
+      const caFile = join(caPath, "0a1b2c3d.0");
+      await writeFile(caFile, ca.cert.toPem());
+      for (const ssl of [{ caFile }, { caPath }]) {
+        expect((await over(site, { ssl }).request("get", "/")).body()).toBe("secure");
+      }
+    } finally {
+      await rm(caPath, { recursive: true });
+    }
   });
 
   it("presents the client certificate and key", async () => {
@@ -374,9 +397,11 @@ describe("OAuth2::Client over Net::HTTP", () => {
   });
 
   it("refuses an ssl option it does not know", async () => {
-    await expect(
-      over("https://localhost:1", { ssl: { ca: "pem" } }).request("get", "/"),
-    ).rejects.toThrow("ca is not an ssl option");
+    for (const site of ["https://localhost:1", "http://localhost:1"]) {
+      await expect(over(site, { ssl: { ca: "pem" } }).request("get", "/")).rejects.toThrow(
+        "ca is not an ssl option",
+      );
+    }
   });
 
   it("sends a request through the proxy", async () => {
@@ -389,8 +414,11 @@ describe("OAuth2::Client over Net::HTTP", () => {
     expect((await client.request("get", "/a?b=1")).body()).toBe("proxied");
     expect(seen).toEqual(["http://provider.invalid/a?b=1", "provider.invalid", undefined]);
 
+    const schemeless = over("http://provider.invalid", { proxy: proxy.slice(7) });
+    expect((await schemeless.request("get", "/")).body()).toBe("proxied");
+
     const bare = over("http://provider.invalid", {
-      proxy: { uri: proxy.slice(7), user: "u", password: "p" },
+      proxy: { uri: proxy, user: "u", password: "p" },
     });
     expect((await bare.request("get", "/")).body()).toBe("proxied");
     expect(seen.at(-1)).toBe(`Basic ${btoa("u:p")}`);
