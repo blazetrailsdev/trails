@@ -519,6 +519,88 @@ describe("ar models:dump", () => {
     expect(stdout.includes('this.belongsTo("author");')).toBe(inferred);
   });
 
+  describe("with --infer, a schema as its adapter dumps it", () => {
+    async function infer(body: string): Promise<string> {
+      const schemaPath = writeSchema(
+        `export default async function defineSchema(ctx) {\n${body}\n}\n`,
+      );
+      return (await runDumpInProcess(["--schema", schemaPath, "--infer"])).stdout;
+    }
+
+    it("reads the default id of a SQLite schema beside the bigint ids of Active Storage", async () => {
+      const schemaPath = resolve(REPO_ROOT, "examples/chat/db/schema.ts");
+      const { stdout } = await runDumpInProcess(["--schema", schemaPath, "--infer"]);
+      const membership = /class Membership [^]*?^\}/m.exec(stdout)![0];
+      expect(membership).toContain('this.belongsTo("room"); // inferred');
+      expect(membership).toContain('this.belongsTo("user"); // inferred');
+    });
+
+    it("keeps a default id bigint where the schema has bigint references or a serial id", async () => {
+      const author = `await ctx.createTable("authors", {}, (t) => {});
+        await ctx.createTable("tags", { primaryKey: "tag_id" }, (t) => {});`;
+      const books = (column: string) => `await ctx.createTable("books", {}, (t) => { ${column} });`;
+      const reference = 't.integer("author_id");';
+      expect(await infer(author + books(reference))).toContain('belongsTo("author"');
+      expect(
+        await infer(
+          `${author}${books(reference)}
+          await ctx.createTable("posts", {}, (t) => { t.bigint("author_id"); });`,
+        ),
+      ).not.toMatch(/class Book [^}]*belongsTo/);
+      expect(
+        await infer(
+          `${author}${books(reference)}
+          await ctx.createTable("logs", { id: "serial" }, (t) => {});`,
+        ),
+      ).not.toContain("belongsTo");
+    });
+
+    it("gives only the polymorphic belongsTo for a MySQL enum type column", async () => {
+      const stdout = await infer(`
+        await ctx.createTable("subjects", {}, (t) => {});
+        await ctx.createTable("comments", {}, (t) => {
+          t.column("subject_type", "enum('Post','Book')", { null: false });
+          t.bigint("subject_id", { null: false });
+        });
+      `);
+      expect(stdout).toContain('this.belongsTo("subject", { polymorphic: true });');
+      expect(stdout).toContain("// 1 more association inferred from column names.");
+    });
+
+    it("does not infer from either column of a composite foreign key", async () => {
+      const stdout = await infer(`
+        await ctx.createTable("shops", {}, (t) => {});
+        await ctx.createTable("editions", { primaryKey: ["id", "shop_id"] }, (t) => {
+          t.bigint("id", { null: false });
+          t.uuid("shop_id", { null: false });
+        });
+        await ctx.createTable("books", {}, (t) => {
+          t.bigint("edition_id");
+          t.bigint("shop_id");
+        });
+        await ctx.addForeignKey("books", "editions", {
+          column: ["edition_id", "shop_id"],
+          primaryKey: ["id", "shop_id"],
+        });
+      `);
+      expect(stdout).toContain("// TODO composite FK");
+      expect(stdout).not.toContain("belongsTo");
+    });
+
+    it("compares the types of a join table's columns too", async () => {
+      const join = (type: string) => `
+        await ctx.createTable("authors", { id: "uuid" }, (t) => {});
+        await ctx.createTable("tags", { id: "uuid" }, (t) => {});
+        await ctx.createTable("authors_tags", { id: false }, (t) => {
+          t.${type}("author_id");
+          t.${type}("tag_id");
+        });
+      `;
+      expect(await infer(join("uuid"))).toContain("hasAndBelongsToMany");
+      expect(await infer(join("integer"))).toContain("// SKIPPED authors_tags: no primary key");
+    });
+  });
+
   it("lists a foreign key to a table that --only leaves out", async () => {
     const schemaPath = writeSchema(SIMPLE_SCHEMA);
     const { code, stdout } = await runDumpInProcess(["--schema", schemaPath, "--only", "books"]);

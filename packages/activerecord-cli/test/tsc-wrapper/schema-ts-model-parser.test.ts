@@ -225,23 +225,35 @@ describe("parseSchemaForModels", () => {
     ]);
   });
 
-  it.each([
-    ["integer", "", "integer"],
-    ["bigint", "", "bigint"],
-    ["integer", 't.bigint("editor_id");', "bigint"],
-    ["integer", 't.bigint("views");', "integer"],
-  ])("reads a default id beside a %s author_id and %j as %s", (type, other, expected) => {
-    const source = `
+  it("marks the ids whose type the adapter decides, and none beside a serial id", () => {
+    const schema = (id: string) => `
       export default async function defineSchema(ctx) {
         await ctx.createTable("authors", { force: "cascade" }, (t) => {});
-        await ctx.createTable("tokens", { id: "uuid", force: "cascade" }, (t) => {});
-        await ctx.createTable("books", { force: "cascade" }, (t) => {
-          t.${type}("author_id");
-          ${other}
-        });
+        await ctx.createTable("tags", { primaryKey: "tag_id", force: "cascade" }, (t) => {});
+        await ctx.createTable("tokens", { id: ${id}, force: "cascade" }, (t) => {});
       }
     `;
-    const ids = parseSchemaForModels(source, "schema.ts").map(({ columns }) => columns[0].type);
-    expect(ids).toEqual([expected, "uuid", expected]);
+    const marks = (id: string) =>
+      parseSchemaForModels(schema(id), FILE).map((t) => t.adapterDefaultId ?? false);
+    expect(marks('"uuid"')).toEqual([true, true, false]);
+    expect(marks("false")).toEqual([true, true, false]);
+    expect(marks('"serial"')).toEqual([false, false, false]);
+  });
+
+  it("reads the columns of a composite foreign key", () => {
+    const books = tableNamed(
+      `
+      export default async function defineSchema(ctx) {
+        await ctx.createTable("books", { force: "cascade" }, (t) => {});
+        await ctx.addForeignKey("books", "editions", {
+          column: ["edition_id", "shop_id"],
+          primaryKey: ["id", "shop_id"],
+        });
+      }
+    `,
+      "books",
+    );
+    expect(books.foreignKeys[0].column).toEqual(["edition_id", "shop_id"]);
+    expect(books.foreignKeys[0].primaryKey).toEqual(["id", "shop_id"]);
   });
 });

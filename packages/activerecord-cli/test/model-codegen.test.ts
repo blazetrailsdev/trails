@@ -636,8 +636,8 @@ export class Review extends Base {
 
   it("infers a join table that has only one of its foreign keys", () => {
     const tables = [
-      table("books"),
-      table("tags"),
+      table("books", { columns: columns("id") }),
+      table("tags", { columns: columns("id") }),
       table("books_tags", {
         primaryKey: null,
         columns: columns("book_id", "tag_id"),

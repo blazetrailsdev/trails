@@ -210,10 +210,11 @@ in `// inferred from the column name`, so that you can check it:
 
 - A column `author_id` with no foreign key gives `belongsTo("author")`, and the
   `hasMany` or `hasOne` of the other side, when there is an `authors` table and the
-  column has the type of its primary key. In a schema whose `_id` columns are
-  `integer` and never `bigint`, as SQLite dumps them, a default `id` is an `integer`.
+  column has the type of its primary key. `db/schema.ts` does not name the type of a
+  default `id`: it is an `integer`, as in SQLite, when the columns that name such a
+  table are `integer` and never `bigint`, and a `bigint` otherwise.
 - A join table whose `_id` columns name a table, with no foreign key, gives
-  `hasAndBelongsToMany` too.
+  `hasAndBelongsToMany` too, when the types match in the same way.
 - A pair `subject_type` and `subject_id` gives
   `belongsTo("subject", { polymorphic: true })`. Write the `hasMany(…, { as: "subject" })`
   of the other side by hand. Its `subject_id` gives nothing else, even when there is

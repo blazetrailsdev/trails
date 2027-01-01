@@ -21,6 +21,7 @@ export interface IntrospectedTable {
   foreignKeys: ForeignKeyDefinition[];
   columns: { name: string; type: string; null: boolean }[];
   indexes: IntrospectedIndex[];
+  adapterDefaultId?: boolean;
 }
 
 export interface GenerateModelsOptions {
@@ -107,6 +108,7 @@ function unquoteIdentifier(id: string): string {
 }
 
 const KINDS: readonly AssocKind[] = ["belongsTo", "hasOne", "hasMany", "hasAndBelongsToMany"];
+const POLYMORPHIC_TYPE = /^(?:string|text|citext|enum)\b/;
 const INFERRED = " // inferred from the column name";
 
 const IMPORTS = `import { Base } from "@blazetrails/activerecord";\n\n`;
@@ -214,7 +216,40 @@ function planModels(
       [...classes.values()].find(({ name }) => underscore(name) === role)
     );
   };
-  const joinSide = (t: IntrospectedTable, column: string): JoinSide | undefined => {
+  const isPolymorphicId = (t: IntrospectedTable, column: string): boolean =>
+    t.columns.some(
+      ({ name, type }) => name === `${column.slice(0, -3)}_type` && POLYMORPHIC_TYPE.test(type),
+    );
+  const tableOf = (cls: PlannedClass): IntrospectedTable =>
+    kept.find((t) => t.name === cls.tableName)!;
+  const defaultIdReferences = [...kept, ...withoutKey].flatMap((t) =>
+    t.columns
+      .filter(({ name }) => {
+        if (t.adapterDefaultId && name === t.primaryKey) return false;
+        const cls = classForColumn(name);
+        return cls && tableOf(cls).adapterDefaultId && !isPolymorphicId(t, name);
+      })
+      .map(({ type }) => type),
+  );
+  const defaultIdType =
+    defaultIdReferences.includes("integer") && !defaultIdReferences.includes("bigint")
+      ? "integer"
+      : "bigint";
+  const inferredClass = ({
+    name,
+    type,
+  }: IntrospectedTable["columns"][number]): PlannedClass | undefined => {
+    const cls = classForColumn(name);
+    if (!cls) return undefined;
+    const { adapterDefaultId, columns } = tableOf(cls);
+    const key = columns.find((c) => c.name === keyOf(cls));
+    return key && type === (adapterDefaultId ? defaultIdType : key.type) ? cls : undefined;
+  };
+  const joinSide = (
+    t: IntrospectedTable,
+    columnDefinition: IntrospectedTable["columns"][number],
+  ): JoinSide | undefined => {
+    const column = columnDefinition.name;
     const fks = t.foreignKeys.filter((fk) => [fk.column].flat().includes(column));
     if (fks.length > 0) {
       const [fk] = fks;
@@ -222,8 +257,8 @@ function planModels(
       if (fks.length > 1 || fk.column !== column || !cls) return undefined;
       return keyOf(cls) === fk.primaryKey ? { column, cls, inferred: false } : undefined;
     }
-    const cls = classForColumn(column);
-    return cls && keyOf(cls) !== undefined ? { column, cls, inferred: true } : undefined;
+    const cls = inferredClass(columnDefinition);
+    return cls ? { column, cls, inferred: true } : undefined;
   };
   const isInferred = ({ left, right }: { left: JoinSide; right: JoinSide }): boolean =>
     left.inferred || right.inferred;
@@ -231,7 +266,7 @@ function planModels(
   const skipped: IntrospectedTable[] = [];
   let inferableColumns = 0;
   for (const t of withoutKey) {
-    const sides = t.columns.map(({ name }) => joinSide(t, name));
+    const sides = t.columns.map((column) => joinSide(t, column));
     const [left, right] = sides;
     const isJoinTable = sides.length === 2 && left && right;
     if (isJoinTable) inferableColumns += Number(left.inferred) + Number(right.inferred);
@@ -318,7 +353,7 @@ function planModels(
     opts,
     inferred,
   }: PlannedBelongsTo): void => {
-    const toTable = kept.find((t) => t.name === toCls.tableName)!;
+    const toTable = tableOf(toCls);
     const inverseBaseName = unique ? underscore(fromCls.name) : pluralize(underscore(fromCls.name));
     const roleName = `${underscore(belongsToName)}_${inverseBaseName}`;
 
@@ -346,7 +381,7 @@ function planModels(
       [left, right],
       [right, left],
     ]) {
-      const ownTable = kept.find((t) => t.name === own.cls.tableName)!;
+      const ownTable = tableOf(own.cls);
       const role = other.column.endsWith("_id") ? other.column.slice(0, -3) : other.cls.name;
       const baseName = pluralize(underscore(role));
       const roleName = `${underscore(own.cls.name)}_${baseName}`;
@@ -374,19 +409,18 @@ function planModels(
   const inferredBelongsTos: PlannedBelongsTo[] = [];
   for (const t of kept) {
     const cls = classes.get(t.name)!;
-    for (const { name: column, type, null: optional } of t.columns) {
+    for (const columnDefinition of t.columns) {
+      const { name: column, null: optional } = columnDefinition;
       const role = column.slice(0, -3);
       if (role === "" || column !== `${role}_id`) continue;
       if (t.foreignKeys.some((fk) => String(fk.column).split(",").includes(column))) continue;
-      const typeColumn = t.columns.find((c) => c.name === `${role}_type`);
-      if (!["string", "text", "citext", "enum"].includes(typeColumn?.type ?? "")) {
-        const toCls = classForColumn(column);
-        const primaryKey = toCls && keyOf(toCls);
-        if (primaryKey === undefined || (toCls === cls && primaryKey === column)) continue;
-        const toTable = kept.find(({ name }) => name === toCls!.tableName)!;
-        if (type !== toTable.columns.find((c) => c.name === primaryKey)?.type) continue;
+      if (!isPolymorphicId(t, column)) {
+        const toCls = inferredClass(columnDefinition);
+        if (!toCls || (toCls === cls && keyOf(cls) === column)) continue;
         inferableColumns += 1;
-        if (infer) inferredBelongsTos.push(planBelongsTo(t, toCls!, column, primaryKey, true));
+        if (infer) {
+          inferredBelongsTos.push(planBelongsTo(t, toCls, column, String(keyOf(toCls)), true));
+        }
         continue;
       }
       inferableColumns += 1;
