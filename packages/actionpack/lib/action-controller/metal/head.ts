@@ -4,6 +4,7 @@ import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { rbInspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { DoubleRenderError } from "../../abstract-controller/rendering.js";
 import { Mime, type MimeType } from "../../action-dispatch/http/mime-type.js";
+import type { UrlForOptions } from "../../action-dispatch/routing/url-for.js";
 import type { Metal } from "../metal.js";
 
 type HeadHost = Pick<
@@ -23,10 +24,15 @@ type HeadHost = Pick<
   includeContent: typeof includeContent;
 };
 
+export type HeadOptions = {
+  location?: UrlForOptions | false;
+  contentType?: string | MimeType | false | null;
+} & Record<string, unknown>;
+
 export async function head(
   this: HeadHost,
   status: number | string | null | false,
-  options: Record<string, unknown> | null = null,
+  options: HeadOptions | null = null,
 ): Promise<true> {
   if (isPlainObject(status) || (status as unknown) instanceof Map) {
     throw new ArgumentError(`${rbInspect(status)} is not a valid value for \`status\`.`);

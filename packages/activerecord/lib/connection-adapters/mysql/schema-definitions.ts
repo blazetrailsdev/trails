@@ -10,6 +10,7 @@ import type {
   ColumnOptions,
   ColumnType,
   IdHashOptions,
+  IndexExistsOptions,
   PrimaryKeyType,
 } from "../abstract/schema-definitions.js";
 import type { SchemaStatementsLike } from "../abstract/schema-statements-like.js";
@@ -72,7 +73,7 @@ export class IndexDefinition extends AbstractIndexDefinition {
 
   override isDefinedFor(
     columns?: string | string[] | null,
-    options: Parameters<AbstractIndexDefinition["isDefinedFor"]>[1] & { enabled?: boolean } = {},
+    options: IndexExistsOptions = {},
   ): boolean {
     const { enabled, ...rest } = options;
     return super.isDefinedFor(columns, rest) && (enabled == null || this.enabled === enabled);

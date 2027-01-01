@@ -2,13 +2,14 @@ import { Tags } from "../../namespaces.js";
 import { type SafeBuffer } from "@blazetrails/activesupport";
 import { include } from "@blazetrails/ruby-compat/include";
 
+import type { FieldOptions } from "../form-helper.js";
 import { FormOptionsHelper } from "../form-options-helper.js";
 import { Base } from "./base.js";
 import { Builder, CollectionHelpers } from "./collection-helpers.js";
 
 export class RadioButtonBuilder extends Builder {
-  radioButton(extraHtmlOptions: Record<string, unknown> = {}): SafeBuffer {
-    const htmlOptions = { ...extraHtmlOptions, ...this._inputHtmlOptions };
+  radioButton(extraHtmlOptions: FieldOptions = {}): SafeBuffer {
+    const htmlOptions: FieldOptions = { ...extraHtmlOptions, ...this._inputHtmlOptions };
     htmlOptions["skipDefaultIds"] = false;
     return this._templateObject.radioButton(
       this._objectName,

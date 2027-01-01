@@ -2,12 +2,13 @@ import { beforeEach, expect, it } from "vitest";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Logger } from "../../../lib/logger.js";
-import { Store, type StoreOptions } from "../../../lib/cache/store.js";
+import { Store } from "../../../lib/cache/store.js";
+import type { CacheOptions } from "../../../lib/cache/index.js";
 import { with as with_ } from "../../../lib/core-ext/object/with.js";
 
 /** @internal */
 export interface CacheLoggingBehaviorHost {
-  lookupStore(options?: StoreOptions): Store;
+  lookupStore(options?: CacheOptions): Store;
   keyPattern?(key: string, options?: { namespace?: string | null }): RegExp;
 }
 

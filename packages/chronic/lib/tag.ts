@@ -2,15 +2,16 @@ import type { Time as RubyTime } from "@blazetrails/date";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { Chronic } from "./namespaces.js";
 import type { Token } from "./token.js";
+import type { ParseOptions } from "./parser.js";
 
 export class Tag<T = unknown> {
   type: T;
   /** @internal */
-  options: Record<string, unknown>;
+  options: ParseOptions;
   /** @internal */
   now?: RubyTime;
 
-  constructor(type: T | string, options: Record<string, unknown> = {}) {
+  constructor(type: T | string, options: ParseOptions = {}) {
     this.type = type as T;
     this.options = options;
   }
@@ -22,9 +23,9 @@ export class Tag<T = unknown> {
   /** @internal */
   protected static scanFor<K extends Tag>(
     token: Token,
-    klass: new (type: string, options?: Record<string, unknown>) => K,
+    klass: new (type: string, options?: ParseOptions) => K,
     items: RegExp | Hash<RegExp, string> = new Hash(),
-    options: Record<string, unknown> = {},
+    options: ParseOptions = {},
   ): K | null {
     if (items instanceof RegExp) {
       if (items.test(token.word)) return new klass(token.word, options);

@@ -164,21 +164,21 @@ export function tag(this: TagHelperHost): ElementTagBuilder;
 export function tag(
   this: TagHelperHost,
   name: string,
-  options?: Record<string, unknown> | Hash<unknown, unknown> | null,
+  options?: HtmlAttributes | Hash<unknown, unknown> | null,
   open?: boolean,
   escape?: boolean,
 ): SafeBuffer;
 export function tag(
   this: TagHelperHost,
   name?: string,
-  options?: Record<string, unknown> | Hash<unknown, unknown> | null,
+  options?: HtmlAttributes | Hash<unknown, unknown> | null,
   open?: boolean,
   escape?: boolean,
 ): SafeBuffer | TagBuilder;
 export function tag(
   this: TagHelperHost,
   name?: string,
-  options?: Record<string, unknown> | Hash<unknown, unknown> | null,
+  options?: HtmlAttributes | Hash<unknown, unknown> | null,
   open?: boolean,
   escape?: boolean,
 ): SafeBuffer | TagBuilder {
@@ -196,7 +196,7 @@ export function contentTag(
   this: TagHelperHost,
   name: string,
   contentOrOptionsWithBlock: unknown,
-  options: Record<string, unknown> | Hash<string, unknown> | null | undefined,
+  options: HtmlAttributes | Hash<string, unknown> | null | undefined,
   escape: boolean | undefined,
   block: () => unknown,
 ): Promise<SafeBuffer>;
@@ -204,7 +204,7 @@ export function contentTag(
   this: TagHelperHost,
   name: string,
   contentOrOptionsWithBlock: unknown,
-  options: Record<string, unknown> | Hash<string, unknown> | null | undefined,
+  options: HtmlAttributes | Hash<string, unknown> | null | undefined,
   escape: boolean | undefined,
   block: (() => unknown) | undefined,
 ): SafeBuffer | Promise<SafeBuffer>;
@@ -212,7 +212,7 @@ export function contentTag(
   this: TagHelperHost,
   name: string,
   contentOrOptionsWithBlock?: unknown,
-  options?: Record<string, unknown> | Hash<string, unknown> | null,
+  options?: HtmlAttributes | Hash<string, unknown> | null,
   escape?: boolean,
   block?: undefined,
 ): SafeBuffer;
@@ -220,7 +220,7 @@ export function contentTag(
   this: TagHelperHost,
   name: string,
   contentOrOptionsWithBlock?: unknown,
-  options?: Record<string, unknown> | Hash<string, unknown> | null,
+  options?: HtmlAttributes | Hash<string, unknown> | null,
   escape?: boolean,
   block?: () => unknown,
 ): SafeBuffer | Promise<SafeBuffer> {
@@ -402,9 +402,29 @@ type TagElementName =
   | "var"
   | "video";
 
+export type TagElementOptions = { escape?: boolean | null } & HtmlAttributes;
+
+type TagElementContent<C> = C & (C extends Record<string, unknown> ? TagElementOptions : unknown);
+
 export type TagElement = {
-  (...args: [...unknown[], (tagBuilder: TagBuilder) => unknown]): Promise<SafeBuffer>;
-  (...args: unknown[]): SafeBuffer;
+  (block: (tagBuilder: TagBuilder) => unknown): Promise<SafeBuffer>;
+  (options: TagElementOptions, block: (tagBuilder: TagBuilder) => unknown): Promise<SafeBuffer>;
+  <C>(
+    content: TagElementContent<C>,
+    block: (tagBuilder: TagBuilder) => unknown,
+  ): Promise<SafeBuffer>;
+  (
+    content: unknown,
+    options: TagElementOptions | Hash<unknown, unknown> | undefined,
+    block: (tagBuilder: TagBuilder) => unknown,
+  ): Promise<SafeBuffer>;
+  (options?: TagElementOptions, block?: (tagBuilder: TagBuilder) => unknown): SafeBuffer;
+  <C>(content: TagElementContent<C>, block?: (tagBuilder: TagBuilder) => unknown): SafeBuffer;
+  <C>(
+    content: TagElementContent<C>,
+    options?: TagElementOptions | Hash<unknown, unknown>,
+    block?: (tagBuilder: TagBuilder) => unknown,
+  ): SafeBuffer;
 };
 
 type ElementTagBuilder = TagBuilder & Record<TagElementName, TagElement>;
@@ -628,9 +648,7 @@ export class TagBuilder {
     this.viewContext = viewContext;
   }
 
-  attributes(
-    attributes: Record<string, unknown> | Hash<unknown, unknown> | null | undefined,
-  ): SafeBuffer {
+  attributes(attributes: HtmlAttributes | Hash<unknown, unknown> | null | undefined): SafeBuffer {
     if (!attributes) return htmlSafe("");
     const result = (
       this.tagOptions(toH<Hash<unknown, unknown> | Record<string, unknown>>(attributes)) ?? ""
@@ -641,7 +659,7 @@ export class TagBuilder {
   contentTagString(
     name: string,
     content: unknown,
-    options: Record<string, unknown> | Hash<unknown, unknown> | null | undefined,
+    options: HtmlAttributes | Hash<unknown, unknown> | null | undefined,
     escape: boolean = true,
   ): SafeBuffer {
     let tagOptions: string | null | undefined;
@@ -656,7 +674,7 @@ export class TagBuilder {
   }
 
   tagOptions(
-    options: Record<string, unknown> | Hash<unknown, unknown> | null | undefined,
+    options: HtmlAttributes | Hash<unknown, unknown> | null | undefined,
     escape: boolean = true,
   ): string | null {
     if (isBlank(options)) return null;

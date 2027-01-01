@@ -70,8 +70,8 @@
   },
   "i18n": {
     "tarball": {
-      "value": 54765,
-      "reason": "withLocale's isolated block adds 50 (RFC 0479); drift already on main at 3bfc205c5b (55251) is left out of the value"
+      "value": 54930,
+      "reason": "TranslateOptions and LocalizeOptions name their keys: 165 (RFC 0486); drift already on main at 3bfc205c5b (55251) is left out of the value"
     },
     "unpacked": {
       "value": 272984,

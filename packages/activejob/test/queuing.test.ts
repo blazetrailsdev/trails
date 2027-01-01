@@ -25,7 +25,7 @@ describe("QueuingTest", () => {
   it("run queued job later", async () => {
     try {
       const result = await (
-        HelloJob.set({ waitUntil: Time.now().minus(1) }) as {
+        HelloJob.set({ waitUntil: Time.now().minus(1) as Time }) as {
           performLater(...args: unknown[]): Promise<unknown>;
         }
       ).performLater("Jamie");

@@ -365,6 +365,16 @@ export type RemoveIndexOptions = object &
     valid?: boolean;
   };
 
+export type ColumnExistsOptions = {
+  [key in "limit" | "precision" | "scale" | "default" | "null" | "collation" | "comment"]?:
+    ColumnOptions[key] | null;
+};
+
+export type IndexExistsOptions = {
+  [key in "name" | "unique" | "valid" | "include" | "nullsNotDistinct" | "enabled" | "column"]?:
+    RemoveIndexOptions[key] | null;
+};
+
 export interface RemoveReferenceOptions {
   polymorphic?: boolean;
   foreignKey?: boolean | { toTable?: string; column?: string };
@@ -452,17 +462,7 @@ export class IndexDefinition {
     };
   }
 
-  isDefinedFor(
-    columns?: string | string[] | null,
-    options: {
-      column?: string | string[];
-      name?: string;
-      unique?: boolean;
-      valid?: boolean;
-      include?: string | string[] | null;
-      nullsNotDistinct?: boolean;
-    } = {},
-  ): boolean {
+  isDefinedFor(columns?: string | string[] | null, options: IndexExistsOptions = {}): boolean {
     const { name, unique, valid, include, nullsNotDistinct } = options;
     const equals = (a: string[], b: string[]): boolean =>
       a.length === b.length && a.every((v, i) => v === b[i]);
@@ -1080,7 +1080,7 @@ export class Table {
   async columnExists(
     columnName: string,
     type?: ColumnType,
-    options: Record<string, unknown> = {},
+    options: ColumnExistsOptions = {},
   ): Promise<boolean> {
     return this._schema.columnExists(this.name, columnName, type, ...keywordSplat(options));
   }
@@ -1090,7 +1090,7 @@ export class Table {
   }
   async indexExists(
     columnName: string | string[],
-    options: Record<string, unknown> = {},
+    options: IndexExistsOptions = {},
   ): Promise<boolean> {
     return this._schema.indexExists(this.name, columnName, ...keywordSplat(options));
   }

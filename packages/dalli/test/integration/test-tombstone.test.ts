@@ -74,6 +74,7 @@ describe("tombstone deletes", () => {
 
       it("raises for tombstone_ttl without invalidate", async () => {
         await memcachedPersistent({}, async (dc) => {
+          // @ts-expect-error raises ArgumentError
           const deleted = dc.deleteMulti(["a", "b"], { tombstoneTtl: 30 });
 
           await expect(deleted).rejects.toThrow(ArgumentError);
@@ -86,6 +87,7 @@ describe("tombstone deletes", () => {
       it("rejects bad options before touching the connection", async () => {
         const { dc, connMgr } = await survivorClient();
 
+        // @ts-expect-error raises ArgumentError
         await expect(dc.deleteMulti(["survivor"], { tombstoneTtl: 30 })).rejects.toThrow(
           ArgumentError,
         );
@@ -104,6 +106,7 @@ describe("tombstone deletes", () => {
     describe("tombstone_ttl without invalidate", () => {
       it("raises ArgumentError", async () => {
         await memcachedPersistent({}, async (dc) => {
+          // @ts-expect-error raises ArgumentError
           const deleted = dc.delete("anything", { tombstoneTtl: 30 });
 
           await expect(deleted).rejects.toThrow(ArgumentError);
@@ -118,6 +121,7 @@ describe("tombstone deletes", () => {
 
         expect(connMgr.isConnected()).toBeTruthy();
 
+        // @ts-expect-error raises ArgumentError
         await expect(dc.delete("survivor", { tombstoneTtl: 30 })).rejects.toThrow(ArgumentError);
 
         expect(connMgr.isConnected()).toBeTruthy();

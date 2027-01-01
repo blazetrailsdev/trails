@@ -1218,7 +1218,7 @@ describe.runIf(isAdapterIs("test"))("PerformedJobsTest", () => {
 
   it("perform enqueued jobs with at with job wait in past", async ({ testCase }: TestContext) => {
     const t = testCase as unknown as TestHelper;
-    await HelloJob.set({ waitUntil: Time.now().minus(100) }).performLater("kevin");
+    await HelloJob.set({ waitUntil: Time.now().minus(100) as Time }).performLater("kevin");
 
     await t.performEnqueuedJobs({ at: Time.now() });
 
@@ -1250,7 +1250,7 @@ describe.runIf(isAdapterIs("test"))("PerformedJobsTest", () => {
   }: TestContext) => {
     const t = testCase as unknown as TestHelper;
     await t.performEnqueuedJobs({ at: Time.now() }, async () => {
-      await HelloJob.set({ waitUntil: Time.now().minus(100) }).performLater("kevin");
+      await HelloJob.set({ waitUntil: Time.now().minus(100) as Time }).performLater("kevin");
     });
 
     await t.assertPerformedJobs(1);

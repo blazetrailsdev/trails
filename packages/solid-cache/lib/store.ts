@@ -2,7 +2,7 @@ import { isPresent, deprecator, weeks } from "@blazetrails/activesupport";
 import {
   Store as CacheStore,
   type Entry as CacheEntry,
-  type StoreOptions,
+  type CacheOptions,
 } from "@blazetrails/activesupport/cache";
 import { LocalCache } from "@blazetrails/activesupport/cache/strategy/local-cache";
 import type { EventPayload } from "@blazetrails/activesupport/notifications/instrumenter";
@@ -39,20 +39,20 @@ type Overridden =
 
 /** @internal */
 export interface StoreInternals {
-  readEntry(key: Uint8Array, options: StoreOptions): Promise<CacheEntry | null>;
-  writeEntry(key: Uint8Array, entry: CacheEntry, options: StoreOptions): Promise<boolean>;
-  readMultiEntries(names: unknown[], options: StoreOptions): Promise<Map<unknown, unknown>>;
-  deleteEntry(key: Uint8Array, options: StoreOptions): Promise<boolean>;
-  serializeEntry(entry: CacheEntry, options?: StoreOptions): unknown;
-  deserializeEntry(payload: unknown, options?: StoreOptions): CacheEntry | null;
-  normalizeKey(key: unknown, options?: StoreOptions): Promise<Uint8Array>;
+  readEntry(key: Uint8Array, options: CacheOptions): Promise<CacheEntry | null>;
+  writeEntry(key: Uint8Array, entry: CacheEntry, options: CacheOptions): Promise<boolean>;
+  readMultiEntries(names: unknown[], options: CacheOptions): Promise<Map<unknown, unknown>>;
+  deleteEntry(key: Uint8Array, options: CacheOptions): Promise<boolean>;
+  serializeEntry(entry: CacheEntry, options?: CacheOptions): unknown;
+  deserializeEntry(payload: unknown, options?: CacheOptions): CacheEntry | null;
+  normalizeKey(key: unknown, options?: CacheOptions): Promise<Uint8Array>;
   truncateKey<K extends string | Uint8Array | null>(key: K): K | Uint8Array;
-  mergedOptions(callOptions?: StoreOptions): StoreOptions;
-  normalizeVersion(key: unknown, options?: StoreOptions): Promise<string | undefined>;
+  mergedOptions(callOptions?: CacheOptions): CacheOptions;
+  normalizeVersion(key: unknown, options?: CacheOptions): Promise<string | undefined>;
   instrument<T>(
     operation: string,
     key: unknown,
-    options?: StoreOptions,
+    options?: CacheOptions,
     block?: (payload: EventPayload) => T,
   ): T;
 }
@@ -91,17 +91,17 @@ export class Store extends CacheStore {
     constSet(this, "Stats", Stats);
   }
 
-  declare protected normalizeKey: (key: unknown, options?: StoreOptions) => Promise<Uint8Array>;
+  declare protected normalizeKey: (key: unknown, options?: CacheOptions) => Promise<Uint8Array>;
   declare protected readEntry: (
     key: Uint8Array,
-    options: StoreOptions,
+    options: CacheOptions,
   ) => Promise<CacheEntry | null>;
   declare protected writeEntry: (
     key: Uint8Array,
     entry: CacheEntry,
-    options: StoreOptions,
+    options: CacheOptions,
   ) => Promise<boolean>;
-  declare protected deleteEntry: (key: Uint8Array, options: StoreOptions) => Promise<boolean>;
+  declare protected deleteEntry: (key: Uint8Array, options: CacheOptions) => Promise<boolean>;
 
   readonly maxKeyBytesize: number;
   readonly shardOptions: string[] | null;
@@ -131,7 +131,7 @@ export class Store extends CacheStore {
    * @inlinedFrom SolidCache::Store::Failsafe#initialize solid_cache/v1.0.10/lib/solid_cache/store/failsafe.rb:21-25
    * @inlinedFrom SolidCache::Store::Stats#initialize solid_cache/v1.0.10/lib/solid_cache/store/stats.rb:6-8
    */
-  constructor(options: StoreOptions = {}) {
+  constructor(options: CacheOptions = {}) {
     options = { ...SolidCache.configuration.storeOptions, ...options };
     super(options);
 

@@ -108,6 +108,7 @@ describe("TestChronic", () => {
     defs = new Chronic.Parser().definitions({ endianPrecedence: ["little", "middle"] });
     expect(defs.endian).toEqualRuby([...endians].reverse());
 
+    // @ts-expect-error raises ArgumentError
     expect(() => new Chronic.Parser().definitions({ endianPrecedence: "invalid" })).toThrow(
       ArgumentError,
     );

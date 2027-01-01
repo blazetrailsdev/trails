@@ -3,9 +3,10 @@ import { Chronic } from "./namespaces.js";
 import { Date } from "./date.js";
 import { Tag } from "./tag.js";
 import type { Token } from "./token.js";
+import type { ParseOptions } from "./parser.js";
 
 export class Ordinal extends Tag<number> {
-  static scan(tokens: Token[], options: Record<string, unknown>): Token[] {
+  static scan(tokens: Token[], options: ParseOptions): Token[] {
     for (let i = 0; i < tokens.length; i++) {
       const m = /^(\d+)(st|nd|rd|th|\.)$/m.exec(tokens[i].word);
       if (m) {

@@ -19,11 +19,14 @@ const _thenlessHandler: ProxyHandler<object> = {
 };
 
 /** @noRailsEquivalent PERMANENT */
-export function stripThenable<T extends object>(obj: T): Omit<T, "then"> {
+export type Thenless<T> = { [K in keyof T as K extends "then" ? never : K]: T[K] };
+
+/** @noRailsEquivalent PERMANENT */
+export function stripThenable<T extends object>(obj: T): Thenless<T> {
   if (thenlessViewSet.has(obj)) return obj;
 
   const cached = thenlessViews.get(obj);
-  if (cached) return cached as Omit<T, "then">;
+  if (cached) return cached as Thenless<T>;
 
   const view = new Proxy<T>(obj, _thenlessHandler);
 

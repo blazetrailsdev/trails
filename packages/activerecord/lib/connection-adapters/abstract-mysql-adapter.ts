@@ -527,6 +527,7 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
     );
   }
 
+  /** @openOptions options PERMANENT */
   async renameTable(
     tableName: string,
     newName: string,

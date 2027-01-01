@@ -91,7 +91,7 @@ describe("Dalli::Protocol::ValueSerializer", () => {
   describe("store", () => {
     let bitflags: number;
     let serializedDummy: string;
-    let serializer: { dump: ReturnType<typeof vi.fn> };
+    let serializer: { dump: ReturnType<typeof vi.fn<() => string>> };
     let vs: ValueSerializer;
     let rawValue: object;
 
@@ -114,7 +114,8 @@ describe("Dalli::Protocol::ValueSerializer", () => {
 
     describe("when the request options do not specify a value for the :raw key", () => {
       it("serializes the value", () => {
-        const [val, newbitflags] = vs.store(rawValue, { other: SecureRandom.hex(4) }, bitflags);
+        const options: Record<string, unknown> = { other: SecureRandom.hex(4) };
+        const [val, newbitflags] = vs.store(rawValue, options, bitflags);
         expect(val).toEqual(encoder.encode(serializedDummy));
         expect(newbitflags).toBe(bitflags | 0x1);
         expect(serializer.dump).toHaveBeenCalledWith(rawValue);

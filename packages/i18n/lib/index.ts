@@ -72,7 +72,7 @@ export {
   registerLocaleModule,
   preloadTranslationFiles,
 } from "./backend/base.js";
-export type { FileReader, TranslateOptions } from "./backend/base.js";
+export type { FileReader, LocalizeOptions, TranslateOptions } from "./backend/base.js";
 export { Chain } from "./backend/chain.js";
 export { FLATTEN_SEPARATOR, Flatten, SEPARATOR_ESCAPE_CHAR } from "./backend/flatten.js";
 export { Gettext } from "./gettext.js";

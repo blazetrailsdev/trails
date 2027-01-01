@@ -10,7 +10,7 @@ describe("tombstone options, which only the meta protocol can express", () => {
       await dc.flush();
       await dc.set("k", "v");
       const before = socks(dc);
-      const invalidate = { invalidate: true, tombstoneTtl: "010" };
+      const invalidate = { invalidate: true, tombstoneTtl: "010" } as const;
 
       for (const [options, message] of [
         [invalidate, /invalidate needs/],

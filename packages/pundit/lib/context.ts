@@ -1,5 +1,5 @@
 import type { Base, Relation } from "@blazetrails/activerecord";
-import { stripThenable } from "@blazetrails/activesupport";
+import { stripThenable, type Thenless } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbClassNewInstance } from "@blazetrails/ruby-compat/include";
 import { rbFSend, rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -18,7 +18,7 @@ export type PunditModel<T> = T extends readonly [...unknown[], infer Last]
     : T;
 
 /** @noRailsEquivalent PERMANENT */
-export type AuthorizedRecord<T> = T extends { then: unknown } ? Omit<T, "then"> : T;
+export type AuthorizedRecord<T> = T extends { then: unknown } ? Thenless<T> : T;
 
 /** @noRailsEquivalent PERMANENT */
 export type ResolvedScope<T> = T extends abstract new (...args: never) => infer Model

@@ -36,7 +36,7 @@ import { cacheStoreVersionBehavior } from "../behaviors/cache-store-version-beha
 import { cacheStoreCompressionBehavior } from "../behaviors/cache-store-compression-behavior.js";
 import { cacheStoreFormatVersionBehavior } from "../behaviors/cache-store-format-version-behavior.js";
 import { cacheStoreSerializerBehavior } from "../behaviors/cache-store-serializer-behavior.js";
-import type { StoreOptions } from "../../../lib/cache/store.js";
+import type { CacheOptions } from "../../../lib/cache/index.js";
 function pathFor(store: FileStore, key: string): Promise<string> {
   return (store as unknown as { normalizeKey(k: string, o: object): Promise<string> }).normalizeKey(
     key,
@@ -243,43 +243,43 @@ describe("FileStoreTest", () => {
     expect(Object.fromEntries(result)).toEqual({ foo: "foo-generated" });
   });
 
-  cacheStoreBehavior({ lookupStore: (options?: StoreOptions) => new FileStore(cacheDir, options) });
+  cacheStoreBehavior({ lookupStore: (options?: CacheOptions) => new FileStore(cacheDir, options) });
 
   cacheStoreVersionBehavior({
-    lookupStore: (options?: StoreOptions) => new FileStore(cacheDir, options),
+    lookupStore: (options?: CacheOptions) => new FileStore(cacheDir, options),
   });
 
   cacheStoreCoderBehavior({
-    lookupStore: (options?: StoreOptions) => new FileStore(cacheDir, options),
+    lookupStore: (options?: CacheOptions) => new FileStore(cacheDir, options),
   });
 
   cacheStoreCompressionBehavior({
-    lookupStore: (options?: StoreOptions) => new FileStore(cacheDir, options),
+    lookupStore: (options?: CacheOptions) => new FileStore(cacheDir, options),
   });
 
   cacheStoreSerializerBehavior({
-    lookupStore: (options?: StoreOptions) => new FileStore(cacheDir, options),
+    lookupStore: (options?: CacheOptions) => new FileStore(cacheDir, options),
   });
 
   cacheStoreFormatVersionBehavior({
-    lookupStore: (options?: StoreOptions) => new FileStore(cacheDir, options),
+    lookupStore: (options?: CacheOptions) => new FileStore(cacheDir, options),
   });
 
   cacheDeleteMatchedBehavior({
-    lookupStore: (options?: StoreOptions) => new FileStore(cacheDir, options),
+    lookupStore: (options?: CacheOptions) => new FileStore(cacheDir, options),
   });
 
   cacheIncrementDecrementBehavior({
-    lookupStore: (options?: StoreOptions) => new FileStore(cacheDir, options),
+    lookupStore: (options?: CacheOptions) => new FileStore(cacheDir, options),
   });
 
   cacheInstrumentationBehavior({
-    lookupStore: (options?: StoreOptions) => new FileStore(cacheDir, options),
+    lookupStore: (options?: CacheOptions) => new FileStore(cacheDir, options),
     storeName: rbModName(FileStore)!,
   });
 
   cacheLoggingBehavior({
-    lookupStore: (options?: StoreOptions) => new FileStore(cacheDir, options),
+    lookupStore: (options?: CacheOptions) => new FileStore(cacheDir, options),
     keyPattern: (key: string, { namespace = null }: { namespace?: string | null } = {}) =>
       new RegExp(
         `.+\\/${regexpEscape(namespace ?? "")}${namespace != null ? "%3[Aa]" : ""}${regexpEscape(key)}`,

@@ -9,6 +9,7 @@ import { tsParser, withTypeScript } from "./type-virtualization/ts-ast.js";
 import {
   CONSTANT_TABLE,
   readConstantTable,
+  withRenamedModels,
   type ConstantTableRows,
 } from "./type-virtualization/constant-table.js";
 import { classKeyFile } from "./type-virtualization/transitive-extends-walker.js";
@@ -60,6 +61,7 @@ type Columns = Record<string, Record<string, SchemaColumnValue>>;
 type AppModelsPlugin = TscPlugin & {
   mailers: ReadonlySet<string>;
   models: ReadonlySet<string>;
+  renamedModels: ReadonlyMap<string, string>;
   inherited: ReadonlyMap<string, InheritedDeclarations>;
   fixtureCallers: ReadonlySet<string>;
   urlHelpersCallers: ReadonlySet<string>;
@@ -174,6 +176,7 @@ export function appModelsPlugin(
     superKeys,
     modelRegistry: registry,
     defaultModels,
+    renamedModels,
     modelFiles: models,
     mailerKeys,
     skipListWrites,
@@ -205,6 +208,7 @@ export function appModelsPlugin(
     constantTable ??= new Map();
     for (const [cpath, row] of cached.rows) constantTable.set(cpath, row);
   }
+  constantTable &&= withRenamedModels(constantTable, renamedModels);
   const routes = [...files].filter(([p]) => ROUTES_AUGMENTATION.test(p));
   const routesText = JSON.stringify(routes);
   if (caches.urlHelpers?.text !== routesText) {
@@ -260,6 +264,7 @@ export function appModelsPlugin(
     inheritedDeclarations: inherited,
     modelRegistry: registry,
     defaultModels,
+    renamedModels,
     schemaColumnsByTable: schema === undefined ? {} : caches.schema!.columns,
     tableNamePrefixes,
     timeZoneAwareAttributes,
@@ -289,6 +294,7 @@ export function appModelsPlugin(
     ...plugin,
     models,
     mailers,
+    renamedModels,
     inherited,
     fixtureCallers,
     urlHelpersCallers,
@@ -442,7 +448,7 @@ export function init(modules: { typescript: typeof ts }): {
         const versioned = (paths: readonly string[]): string =>
           paths.map((f) => `${f}@${origGetVersion(f)}`).join(",");
         const tables = host.getScriptFileNames().filter((f) => isInput(f) && !isSource(f));
-        const version = `${versioned([schemaPath, prefixesPath, ...tables, ...fixtures])}:${[...(plugin?.models ?? []), ...(plugin?.mailers ?? [])].join(",")}:${timeZone}:${inheritedKey(plugin?.inherited)}:${plugin?.macros.join(",")}`;
+        const version = `${versioned([schemaPath, prefixesPath, ...tables, ...fixtures])}:${[...(plugin?.models ?? []), ...(plugin?.mailers ?? [])].join(",")}:${[...(plugin?.renamedModels ?? [])].join(",")}:${timeZone}:${inheritedKey(plugin?.inherited)}:${plugin?.macros.join(",")}`;
         current = { key, plugin, version };
         return current;
       };

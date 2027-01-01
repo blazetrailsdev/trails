@@ -1,4 +1,4 @@
-import { Base, type Relation } from "@blazetrails/activerecord";
+import { Base, type AssociationProxy, type Relation } from "@blazetrails/activerecord";
 import { ActionController } from "@blazetrails/actionpack";
 import { Matchers } from "@blazetrails/pundit/testing/rspec";
 import { Authorization, Pundit, type Policy } from "@blazetrails/pundit";
@@ -20,6 +20,7 @@ class PostPolicy {
 
 declare const user: Base;
 declare const post: Post;
+declare const posts: AssociationProxy<Post>;
 declare const controller: ActionController.Base & Included<typeof Authorization>;
 
 describe("authorize", () => {
@@ -29,6 +30,13 @@ describe("authorize", () => {
       Pundit.authorize(user, post, "isUpdate"),
     );
     expectTypeOf(Pundit.authorize(user, "a", "isShow")).resolves.toEqualTypeOf<"a">();
+  });
+
+  it("keeps the members of an association", async () => {
+    const authorized = await controller.authorize(posts);
+    expectTypeOf(authorized.isLoaded).toEqualTypeOf<boolean>();
+    expectTypeOf(authorized.target).toEqualTypeOf<Post[]>();
+    expectTypeOf((await Pundit.authorize(user, posts, "isShow")).isLoaded).toEqualTypeOf<boolean>();
   });
 
   it("takes a policy class, and rejects one that is not a class", () => {

@@ -1,5 +1,9 @@
 import { Digest as ActiveSupportDigest } from "@blazetrails/activesupport/digest";
-import { DeserializationError, Entry as CacheEntry } from "@blazetrails/activesupport/cache";
+import {
+  DeserializationError,
+  Entry as CacheEntry,
+  type CacheOptions,
+} from "@blazetrails/activesupport/cache";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
@@ -58,7 +62,7 @@ export const Api = {
     entry: CacheEntry,
     options: Options,
   ): Promise<boolean> {
-    const { raw = false, unlessExist = false, ...rest } = options;
+    const { raw = false, unlessExist = false, ...rest }: CacheOptions = options;
     const payload = this.serializeEntry(entry, { raw: raw, ...rest });
 
     let written: boolean;
@@ -212,7 +216,12 @@ export const Api = {
   },
 
   /** @internal */
-  async adjust(this: StoreHost, name: string, amount: number, options?: Options): Promise<unknown> {
+  async adjust(
+    this: StoreHost,
+    name: string,
+    amount: number,
+    options?: CacheOptions,
+  ): Promise<unknown> {
     options = this.mergedOptions(options);
     const key = await this.normalizeKey(name, options);
 

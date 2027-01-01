@@ -1,6 +1,7 @@
+import type { CacheOptions } from "./index.js";
 import "../constants.mem-cache-store.generated.js";
 import { ConnectionPool } from "@blazetrails/connection-pool";
-import { Client, DalliError } from "@blazetrails/dalli";
+import { Client, type ClientOptions, DalliError } from "@blazetrails/dalli";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { prepend, type Included } from "@blazetrails/ruby-compat/include";
 import { Marshal } from "@blazetrails/ruby-compat/marshal";
@@ -14,13 +15,7 @@ import { Entry } from "./entry.js";
 import type { CacheStore } from "./index.js";
 import { DeserializationError } from "./deserialization-error.js";
 import { LocalCache } from "./strategy/local-cache.js";
-import {
-  MAX_KEY_SIZE,
-  Store,
-  UNIVERSAL_OPTIONS,
-  inspectOptions,
-  type StoreOptions,
-} from "./store.js";
+import { MAX_KEY_SIZE, Store, UNIVERSAL_OPTIONS, inspectOptions } from "./store.js";
 
 type MemCacheClient = Client | ConnectionPool<Client>;
 
@@ -45,7 +40,7 @@ export class MemCacheStore extends Store implements CacheStore {
 
   static buildMemCache(...addresses: unknown[]): MemCacheClient {
     addresses = addresses.flat();
-    const options = extractOptionsBang(addresses) as StoreOptions;
+    const options = extractOptionsBang(addresses) as ClientOptions;
     if (addresses.filter((address) => address != null).length === 0) addresses = null as never;
     const poolOptions = this.retrievePoolOptions(options);
 
@@ -60,13 +55,13 @@ export class MemCacheStore extends Store implements CacheStore {
   }
 
   /** @internal */
-  private _memCacheOptions: StoreOptions;
+  private _memCacheOptions: Record<string, unknown>;
   /** @internal */
   private _data: MemCacheClient;
 
   constructor(...addresses: unknown[]) {
     addresses = addresses.flat();
-    const options = extractOptionsBang(addresses) as StoreOptions;
+    const options = extractOptionsBang(addresses) as CacheOptions;
     if ("cacheNils" in options) {
       options.skipNil = !options.cacheNils;
       delete options.cacheNils;
@@ -103,7 +98,7 @@ export class MemCacheStore extends Store implements CacheStore {
   override async increment(
     name: string,
     amount = 1,
-    options?: StoreOptions,
+    options?: CacheOptions,
   ): Promise<number | bigint | null> {
     options = this.mergedOptions(options);
     const key = await this.normalizeKey(name, options);
@@ -118,7 +113,7 @@ export class MemCacheStore extends Store implements CacheStore {
   override async decrement(
     name: string,
     amount = 1,
-    options?: StoreOptions,
+    options?: CacheOptions,
   ): Promise<number | bigint | null> {
     options = this.mergedOptions(options);
     const key = await this.normalizeKey(name, options);
@@ -130,7 +125,7 @@ export class MemCacheStore extends Store implements CacheStore {
     });
   }
 
-  override async clear(_options?: StoreOptions): Promise<unknown> {
+  override async clear(_options?: CacheOptions): Promise<unknown> {
     return await this.rescueErrorWith(null, () => this._data.with((c) => c.flushAll()));
   }
 
@@ -139,17 +134,17 @@ export class MemCacheStore extends Store implements CacheStore {
   }
 
   /** @internal */
-  protected async readEntry(key: string, options: StoreOptions): Promise<Entry | null> {
+  protected async readEntry(key: string, options: CacheOptions): Promise<Entry | null> {
     return this.deserializeEntry(await this.readSerializedEntry(key, options), options);
   }
 
   /** @internal */
-  protected async readSerializedEntry(key: string, options: StoreOptions = {}): Promise<unknown> {
+  protected async readSerializedEntry(key: string, options: CacheOptions = {}): Promise<unknown> {
     return await this.rescueErrorWith(null, () => this._data.with((c) => c.get(key, options)));
   }
 
   /** @internal */
-  protected async writeEntry(key: string, entry: Entry, options: StoreOptions): Promise<boolean> {
+  protected async writeEntry(key: string, entry: Entry, options: CacheOptions): Promise<boolean> {
     return await this.writeSerializedEntry(key, this.serializeEntry(entry, options), options);
   }
 
@@ -157,7 +152,7 @@ export class MemCacheStore extends Store implements CacheStore {
   protected async writeSerializedEntry(
     key: string,
     payload: unknown,
-    options: StoreOptions,
+    options: CacheOptions,
   ): Promise<boolean> {
     let expiresIn = Math.trunc(Number(options.expiresIn ?? 0));
     if (options.raceConditionTtl != null && expiresIn > 0 && !options.raw) {
@@ -177,7 +172,7 @@ export class MemCacheStore extends Store implements CacheStore {
   /** @internal */
   protected override async readMultiEntries(
     names: unknown[],
-    options: StoreOptions,
+    options: CacheOptions,
   ): Promise<Map<unknown, unknown>> {
     const keysToNames = new Map<string, unknown>();
     for (const name of names) keysToNames.set(await this.normalizeKey(name, options), name);
@@ -208,14 +203,14 @@ export class MemCacheStore extends Store implements CacheStore {
   }
 
   /** @internal */
-  protected async deleteEntry(key: string, _options: StoreOptions): Promise<boolean> {
+  protected async deleteEntry(key: string, _options: CacheOptions): Promise<boolean> {
     return (await this.rescueErrorWith(false, () =>
       this._data.with((c) => c.delete(key)),
     )) as boolean;
   }
 
   /** @internal */
-  protected override serializeEntry(entry: Entry, options: StoreOptions = {}): unknown {
+  protected override serializeEntry(entry: Entry, options: CacheOptions = {}): unknown {
     if (options.raw) {
       return String(entry.value);
     } else {
@@ -224,7 +219,7 @@ export class MemCacheStore extends Store implements CacheStore {
   }
 
   /** @internal */
-  protected override async normalizeKey(key: unknown, options?: StoreOptions): Promise<string> {
+  protected override async normalizeKey(key: unknown, options?: CacheOptions): Promise<string> {
     key = await this.expandAndNamespaceKey(key, options);
     if (typeof key === "string") {
       key = Array.from(b(key), (byte) => String.fromCharCode(byte)).join("");
@@ -239,7 +234,7 @@ export class MemCacheStore extends Store implements CacheStore {
   /** @internal */
   protected override deserializeEntry(
     payload: unknown,
-    { raw = false }: StoreOptions = {},
+    { raw = false }: CacheOptions = {},
   ): Entry | null {
     if (payload != null && raw) {
       return new Entry(payload instanceof Uint8Array ? Buffer.from(payload).toString() : payload);

@@ -3,6 +3,7 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Chronic } from "../namespaces.js";
 import { Repeater } from "../repeater.js";
 import { Span } from "../span.js";
+import type { ParseOptions } from "../parser.js";
 
 export class RepeaterMonthName extends Repeater<string> {
   static MONTH_SECONDS = 2_592_000;
@@ -25,7 +26,7 @@ export class RepeaterMonthName extends Repeater<string> {
   currentMonthBegin: RubyTime | null;
   #index: number | undefined;
 
-  constructor(type: string, options: Record<string, unknown> = {}) {
+  constructor(type: string, options: ParseOptions = {}) {
     super(type, options);
     this.currentMonthBegin = null;
   }

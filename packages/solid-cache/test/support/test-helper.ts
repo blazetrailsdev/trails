@@ -1,7 +1,7 @@
 import { ActiveRecord, StatementTimeout } from "@blazetrails/activerecord";
 import { EnvironmentInquirer, TopLevel } from "@blazetrails/activesupport";
 import { env as ENV, regexpEscape } from "@blazetrails/ruby-compat";
-import type { StoreOptions } from "@blazetrails/activesupport/cache";
+import type { CacheOptions } from "@blazetrails/activesupport/cache";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import { Configuration, Entry, Record, SolidCache, Store } from "../../lib/index.js";
 import { loadCacheSchema } from "./cache-schema.js";
@@ -40,7 +40,7 @@ export function secondShardKey(): string {
 }
 
 export function useSolidCache(): {
-  lookupStore(options?: StoreOptions): Store;
+  lookupStore(options?: CacheOptions): Store;
   keyPattern(key: string, options?: { namespace?: string | null }): RegExp;
   namespace(): string;
   shardKeys(cache: Store, shard: string): Promise<string[]>;
@@ -77,7 +77,7 @@ export function useSolidCache(): {
   });
 
   return {
-    lookupStore(options: StoreOptions = {}): Store {
+    lookupStore(options: CacheOptions = {}): Store {
       const store = new Store({ namespace: state.namespace, ...options });
       allStores.push(store);
       return store;

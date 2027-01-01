@@ -9,7 +9,7 @@ describe("Store#handle_expired_entry reads race_condition_ttl with to_i", () => 
     store = new MemoryStore();
   });
 
-  async function staleSeenDuringRegen(raceConditionTtl: unknown): Promise<unknown> {
+  async function staleSeenDuringRegen(raceConditionTtl?: number | Duration): Promise<unknown> {
     await store.write("foo", "stale", { expiresIn: 0.02 });
     await new Promise((r) => setTimeout(r, 30));
     let seen: unknown;

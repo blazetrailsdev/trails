@@ -5,6 +5,7 @@ import { Span } from "../span.js";
 import { RepeaterDay } from "./repeater-day.js";
 import { RepeaterDayName } from "./repeater-day-name.js";
 import { RepeaterHour } from "./repeater-hour.js";
+import type { ParseOptions } from "../parser.js";
 
 export class RepeaterWeek extends Repeater {
   static WEEK_SECONDS = 604800;
@@ -12,7 +13,7 @@ export class RepeaterWeek extends Repeater {
   /** @internal */
   currentWeekStart: RubyTime | null;
 
-  constructor(type: unknown, options: Record<string, unknown> = {}) {
+  constructor(type: unknown, options: ParseOptions = {}) {
     super(type, options);
     this.currentWeekStart = null;
   }

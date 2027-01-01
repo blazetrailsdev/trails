@@ -10,12 +10,14 @@ import {
   holderOf,
   importsOf,
   isImported,
+  isShadowed,
   ownerOf,
   scopeOf,
   usersOf,
   type Link,
   type Linked,
 } from "./module-links.js";
+import { readIncludeCall } from "./model-macros.js";
 import {
   accessName,
   isAccess,
@@ -80,6 +82,104 @@ function linkedModule(module: ts.Expression, link: Link): Linked | undefined {
   const name = ts.isPropertyAccessExpression(node) ? node.name : node;
   if (!ts.isIdentifier(name)) return undefined;
   return isImported(name) ? link(name) : { sourceFile: name.getSourceFile(), name: name.text };
+}
+
+const PACKAGE = /^(@[\w-][\w.-]*\/)?[\w-]/;
+
+function packageModules(
+  module: ts.Expression,
+  link: Link,
+  members: readonly string[] = [],
+  seen = new Set<string>(),
+): string[] {
+  const names = [...members];
+  let node = unwrapped(module);
+  for (; ts.isPropertyAccessExpression(node); node = unwrapped(node.expression))
+    names.unshift(node.name.text);
+  if (!ts.isIdentifier(node) || isShadowed(node)) return [];
+  return declaredModules(node.getSourceFile(), [node.text, ...names], link, seen);
+}
+
+function pathIn(binding: ts.Node, name: string): string[] | undefined {
+  if (binding.getText() === name) return [];
+  if (ts.SyntaxKind[binding.kind] !== "ObjectBindingPattern") return undefined;
+  for (const element of (binding as ts.ObjectBindingPattern).elements) {
+    const path = element.name && !element.dotDotDotToken && pathIn(element.name, name);
+    const taken = element.propertyName ?? element.name;
+    if (path) return ts.isIdentifier(taken!) ? [taken.text, ...path] : undefined;
+  }
+  return undefined;
+}
+
+function declaredModules(
+  sourceFile: ts.SourceFile,
+  [name, ...members]: readonly string[],
+  link: Link,
+  seen: Set<string>,
+): string[] {
+  const [specifier, exported] = importsOf(sourceFile).get(name) ?? [];
+  const imported = sourceFile.statements
+    .filter(ts.isImportDeclaration)
+    .find(({ moduleSpecifier }) => (moduleSpecifier as ts.StringLiteral).text === specifier);
+  if (imported) {
+    const names = exported === undefined ? members : [exported, ...members];
+    return exportedModules(imported.moduleSpecifier, names, link, seen);
+  }
+  const key = `${sourceFile.fileName}#const ${name}`;
+  if (seen.has(key)) return [];
+  seen.add(key);
+  return declarationsOf({ sourceFile, name })
+    .filter(ts.isVariableStatement)
+    .filter(({ declarationList }) => declarationList.getText().startsWith("const"))
+    .flatMap(({ declarationList }) => declarationList.declarations)
+    .flatMap(({ name: binding, initializer }) => {
+      const path = initializer && pathIn(binding, name);
+      return path ? packageModules(initializer, link, [...path, ...members], seen) : [];
+    });
+}
+
+function exportedModules(
+  specifier: ts.Expression,
+  names: readonly string[],
+  link: Link,
+  seen: Set<string>,
+): string[] {
+  const { text } = specifier as ts.StringLiteral;
+  const packaged = PACKAGE.test(text) ? [`${text}#${names.join(".")}`] : [];
+  const sourceFile = link.sourceOf(specifier);
+  const key = `${sourceFile?.fileName}#${names.join(".")}`;
+  const [name, ...members] = names;
+  if (!sourceFile || name === undefined || seen.has(key)) return packaged;
+  seen.add(key);
+  const stars: ts.Expression[] = [];
+  for (const statement of sourceFile.statements) {
+    if (ts.isExportAssignment(statement) && name === "default") {
+      const assigned = `${sourceFile.fileName}#export default`;
+      if (seen.has(assigned)) return packaged;
+      seen.add(assigned);
+      return [...packaged, ...packageModules(statement.expression, link, members, seen)];
+    }
+    if (!ts.isExportDeclaration(statement)) continue;
+    const { exportClause, moduleSpecifier } = statement;
+    const { elements } = (exportClause ?? {}) as Partial<ts.NamedExports>;
+    const { name: spaced } = (exportClause ?? {}) as Partial<ts.NamespaceExport>;
+    if (!exportClause) stars.push(moduleSpecifier!);
+    else if (spaced?.text === name)
+      return [...packaged, ...exportedModules(moduleSpecifier!, members, link, seen)];
+    else {
+      const element = elements?.find((element) => element.name.text === name);
+      if (!element) continue;
+      const exported = [(element.propertyName ?? element.name).text, ...members];
+      const found = moduleSpecifier
+        ? exportedModules(moduleSpecifier, exported, link, seen)
+        : declaredModules(sourceFile, exported, link, seen);
+      return [...packaged, ...found];
+    }
+  }
+  if (exportedName(sourceFile, name) === name)
+    return [...packaged, ...declaredModules(sourceFile, names, link, seen)];
+  const starred = name === "default" ? [] : stars;
+  return [...packaged, ...starred.flatMap((from) => exportedModules(from, names, link, seen))];
 }
 
 function expressionsOf(body: ts.Node | undefined): ts.Expression[] {
@@ -480,6 +580,13 @@ export function readIncludedCalls(
         include(module, from?.at ?? at, isKnown);
       });
   const include = (module: ts.Expression, at: number, isCertain: boolean): void => {
+    for (const constant of packageModules(module, link)) {
+      if (seen.has(constant)) continue;
+      const call = readIncludeCall(constant);
+      calls.push(call);
+      calledAt.set(call, at);
+      seen.add(constant);
+    }
     const linked = linkedModule(module, link);
     const key = linked && keyOf(linked);
     const hooks = linked ? hooksIn(linked.sourceFile).filter((hook) => hook.key === key) : [];

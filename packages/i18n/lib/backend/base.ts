@@ -39,13 +39,38 @@ import {
   type HashTransliterator,
   type ProcTransliterator,
 } from "./transliterator.js";
+import type { ExceptionHandlerLike } from "../config.js";
 import { except, type TranslationData } from "../utils.js";
 
 /** @perf 400x — PERMANENT */
 let reservedOptionKeys: string[] = [];
 let reservedOptionKeysFor: RegExp | undefined;
 
-export type TranslateOptions = { [key: string]: unknown };
+export type TranslateOptions = {
+  locale?: Locale | false | null;
+  throw?: boolean | null;
+  raise?: boolean | ":strict" | null;
+  default?: unknown;
+  scope?: TranslationKey | TranslationKey[] | null;
+  separator?: string | false | null;
+  count?: unknown;
+  exceptionHandler?: ExceptionHandlerLike | false | null;
+  deepInterpolation?: boolean | null;
+  skipInterpolation?: boolean | null;
+  resolve?: boolean | null;
+  fallback?: boolean | null;
+  cascade?: unknown;
+  object?: unknown;
+  format?: unknown;
+  [key: string]: unknown;
+};
+
+export type LocalizeOptions = {
+  locale?: Locale | false | null;
+  format?: unknown;
+  default?: unknown;
+  [key: string]: unknown;
+};
 
 export type FileReader = (filename: string) => Promise<string>;
 
@@ -563,7 +588,7 @@ export abstract class Base {
     }
     for (const [locale, d] of isHash(data) ? data : Object.entries(data)) {
       this.storeTranslations(
-        rbObjAsString(locale) as Locale,
+        rbObjAsString(locale),
         (truthy(d) ? d : new Hash()) as TranslationData | Record<string, unknown>,
         {
           skipSymbolizeKeys: keysSymbolized,

@@ -24,6 +24,7 @@
     "state-machines-rspec": ["vitest-matchers"],
     "libyaml": ["ruby-compat"],
     "net-protocol": ["net-smtp"],
+    "puma": ["rackup"],
     "tzinfo-data": ["tzinfo"],
     "ruby-saml": ["omniauth-saml"]
   },

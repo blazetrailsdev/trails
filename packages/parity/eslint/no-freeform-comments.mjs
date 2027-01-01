@@ -108,7 +108,7 @@ const DIRECTIVE_RE =
  * them and they are English by construction.
  */
 const KEPT_TAG_NAMES =
-  "internal|noRailsEquivalent|missingRailsCall|missingRailsArgs|missingRailsName|missingRailsRaise|inventedArm|inlinedFrom|perf|returnsUnknown|empty|deprecated|nativeForm";
+  "internal|noRailsEquivalent|missingRailsCall|missingRailsArgs|missingRailsName|missingRailsRaise|inventedArm|inlinedFrom|perf|returnsUnknown|openOptions|empty|deprecated|nativeForm";
 
 const KEPT_TAG_NAME_SET = new Set(KEPT_TAG_NAMES.split("|"));
 
@@ -164,6 +164,7 @@ const REQUIRES_PERMANENCE = new Set([
   "inventedArm",
   "perf",
   "returnsUnknown",
+  "openOptions",
 ]);
 
 /**
@@ -283,6 +284,11 @@ function renderTag({ name, text }) {
   if (name === "nativeForm") return `@${name} ${text.trim()}`;
   if (name === "inlinedFrom") {
     return [`@${name}`, ...text.trim().split(/\s+/u).slice(0, 2)].filter(Boolean).join(" ");
+  }
+  if (name === "openOptions") {
+    const [, parameter, claim] = /^\s*([\w$]+)\s+(.*)$/su.exec(text) ?? [];
+    const reduced = claim && renderTag({ name: "returnsUnknown", text: claim });
+    return reduced ? reduced.replace("@returnsUnknown", `@${name} ${parameter}`) : null;
   }
   const [subject, rest = ""] = text.split(/\s+—\s+/u, 2);
   const takesSubject =

@@ -7,6 +7,7 @@ import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { Chronic } from "../namespaces.js";
 import { Repeater } from "../repeater.js";
 import { Span } from "../span.js";
+import type { ParseOptions } from "../parser.js";
 
 export class Tick {
   time: number;
@@ -41,7 +42,7 @@ export class RepeaterTime extends Repeater<Tick> {
   /** @internal */
   currentTime: RubyTime | null;
 
-  constructor(time: string, options: Record<string, unknown> = {}) {
+  constructor(time: string, options: ParseOptions = {}) {
     super(time, options);
     this.currentTime = null;
     this.options = options;

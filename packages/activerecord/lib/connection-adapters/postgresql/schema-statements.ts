@@ -609,6 +609,7 @@ export class SchemaStatements extends AbstractSchemaStatements {
     return names as string[];
   }
 
+  /** @openOptions options PERMANENT */
   async renameTable(
     tableName: string,
     newName: string,

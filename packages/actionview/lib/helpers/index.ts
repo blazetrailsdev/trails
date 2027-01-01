@@ -20,7 +20,7 @@ export {
   buildTagValues,
   TagBuilder,
 } from "./tag-helper.js";
-export type { HtmlAttributes } from "./tag-helper.js";
+export type { HtmlAttributes, TagElementOptions } from "./tag-helper.js";
 
 export {
   escapeJavascript,
@@ -30,6 +30,7 @@ export {
   autoIncludeNonce,
   setAutoIncludeNonce,
 } from "./javascript-helper.js";
+export type { JavascriptTagOptions } from "./javascript-helper.js";
 
 export { capture, contentFor, isContentFor, provide, withOutputBuffer } from "./capture-helper.js";
 export type { CaptureHelperHost } from "./capture-helper.js";
@@ -56,7 +57,12 @@ export {
   SanitizeHelper,
   ClassMethods as SanitizeHelperClassMethods,
 } from "./sanitize-helper.js";
-export type { Sanitizer, SanitizerClass, SanitizerVendor } from "./sanitize-helper.js";
+export type {
+  Sanitizer,
+  SanitizerClass,
+  SanitizerVendor,
+  SanitizeOptions,
+} from "./sanitize-helper.js";
 
 export {
   distanceOfTimeInWords,
@@ -64,7 +70,21 @@ export {
   relativeTimeInWords,
   distanceOfTimeInWordsToNow,
 } from "./date-helper.js";
-export type { DistanceOfTimeInput, DistanceOfTimeOptions } from "./date-helper.js";
+export type {
+  DateSelectOptions,
+  DistanceOfTimeInput,
+  DistanceOfTimeOptions,
+} from "./date-helper.js";
+
+export type {
+  CollectionOptions,
+  GroupedOptionsForSelectOptions,
+  SelectHtmlOptions,
+  SelectOptions,
+  SelectPrompt,
+  TimeZoneSelectOptions,
+  WeekdaySelectOptions,
+} from "./form-options-helper.js";
 
 export {
   truncate,
@@ -163,7 +183,18 @@ export {
   setAutoIncludeNonceForStyles,
   MAX_HEADER_SIZE,
 } from "./asset-tag-helper.js";
-export type { AssetTagHelperHost } from "./asset-tag-helper.js";
+export type {
+  AssetTagHelperHost,
+  AudioTagOptions,
+  AutoDiscoveryLinkTagOptions,
+  FaviconLinkTagOptions,
+  ImageTagOptions,
+  JavascriptIncludeTagOptions,
+  PictureTagOptions,
+  PreloadLinkTagOptions,
+  StylesheetLinkTagOptions,
+  VideoTagOptions,
+} from "./asset-tag-helper.js";
 
 export {
   cache,
@@ -178,6 +209,7 @@ export {
 } from "./cache-helper.js";
 export type {
   CacheHelperHost,
+  CacheHelperOptions,
   CacheHelperController,
   CacheFragmentNameOptions,
 } from "./cache-helper.js";
@@ -201,4 +233,13 @@ export {
   smsTo,
   phoneTo,
 } from "./url-helper.js";
-export type { UrlHelperHost } from "./url-helper.js";
+export type {
+  ButtonToOptions,
+  HttpMethod,
+  LinkToOptions,
+  MailToOptions,
+  PhoneToOptions,
+  SmsToOptions,
+  UrlForTarget,
+  UrlHelperHost,
+} from "./url-helper.js";

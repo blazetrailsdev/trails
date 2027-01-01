@@ -247,15 +247,19 @@ export function synthesizeDeclares(
     classMethodLines,
     macros: {
       interfaces: macros.flatMap(({ interfaces = [] }) =>
-        interfaces.flatMap(({ from, name, typeArgument, members, repeatable }) => {
-          if (typeArgument === undefined)
+        interfaces.flatMap(({ from, name, typeArgument, members, repeatable, included }) => {
+          if (typeArgument === undefined && !included)
             return [{ from, name, heritage: (type) => type, lines: () => [] }];
           const root = name.slice(name.lastIndexOf(".") + 1);
           if (!repeatable && info.extendsType(root, from)) return [];
+          const typeOf = (type: string): string => {
+            const applied = typeArgument === undefined ? type : `${type}<${typeArgument}>`;
+            return included ? `import("@blazetrails/activesupport").Included<${applied}>` : applied;
+          };
           const heritage = (type: string): string =>
-            omitting(`${type}<${typeArgument}>`, declaredNames, opts.superName);
+            omitting(typeOf(type), declaredNames, opts.superName);
           const lines = (type: string): string[] =>
-            (members?.(`${type}<${typeArgument}>`) ?? [])
+            (members?.(typeOf(type)) ?? [])
               .filter((member) => !declaredNames.has(member.name))
               .map((member) => `${INDENT}${member.name}: ${member.type};`);
           return [{ from, name, heritage, lines }];

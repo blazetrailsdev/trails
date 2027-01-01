@@ -1,8 +1,11 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Logger } from "../../lib/logger.js";
+import { stderr } from "../../lib/process-adapter.js";
 
 const logger = JSON.stringify(new URL("../../lib/logger.ts", import.meta.url).pathname);
 
@@ -82,4 +85,59 @@ describe("Logger::LogDevice where flock falls back to a lock file", { timeout: 6
     expect(stdout).toBe("true\n");
     expect(stderr.match(/log rotation inter-process lock failed/g)).toHaveLength(1);
   });
+});
+
+describe.skipIf(spawnSync("flock", ["--version"]).status !== 0)(
+  "Logger::LogDevice while another process holds the log file's flock",
+  () => {
+    it("waits for the lock, then rotates", { timeout: 30_000 }, async () => {
+      const dir = mkdtempSync(join(tmpdir(), "logger-lock-"));
+      const log = join(dir, "log");
+      const logdev = new Logger.LogDevice(log, { shiftAge: 3, shiftSize: 200 });
+      const warned = vi.spyOn(stderr, "write");
+      try {
+        logdev.write("x".repeat(300));
+        const holder = spawn("flock", [log, "sh", "-c", "echo held; sleep 1.5"]);
+        const closed = once(holder, "close");
+        await once(holder.stdout, "data");
+
+        const at = performance.now();
+        logdev.write("rotated\n");
+        expect(performance.now() - at).toBeGreaterThan(1000);
+        await closed;
+
+        expect(warned).not.toHaveBeenCalled();
+        expect(readdirSync(dir).sort()).toEqual(["log", "log.0"]);
+        expect(readFileSync(log, "utf8")).toMatch(/^# Logfile created on .*\nrotated\n$/);
+      } finally {
+        warned.mockRestore();
+        logdev.close();
+        rmSync(dir, { recursive: true });
+      }
+    });
+  },
+);
+
+describe("Logger::Period", () => {
+  it.each([
+    ["daily", "2015-10-25T23:00:00.000Z"],
+    ["weekly", "2015-11-01T00:00:00.000Z"],
+  ])(
+    "the next %s rotation from the day summer time ends is the one Ruby answers",
+    (shiftAge, expected) => {
+      const script = `
+      import { Logger } from ${logger};
+      const now = new Date(2015, 9, 25, 0, 1, 1);
+      console.log(Logger.Period.nextRotateTime(now, ${JSON.stringify(shiftAge)}).toISOString());
+    `;
+      const { stdout } = spawnSync(
+        process.execPath,
+        ["--import", "tsx", "--no-warnings", "--input-type=module", "-e", script],
+        { env: { ...process.env, TZ: "Europe/London" }, encoding: "utf8" },
+      );
+
+      expect(stdout.trim()).toBe(expected);
+    },
+    60_000,
+  );
 });

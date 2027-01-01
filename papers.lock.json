@@ -1268,13 +1268,14 @@
       ]
     },
     "@blazetrails/rackup": {
-      "license": "MIT",
+      "license": "MIT AND BSD-3-Clause",
       "dependencies": [
         "@blazetrails/rack",
         "@blazetrails/ruby-compat"
       ],
       "upstreams": [
-        "rackup@v2.3.1"
+        "rackup@v2.3.1",
+        "puma@v8.0.2"
       ]
     },
     "@blazetrails/rake": {

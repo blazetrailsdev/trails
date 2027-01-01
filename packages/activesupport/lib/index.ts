@@ -482,7 +482,7 @@ export { CurrentAttributes } from "./current-attributes.js";
 export { SecurityUtils } from "./security-utils.js";
 export { StringInquirer } from "./string-inquirer.js";
 export { inquiry } from "./core-ext/string/inquiry.js";
-export { stripThenable } from "./strip-thenable.js";
+export { stripThenable, type Thenless } from "./strip-thenable.js";
 export { StringIO } from "@blazetrails/ruby-compat/string-io";
 export { EnvironmentInquirer } from "./environment-inquirer.js";
 export { Reloader } from "./reloader.js";
@@ -565,6 +565,7 @@ export { caseEquals, isInclude } from "./core-ext/range/compare-range.js";
 export { overlap, overlaps } from "./core-ext/range/overlap.js";
 
 export { I18n } from "./i18n.js";
+export type { LocalizeOptions, TranslateOptions } from "./i18n.js";
 export { Scalar } from "./duration.js";
 export { NumberHelper } from "./number-helper.js";
 export { NumberConverter } from "./number-helper/number-converter.js";

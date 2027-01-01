@@ -3,6 +3,7 @@ import { Chronic } from "../namespaces.js";
 import { Repeater } from "../repeater.js";
 import { Span } from "../span.js";
 import { RepeaterMonth } from "./repeater-month.js";
+import type { ParseOptions } from "../parser.js";
 
 export class RepeaterYear extends Repeater {
   static YEAR_SECONDS = 31536000;
@@ -10,7 +11,7 @@ export class RepeaterYear extends Repeater {
   /** @internal */
   currentYearStart: RubyTime | null;
 
-  constructor(type: unknown, options: Record<string, unknown> = {}) {
+  constructor(type: unknown, options: ParseOptions = {}) {
     super(type, options);
     this.currentYearStart = null;
   }

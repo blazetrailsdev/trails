@@ -22,7 +22,8 @@ import { Duration } from "../../../lib/duration.js";
 import { getEnv } from "../../../lib/environment.js";
 import { lookupStore as cacheLookupStore } from "../../../lib/cache.js";
 import { RedisCacheStore } from "../../../lib/cache/redis-cache-store.js";
-import type { Store, StoreOptions } from "../../../lib/cache/store.js";
+import type { Store } from "../../../lib/cache/store.js";
+import type { CacheOptions } from "../../../lib/cache/index.js";
 import { Entry } from "../../../lib/cache/entry.js";
 import { cacheStoreBehavior } from "../behaviors/cache-store-behavior.js";
 import { cacheStoreVersionBehavior } from "../behaviors/cache-store-version-behavior.js";
@@ -84,7 +85,7 @@ describe("LookupTest", () => {
 });
 
 describe("InitializationTest", () => {
-  const build = (options: StoreOptions = {}): RedisCacheStore => {
+  const build = (options: CacheOptions = {}): RedisCacheStore => {
     const cache = RedisCacheStore.new({ pool: false, ...options });
     sockets.push(cache);
     return cache;
@@ -152,17 +153,17 @@ describe("InitializationTest", () => {
   });
 });
 
-function storeTest(overrides: StoreOptions = {}): {
+function storeTest(overrides: CacheOptions = {}): {
   cache: () => RedisCacheStore;
   cacheNoTtl: () => RedisCacheStore;
   namespace: () => string;
-  lookupStore: (options?: StoreOptions) => RedisCacheStore;
+  lookupStore: (options?: CacheOptions) => RedisCacheStore;
 } {
   let cache: RedisCacheStore;
   let cacheNoTtl: RedisCacheStore;
   let namespace: string;
 
-  const lookupStore = (options: StoreOptions = {}): RedisCacheStore => {
+  const lookupStore = (options: CacheOptions = {}): RedisCacheStore => {
     const store = cacheLookupStore(":redis_cache_store", {
       timeout: 0.1,
       namespace,
@@ -591,7 +592,7 @@ describe.skipIf(!REDIS_UP)("RedisDistributedConnectionPoolBehaviorTest", () => {
 function emulatingUnavailability(
   namespace: () => string,
   client: "unavailable" | "maxClientsReached" | "redisClientError",
-  options: StoreOptions = {},
+  options: CacheOptions = {},
 ): (block: (cache: Store) => Promise<unknown>) => Promise<void> {
   return async (block) => {
     if (client === "maxClientsReached") {

@@ -6,13 +6,14 @@ import "../../../lib/cache.js";
 import { ActiveSupport } from "../../../lib/namespaces.js";
 import { with as with_ } from "../../../lib/core-ext/object/with.js";
 import { UnserializableObjectError } from "../../../lib/message-pack/extensions.js";
-import type { Store, StoreOptions } from "../../../lib/cache/store.js";
+import type { Store } from "../../../lib/cache/store.js";
+import type { CacheOptions } from "../../../lib/cache/index.js";
 
 class UnserializableObject {}
 
 /** @internal */
 export interface CacheStoreSerializerBehaviorHost {
-  lookupStore(options?: StoreOptions): Store;
+  lookupStore(options?: CacheOptions): Store;
 }
 
 export function cacheStoreSerializerBehavior(host: CacheStoreSerializerBehaviorHost): void {

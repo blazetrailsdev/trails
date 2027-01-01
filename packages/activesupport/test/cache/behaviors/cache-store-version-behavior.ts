@@ -1,6 +1,7 @@
 import { beforeEach, expect, it } from "vitest";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
-import type { Store, StoreOptions } from "../../../lib/cache/store.js";
+import type { Store } from "../../../lib/cache/store.js";
+import type { CacheOptions } from "../../../lib/cache/index.js";
 
 class ModelWithKeyAndVersion {
   constructor(
@@ -19,7 +20,7 @@ class ModelWithKeyAndVersion {
 
 /** @internal */
 export interface CacheStoreVersionBehaviorHost {
-  lookupStore(options?: StoreOptions): Store;
+  lookupStore(options?: CacheOptions): Store;
 }
 
 export function cacheStoreVersionBehavior(host: CacheStoreVersionBehaviorHost): void {

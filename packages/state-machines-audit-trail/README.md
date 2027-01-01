@@ -58,8 +58,7 @@ cannot be written, the save raises `RecordNotAudited` and the transition is undo
 in an app whose `package.json` lists this package, `@blazetrails/state-machines` and
 `@blazetrails/state-machines-activerecord`. A `class` is read when it is a model that the file
 declares or imports. Declare the association by hand when `class` is anything else, such as a
-variable or a model that its file exports only under another name (`export { Inner as Audit }`), or
-when you give an `ownerClass`. An association that the model or its superclass
+variable, or when you give an `ownerClass`. An association that the model or its superclass
 declares is left as it is. A machine that a concern's `included` hook declares is typed on the
 model too.
 

@@ -7,7 +7,7 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Grabber } from "./grabber.js";
 import { Chronic } from "./namespaces.js";
 import { Ordinal, OrdinalDay } from "./ordinal.js";
-import type { Parser } from "./parser.js";
+import type { HandlerOptions, Parser } from "./parser.js";
 import { Pointer } from "./pointer.js";
 import { Repeater } from "./repeater.js";
 import { RepeaterDayPortion } from "./repeaters/repeater-day-portion.js";
@@ -18,7 +18,7 @@ import { Scalar, ScalarDay, ScalarMonth, ScalarYear } from "./scalar.js";
 import { Span } from "./span.js";
 import { Token } from "./token.js";
 
-type Options = Record<string, unknown>;
+type Options = HandlerOptions;
 
 interface OffsetRepeater extends Repeater {
   offset(span: Span, amount: number, pointer: string): Span;
@@ -33,7 +33,7 @@ export const Handlers = {
     options: Options,
   ): Span | null {
     (month as Repeater).start = this.now;
-    const span = (month as Repeater).this(options.context as string)!;
+    const span = (month as Repeater).this(options.context)!;
     const year = span.begin!.year;
     month = span.begin!.month;
     const dayStart = Chronic.timeClass().local(year, month, day);
@@ -158,7 +158,7 @@ export const Handlers = {
 
   handleGeneric(this: Parser, _tokens: Token[], options: Options): Span | null {
     try {
-      const t = Chronic.timeClass().parse(options.text as string);
+      const t = Chronic.timeClass().parse(options.text);
       return new Span(t, t.plus(1));
     } catch (e) {
       if (!(e instanceof ArgumentError)) throw e;
@@ -548,7 +548,7 @@ export const Handlers = {
         if (options.context !== "past" && repeaters.length > 0) {
           outerSpan = head.this("none");
         } else {
-          outerSpan = head.this(options.context as string);
+          outerSpan = head.this(options.context);
         }
         break;
       case "next":
@@ -606,7 +606,7 @@ export const Handlers = {
     return Chronic.timeClass().local(...dateParts);
   },
 
-  dealiasAndDisambiguateTimes(this: unknown, tokens: Token[], options: Options): Token[] {
+  dealiasAndDisambiguateTimes(this: unknown, tokens: Token[], options: Partial<Options>): Token[] {
     let dayPortionIndex: number | null = null;
     for (const [i, t] of tokens.entries()) {
       if (t.getTag(RepeaterDayPortion)) {
@@ -657,7 +657,7 @@ export const Handlers = {
         ) {
           const distoken = new Token("disambiguator");
 
-          distoken.tag(new RepeaterDayPortion(options.ambiguousTimeRange as string | number));
+          distoken.tag(new RepeaterDayPortion(options.ambiguousTimeRange as number));
           ambiguousTokens.push(distoken);
         }
       }

@@ -21,6 +21,12 @@
  * parameter, on which nothing can be called. A callback whose value Ruby does
  * not know takes `unknown`, so this count has no receipt.
  *
+ * And a third (RFC 0486): the option parameters whose type accepts any key and
+ * names none, as `options: Record<string, unknown>` does ({@link OPTIONS_NAME}).
+ * An app then gets no completion, and a misspelled option compiles. A hash with
+ * no key to name has `@openOptions <parameter> PERMANENT` in the JSDoc of its
+ * method, or `@openOptions <parameter> CONVERGEABLE <story-id>`.
+ *
  * `--types-changed <file>` appends `changed=true` to the file when the public
  * types of a package differ from the base ref's ({@link changedTypes}). CI runs
  * the examples type check on it, so a package PR that breaks an example fails
@@ -47,6 +53,10 @@ export const description = "gate the members typed bare `unknown` against a base
 
 const TAG = "returnsUnknown";
 const RECEIPT = /^(?:PERMANENT|CONVERGEABLE [a-z0-9]+(?:-[a-z0-9]+){2,})$/;
+const OPTIONS_TAG = "openOptions";
+
+/** The parameters read as an option hash. Parameters keep Rails' names, so a Rack `env` is not one. */
+const OPTIONS_NAME = /^(?:options|opts|kwargs)$|(?:Options|Opts|Kwargs)$/;
 
 export interface UnknownCount {
   /** Exported functions and public or protected members. */
@@ -55,7 +65,9 @@ export interface UnknownCount {
   unknown: string[];
   /** Exported functions and public members taking a callback with a `never` parameter. */
   neverCallbacks: string[];
-  /** Receipts of the wrong shape, or on a member that is not `unknown`. */
+  /** Option parameters that accept any key and name none, as `name(parameter)`, a receipted one left out. */
+  openOptions: string[];
+  /** Receipts of the wrong shape, or on a member or a parameter they do not fit. */
   faults: string[];
 }
 
@@ -89,10 +101,10 @@ function objectTypes(type: ts.TypeNode | undefined): ts.TypeLiteralNode[] {
   return ts.isTypeLiteralNode(type) && type.members.length > 0 ? [type] : [];
 }
 
-function receiptsOf(node: ts.Node): string[] {
+function receiptsOf(node: ts.Node, name = TAG): string[] {
   return ts
     .getJSDocTags(node)
-    .filter((tag) => tag.tagName.text === TAG)
+    .filter((tag) => tag.tagName.text === name)
     .map((tag) => (ts.getTextOfJSDocComment(tag.comment) ?? "").trim());
 }
 
@@ -161,6 +173,22 @@ function isThis(parameter: ts.ParameterDeclaration): boolean {
 }
 
 type Bindings = ReadonlyMap<string, { type: ts.TypeNode; bindings: Bindings }>;
+
+/** The type arguments `node` gives `alias`, or its defaults. */
+function bindArguments(
+  alias: Declared,
+  node: ts.NodeWithTypeArguments,
+  bindings: Bindings,
+): Bindings {
+  const args = new Map<string, { type: ts.TypeNode; bindings: Bindings }>();
+  alias.typeParameters?.forEach((parameter, i) => {
+    const written = node.typeArguments?.[i];
+    const argument = written ?? parameter.default;
+    if (argument)
+      args.set(parameter.name.text, { type: argument, bindings: written ? bindings : args });
+  });
+  return args;
+}
 
 function takesNeverCallback(
   type: ts.TypeNode | ts.InterfaceDeclaration | undefined,
@@ -255,15 +283,106 @@ function takesNeverCallback(
   if (elementOf(type)) return within(elementOf(type));
   const alias = declaredType(type.typeName.text, type, files);
   if (alias === undefined || seen.has(alias)) return false;
-  const args = new Map<string, { type: ts.TypeNode; bindings: Bindings }>();
-  alias.typeParameters?.forEach((parameter, i) => {
-    const written = type.typeArguments?.[i];
-    const argument = written ?? parameter.default;
-    if (argument)
-      args.set(parameter.name.text, { type: argument, bindings: written ? bindings : args });
-  });
+  const args = bindArguments(alias, type, bindings);
   const target = ts.isInterfaceDeclaration(alias) ? alias : alias.type;
   return takesNeverCallback(target, files, args, isOption, new Set([...seen, alias]));
+}
+
+/**
+ * What a type says of the keys of a hash: `open` accepts any and names none,
+ * `named` names one, and `none` is not a hash, or is one from another package.
+ */
+type Keys = "open" | "named" | "none";
+
+const SAME_KEYS = new Set(["Partial", "Required", "Readonly", "Omit", "NonNullable"]);
+
+function keysOf(
+  type: ts.TypeNode | ts.InterfaceDeclaration | undefined,
+  files: ReadonlyMap<string, string>,
+  bindings: Bindings = new Map(),
+  seen: ReadonlySet<ts.Node> = new Set(),
+): Keys {
+  const within = (node: ts.TypeNode | undefined): Keys => keysOf(node, files, bindings, seen);
+  const merged = (arms: readonly Keys[]): Keys =>
+    arms.includes("named") ? "named" : arms.includes("open") ? "open" : "none";
+  const isAnyString = (key: ts.TypeNode | undefined): boolean =>
+    key !== undefined &&
+    (key.kind === ts.SyntaxKind.StringKeyword ||
+      (ts.isTypeReferenceNode(key) && key.typeName.getText() === "PropertyKey") ||
+      (ts.isUnionTypeNode(key) && key.types.some(isAnyString)));
+  const ofMembers = (members: readonly ts.TypeElement[]): Keys => {
+    if (members.some((member) => member.name !== undefined)) return "named";
+    return members.some(ts.isIndexSignatureDeclaration) ? "open" : "none";
+  };
+
+  if (type === undefined) return "none";
+  if (ts.isInterfaceDeclaration(type)) {
+    const parents = (type.heritageClauses ?? []).flatMap((clause) =>
+      clause.types.map((parent) => referenceKeys(parent.expression.getText(), parent)),
+    );
+    return merged([ofMembers(type.members), ...parents]);
+  }
+  if (ts.isParenthesizedTypeNode(type)) return within(type.type);
+  if (ts.isUnionTypeNode(type)) return merged(type.types.map(within));
+  if (ts.isIntersectionTypeNode(type)) {
+    const arms = type.types.map(within);
+    return arms.includes("none") && !arms.includes("named") ? "none" : merged(arms);
+  }
+  if (ts.isTypeLiteralNode(type))
+    return type.members.length === 0 ? "open" : ofMembers(type.members);
+  if (ts.isMappedTypeNode(type)) {
+    return isAnyString(type.typeParameter.constraint) ? "open" : "named";
+  }
+  switch (type.kind) {
+    case ts.SyntaxKind.UnknownKeyword:
+    case ts.SyntaxKind.AnyKeyword:
+    case ts.SyntaxKind.ObjectKeyword:
+      return "open";
+  }
+  if (!ts.isTypeReferenceNode(type) || !ts.isIdentifier(type.typeName)) return "none";
+  return referenceKeys(type.typeName.text, type);
+
+  function referenceKeys(name: string, node: ts.NodeWithTypeArguments): Keys {
+    const bound = bindings.get(name);
+    if (bound) return keysOf(bound.type, files, bound.bindings, seen);
+    const alias = declaredType(name, node, files);
+    if (alias === undefined) {
+      const first = node.typeArguments?.[0];
+      if (name === "Record") return isAnyString(first) ? "open" : "named";
+      if (name === "Pick") return "named";
+      return SAME_KEYS.has(name) ? within(first) : "none";
+    }
+    if (seen.has(alias)) return "none";
+    const args = bindArguments(alias, node, bindings);
+    const target = ts.isInterfaceDeclaration(alias) ? alias : alias.type;
+    return keysOf(target, files, args, new Set([...seen, alias]));
+  }
+}
+
+/** The signatures of a value's type, through parentheses, unions and the aliases in `files`. */
+function signaturesOf(
+  type: ts.TypeNode | undefined,
+  files: ReadonlyMap<string, string>,
+  bindings: Bindings = new Map(),
+  seen: ReadonlySet<ts.Node> = new Set(),
+): { parameters: readonly ts.ParameterDeclaration[]; bindings: Bindings }[] {
+  if (type === undefined) return [];
+  if (ts.isFunctionTypeNode(type)) return [{ parameters: type.parameters, bindings }];
+  if (ts.isParenthesizedTypeNode(type)) return signaturesOf(type.type, files, bindings, seen);
+  if (ts.isUnionTypeNode(type) || ts.isIntersectionTypeNode(type)) {
+    return type.types.flatMap((arm) => signaturesOf(arm, files, bindings, seen));
+  }
+  const calls = (members: readonly ts.TypeElement[], scope: Bindings) =>
+    members
+      .filter(ts.isCallSignatureDeclaration)
+      .map(({ parameters }) => ({ parameters, bindings: scope }));
+  if (ts.isTypeLiteralNode(type)) return calls(type.members, bindings);
+  if (!ts.isTypeReferenceNode(type) || !ts.isIdentifier(type.typeName)) return [];
+  const alias = declaredType(type.typeName.text, type, files);
+  if (alias === undefined || seen.has(alias)) return [];
+  const args = bindArguments(alias, type, bindings);
+  if (ts.isInterfaceDeclaration(alias)) return calls(alias.members, args);
+  return signaturesOf(alias.type, files, args, new Set([...seen, alias]));
 }
 
 function isInternal(node: ts.Node): boolean {
@@ -271,6 +390,15 @@ function isInternal(node: ts.Node): boolean {
     if (ts.getJSDocTags(owner).some((tag) => tag.tagName.text === "internal")) return true;
   }
   return false;
+}
+
+/** A parameter's name, or for a destructured one its rest element's, `{}` when it has none. */
+function optionsLabel(name: ts.BindingName): string {
+  if (ts.isIdentifier(name)) return name.text;
+  const rest = name.elements.find(
+    (element) => ts.isBindingElement(element) && element.dotDotDotToken !== undefined,
+  );
+  return rest && ts.isBindingElement(rest) ? rest.name.getText() : "{}";
 }
 
 /**
@@ -284,6 +412,30 @@ export function countUnknown(
 ): UnknownCount {
   const source = parse(text, file);
   const neverCallbacks = new Set<string>();
+  const openOptions = new Map<string, Set<string>>();
+  const optionReceipts = new Map<string, Set<string>>();
+  const addReceipts = (name: string, node: ts.Node): void => {
+    const receipts = receiptsOf(node, OPTIONS_TAG);
+    if (receipts.length === 0) return;
+    optionReceipts.set(name, new Set([...(optionReceipts.get(name) ?? []), ...receipts]));
+  };
+  const addOptions = (name: string, node: ts.Node, type?: ts.TypeNode): void => {
+    addReceipts(name, node);
+    if (hasModifier(node, ts.SyntaxKind.PrivateKeyword)) return;
+    if (hasModifier(node, ts.SyntaxKind.ProtectedKeyword) || isInternal(node)) return;
+    const { parameters = [] } = node as { parameters?: readonly ts.ParameterDeclaration[] };
+    for (const signature of type
+      ? signaturesOf(type, files)
+      : [{ parameters, bindings: new Map() as Bindings }]) {
+      for (const parameter of signature.parameters) {
+        const named = ts.isIdentifier(parameter.name);
+        if (named && !OPTIONS_NAME.test(parameter.name.text)) continue;
+        if (keysOf(parameter.type, files, signature.bindings) !== "open") continue;
+        const open = openOptions.get(name) ?? new Set();
+        openOptions.set(name, open.add(optionsLabel(parameter.name)));
+      }
+    }
+  };
   const addCallable = (name: string, node: ts.Node, type?: ts.TypeNode): void => {
     if (type && ts.isParenthesizedTypeNode(type)) return addCallable(name, node, type.type);
     if (type && ts.isTypeLiteralNode(type)) {
@@ -305,6 +457,7 @@ export function countUnknown(
     member.isUnknown ||= isUnknown;
     member.receipts.push(...receiptsOf(node));
     members.set(name, member);
+    addReceipts(name, node);
   };
   const exported = new Set<string>();
   for (const statement of source.statements) {
@@ -321,7 +474,10 @@ export function countUnknown(
    */
   const addValue = (name: string, type: ts.TypeNode | undefined, node: ts.Node): void => {
     const literals = objectTypes(type);
-    if (type) addCallable(name, node, type);
+    if (type) {
+      addCallable(name, node, type);
+      addOptions(name, node, type);
+    }
     if (literals.length === 0) add(name, valueIsUnknown(type), node);
     for (const { members: nodes } of literals) {
       for (const member of nodes) {
@@ -329,6 +485,7 @@ export function countUnknown(
         const memberName = `${name}.${member.name.getText(source)}`;
         if (ts.isMethodSignature(member) || ts.isSetAccessorDeclaration(member)) {
           addCallable(memberName, member);
+          addOptions(memberName, member);
         }
         if (ts.isMethodSignature(member) || ts.isGetAccessorDeclaration(member)) {
           add(memberName, isBareUnknown(member.type), member);
@@ -346,14 +503,21 @@ export function countUnknown(
   ): void => {
     for (const node of nodes) {
       if (hasModifier(node, ts.SyntaxKind.PrivateKeyword)) continue;
-      if (ts.isConstructorDeclaration(node)) addCallable(`${owner}.new`, node);
+      if (ts.isConstructorDeclaration(node)) {
+        addCallable(`${owner}.new`, node);
+        addOptions(`${owner}.new`, node);
+      }
       if (!node.name || ts.isPrivateIdentifier(node.name)) continue;
       const isStatic = hasModifier(node, ts.SyntaxKind.StaticKeyword);
       const name = `${owner}${isStatic ? "." : "#"}${node.name.getText(source)}`;
       if (ts.isPropertyDeclaration(node) || ts.isPropertySignature(node)) {
-        if (!isClass && node.type) addCallable(name, node, node.type);
+        if (!isClass && node.type) {
+          addCallable(name, node, node.type);
+          addOptions(name, node, node.type);
+        }
       } else {
         addCallable(name, node);
+        addOptions(name, node);
       }
       if (
         ts.isMethodDeclaration(node) ||
@@ -377,6 +541,7 @@ export function countUnknown(
         if (isShipped(node, name)) {
           add(`${scope}${name}`, isBareUnknown(node.type), node);
           addCallable(`${scope}${name}`, node);
+          addOptions(`${scope}${name}`, node);
         }
       } else if (ts.isVariableStatement(node)) {
         for (const declaration of node.declarationList.declarations) {
@@ -404,8 +569,29 @@ export function countUnknown(
     members: members.size,
     unknown: [],
     neverCallbacks: [...neverCallbacks],
+    openOptions: [],
     faults: [],
   };
+  for (const [name, receipts] of optionReceipts) {
+    const open = openOptions.get(name);
+    for (const receipt of receipts) {
+      const [parameter, ...rest] = receipt.split(/\s+/);
+      if (!/^[\w$]+$/.test(parameter) || !RECEIPT.test(rest.join(" "))) {
+        count.faults.push(
+          `${name}: @${OPTIONS_TAG} takes <parameter> and PERMANENT or CONVERGEABLE <story-id>, ` +
+            `not ${JSON.stringify(receipt)}`,
+        );
+      } else if (!open?.has(parameter)) {
+        count.faults.push(
+          `${name}: @${OPTIONS_TAG} ${parameter}, which is not an option parameter that names no key`,
+        );
+      }
+      open?.delete(parameter);
+    }
+  }
+  for (const [name, open] of openOptions) {
+    for (const parameter of open) count.openOptions.push(`${name}(${parameter})`);
+  }
   for (const [name, { isUnknown, receipts }] of members) {
     if (isUnknown && receipts.length === 0) count.unknown.push(name);
     for (const receipt of receipts) {
@@ -656,6 +842,26 @@ export function neverCallbackExceedances(
   return rows;
 }
 
+/** The files of `current` with more option parameters that name no key than in `base`. */
+export function openOptionsExceedances(
+  base: ReadonlyMap<string, string>,
+  current: ReadonlyMap<string, string>,
+  renamed: ReadonlyMap<string, string> = new Map(),
+): string[] {
+  const above = [...current]
+    .map(([file, text]) => ({ file, now: countUnknown(text, file, current).openOptions }))
+    .filter(({ now }) => now.length > 0);
+  const rows: string[] = [];
+  for (const { file, now } of above) {
+    const from = base.has(file) ? file : (renamed.get(file) ?? file);
+    const then = countUnknown(base.get(from) ?? "", from, base).openOptions;
+    if (now.length <= then.length) continue;
+    const added = now.filter((name) => !then.includes(name));
+    rows.push(`  ${file}: ${then.length} → ${now.length} (${added.join(", ")})`);
+  }
+  return rows;
+}
+
 function withoutComments(text: string, file: string): string {
   return ts.createPrinter({ removeComments: true }).printFile(parse(text, file));
 }
@@ -678,25 +884,28 @@ export function changedTypes(
 }
 
 function list(files: ReadonlyMap<string, string>): string {
-  const packages = new Map<string, { members: number; unknown: number }>();
+  const packages = new Map<string, { members: number; unknown: number; open: number }>();
   for (const [file, text] of files) {
     const name = file.split(path.sep)[1];
-    const row = packages.get(name) ?? { members: 0, unknown: 0 };
-    const { members, unknown } = countUnknown(text, file);
+    const row = packages.get(name) ?? { members: 0, unknown: 0, open: 0 };
+    const { members, unknown, openOptions } = countUnknown(text, file, files);
     packages.set(name, {
       members: row.members + members,
       unknown: row.unknown + unknown.length,
+      open: row.open + openOptions.length,
     });
   }
   const share = ({ members, unknown }: { members: number; unknown: number }): number =>
     members === 0 ? 0 : unknown / members;
-  return [...packages]
+  const rows = [...packages]
     .sort(([a, x], [b, y]) => share(y) - share(x) || (a < b ? -1 : 1))
     .map(
       ([name, row]) =>
-        `${name.padEnd(32)}${String(row.unknown).padStart(6)} of ${String(row.members).padStart(6)}  ${Math.round(share(row) * 100)}%`,
-    )
-    .join("\n");
+        `${name.padEnd(32)}${String(row.unknown).padStart(6)} of ${String(row.members).padStart(6)}  ` +
+        `${`${Math.round(share(row) * 100)}%`.padStart(4)}${String(row.open).padStart(8)} open options`,
+    );
+  const open = [...packages.values()].reduce((sum, row) => sum + row.open, 0);
+  return [...rows, `${open} option parameters name no key`].join("\n");
 }
 
 export async function main(argv: readonly string[] = [], cwd = ROOT_DIR): Promise<string> {
@@ -708,8 +917,10 @@ export async function main(argv: readonly string[] = [], cwd = ROOT_DIR): Promis
   if (current.size === 0) throw new Error("unknown-count gate: run `pnpm build` first");
   if (argv.includes("--list")) return list(current);
   const faults = [...current]
-    .filter(([, text]) => text.includes(`@${TAG}`))
-    .flatMap(([file, text]) => countUnknown(text, file).faults.map((f) => `  ${file}: ${f}`));
+    .filter(([, text]) => text.includes(`@${TAG}`) || text.includes(`@${OPTIONS_TAG}`))
+    .flatMap(([file, text]) =>
+      countUnknown(text, file, current).faults.map((f) => `  ${file}: ${f}`),
+    );
   if (faults.length > 0) throw new Error(`unknown-count gate:\n${faults.join("\n")}`);
 
   const i = argv.indexOf("--base");
@@ -737,6 +948,15 @@ export async function main(argv: readonly string[] = [], cwd = ROOT_DIR): Promis
         `callback with a \`never\` parameter than at ${baseRef} (${ref.slice(0, 10)}):\n` +
         `${never.join("\n")}\nGive the callback's parameter the type the Ruby method yields, or ` +
         `\`unknown\` where Ruby does not know it.`,
+    );
+  }
+  const open = openOptionsExceedances(base, current, renamed);
+  if (open.length > 0) {
+    throw new Error(
+      `unknown-count gate: ${open.length} declaration file(s) with more option parameters that ` +
+        `name no key than at ${baseRef} (${ref.slice(0, 10)}):\n${open.join("\n")}\n` +
+        `Name the keys the Ruby method reads in the parameter's type. Where there is no key to ` +
+        `name, write \`@${OPTIONS_TAG} <parameter> PERMANENT\` in the method's JSDoc.`,
     );
   }
   const grew = unknownExceedances(base, current, renamed);

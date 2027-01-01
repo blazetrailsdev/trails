@@ -1,20 +1,21 @@
 import { expect, it as vitestIt } from "vitest";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { Thread } from "@blazetrails/ruby-compat/thread";
-import type { Store, StoreOptions } from "../../../lib/cache/store.js";
+import type { Store } from "../../../lib/cache/store.js";
+import type { CacheOptions } from "../../../lib/cache/index.js";
 import { lookupStore } from "../../../lib/cache.js";
 import { assertNothingRaised } from "../../../lib/testing/assertions.js";
 
 /** @internal */
 export interface ConnectionPoolBehaviorHost {
   store: unknown[];
-  storeOptions?(): StoreOptions;
+  storeOptions?(): CacheOptions;
   emulatingLatency(block: () => Promise<void>): Promise<void>;
 }
 
 export function connectionPoolBehavior(host?: ConnectionPoolBehaviorHost): void {
   const it = host ? vitestIt : vitestIt.skip;
-  const storeOptions = (): StoreOptions => host!.storeOptions?.() ?? {};
+  const storeOptions = (): CacheOptions => host!.storeOptions?.() ?? {};
 
   it("connection pool", async () => {
     const threads: Thread<Promise<unknown>>[] = [];

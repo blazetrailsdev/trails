@@ -34,8 +34,8 @@ export class Options extends Struct.new("name", "format", "include", "exclude", 
   private includeSet: boolean;
   private nameSet: boolean;
 
-  static fromHash(hash: Record<string, unknown>): Options {
-    const name = (hash.name ?? null) as string | false | null;
+  static fromHash(hash: WrapParametersOptions): Options {
+    const name = hash.name ?? null;
     const format = rbFArray(hash.format) as string[];
     const include =
       hash.include != null && hash.include !== false
@@ -187,15 +187,24 @@ export interface WrapperHostClass {
 /** @internal */
 export function _setWrapperOptions(
   this: { _wrapperOptions: Options },
-  options: Record<string, unknown>,
+  options: WrapParametersOptions,
 ): void {
   this._wrapperOptions = Options.fromHash(options);
 }
 
+type WrapModelClass = (abstract new (...args: never[]) => unknown) & WrapModel;
+
+export type WrapParametersOptions = {
+  name?: string | false | null;
+  format?: string | readonly string[] | null;
+  include?: string | readonly string[] | false | null;
+  exclude?: string | readonly string[] | false | null;
+};
+
 export function wrapParameters(
   this: WrapperHostClass,
-  nameOrModelOrOptions: unknown,
-  options: Record<string, unknown> = {},
+  nameOrModelOrOptions: WrapParametersOptions | WrapModelClass | string | false | null | undefined,
+  options: WrapParametersOptions = {},
 ): void {
   let model: unknown = null;
 
