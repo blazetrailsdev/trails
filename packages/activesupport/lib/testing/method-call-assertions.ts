@@ -25,38 +25,36 @@ interface MockComparison {
   relations: Set<{ inspect(): unknown }>;
 }
 
-function isLoadedByOneQuery(relation: AsyncRelation): boolean {
-  if (relation.proxyAssociation?.reflection.options.disableJoins) return false;
-  return !(
-    "loadTarget" in relation &&
-    (relation.includesValues.length > 0 || relation.preloadValues.length > 0)
+function isLoadedByPool(relation: AsyncRelation, pool: unknown): boolean {
+  return relation.whereClause.predicates.every(({ innerRelations = [] }) =>
+    innerRelations.every((inner) => {
+      const innerRelation = "relation" in inner ? inner.relation : inner;
+      return innerRelation.model.connectionPool() === pool && isLoadedByPool(innerRelation, pool);
+    }),
   );
 }
 
-async function loadAtCall(relation: AsyncRelation): Promise<void> {
-  if (relation.loaded || relation._loadResult || !isLoadedByOneQuery(relation)) {
-    await relation.records();
-    return;
+async function loadAtCall(relation: AsyncRelation): Promise<unknown[]> {
+  if (relation._isRecordsSynchronous) return relation.toAry()!;
+  if (relation.loaded) return [...(await relation.records())];
+  const memory: unknown[] = [];
+  let copy: AsyncRelation;
+  if (relation.scope && "loadTarget" in relation) {
+    if (relation.proxyAssociation!.isViolatesStrictLoading()) return relation.records();
+    memory.push(...relation.target!.filter((record) => !record.isPersisted()));
+    copy = relation.scope().clone();
+  } else {
+    copy = relation.clone();
   }
-  const { skipPreloadingValue } = relation;
-  let queried = false;
-  const load = async () => {
-    if (relation.loaded) return;
-    relation.skipPreloadingValue = true;
-    try {
-      await relation.records();
-      queried = true;
-    } finally {
-      relation.skipPreloadingValue = skipPreloadingValue;
-    }
-  };
-  await withLock(relation, load);
-  if (queried && !skipPreloadingValue && !("loadTarget" in relation)) {
-    await relation.preloadAssociations(await relation.records());
-  }
+  copy.skipPreloadingBang();
+  const load = () => copy.records();
+  const persisted = isLoadedByPool(copy, copy.model.connectionPool())
+    ? withLock(copy, load)
+    : load();
+  return [...((await persisted) as unknown[]), ...memory];
 }
 
-function withLock(relation: AsyncRelation, block: () => Promise<void>): unknown {
+function withLock(relation: AsyncRelation, block: () => Promise<unknown[]>): unknown {
   const pool = relation.model.connectionPool();
   let locked = false;
   let result: unknown;
@@ -77,7 +75,7 @@ export class Mock {
   #expectedCalls = new Map<string, MockCall[]>();
   #actualCalls = new Map<string, MockCall[]>();
   #comparisons: MockComparison[] = [];
-  #loads: Promise<void>[] = [];
+  #loads: Promise<unknown[]>[] = [];
 
   /** @noRailsEquivalent PERMANENT */
   expect(
@@ -501,7 +499,7 @@ export function assertMock(mock: Mock): void {
 function caseEqual(
   expected: unknown,
   actual: unknown,
-  load: (relation: AsyncRelation) => Promise<unknown>,
+  load: (relation: AsyncRelation) => Promise<unknown[]>,
 ): unknown {
   const matcher = expected as { caseEquals?: unknown } | null | undefined;
   if (typeof matcher?.caseEquals === "function") {

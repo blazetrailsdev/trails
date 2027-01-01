@@ -1281,6 +1281,10 @@ function refute(test: unknown, msg: string | (() => string) | null = null): true
 
 const E = "";
 
+interface DeferredIds {
+  innerRelations?: (AsyncRelation | { relation: AsyncRelation })[];
+}
+
 /** @noRailsEquivalent PERMANENT */
 export interface AsyncRelation {
   model: {
@@ -1292,14 +1296,15 @@ export interface AsyncRelation {
     };
   };
   loaded: boolean;
-  _loadResult: Promise<unknown> | null;
-  skipPreloadingValue: boolean;
-  includesValues: unknown[];
-  preloadValues: unknown[];
-  proxyAssociation?: { reflection: { options: { disableJoins?: boolean } } };
-  loadTarget?(): Promise<unknown>;
+  _isRecordsSynchronous: boolean;
+  whereClause: { predicates: DeferredIds[] };
+  target?: { isPersisted(): boolean }[];
+  proxyAssociation?: { isViolatesStrictLoading(): boolean };
+  scope?(): AsyncRelation;
+  clone(): AsyncRelation;
+  skipPreloadingBang(): AsyncRelation;
+  toAry(): unknown[] | null;
   records(): Promise<unknown[]>;
-  preloadAssociations(records: unknown[]): Promise<void>;
 }
 
 type Records = AsyncEquals & AsyncRelation;
@@ -1336,7 +1341,7 @@ function isQueried(relation: Records, other: unknown): boolean {
 export function equal(
   exp: unknown,
   act: unknown,
-  { load }: { load?: (relation: AsyncRelation) => Promise<unknown> } = {},
+  { load }: { load?: (relation: AsyncRelation) => Promise<unknown[]> } = {},
 ): boolean | undefined | Promise<boolean | undefined> {
   const comparisons: (() => unknown)[] = [];
   let result = false;
@@ -1346,12 +1351,22 @@ export function equal(
       "equals",
       (self, equals, [other]) => {
         const operand = Array.isArray(other) ? [...(other as unknown[])] : other;
-        const compare = () => equals.call(self, operand);
-        if (load && isQueried(self as Records, operand)) {
-          const loads = Promise.allSettled([self, operand].filter(isRecords).map(load));
-          comparisons.push(() => loads.then(compare));
+        const queried = isQueried(self as Records, operand);
+        if (comparisons.length === 0 && !queried) return equals.call(self, operand);
+        if (load && queried) {
+          const loads = Promise.allSettled([
+            load(self as Records),
+            isRecords(operand) ? load(operand) : operand,
+          ]);
+          comparisons.push(async () => {
+            const [records, others] = (await loads).map((loaded) => {
+              if (loaded.status === "rejected") throw loaded.reason;
+              return loaded.value;
+            });
+            return Array.isArray(others) ? rbEqual(records, others) : rbEqual(others, records);
+          });
         } else {
-          comparisons.push(compare);
+          comparisons.push(() => equals.call(self, operand));
         }
         return true;
       },
