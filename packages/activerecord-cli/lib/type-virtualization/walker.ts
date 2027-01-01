@@ -2287,7 +2287,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
   };
   const memberOfClass = (holder: string, name: string, type: string, absent = ""): string => {
     const key = JSON.stringify(name);
-    return `(${holder} extends infer __H ? 0 extends 1 & __H ? any : __H extends { ${key}?: infer __F } ? 0 extends 1 & __F ? any : __H extends { ${key}: ${type} } ? __R : __H extends { ${key}?: ${type} } ? __R${absent} : unknown : unknown : never)`;
+    return `(${holder} extends infer __H ? 0 extends 1 & __H ? any : __H extends { ${key}: infer __F } ? 0 extends 1 & __F ? any : __F extends ${type} ? __R : unknown : __H extends { ${key}?: infer __F } ? 0 extends 1 & __F ? any : __H extends { ${key}?: ${type} } ? __R${absent} : unknown : unknown : never)`;
   };
   const nativeProperty = (name: string, isStatic: boolean): Text => {
     const prototype = isStatic ? Function.prototype : Object.prototype;

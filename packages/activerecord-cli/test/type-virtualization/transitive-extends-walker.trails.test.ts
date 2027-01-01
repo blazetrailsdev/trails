@@ -1922,6 +1922,8 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
           `const self = this;\nclass L { rel = self; a: any = 1; }\nreturn new L()!.rel${".where(a)".repeat(10)};`,
           "Relation<Post, false, Post>",
         ],
+        ["const self = this;\nclass L { rel = self; }\nreturn new L()!.toString();", "string"],
+        ["const self = this;\nclass L { rel = self; }\nreturn L!.name;", "string"],
         ["class L { a: any = 1; }\nreturn new L().a();", "any"],
         ["class L { a: any = 1; }\nreturn new L().a.b();", "any"],
         ["class L { static a: any = 1; }\nreturn L.a();", "any"],
