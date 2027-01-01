@@ -621,6 +621,12 @@ export interface FormBuilder {
   emailField(method: unknown, options?: TextFieldOptions): unknown;
   numberField(method: unknown, options?: NumberFieldOptions): unknown;
   rangeField(method: unknown, options?: NumberFieldOptions): unknown;
+  checkBox(
+    method: unknown,
+    options?: CheckboxOptions,
+    checkedValue?: unknown,
+    uncheckedValue?: unknown,
+  ): unknown;
 }
 
 export class FormBuilder {
@@ -917,7 +923,6 @@ export class FormBuilder {
     );
   }
 
-  declare checkBox: FormBuilder["checkbox"];
   static {
     this.prototype.checkBox = this.prototype.checkbox;
     rbClearMethodCache();

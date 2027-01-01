@@ -89,6 +89,9 @@ describe("a FormBuilder subclass", () => {
       override hiddenField(method: unknown, options: TextFieldOptions = {}): unknown {
         return super.hiddenField(method, options);
       }
+      override checkBox(method: unknown, options: CheckboxOptions = {}): unknown {
+        return super.checkBox(method, options);
+      }
     }
     expectTypeOf(LabelledFormBuilder).toExtend<typeof FormBuilder>();
   });
