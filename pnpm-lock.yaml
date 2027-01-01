@@ -2707,6 +2707,9 @@ importers:
       '@blazetrails/arel':
         specifier: workspace:*
         version: link:../arel
+      '@blazetrails/connection-pool':
+        specifier: workspace:*
+        version: link:../connection-pool
       '@blazetrails/dalli':
         specifier: workspace:*
         version: link:../dalli
