@@ -1,5 +1,4 @@
 import * as ts from "../type-virtualization/ts-ast.js";
-import { ATTRIBUTE_TYPE_MAP } from "../type-virtualization/type-registry.js";
 
 export interface DumpColumnSchema {
   type: string;
@@ -10,6 +9,8 @@ export interface DumpColumnSchema {
 export type SchemaColumnsByTable = Record<string, Record<string, DumpColumnSchema>>;
 
 const DEFAULT_PK_TYPE = "bigint";
+
+const SERIAL_TYPES: Readonly<Record<string, string>> = { serial: "integer", bigserial: "bigint" };
 
 export function strLiteral(node: ts.Node | undefined): string | undefined {
   if (!node) return undefined;
@@ -67,8 +68,7 @@ export function parseCreateTable(
   return { name, opts, arrowBody };
 }
 
-/** @internal */
-export function idTypeOf(opts: ts.ObjectLiteralExpression | undefined): string | undefined {
+function idTypeOf(opts: ts.ObjectLiteralExpression | undefined): string | undefined {
   const idVal = opts && objPropValue(opts, "id");
   return strLiteral(
     idVal && ts.isObjectLiteralExpression(idVal) ? objPropValue(idVal, "type") : idVal,
@@ -78,21 +78,19 @@ export function idTypeOf(opts: ts.ObjectLiteralExpression | undefined): string |
 /** @internal */
 export function synthesizePk(
   opts: ts.ObjectLiteralExpression | undefined,
+  defaultIdType: string = DEFAULT_PK_TYPE,
 ): { name: string; col: DumpColumnSchema } | null {
-  if (!opts) return { name: "id", col: { type: DEFAULT_PK_TYPE, null: false, primaryKey: 0 } };
+  if (!opts) return { name: "id", col: { type: defaultIdType, null: false, primaryKey: 0 } };
 
   const idVal = objPropValue(opts, "id");
   const pkVal = objPropValue(opts, "primaryKey");
 
   if (isArrayLiteral(pkVal) || isFalse(idVal)) return null;
-  const idType = idTypeOf(opts)?.replace(/^serial$/, "integer");
+  const idType = idTypeOf(opts) ?? defaultIdType;
   return {
     name: strLiteral(pkVal) ?? "id",
     col: {
-      type:
-        idType !== undefined && Object.hasOwn(ATTRIBUTE_TYPE_MAP, idType)
-          ? idType
-          : DEFAULT_PK_TYPE,
+      type: Object.hasOwn(SERIAL_TYPES, idType) ? SERIAL_TYPES[idType] : idType,
       null: false,
       primaryKey: 0,
     },

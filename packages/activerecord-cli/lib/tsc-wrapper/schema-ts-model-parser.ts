@@ -8,7 +8,6 @@ import {
   type DumpColumnSchema,
   strLiteral,
   objPropValue,
-  idTypeOf,
   parseCreateTable,
   synthesizePk,
   walkBody,
@@ -36,8 +35,6 @@ function defaultIdTypeOf(node: ts.Node): string | undefined {
   return node.forEachChild(defaultIdTypeOf);
 }
 
-const SERIAL_TYPES: Readonly<Record<string, string>> = { serial: "integer", bigserial: "bigint" };
-
 /** @internal */
 function primaryKeyFor(
   opts: ts.ObjectLiteralExpression | undefined,
@@ -53,11 +50,9 @@ function primaryKeyFor(
       .filter((n): n is string => n !== undefined);
     return { primaryKey: names, idColumn: null };
   }
-  const pk = synthesizePk(opts);
+  const pk = synthesizePk(opts, defaultIdType);
   if (!pk) return { primaryKey: null, idColumn: null };
-  const idType = idTypeOf(opts) ?? defaultIdType;
-  const type = Object.hasOwn(SERIAL_TYPES, idType) ? SERIAL_TYPES[idType] : idType;
-  return { primaryKey: pk.name, idColumn: { name: pk.name, type, null: pk.col.null } };
+  return { primaryKey: pk.name, idColumn: { name: pk.name, type: pk.col.type, null: pk.col.null } };
 }
 
 /** @internal */
