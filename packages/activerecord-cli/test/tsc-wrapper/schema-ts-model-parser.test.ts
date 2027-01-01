@@ -251,6 +251,21 @@ describe("parseSchemaForModels", () => {
     ]);
   });
 
+  it("reads the serial columns of a composite primary key as the integers they are", () => {
+    const shops = tableNamed(
+      `
+      export default async function defineSchema(ctx) {
+        await ctx.createTable("shops", { primaryKey: ["region_id", "id"] }, (t) => {
+          t.serial("region_id", { null: false });
+          t.bigserial("id", { null: false });
+        });
+      }
+    `,
+      "shops",
+    );
+    expect(shops.columns.map(({ type }) => type)).toEqual(["integer", "bigint"]);
+  });
+
   it("reads the columns of a composite foreign key", () => {
     const books = tableNamed(
       `

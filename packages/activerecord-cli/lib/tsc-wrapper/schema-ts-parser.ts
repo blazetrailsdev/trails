@@ -12,6 +12,10 @@ const DEFAULT_PK_TYPE = "bigint";
 
 const SERIAL_TYPES: Readonly<Record<string, string>> = { serial: "integer", bigserial: "bigint" };
 
+function columnTypeOf(schemaType: string): string {
+  return Object.hasOwn(SERIAL_TYPES, schemaType) ? SERIAL_TYPES[schemaType] : schemaType;
+}
+
 export function strLiteral(node: ts.Node | undefined): string | undefined {
   if (!node) return undefined;
   if (ts.isStringLiteral(node)) return node.text;
@@ -91,7 +95,7 @@ export function synthesizePk(
   return {
     name: strLiteral(pkVal) ?? "id",
     col: {
-      type: Object.hasOwn(SERIAL_TYPES, idType) ? SERIAL_TYPES[idType] : idType,
+      type: columnTypeOf(idType),
       null: false,
       primaryKey: 0,
     },
@@ -141,7 +145,7 @@ function parseColumnStatement(stmt: ts.Statement): { colName: string; col: DumpC
     if (isArray) {
       return [{ colName, col: { type: "array", null: !nullFalse, arrayElementType: sqlType } }];
     }
-    const col: DumpColumnSchema = { type: sqlType, null: !nullFalse };
+    const col: DumpColumnSchema = { type: columnTypeOf(sqlType), null: !nullFalse };
     return [{ colName, col }];
   }
 
@@ -160,7 +164,7 @@ function parseColumnStatement(stmt: ts.Statement): { colName: string; col: DumpC
     return [{ colName, col }];
   }
 
-  const col: DumpColumnSchema = { type: method, null: !nullFalse };
+  const col: DumpColumnSchema = { type: columnTypeOf(method), null: !nullFalse };
   return [{ colName, col }];
 }
 

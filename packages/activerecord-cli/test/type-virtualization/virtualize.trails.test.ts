@@ -919,6 +919,14 @@ describe("virtualize — deltas", () => {
       'createTable("tokens", { primaryKey: ["key", "shop_id"] }, (t) => { t.column("key", "ulid"); t.integer("shop_id"); })',
       `[${scalar}, number]`,
     ],
+    [
+      'createTable("tokens", { primaryKey: ["shop_id", "id"] }, (t) => { t.bigint("shop_id"); t.bigserial("id"); })',
+      "[number, number]",
+    ],
+    [
+      'createTable("tokens", { primaryKey: ["shop_id", "id"] }, (t) => { t.serial("shop_id"); t.column("id", "bigserial"); })',
+      "[number, number]",
+    ],
   ])("types `id` from ctx.%s", (call, expected) => {
     const { text } = virtualize("export class Token extends Base {}\n", "token.ts", {
       schemaColumnsByTable: parseSchemaTs(`ctx.${call};`, "schema.ts"),
