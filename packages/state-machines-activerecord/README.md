@@ -9,7 +9,7 @@ gem 0.305.0, over [`@blazetrails/state-machines`](../state-machines/README.md).
 ## Install
 
 ```sh
-pnpm add @blazetrails/state-machines-activerecord
+pnpm add @blazetrails/state-machines @blazetrails/state-machines-activerecord
 ```
 
 ## Example

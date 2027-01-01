@@ -102,6 +102,16 @@ describe("virtualize — state machines", () => {
       `state: "a" | "b" | "on" | "off"; event: "e" | "f" | "g"`,
     ],
     [
+      "a Map with several keys that are not literals",
+      `(m) => { m.event("e", (e) => e.transition(new Map([[any, "b"], [same, "c"]]))); }`,
+      `state: "b" | "c"; event: "e"`,
+    ],
+    [
+      "options with a computed key",
+      `{ [KEY]: VALUE, initial: "z" }, (m) => { m.event("e"); }`,
+      `state: "z"; event: "e"`,
+    ],
+    [
       "conditions that name no state",
       `(m) => { m.event("e", (e) => e.transition({ a: "b", if: "x", ifState: { other: "y" }, after: "z" })); m.beforeTransition({ c: "d", on: "q", do: "w" }); }`,
       `state: "a" | "b" | "c" | "d"; event: "e"`,
@@ -161,6 +171,15 @@ describe("virtualize — state machines", () => {
       ),
     };
   };
+  test.each([
+    ["an interface", model("", "export interface Vehicle extends Foo {}\n")],
+    ["a registered macro", model(`this.hasRichText("body");`)],
+    ["a machine", model(machine(`(m) => { m.event("e"); }`))],
+  ])("a subclass keeps its own scope over a static method of a model with %s", (_name, parent) => {
+    const text = parent.replace("  static {", "  static active() { return 1; }\n  static {");
+    const child = car(`this.scope("active", (rel) => rel);`);
+    expect(statics(carText(child, inheritedFrom(text)))).toContain("active");
+  });
   const car = (body: string, before = ""): string =>
     `${before}export class Car extends Vehicle {\n  static {\n    ${body}\n  }\n}\n`;
   const carText = (text: string, parent: Partial<VirtualizeOptions>): string =>

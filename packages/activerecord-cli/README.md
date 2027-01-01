@@ -400,9 +400,9 @@ It also has the class's `superName`, and what a macro needs to read more of its 
 
 - `partialCalls` are the same calls, where an argument that can be read in part is not the
   unknown symbol. An options object has the entries that were read, and under the unknown
-  symbol the values whose keys were not. `new Map([…])` is a `Map`. A method call, such as
-  `any.except("on")`, is an object with its `name` and `args` under
-  `Symbol.for("@blazetrails/method-call")`.
+  symbol a list with `[value]` for each computed key and `[]` for each spread. A method call,
+  such as `any.except("on")`, is an object with its `name` and `args` under
+  `Symbol.for("@blazetrails/method-call")`, and so is `new Map([…])`, whose name is `Map`.
 - `writtenInterfaces` are the types the model's own `interface` lines extend, each with its
   `name` and the string literals in its type argument, its `shape`.
 - `superclasses` has the `partialCalls` and `writtenInterfaces` of each superclass, topmost

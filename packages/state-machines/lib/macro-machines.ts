@@ -71,25 +71,24 @@ const CALLBACK_KEYS = [
 const isBlock = (arg: unknown): arg is Block => typeof arg === "function";
 
 const isOptions = (arg: unknown): arg is Options =>
-  typeof arg === "object" &&
-  arg !== null &&
-  !Array.isArray(arg) &&
-  !(arg instanceof Map) &&
-  !(METHOD_CALL in arg);
+  typeof arg === "object" && arg !== null && !Array.isArray(arg) && !(METHOD_CALL in arg);
+
+const argsOf = (arg: unknown, callee: string): Args => {
+  if (typeof arg !== "object" || arg === null || !(METHOD_CALL in arg)) return [];
+  const { name, args } = arg[METHOD_CALL] as { name: string; args: Args };
+  return name === callee ? args : [];
+};
 
 const option = (arg: unknown, key: string): unknown => (isOptions(arg) ? arg[key] : undefined);
 
 function addNames(out: Set<string>, arg: unknown): void {
   if (typeof arg === "string") out.add(arg);
-  else if (Array.isArray(arg) || arg instanceof Map) for (const each of arg) addNames(out, each);
-  else if (typeof arg === "object" && arg !== null && METHOD_CALL in arg) {
-    const { name, args } = arg[METHOD_CALL] as { name: string; args: Args };
-    if (name === "except") addNames(out, args[0]);
-  }
+  else if (Array.isArray(arg)) for (const each of arg) addNames(out, each);
+  else for (const excluded of argsOf(arg, "except").slice(0, 1)) addNames(out, excluded);
 }
 
 function addRequirements(out: Set<string>, arg: unknown, reserved: readonly string[]): void {
-  if (arg instanceof Map) return addNames(out, arg);
+  addNames(out, argsOf(arg, "Map")[0]);
   if (!isOptions(arg)) return;
   const isExplicit = STATE_KEYS.some((key) => key in arg);
   for (const [key, value] of Object.entries(arg)) {
@@ -142,7 +141,7 @@ function readCall(call: Args): Call {
   const isRead = options !== undefined || args.length === 0 || isBlock(args[0]);
   const block = args.find(isBlock);
 
-  const isSpread = ((options?.[UNKNOWN] ?? []) as Args).includes(UNKNOWN);
+  const isSpread = ((options?.[UNKNOWN] ?? []) as Args[]).some((value) => value.length === 0);
   const named = (key: string): string | false | undefined => {
     const value = options?.[key];
     if (isSpread) return false;

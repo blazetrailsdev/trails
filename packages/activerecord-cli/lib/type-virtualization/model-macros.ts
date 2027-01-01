@@ -32,9 +32,11 @@ export type PartialArgument =
   | undefined
   | typeof UNKNOWN
   | readonly PartialArgument[]
-  | ReadonlyMap<PartialArgument, PartialArgument>
   | { readonly [METHOD_CALL]: { readonly name: string; readonly args: PartialArguments } }
-  | { readonly [option: string]: PartialArgument; readonly [UNKNOWN]?: readonly PartialArgument[] };
+  | {
+      readonly [option: string]: PartialArgument;
+      readonly [UNKNOWN]?: readonly (readonly PartialArgument[])[];
+    };
 
 type Block<Argument> = () => readonly {
   readonly name: string;
@@ -197,10 +199,9 @@ function readArguments<Argument>(
 function readPartialArgument(expression: ts.Expression): PartialArgument {
   const node = unwrapped(expression);
   if (ts.isArrayLiteralExpression(node)) return node.elements.map(readPartialArgument);
-  if (ts.isNewExpression(node) && node.expression.getText() === "Map") {
-    const pairs = node.arguments?.[0] && readPartialArgument(node.arguments[0]);
-    if (!Array.isArray(pairs)) return UNKNOWN;
-    return new Map(pairs.filter(Array.isArray) as [PartialArgument, PartialArgument][]);
+  if (ts.isNewExpression(node)) {
+    const args = readArguments(node.arguments ?? [], readPartialArgument);
+    return { [METHOD_CALL]: { name: node.expression.getText(), args } };
   }
   if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
     const { text } = node.expression.name;
@@ -209,7 +210,7 @@ function readPartialArgument(expression: ts.Expression): PartialArgument {
   }
   if (!ts.isObjectLiteralExpression(node)) return readArgument(node);
   const options: Record<string, PartialArgument> = {};
-  const unnamed: PartialArgument[] = [];
+  const unnamed: PartialArgument[][] = [];
   for (const property of node.properties) {
     const { name } = property as Partial<ts.PropertyAssignment>;
     const value = ts.isPropertyAssignment(property)
@@ -217,7 +218,7 @@ function readPartialArgument(expression: ts.Expression): PartialArgument {
       : UNKNOWN;
     if (name && (ts.isIdentifier(name) || ts.isStringLiteralLikeNode(name)))
       options[name.text] = value;
-    else unnamed.push(value);
+    else unnamed.push(name ? [value] : []);
   }
   return unnamed.length > 0 ? { ...options, [UNKNOWN]: unnamed } : options;
 }

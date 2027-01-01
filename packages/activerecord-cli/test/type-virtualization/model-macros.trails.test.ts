@@ -138,9 +138,9 @@ describe("a registered class macro", () => {
     expect(seen!.calls).toEqual([[UNKNOWN, UNKNOWN, UNKNOWN]]);
     expect(seen!.partialCalls).toEqual([
       [
-        { c: 1, [UNKNOWN]: [UNKNOWN, "b"] },
+        { c: 1, [UNKNOWN]: [[], ["b"]] },
         { [METHOD_CALL]: { name: "except", args: ["d"] } },
-        new Map([["e", "f"]]),
+        { [METHOD_CALL]: { name: "Map", args: [[["e", "f"]]] } },
       ],
     ]);
     expect(seen!.writtenInterfaces).toEqual([

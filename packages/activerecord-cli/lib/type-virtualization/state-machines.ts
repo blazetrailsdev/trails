@@ -12,7 +12,7 @@ import {
 } from "./walker.js";
 
 export interface InheritedStateMachines {
-  staticMembers: readonly string[];
+  staticMembers?: readonly string[];
   superclasses?: readonly CallingClass[];
   writtenStatics?: readonly string[];
   reflections?: readonly Reflection[];
@@ -144,7 +144,7 @@ export function inheritedStateMachines(
   }
   const ownOf = (key: string): InheritedStateMachines | undefined => {
     const own = declaredBy(key);
-    return flagged.has(key) ? { staticMembers: [], ...own, ...rewritten(key) } : own;
+    return flagged.has(key) ? { ...own, ...rewritten(key) } : own;
   };
   const registered = (own: InheritedStateMachines | undefined): CallingClass[] =>
     (own?.superclasses ?? []).map((klass) => ({
@@ -159,7 +159,6 @@ export function inheritedStateMachines(
     const superKey = superKeys.get(key);
     const root = superKey !== undefined && flagged.has(superKey) && !superKeys.has(superKey);
     const none: InheritedStateMachines = {
-      staticMembers: [],
       ...(root && rewritten(superKey)),
     };
     chains.set(key, none);
@@ -167,7 +166,6 @@ export function inheritedStateMachines(
     const above = chainOf(superKey);
     const own = ownOf(superKey) ?? none;
     const chain = {
-      staticMembers: [...above.staticMembers, ...own.staticMembers],
       superclasses: [...(above.superclasses ?? []), ...registered(own)],
       writtenStatics: [...(above.writtenStatics ?? []), ...(own.writtenStatics ?? [])],
       reflections: [...(own.reflections ?? []), ...(above.reflections ?? [])],
@@ -198,7 +196,6 @@ export function inheritedStateMachines(
     const above = {
       reflections,
       ancestors,
-      staticMembers: hasMacros ? chain.staticMembers : [],
       ...(hasMacros && {
         superclasses: chain.superclasses,
         writtenStatics: chain.writtenStatics,
