@@ -5,10 +5,7 @@ import { Trailtie } from "@blazetrails/trailties/trailtie";
 import { JbuilderHandler } from "./jbuilder-template.js";
 
 type ApiController = { helperMethod(...methods: string[]): void };
-type ActionControllerNamespace = {
-  Helpers: object;
-  ImplicitRender: object;
-};
+type ActionControllerNamespace = { Helpers: object; ImplicitRender: object };
 
 export class Railtie extends Trailtie {
   static {

@@ -1129,7 +1129,6 @@ export async function writeSeatBlocks(
   return wrote;
 }
 
-/** Packages whose engine's loader defines the namespaces of these `dist` directories. */
 const LOADER_ROOTS: Record<string, string> = { actionmailbox: "app/controllers" };
 
 /**

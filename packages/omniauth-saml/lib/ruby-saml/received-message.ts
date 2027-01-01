@@ -7,9 +7,6 @@ import { Utils, type Params } from "./utils.js";
 import { ValidationError } from "./validation-error.js";
 import { BaseDocument } from "./xml-security.js";
 
-const NODE_HEADER =
-  '<node xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">';
-
 type Validation = () => boolean | Promise<boolean>;
 
 /** @noRailsEquivalent PERMANENT */
@@ -88,10 +85,15 @@ export abstract class ReceivedMessage extends SamlMessage {
       );
     }
 
+    const nodeHeader =
+      encryptNode.name === "EncryptedAttribute"
+        ? '<node xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+        : '<node xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">';
+
     let element: Node | null = null;
     try {
       const elemPlaintext = regexp.exec(await Utils.decryptData(encryptNode, privateKey))?.[0];
-      const { root } = BaseDocument.safeLoadXml(`${NODE_HEADER}${elemPlaintext ?? ""}</node>`);
+      const { root } = BaseDocument.safeLoadXml(`${nodeHeader}${elemPlaintext ?? ""}</node>`);
       const elements = this.xpathMatch(root, "./*");
       if (elements.length === 1) element = this.xpathFirst(root, `./a:${name}`);
     } catch {

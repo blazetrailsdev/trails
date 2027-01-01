@@ -775,7 +775,10 @@ function classSearchAncestor(cl: { prototype: object }, c: object): boolean {
 export function rbModInstanceMethod(mod: { prototype: object }, mid: string): UnboundMethod {
   const method = mnewUnbound(mod.prototype, mid);
   if (method !== null) return method;
-  throw new NameError(`undefined method '${mid}' for class '${rbModToS(mod)}'`, mid);
+  throw new NameError(
+    `undefined method '${mid}' for class '${rbModToS(mod as unknown as new () => unknown)}'`,
+    mid,
+  );
 }
 
 /**

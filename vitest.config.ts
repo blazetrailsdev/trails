@@ -1661,8 +1661,6 @@ export default defineConfig({
         },
       },
       {
-        // dalli's suite flushes the memcached the files share, and Minitest runs
-        // the files serially in one process.
         resolve: otherResolve,
         test: {
           name: "dalli",

@@ -516,8 +516,10 @@ export class Client {
       hashAset(safeOpts, key, safeHeaders);
     }
 
-    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- safeOpts may be a Hash or Mash (Map)
-    for (const key of ["body", "params"]) hashDelete(safeOpts, key);
+    /* eslint-disable blazetrails/ruby-compat-native-required -- safeOpts may be a Hash or Mash (Map) */
+    hashDelete(safeOpts, "body");
+    hashDelete(safeOpts, "params");
+    /* eslint-enable blazetrails/ruby-compat-native-required */
     return safeOpts;
   }
 
