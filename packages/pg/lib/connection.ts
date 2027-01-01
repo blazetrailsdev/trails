@@ -824,14 +824,14 @@ export class Connection {
     this._pollStatus = PG.PGRES_POLLING_WRITING;
     this._whichhost = 0;
     const nhosts = engine!._connhost(this.connParams).length;
-    const connect = async (): Promise<void> => {
-      let sslTries = engine!._sslTries(this.connParams, 0);
-      let attempt = 0;
-      let failures = "";
-      for (;;) {
-        const { client, connParams } = this;
-        this._errorMessage =
-          failures + engine!._hostIdentityInfo(client, connParams, this._whichhost);
+    let sslTries = engine!._sslTries(this.connParams, 0);
+    let attempt = 0;
+    let failures = "";
+    const connect = (): void => {
+      const { client, connParams } = this;
+      this._errorMessage =
+        failures + engine!._hostIdentityInfo(client, connParams, this._whichhost);
+      const poll = async (): Promise<void> => {
         const failure = await engine!._connect(
           client,
           connParams,
@@ -852,19 +852,21 @@ export class Connection {
         this._errorMessage = failures;
         if (isRetried) {
           client.connection?.stream?.destroy();
-          this._swapClient(engine!.newClient(connParams, this._whichhost, sslTries[attempt]));
-          continue;
+        } else if (failure.isNextHostTried && this._whichhost + 1 < nhosts) {
+          this._whichhost += 1;
+          sslTries = engine!._sslTries(connParams, this._whichhost);
+          attempt = 0;
+        } else {
+          this._pollStatus = PG.PGRES_POLLING_FAILED;
+          return;
         }
-        if (!failure.isNextHostTried || this._whichhost + 1 >= nhosts) break;
-        this._whichhost += 1;
-        sslTries = engine!._sslTries(connParams, this._whichhost);
-        attempt = 0;
-        this._swapClient(engine!.newClient(connParams, this._whichhost));
-      }
-      this._pollStatus = PG.PGRES_POLLING_FAILED;
+        this._swapClient(engine!.newClient(connParams, this._whichhost, sslTries[attempt]));
+        connect();
+      };
+      const connecting = poll();
+      this._connecting = connecting;
     };
-    const connecting = connect();
-    this._connecting = connecting;
+    connect();
   }
 
   /**
@@ -1797,11 +1799,12 @@ const COMPILED_DEFAULTS: Record<string, string> = {
 };
 
 function conndefaults(): ConninfoOption[] {
+  const vals = _conninfoAddDefaults({});
   return CONNINFO_KEYWORDS.map((keyword) => ({
     keyword,
     envvar: CONNINFO_OPTIONS[keyword].envvar,
     compiled: COMPILED_DEFAULTS[keyword] ?? null,
-    val: env[CONNINFO_OPTIONS[keyword].envvar ?? ""] ?? COMPILED_DEFAULTS[keyword] ?? null,
+    val: vals[keyword],
     label: CONNINFO_OPTIONS[keyword].label,
     dispchar: CONNINFO_OPTIONS[keyword].dispchar,
     dispsize: CONNINFO_OPTIONS[keyword].dispsize,
@@ -1838,9 +1841,19 @@ async function _waitConnecting(
 
 /** @noRailsEquivalent PERMANENT */
 function _conninfoHashOf(conninfo: string): Record<string, unknown> {
-  const hash: Record<string, unknown> = {};
-  for (const h of Connection.conninfoParse(conninfo)) if (h.val != null) hash[h.keyword] = h.val;
+  const vals: Record<string, string | null> = {};
+  for (const h of Connection.conninfoParse(conninfo)) vals[h.keyword] = h.val;
+  return _compact(_conninfoAddDefaults(vals));
+}
+
+/** @noRailsEquivalent PERMANENT */
+function _conninfoAddDefaults(vals: Record<string, string | null>): Record<string, string | null> {
+  const hash: Record<string, string | null> = {};
+  for (const keyword of CONNINFO_KEYWORDS)
+    hash[keyword] = vals[keyword] ?? env[CONNINFO_OPTIONS[keyword].envvar ?? ""] ?? null;
+  if (hash.sslmode === null && env["PGREQUIRESSL"]?.startsWith("1")) hash.sslmode = "require";
   if (hash.sslrootcert === "system") hash.sslmode ??= "verify-full";
+  for (const keyword of CONNINFO_KEYWORDS) hash[keyword] ??= COMPILED_DEFAULTS[keyword] ?? null;
   return hash;
 }
 

@@ -353,54 +353,71 @@ describe("TestLogDevice", () => {
     expect(File.read(`${filename}.${suffix}`)).toMatch(/hello-1/);
   });
 
-  it.each<[string, string, Date, Date | null, Date, Date, string]>([
-    [
-      "test_shifting_midnight_exist_file",
-      "daily",
-      new Date(2014, 0, 2),
-      null,
-      new Date(2014, 0, 2, 23, 59, 59, 999),
-      new Date(2014, 0, 3, 1, 1, 1),
-      "20140102",
-    ],
-    [
-      "test_shifting_weekly_exist_file",
-      "weekly",
-      new Date(2015, 11, 14, 0, 1, 1),
-      new Date(2015, 11, 14, 0, 1, 1),
-      new Date(2015, 11, 19, 12, 34, 56),
-      new Date(2015, 11, 20, 0, 1, 1),
-      "20151219",
-    ],
-    [
-      "test_shifting_monthly_exist_file",
-      "monthly",
-      new Date(2015, 11, 14, 0, 1, 1),
-      new Date(2015, 11, 14, 0, 1, 1),
-      new Date(2015, 11, 31, 12, 34, 56),
-      new Date(2016, 0, 1, 0, 1, 1),
-      "20151231",
-    ],
-  ])("%s", (_name, shiftAge, created, opened, hello1, hello2, suffix) => {
+  const shiftExistFile = (
+    shiftAge: string,
+    created: Date,
+    opened: Date,
+    hello1: Date,
+    hello2: Date,
+  ): string[] => {
     File.open(filename, "w").close();
     utimesSync(filename, created, created);
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(opened ?? hello1);
+    vi.setSystemTime(opened);
     let dev = d(filename, { shiftAge });
     vi.setSystemTime(hello1);
-    dev.write("hello-1\n");
+    dev.write(`${local("%F %H:%M:%S")} hello-1\n`);
     dev.close();
     utimesSync(filename, hello1, hello1);
 
     vi.setSystemTime(hello2);
     dev = d(filename, { shiftAge });
-    dev.write("hello-2\n");
+    dev.write(`${local("%F %H:%M:%S")} hello-2\n`);
     dev.close();
+    return readdirSync(tmp).filter((name) => name.startsWith("log."));
+  };
 
-    expect(File.read(filename)).toMatch(/hello-2/);
-    expect(File.read(filename)).not.toMatch(/hello-1/);
-    expect(readdirSync(tmp).sort()).toEqual(["log", `log.${suffix}`]);
-    expect(File.read(`${filename}.${suffix}`)).toMatch(/hello-1/);
+  it("test_shifting_midnight_exist_file", () => {
+    const hello1 = new Date(2014, 0, 2, 23, 59, 59, 999);
+    shiftExistFile("daily", new Date(2014, 0, 2), hello1, hello1, new Date(2014, 0, 3, 1, 1, 1));
+
+    const cont = File.read(filename);
+    expect(cont).toMatch(/hello-2/);
+    expect(cont).not.toMatch(/hello-1/);
+    expect(File.isExist(`${filename}.20140102`)).toBe(true);
+    expect(File.read(`${filename}.20140102`)).toMatch(/hello-1/);
+  });
+
+  it("test_shifting_weekly_exist_file", () => {
+    const opened = new Date(2015, 11, 14, 0, 1, 1);
+    const hello1 = new Date(2015, 11, 19, 12, 34, 56);
+    const hello2 = new Date(2015, 11, 20, 0, 1, 1);
+    const logs = shiftExistFile("weekly", opened, opened, hello1, hello2);
+
+    let cont = File.read(filename);
+    expect(cont).toMatch(/hello-2/);
+    expect(cont).not.toMatch(/hello-1/);
+    expect(logs).toHaveLength(1);
+    cont = File.read(join(tmp, logs[0]));
+    expect(cont).toMatch(/hello-1/);
+    expect(/^[-\d]+/m.exec(cont)?.[0]).toBe("2015-12-19");
+    expect(/\d+$/.exec(logs[0])?.[0]).toBe("20151219");
+  });
+
+  it("test_shifting_monthly_exist_file", () => {
+    const opened = new Date(2015, 11, 14, 0, 1, 1);
+    const hello1 = new Date(2015, 11, 31, 12, 34, 56);
+    const hello2 = new Date(2016, 0, 1, 0, 1, 1);
+    const logs = shiftExistFile("monthly", opened, opened, hello1, hello2);
+
+    let cont = File.read(filename);
+    expect(cont).toMatch(/hello-2/);
+    expect(cont).not.toMatch(/hello-1/);
+    expect(logs).toHaveLength(1);
+    cont = File.read(join(tmp, logs[0]));
+    expect(cont).toMatch(/hello-1/);
+    expect(/^[-\d]+/m.exec(cont)?.[0]).toBe("2015-12-31");
+    expect(/\d+$/.exec(logs[0])?.[0]).toBe("20151231");
   });
 
   it("test_shifting_dst_change", async () => {

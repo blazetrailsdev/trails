@@ -1,3 +1,4 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { Errno } from "@blazetrails/ruby-compat/errno";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -8,6 +9,7 @@ import {
   getCACertificates,
   type PeerCertificate,
   type SecureContextOptions,
+  type TLSSocket,
 } from "node:tls";
 import pg from "pg";
 import { ConnectionBad, Error as PGError, lookupErrorClass, UnableToSend } from "../exceptions.js";
@@ -64,8 +66,7 @@ export function _sslTries(connParams: Record<string, unknown>, whichhost: number
   const { sslmode } = connParams;
   const { host, hostaddr } = _connhost(connParams)[whichhost];
   if (sslmode === "disable" || (hostaddr === "" && host.startsWith("/"))) return [false];
-  if (sslmode == null ? connParams.requiressl != null : sslmode !== "prefer" && sslmode !== "allow")
-    return [true];
+  if (sslmode != null && sslmode !== "prefer" && sslmode !== "allow") return [true];
   return sslmode === "allow" ? [false, true] : [true, false];
 }
 
@@ -87,11 +88,28 @@ const CHANNEL_BINDINGS = ["disable", "prefer", "require"];
 const SSLMODES = ["disable", "allow", "prefer", "require", "verify-ca", "verify-full"];
 const SSLCERTMODES = ["disable", "allow", "require"];
 
-async function _initializeSsl(connParams: Record<string, unknown>): Promise<ConnectionOptions> {
-  const filename = (value: unknown, name: string): string =>
-    value == null || value === "" ? `${Dir.home()}/.postgresql/${name}` : String(value);
+function _strerror(error: unknown): string {
+  const { code, message } = error as { code?: string; message: string };
+  return code != null && Object.hasOwn(Errno, code)
+    ? new Errno[code as keyof typeof Errno]().message
+    : message;
+}
+
+type SecureOptions = ConnectionOptions & { isCertSent?: boolean };
+
+async function _initializeSsl(connParams: Record<string, unknown>): Promise<SecureOptions> {
+  let homedir: string | null = null;
+  try {
+    homedir = Dir.home();
+  } catch (error) {
+    if (!(error instanceof ArgumentError)) throw error;
+  }
+  const filename = (value: unknown, name: string): string => {
+    if (value != null && value !== "") return String(value);
+    return homedir === null ? "" : `${homedir}/.postgresql/${name}`;
+  };
   const reason = (error: unknown): string =>
-    (error as { reason?: string }).reason ?? (error as Error).message;
+    (error as { reason?: string }).reason ?? _strerror(error);
   const options: SecureContextOptions = {};
 
   const rootcert = filename(connParams.sslrootcert, "root.crt");
@@ -110,14 +128,28 @@ async function _initializeSsl(connParams: Record<string, unknown>): Promise<Conn
     options.ca = ca;
   } else if (String(connParams.sslmode).startsWith("verify")) {
     throw new Error(
-      `root certificate file "${rootcert}" does not exist\n` +
+      (rootcert === ""
+        ? "could not get home directory to locate root certificate file\n"
+        : `root certificate file "${rootcert}" does not exist\n`) +
         "Either provide the file, use the system's trusted roots with sslrootcert=system, " +
         "or change sslmode to disable server certificate verification.",
     );
   }
 
   const cert = filename(connParams.sslcert, "postgresql.crt");
-  if (connParams.sslcertmode !== "disable" && (await File.isExistAsync(cert))) {
+  const isCertPresent =
+    connParams.sslcertmode !== "disable" &&
+    cert !== "" &&
+    (await File.statAsync(cert).then(
+      () => true,
+      (error: unknown) => {
+        if (["ENOENT", "ENOTDIR"].includes(String((error as { code?: string }).code))) return false;
+        throw new Error(`could not open certificate file "${cert}": ${reason(error)}`, {
+          cause: error,
+        });
+      },
+    ));
+  if (isCertPresent) {
     try {
       options.cert = await File.readAsync(cert);
       createSecureContext(options);
@@ -127,6 +159,8 @@ async function _initializeSsl(connParams: Record<string, unknown>): Promise<Conn
       });
     }
     const key = filename(connParams.sslkey, "postgresql.key");
+    if (key === "")
+      throw new Error('certificate does not match private key file "": no private key assigned');
     const buf = await File.statAsync(key).catch((error: unknown) => {
       throw new Error(
         (error as { code?: string }).code === "ENOENT"
@@ -155,8 +189,27 @@ async function _initializeSsl(connParams: Record<string, unknown>): Promise<Conn
 
   return {
     secureContext: createSecureContext(options),
+    isCertSent: isCertPresent,
     ...(options.ca === undefined ? {} : { rejectUnauthorized: true }),
   };
+}
+
+function _requireClientCert(connection: Protocol): void {
+  connection.on("authenticationOk", () => {
+    const stream = connection.stream as Partial<TLSSocket>;
+    const isRequested = (stream.getSharedSigalgs?.().length ?? 0) > 0;
+    const isSent = (connection.ssl as SecureOptions | undefined)?.isCertSent === true;
+    if (isRequested && isSent) return;
+    connection.emit(
+      "error",
+      new Error(
+        isRequested
+          ? "server accepted connection without a valid SSL certificate"
+          : "server did not request an SSL certificate",
+      ),
+    );
+    connection.stream.destroy();
+  });
 }
 
 function _requireChannelBinding(client: Client, connection: Protocol): void {
@@ -216,28 +269,33 @@ function _verifyPeerNameMatchesCertificate(host: string, cert: PeerCertificate):
 
 function _connectFailureReason(
   error: unknown,
+  isConnected: boolean,
   isHandshake: boolean,
   isUnverified: boolean,
   isSocket: boolean,
 ): string {
   if (error instanceof pg.DatabaseError) return emptyResult(error).errorMessage();
-  const { code, message } = error as { code?: string; message: string };
+  const { code, message, syscall } = error as { code?: string; message: string; syscall?: string };
+  const closed =
+    "server closed the connection unexpectedly\n" +
+    "\tThis probably means the server terminated abnormally\n" +
+    "\tbefore or while processing the request.\n";
   if (message === "The server does not support SSL connections")
     return "server does not support SSL, but SSL was required\n";
-  if (message === "Connection terminated unexpectedly")
-    return (
-      "server closed the connection unexpectedly\n" +
-      "\tThis probably means the server terminated abnormally\n" +
-      "\tbefore or while processing the request.\n"
-    );
+  const strerror = _strerror(error);
+  if (!isConnected)
+    return isSocket
+      ? `${strerror}\n\tIs the server running locally and accepting connections on that socket?\n`
+      : `${strerror}\n\tIs the server running on that host and accepting TCP/IP connections?\n`;
+  if (isHandshake && code === "ECONNRESET")
+    return syscall == null
+      ? "SSL error: unexpected eof while reading\n"
+      : `${closed}SSL SYSCALL error: ${strerror}\n`;
+  if (message === "Connection terminated unexpectedly" || code === "ECONNRESET" || code === "EPIPE")
+    return closed;
   if (isHandshake && code != null)
     return `SSL error: ${isUnverified ? "certificate verify failed" : message}\n`;
-  if (code == null || !Object.hasOwn(Errno, code)) return `${message}\n`;
-  const strerror = new Errno[code as keyof typeof Errno]().message;
-  if (code !== "ECONNREFUSED" && code !== "ENOENT") return `${strerror}\n`;
-  return isSocket
-    ? `${strerror}\n\tIs the server running locally and accepting connections on that socket?\n`
-    : `${strerror}\n\tIs the server running on that host and accepting TCP/IP connections?\n`;
+  return `${strerror}\n`;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -255,6 +313,20 @@ export async function _connect(
 } | null> {
   const { connection } = client;
   const { channelBinding } = connParams;
+  const { port } = _connhost(connParams)[whichhost];
+  const isInteger = port === "" || /^\s*[-+]?\d+\s*$/.test(port);
+  if (!isInteger || (port !== "" && (Number(port) < 1 || Number(port) > 65535))) {
+    const message = isInteger
+      ? `invalid port number: "${port}"\n`
+      : `invalid integer value "${port}" for connection option "port"\n`;
+    return {
+      error: new Error(message),
+      message,
+      isSslRetried: false,
+      isSslRefused: false,
+      isNextHostTried: isInteger,
+    };
+  }
   let sslError: unknown = null;
   let connected = false;
   let reply: Uint8Array | null = null;
@@ -280,6 +352,7 @@ export async function _connect(
   connection?.once?.("authenticationOk", () => (authenticated = true));
   if (channelBinding === "require" && connection != null)
     _requireChannelBinding(client, connection);
+  if (connParams.sslcertmode === "require" && connection != null) _requireClientCert(connection);
   try {
     if (useSsl && connection?.ssl) {
       await _initializeSsl(connParams).then(
@@ -303,6 +376,7 @@ export async function _connect(
         : identity +
           _connectFailureReason(
             error,
+            connected,
             isHandshake,
             authorizationError != null,
             hostaddr === "" && host.startsWith("/"),

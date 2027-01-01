@@ -1,12 +1,14 @@
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type AddressInfo, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { TLSSocket } from "node:tls";
+import { type SecureVersion, TLSSocket } from "node:tls";
 import { fileURLToPath } from "node:url";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Dir } from "@blazetrails/ruby-compat/dir";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import pg from "pg";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { PG } from "../lib/index.js";
 
 const SSL_REQUEST = 80877103;
@@ -29,12 +31,24 @@ const fatal = (code: string, fields: string) =>
   message("E", `SFATAL\0VFATAL\0C${code}\0${fields}\0\0`);
 const REFUSED = fatal("28000", "Mno pg_hba.conf entry");
 
+const CLOSED =
+  "server closed the connection unexpectedly\n" +
+  "\tThis probably means the server terminated abnormally\n" +
+  "\tbefore or while processing the request.\n";
+const RESET = Buffer.from("reset");
+
 const servers: Server[] = [];
 const sockets = new Set<Socket>();
 
 const pghost = env["PGHOST"];
+const saved: [string, string | undefined][] = [];
+const stubEnv = (name: string, value: string | undefined) => {
+  saved.push([name, env[name]]);
+  setEnv(name, value);
+};
 beforeAll(() => setEnv("PGHOST", undefined));
 afterAll(() => setEnv("PGHOST", pghost));
+afterEach(() => saved.splice(0).forEach(([name, value]) => setEnv(name, value)));
 
 afterEach(async () => {
   for (const socket of sockets) socket.destroy();
@@ -44,7 +58,11 @@ afterEach(async () => {
 
 async function serve(
   reply: Buffer | null,
-  { offersTls = false } = {},
+  {
+    offersTls = false,
+    requestCert = true,
+    maxVersion = undefined as SecureVersion | undefined,
+  } = {},
 ): Promise<{ port: number; received: string[]; clientCerts: (string | undefined)[] }> {
   const received: string[] = [];
   const clientCerts: (string | undefined)[] = [];
@@ -52,6 +70,7 @@ async function serve(
   const startup = (socket: Socket) => {
     socket.on("data", (data: Buffer) => received.push(data.toString("latin1")));
     if (reply === null) return;
+    if (reply === RESET) return void socket.resetAndDestroy();
     if (reply[0] === "E".charCodeAt(0)) socket.end(reply);
     else socket.write(reply);
   };
@@ -68,7 +87,8 @@ async function serve(
       socket.write("S");
       const secure = new TLSSocket(socket, {
         isServer: true,
-        requestCert: true,
+        requestCert,
+        maxVersion,
         rejectUnauthorized: false,
         ...tls,
       });
@@ -190,6 +210,70 @@ describe("PG::ConnectionBad from a failed connect", () => {
         `${at("127.0.0.2", 1)}Connection refused${IS_RUNNING}`,
     );
   });
+
+  it("tries a host that hangs once when an earlier host failed", async () => {
+    const { port } = await serve(null);
+    const error = await failure({
+      hostaddr: "127.0.0.2,127.0.0.1,127.0.0.3",
+      port: `1,${port},1`,
+      sslmode: "disable",
+      connectTimeout: 1,
+    });
+    expect(error.message).toBe(
+      `${at("127.0.0.2", 1)}Connection refused${IS_RUNNING}` +
+        `${at("127.0.0.1", port)}timeout expired\n` +
+        `${at("127.0.0.3", 1)}Connection refused${IS_RUNNING}`,
+    );
+  });
+
+  it("asks whether the server is running after any failed connect", async () => {
+    expect((await failure({ hostaddr: "255.255.255.255", port: 1 })).message).toBe(
+      `${at("255.255.255.255", 1)}Network is unreachable${IS_RUNNING}`,
+    );
+    expect((await failure({ host: "/etc/passwd", port: 5 })).message).toBe(
+      'connection to server on socket "/etc/passwd/.s.PGSQL.5" failed: Not a directory\n' +
+        "\tIs the server running locally and accepting connections on that socket?\n",
+    );
+  });
+
+  it("reports a reset after connecting as a closed connection", async () => {
+    const { port } = await serve(RESET);
+    const error = await failure({ hostaddr: "127.0.0.1", port, sslmode: "disable" });
+    expect(error.message).toBe(at("127.0.0.1", port) + CLOSED);
+  });
+
+  it("reports an invalid port and tries the next host", async () => {
+    const options = { hostaddr: "127.0.0.1,127.0.0.2" };
+    expect((await failure({ ...options, port: "99999,1" })).message).toBe(
+      `invalid port number: "99999"\n${at("127.0.0.2", 1)}Connection refused${IS_RUNNING}`,
+    );
+    expect((await failure({ ...options, port: "abc,1" })).message).toBe(
+      'invalid integer value "abc" for connection option "port"\n',
+    );
+  });
+
+  it("connect_start reads the environment", async () => {
+    const { port } = await serve(TRUST);
+    stubEnv("PGSSLMODE", "verify-full");
+    stubEnv("PGSSLROOTCERT", "/nope");
+    stubEnv("PGCHANNELBINDING", "require");
+    const conn = await PG.Connection.connectStart({ hostaddr: "127.0.0.1", port });
+    while (conn.connectPoll() === PG.PGRES_POLLING_READING)
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(conn.errorMessage()).toBe(
+      `${at("127.0.0.1", port)}server does not support SSL, but SSL was required\n`,
+    );
+    await conn.finish();
+  });
+
+  it("takes sslmode from PGREQUIRESSL, or from a system PGSSLROOTCERT", () => {
+    stubEnv("PGSSLMODE", undefined);
+    stubEnv("PGREQUIRESSL", "1");
+    expect(PG.Connection.conndefaultsHash().sslmode).toBe("require");
+    stubEnv("PGREQUIRESSL", undefined);
+    stubEnv("PGSSLROOTCERT", "system");
+    expect(PG.Connection.conndefaultsHash().sslmode).toBe("verify-full");
+  });
 });
 
 describe("PG::Connection TLS files", () => {
@@ -200,6 +284,7 @@ describe("PG::Connection TLS files", () => {
     dir = await mkdtemp(join(tmpdir(), "pg-ssl-"));
     await writeFile(join(dir, "junk"), "junk", { mode: 0o600 });
     await writeFile(join(dir, "client.key"), await readFile(SERVER_KEY), { mode: 0o600 });
+    await mkdir(join(dir, "locked"), { mode: 0o000 });
     await writeFile(join(dir, "open.key"), await readFile(SERVER_KEY));
     await chmod(join(dir, "open.key"), 0o644);
   });
@@ -263,6 +348,51 @@ describe("PG::Connection TLS files", () => {
     await connect({ ...options, sslkey: join(dir, "missing.key"), sslcertmode: "disable" });
     await connect({ ...options, sslcert: join(dir, "missing.crt") });
     expect(clientCerts).toEqual(["CN=db.example.test", undefined, undefined]);
+  });
+
+  it("raises for an sslcert it cannot look up", async () => {
+    const { port } = await serve(TRUST, { offersTls: true });
+    const sslcert = join(dir, "locked", "client.crt");
+    const options = { hostaddr: "127.0.0.1", port, sslmode: "require", sslcert };
+    expect((await failure(options)).message).toBe(
+      `${at("127.0.0.1", port)}could not open certificate file "${sslcert}": Permission denied\n`,
+    );
+    await connect({ ...options, sslcert: join(dir, "junk", "client.crt") });
+  });
+
+  it.each(["TLSv1.2", "TLSv1.3"] as const)(
+    "sslcertmode=require needs the server to ask for a certificate over %s",
+    async (maxVersion) => {
+      const options = { hostaddr: "127.0.0.1", sslmode: "require", sslcertmode: "require" };
+      const silent = await serve(TRUST, { offersTls: true, requestCert: false, maxVersion });
+      const asking = await serve(TRUST, { offersTls: true, maxVersion });
+      const cert = { sslcert: SERVER_CRT, sslkey: join(dir, "client.key") };
+      expect((await failure({ ...options, ...cert, port: silent.port })).message).toBe(
+        `${at("127.0.0.1", silent.port)}server did not request an SSL certificate\n`,
+      );
+      expect((await failure({ ...options, port: asking.port })).message).toBe(
+        `${at("127.0.0.1", asking.port)}server accepted connection without a valid SSL certificate\n`,
+      );
+      await connect({ ...options, ...cert, port: asking.port });
+    },
+  );
+
+  it("has no default files without a home directory", async () => {
+    const home = vi.spyOn(Dir, "home").mockImplementation(() => {
+      throw new ArgumentError("couldn't find HOME environment -- expanding '~'");
+    });
+    const { port } = await serve(TRUST, { offersTls: true });
+    const options = { hostaddr: "127.0.0.1", port, host: "db.example.test" };
+    await connect({ ...options, sslmode: "require" });
+    expect((await failure({ ...options, sslmode: "verify-full" })).message).toContain(
+      `${at("127.0.0.1", port)}could not get home directory to locate root certificate file\n`,
+    );
+    const error = await failure({ ...options, sslmode: "require", sslcert: SERVER_CRT });
+    expect(error.message).toBe(
+      `${at("127.0.0.1", port)}certificate does not match private key file "": ` +
+        "no private key assigned\n",
+    );
+    home.mockRestore();
   });
 
   it.each([
