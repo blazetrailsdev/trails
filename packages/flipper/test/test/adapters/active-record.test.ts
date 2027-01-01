@@ -1,6 +1,6 @@
 import { Base, Migration } from "@blazetrails/activerecord";
+import { assertOperator } from "@blazetrails/activesupport/testing/assertions";
 import { File } from "@blazetrails/ruby-compat/file";
-import { rbClassInheritedP } from "@blazetrails/ruby-compat/include";
 import { loadIseqEval } from "@blazetrails/ruby-compat/load";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ActiveRecord } from "../../../lib/adapters/active-record.js";
@@ -82,8 +82,8 @@ describe("ActiveRecordTest", () => {
     const attributes = (klass: typeof Base) =>
       klass.validators().map((validator) => (validator as { attributes?: unknown }).attributes);
 
-    expect(rbClassInheritedP(featureClass, ActiveRecord.Model)).toBeTruthy();
-    expect(rbClassInheritedP(gateClass, ActiveRecord.Model)).toBeTruthy();
+    assertOperator(featureClass, "<", ActiveRecord.Model);
+    assertOperator(gateClass, "<", ActiveRecord.Model);
     expect(attributes(featureClass)).toEqual(attributes(ActiveRecord.Feature));
     expect(attributes(gateClass)).toEqual(attributes(ActiveRecord.Gate));
     expect(featureClass.tableName).toEqual("cross_product_flipper_features");
