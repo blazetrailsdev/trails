@@ -329,7 +329,16 @@ export function count<T, E = unknown>(
       func = () => true;
     }
   } else {
-    func = (i) => rbEqual(i, item);
+    func = (i) => {
+      const result: unknown = rbEqual(i, item);
+      /** @inventedArm if — PERMANENT */
+      if (result instanceof Promise) {
+        throw new RbTypeError("== answered a promise for an Enumerable element: await its equals", {
+          cause: new Thread(() => result),
+        });
+      }
+      return result as boolean;
+    };
   }
   let n = 0;
   return rbBlockCall(
@@ -1058,7 +1067,14 @@ export function isInclude<T, E = unknown>(
   return rbBlockCall(
     obj,
     (i) => {
-      if (rbEqual(i, val)) {
+      const result: unknown = rbEqual(i, val);
+      /** @inventedArm if — PERMANENT */
+      if (result instanceof Promise) {
+        throw new RbTypeError("== answered a promise for an Enumerable element: await its equals", {
+          cause: new Thread(() => result),
+        });
+      }
+      if (result) {
         memo = true;
         throw iterBreak;
       }
