@@ -26,7 +26,7 @@ export class CheckBox extends Base {
     this._uncheckedValue = uncheckedValue;
   }
 
-  override render(): unknown {
+  override render(): SafeBuffer {
     const options = stringifyKeys(this._options);
     options["type"] = "checkbox";
     options["value"] = this._checkedValue;

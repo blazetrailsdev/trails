@@ -1,4 +1,4 @@
-import { FormBuilder } from "@blazetrails/actionview";
+import { FormBuilder, safeJoin } from "@blazetrails/actionview";
 import type {
   CheckboxOptions,
   DateFieldOptions,
@@ -12,6 +12,7 @@ import type {
   TextFieldOptions,
   textField,
 } from "@blazetrails/actionview";
+import type { SafeBuffer } from "@blazetrails/activesupport";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { describe, expectTypeOf, it } from "vitest";
 
@@ -36,6 +37,11 @@ describe("the options of a form field helper", () => {
     f.searchField("query", { autosave: true, results: 5, "hx-get": "/search" });
     f.dateField("writtenOn", { min: "2027-01-01", "hx-get": "/search" });
     f.timeField("startsAt", { includeSeconds: false, min: "10:00", "hx-get": "/search" });
+  });
+
+  it("returns the markup", () => {
+    expectTypeOf(f.textField("title")).toEqualTypeOf<SafeBuffer>();
+    expectTypeOf(f.checkbox("secret")).toEqualTypeOf<SafeBuffer>();
   });
 
   it("rejects a wrong value for a key Rails reads", () => {
@@ -89,13 +95,13 @@ describe("the options of a form field helper", () => {
 describe("a FormBuilder subclass", () => {
   it("overrides a generated field helper", () => {
     class LabelledFormBuilder extends FormBuilder {
-      override textField(method: unknown, options: TextFieldOptions = {}): unknown {
-        return [this.label(method), super.textField(method, options)];
+      override textField(method: unknown, options: TextFieldOptions = {}): SafeBuffer {
+        return safeJoin([this.label(method), super.textField(method, options)]);
       }
       override hiddenField(method: unknown, options: TextFieldOptions = {}): unknown {
         return super.hiddenField(method, options);
       }
-      override checkBox(method: unknown, options: CheckboxOptions = {}): unknown {
+      override checkBox(method: unknown, options: CheckboxOptions = {}): SafeBuffer {
         return super.checkBox(method, options);
       }
     }

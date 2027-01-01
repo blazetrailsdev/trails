@@ -394,7 +394,7 @@ export function checkbox(
   options: CheckboxOptions = {},
   checkedValue: unknown = "1",
   uncheckedValue: unknown = "0",
-): unknown {
+): SafeBuffer {
   return new CheckBox(objectName, method, this, checkedValue, uncheckedValue, options).render();
 }
 export const checkBox = checkbox;
@@ -603,30 +603,30 @@ interface SubmitModel {
 }
 
 export interface FormBuilder {
-  textField(method: unknown, options?: TextFieldOptions): unknown;
-  passwordField(method: unknown, options?: TextFieldOptions): unknown;
-  textarea(method: unknown, options?: TextFieldOptions): unknown;
-  textArea(method: unknown, options?: TextFieldOptions): unknown;
-  colorField(method: unknown, options?: TextFieldOptions): unknown;
-  searchField(method: unknown, options?: SearchFieldOptions): unknown;
-  telephoneField(method: unknown, options?: TextFieldOptions): unknown;
-  phoneField(method: unknown, options?: TextFieldOptions): unknown;
-  dateField(method: unknown, options?: DateFieldOptions): unknown;
-  timeField(method: unknown, options?: DatetimeFieldOptions): unknown;
-  datetimeField(method: unknown, options?: DatetimeFieldOptions): unknown;
-  datetimeLocalField(method: unknown, options?: DatetimeFieldOptions): unknown;
-  monthField(method: unknown, options?: DateFieldOptions): unknown;
-  weekField(method: unknown, options?: DateFieldOptions): unknown;
-  urlField(method: unknown, options?: TextFieldOptions): unknown;
-  emailField(method: unknown, options?: TextFieldOptions): unknown;
-  numberField(method: unknown, options?: NumberFieldOptions): unknown;
-  rangeField(method: unknown, options?: NumberFieldOptions): unknown;
+  textField(method: unknown, options?: TextFieldOptions): SafeBuffer;
+  passwordField(method: unknown, options?: TextFieldOptions): SafeBuffer;
+  textarea(method: unknown, options?: TextFieldOptions): SafeBuffer;
+  textArea(method: unknown, options?: TextFieldOptions): SafeBuffer;
+  colorField(method: unknown, options?: TextFieldOptions): SafeBuffer;
+  searchField(method: unknown, options?: SearchFieldOptions): SafeBuffer;
+  telephoneField(method: unknown, options?: TextFieldOptions): SafeBuffer;
+  phoneField(method: unknown, options?: TextFieldOptions): SafeBuffer;
+  dateField(method: unknown, options?: DateFieldOptions): SafeBuffer;
+  timeField(method: unknown, options?: DatetimeFieldOptions): SafeBuffer;
+  datetimeField(method: unknown, options?: DatetimeFieldOptions): SafeBuffer;
+  datetimeLocalField(method: unknown, options?: DatetimeFieldOptions): SafeBuffer;
+  monthField(method: unknown, options?: DateFieldOptions): SafeBuffer;
+  weekField(method: unknown, options?: DateFieldOptions): SafeBuffer;
+  urlField(method: unknown, options?: TextFieldOptions): SafeBuffer;
+  emailField(method: unknown, options?: TextFieldOptions): SafeBuffer;
+  numberField(method: unknown, options?: NumberFieldOptions): SafeBuffer;
+  rangeField(method: unknown, options?: NumberFieldOptions): SafeBuffer;
   checkBox(
     method: unknown,
     options?: CheckboxOptions,
     checkedValue?: unknown,
     uncheckedValue?: unknown,
-  ): unknown;
+  ): SafeBuffer;
 }
 
 export class FormBuilder {
@@ -913,7 +913,7 @@ export class FormBuilder {
     options: CheckboxOptions = {},
     checkedValue: unknown = "1",
     uncheckedValue: unknown = "0",
-  ): unknown {
+  ): SafeBuffer {
     return this._template.checkbox(
       this.objectName,
       method,
