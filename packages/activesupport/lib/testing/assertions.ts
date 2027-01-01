@@ -1300,7 +1300,7 @@ export interface AsyncRelation {
    * @internal
    * @noRailsEquivalent CONVERGEABLE relation-load-result-and-deferred-distinct-pk-names-converge
    */
-  _loadResult: unknown;
+  _loadResult: Promise<unknown[]> | null;
   /**
    * @internal
    * @noRailsEquivalent PERMANENT
@@ -1317,7 +1317,7 @@ export interface AsyncRelation {
   skipPreloadingBang(): AsyncRelation;
   toAry(): unknown[] | null;
   records(): Promise<unknown[]>;
-  inspect(): unknown;
+  inspect(): string | Promise<string>;
 }
 
 type Records = AsyncEquals & AsyncRelation;
