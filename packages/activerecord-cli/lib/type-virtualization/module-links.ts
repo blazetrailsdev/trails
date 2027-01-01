@@ -593,9 +593,10 @@ function shapeOf(source: ts.Node, link: Link): readonly ts.Node[] | undefined {
   };
   if (!name || !usesOf(name, link).every(isRead)) return undefined;
   const { type, initializer, parent } = name.parent as ts.VariableDeclaration;
-  if (type?.kind === ts.SyntaxKind.TypeLiteral) return (type as ts.TypeLiteralNode).members;
-  const isConst = !type && initializer && /^const\b/.test(parent.getText());
-  return isConst ? shapeOf(unwrapped(initializer), link) : undefined;
+  if (initializer && /^const\b/.test(parent.getText()))
+    return shapeOf(unwrapped(initializer), link);
+  const { members } = (type ?? {}) as Partial<ts.TypeLiteralNode>;
+  return type?.kind === ts.SyntaxKind.TypeLiteral && members?.length ? members : undefined;
 }
 
 const ASSIGNS = /^(Object\.(assign|definePropert(y|ies))|Reflect\.(set|defineProperty))$/;
@@ -606,6 +607,16 @@ const assignsIn = bySource(({ sources }: Link) =>
     .flatMap(({ sourceFile }) => ownNodes(sourceFile).filter(ts.isCallExpression))
     .filter(({ expression }) => ASSIGNS.test(expression.getText())),
 );
+
+/** @noRailsEquivalent PERMANENT */
+export function assignsTo(setter: ts.Node, link: Link): ts.Node[] {
+  return membersAssigned(link)(lastName(setter) ?? "").flatMap(({ holder, value }) => {
+    if (!ts.isCallExpression(value) || !ASSIGNS.test(value.expression.getText())) return [];
+    const sources = value.arguments.slice(1);
+    const isRead = sources.every((source) => shapeOf(source, link));
+    return isRead || !mayHold(holder, setter.parent, isStatic(setter), link) ? [] : sources;
+  });
+}
 
 function isReplaced(value: ts.Node): boolean {
   if (ts.isCallExpression(value)) return ASSIGNS.test(value.expression.getText());
@@ -887,7 +898,7 @@ export function isRunOn(cls: ClassNode, member: ts.ClassElement, link: Link): bo
   const isAkin = [...ancestorsOf(cls, link)].some((ancestor) => ancestors.has(ancestor));
   if (!isMethod(member) || !isAkin) return true;
   if (!isRun(link)(member)) return false;
-  if (isDecorated(member) || RUN_BY_LANGUAGE.test(lastName(member)!)) return true;
+  if (RUN_BY_LANGUAGE.test(lastName(member)!)) return true;
   const classes = heirsOf(link)(cls).filter((heir) => heir === cls || isUsed(link)(heir));
   return classes.some((from) => {
     if (isOpen(link)(from)) return true;
@@ -913,17 +924,15 @@ const callsTo = bySource((link: Link) =>
 /** @noRailsEquivalent PERMANENT */
 export const isRun = bySource((link: Link) =>
   memo((member: ts.ClassElement): boolean => {
-    if (!isMethod(member) || isDecorated(member) || RUN_BY_LANGUAGE.test(lastName(member)!))
-      return true;
+    if (!isMethod(member) || RUN_BY_LANGUAGE.test(lastName(member)!)) return true;
     const heirs = heirsOf(link)(member.parent as ClassNode);
     if (heirs.some(isOpen(link))) return true;
     return callsTo(link)(member).calls.some((holder) => !holder || canReach(member, holder, link));
   }),
 );
 
-function isDecorated(node: ts.Node): boolean {
-  const { modifiers } = node as Partial<ts.ClassDeclaration>;
-  return modifiers?.some(({ kind }) => kind === ts.SyntaxKind.Decorator) ?? false;
+function isDecorated(cls: ts.Node): boolean {
+  return nodesIn(cls).some(({ kind }) => kind === ts.SyntaxKind.Decorator);
 }
 
 const isOpen = bySource((link: Link) =>
@@ -943,11 +952,20 @@ function instancesOf(cls: ClassNode, link: Link): ts.Node[] {
   return [...(makersOf(link).get(cls) ?? []), ...selves, cls];
 }
 
+function isAnyModule({ expression, arguments: args }: ts.CallExpression): boolean {
+  const callee = expression.getText();
+  return (
+    callee === "import.meta.glob" ||
+    (/^(import|require)$/.test(callee) && !ts.isStringLiteral(args[0]))
+  );
+}
+
 const modulesIn = bySource(({ sources }: Link) => {
   const files = sources.filter(({ text }) => /\* as|\b(import|require)\b.*\(/.test(text));
   return files.flatMap(({ sourceFile }) =>
     ownNodes(sourceFile).filter((node) => {
       const { parent } = node;
+      if (ts.isCallExpression(node)) return isAnyModule(node);
       if (ts.isStringLiteral(node))
         return ts.isCallExpression(parent) || /\* as/.test(parent.getText());
       if (!ts.isIdentifier(node) || importsOf(sourceFile).get(node.text)?.length !== 1)
@@ -983,13 +1001,21 @@ function isShared(name: ts.Identifier, link: Link): boolean {
     return isShared(space, link) || usesOf(space, link).some((use) => !isAccess(use.parent));
   if (!ts.isSourceFile(scopeOf(name))) return false;
   const sourceFile = name.getSourceFile();
+  let top: ts.Node = name;
+  while (!ts.isSourceFile(top.parent)) top = top.parent;
+  const isExported = /^export\b/.test(top.getText()) || exportedNames(sourceFile).has(name.text);
+  return isExported && isTaken({ sourceFile, name: name.text }, link);
+}
+
+function isTaken({ sourceFile, name }: Linked, link: Link): boolean {
   const file = sourceFile.fileName.replace(/^.*\/|\.\w+$/g, "");
   return modulesIn(link).some((module) => {
+    if (ts.isCallExpression(module)) return true;
     if (ts.isStringLiteral(module) && module.text.replace(/^.*\/|\.\w+$/g, "") === file)
       return true;
     return link.exported(module).some((text) => {
       const target = link({ text }, module);
-      return target?.sourceFile === sourceFile && target.name === name.text;
+      return target?.sourceFile === sourceFile && target.name === name;
     });
   });
 }
@@ -1035,7 +1061,8 @@ function isEscaping(starts: readonly ts.Node[], link: Link): boolean {
     if (parent.kind === ts.SyntaxKind.ReturnStatement) return followReturned(parent);
     if (initializer === at && /^Variable/.test(ts.SyntaxKind[parent.kind])) return followName(name);
     if (!ts.isExportAssignment(parent)) return true;
-    return follow(usersOf({ sourceFile: parent.getSourceFile(), name: "default" }, link));
+    const exported = { sourceFile: parent.getSourceFile(), name: "default" };
+    return isTaken(exported, link) || follow(usersOf(exported, link));
   };
   for (const node of pending) if (isUnreadUse(node)) return true;
   return false;

@@ -18,6 +18,7 @@ import {
   wrapping,
 } from "./walker.js";
 import {
+  assignsTo,
   defaultName,
   calledStatics,
   classesNamed,
@@ -661,6 +662,13 @@ function flowOver(
         if (written && self && !isRunBy(link!)(useNode(use))(self)) continue;
         if (link && !isOwnCall(useNode(use))) self = memberAround(use);
         visitAll([written ? written.value : initializer], deep || written?.nested === true);
+        [origin, self] = outer;
+      }
+      for (const source of fn.kind === ts.SyntaxKind.SetAccessor && link
+        ? assignsTo(fn, link)
+        : []) {
+        self = memberAround(source);
+        visit(source, true);
         [origin, self] = outer;
       }
       for (const { call, callback } of referencesTo(fn)) {

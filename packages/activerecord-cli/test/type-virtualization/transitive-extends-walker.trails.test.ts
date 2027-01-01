@@ -880,8 +880,8 @@ export class Chains { constructor(private k: any) {} run() { new CallSets(this.k
       expect(readers(app, "post", SENT_AT)).toEqual(either);
       expect(readers(app, "user", SENT_AT)).toEqual([TWZ, TWZ]);
     };
-    const logs = "const o: any = { s: new Logs() };\n";
-    const assign = "Object.assign(o, d);\no.s.f(Post);";
+    const logs = "const o: any = { s: new Logs() }; ";
+    const assign = "Object.assign(o, d); o.s.f(Post);";
     const linkedApp = (write: string, third: string) => {
       const files = Object.entries({ ...linkedFiles, "third.ts": importing(third) });
       return {
@@ -936,88 +936,49 @@ export class Chains { constructor(private k: any) {} run() { new CallSets(this.k
       ["a parameter pattern", `function g({ Post: P }: any) { P.x = []; }\ng(ms);`],
       ["an assignment pattern", `let P: any;\n({ Post: P } = ms as any);\nP.x = [];`],
       ["a taken argument", `const b: any = {};\nsecond(User.x, Post.x, b);\nb.l.push(1);`],
-      ["an instance a method gives a model", `new Resets().use(Post).reset();`],
-      ["a set model", `const r = new Resets();\nr.model = Post;\nr.reset();`],
-      [
-        "passed",
-        `function go(o: any) { o.reset(); }\nconst r = new Resets();\nr.use(Post);\ngo(r);`,
-      ],
-      ["a computed call", `const r: any = new Resets();\nr.use(Post);\nr[name]();`],
-      [
-        "a taken method's",
-        `const r = new Resets();\nr.use(Post);\nconst { reset } = r;\nreset.call(r);`,
-      ],
-      ["a later property", `const o: any = { s: new Logs() };\no.s = new S();\no.s.f(Post);`],
-      ["an alias", `const o: any = { s: new Logs() };\nconst a = o;\na.s = new S();\no.s.f(Post);`],
-      [
-        "a property an unread holder replaces",
-        `const o: any = { s: new Logs() };\nfunction h(a: any) { a.s = new S(); }\nh(o);\no.s.f(Post);`,
-      ],
-      [
-        "a later field",
-        `class H { s: any = new Logs(); go() { this.s.f(Post); } }\nconst h = new H();\nh.s = new S();\nh.go();`,
-      ],
-      ["a destructured instance", `const { s } = { s: new S() };\ns.f(Post);\ns.g(User);`],
-      ["a listed instance a pattern takes", `const [s] = [new S()];\ns.f(Post);`],
-      ["a getter's instance", `class G { get s() { return new S(); } }\nnew G().s.f(Post);`],
-      ["a Map's instance", `const m = new Map([["a", new S()]]);\nm.get("a")!.f(Post);`],
-      ["a filled Map", `const m = new Map();\nm.set("a", new S());\nm.get("a")!.f(Post);`],
-      ["a typed Map's instance", `const m: Map<string, S> = make();\nm.get("a")!.f(Post);`],
-      ["an awaited instance", `const s = await Promise.resolve(new S());\ns.f(Post);`],
-      [
-        "async",
-        `async function mk() { return new S(); }\nlet s: any;\ns = await mk();\ns.f(Post);`,
-      ],
-      ["a listed instance forEach takes", `[new S()].forEach((s) => s.f(Post));`],
-      ["a listed instance at takes", `[new S()].at(0)!.f(Post);`],
-      ["a typed list's instance", `const l: S[] = make();\nl[0].f(Post);`],
-      ["a parameter's pattern", `function g({ s }: { s: S }) { s.f(Post); }\ng({ s: new S() });`],
-      ["a Map's entries", `for (const [, a] of new Map([["a", new S()]])) a.f(Post);`],
-      ["an instance map makes", `[1].map(() => new S())[0].f(Post);`],
-      ["a property assign replaces", `${logs}Object.assign(o, { s: new S() });\no.s.f(Post);`],
-      ["a filled const", `${logs}const d = {};\n(d as any).s = new S();\n${assign}`],
-      ["an assigned const", `${logs}const d = {};\nObject.assign(d, { s: new S() });\n${assign}`],
-      ["a property assign may replace", `${logs}Object.assign(o, other);\no.s.f(Post);`],
-      ["a property a pattern replaces", `${logs}({ s: o.s } = { s: new S() });\no.s.f(Post);`],
-      ["a property a list pattern replaces", `${logs}[o.s] = [new S()];\no.s.f(Post);`],
-      ["a property a loop replaces", `${logs}for (o.s of [new S()]) o.s.f(Post);`],
-      ["a property set replaces", `${logs}Reflect.set(o, "s", new S());\no.s.f(Post);`],
-      ["defined", `${logs}Object.defineProperty(o, "s", { value: new S() });\no.s.f(Post);`],
-      [
-        "a field assign replaces",
-        `class H { s: any = new Logs(); constructor() { Object.assign(this, { s: new S() }); } go() { this.s.f(Post); } }\nnew H().go();`,
-      ],
-      ["an assigned object", `const o: any = {};\nObject.assign(o, { s: new S() });\no.s.f(Post);`],
-      [
-        "a property an unread holder's field replaces",
-        `interface Hd { s: any }\nclass K { h: Hd; constructor(h: any) { Object.assign(this, { h }); } go() { this.h.s = new S(); } }\nconst o: any = { s: new Logs() };\nnew K(o).go();\no.s.f(Post);`,
-      ],
-      ["new this", `Call.call(Post);\nCallReads.call(User);`],
-      ["new this with a writing constructor", `CallNow.call(Post);`],
-      ["new this with an assigning constructor", `CallSets.call(Post);`],
-      ["new this with a list", `CallList.call(Post.x);`],
-      ["new this in an inherited static", `Writes.call(Post);\nReads.call(User);`],
-      ["a service that makes another", `new Chains(Post).run();`],
-      ["a module's keys", `for (const n of Object.keys(ms)) (ms as any)[n].x = [];`],
-      ["a static field a static changes", `Fills.add(Post.x);\nFills.fill();`],
       ["a static field a third file changes", `Fills.add(Post.x);`, `Fills.fill();`],
       [
         "a static field of a class a third file hands over",
         `Fills.add(Post.x);`,
         `app.use(Fills);`,
       ],
-      ["a static field changed by a computed name", `Fills.add(Post.x);\n(Fills as any)[name]();`],
-      ["a static field's model", `Fills.add(Post);\nFills.empty();`],
-      [
-        "a controller's override",
-        `export class PostsController extends Actions { create() { this.index(Post); } reset(k: any) { k.x = []; } }`,
-      ],
-      [
-        "an exported job's override",
-        `class CleanJob extends Actions { reset(k: any) { k.x = []; } }\nexport { CleanJob };\nexport function go(a: Actions) { a.index(Post); }`,
-      ],
     ])("follows %s in a linked file to the one model it writes", (_, write, third = "") => {
       expectOnlyPost(linkedApp(write, third));
+    });
+
+    const linkedForms = `interface Hd { s: any } class K { h: Hd; constructor(h: any) { Object.assign(this, { h }); } go() { this.h.s = new S(); } } const o: any = { s: new Logs() }; new K(o).go(); o.s.f(Post);
+class CleanJob extends Actions { reset(k: any) { k.x = []; } } export { CleanJob }; export function go(a: Actions) { a.index(Post); }
+class H { s: any = new Logs(); constructor() { Object.assign(this, { s: new S() }); } go() { this.s.f(Post); } } new H().go();
+export class PostsController extends Actions { create() { this.index(Post); } reset(k: any) { k.x = []; } }
+class H { s: any = new Logs(); go() { this.s.f(Post); } } const h = new H(); h.s = new S(); h.go();
+const o: any = { s: new Logs() }; function h(a: any) { a.s = new S(); } h(o); o.s.f(Post);
+async function mk() { return new S(); } let s: any; s = await mk(); s.f(Post);
+function go(o: any) { o.reset(); } const r = new Resets(); r.use(Post); go(r);
+const r = new Resets(); Object.assign(r, pairs(["model", Post])); r.reset(); ## CallSets.call(Post);
+const o: any = { s: new Logs() }; const a = o; a.s = new S(); o.s.f(Post); ## CallList.call(Post.x);
+const r = new Resets(); r.use(Post); const { reset } = r; reset.call(r); ## new Chains(Post).run();
+${logs}Object.defineProperty(o, "s", { value: new S() }); o.s.f(Post); ## [new S()].at(0)!.f(Post);
+const o: any = {}; Object.assign(o, { s: new S() }); o.s.f(Post); ## Fills.add(Post); Fills.empty();
+const r = new Resets(); Reflect.set(r, "model", Post); r.reset(); ## new Resets().use(Post).reset();
+${logs}const d = {}; Object.assign(d, { s: new S() }); ${assign} ## Fills.add(Post.x); Fills.fill();
+const m = new Map(); m.set("a", new S()); m.get("a")!.f(Post); ## [1].map(() => new S())[0].f(Post);
+function g({ s }: { s: S }) { s.f(Post); } g({ s: new S() }); ## const [s] = [new S()]; s.f(Post);
+const o: any = { s: new Logs() }; o.s = new S(); o.s.f(Post); ## CallNow.call(Post);
+class G { get s() { return new S(); } } new G().s.f(Post); ## Call.call(Post); CallReads.call(User);
+for (const [, a] of new Map([["a", new S()]])) a.f(Post); ## ${logs}[o.s] = [new S()]; o.s.f(Post);
+const m = new Map([["a", new S()]]); m.get("a")!.f(Post); ## Writes.call(Post); Reads.call(User);
+for (const n of Object.keys(ms)) (ms as any)[n].x = []; ## const l: S[] = make(); l[0].f(Post);
+${logs}const d = {}; (d as any).s = new S(); ${assign} ## Fills.add(Post.x); (Fills as any)[name]();
+const m: Map<string, S> = make(); m.get("a")!.f(Post); ## ${logs}for (o.s of [new S()]) o.s.f(Post);
+${logs}Object.assign(o, { s: new S() }); o.s.f(Post); ## [new S()].forEach((s) => s.f(Post));
+const s = await Promise.resolve(new S()); s.f(Post); ## ${logs}Object.assign(o, other); o.s.f(Post);
+const r: any = new Resets(); r.use(Post); r[name]();
+const { s } = { s: new S() }; s.f(Post); s.g(User);
+${logs}({ s: o.s } = { s: new S() }); o.s.f(Post); ## ${logs}const d: {} = { s: new S() }; ${assign}
+const r = new Resets(); r.model = Post; r.reset();
+${logs}Reflect.set(o, "s", new S()); o.s.f(Post);`;
+    test.each(linkedForms.split(/ ## |\n/))("%s in a linked file writes to one model", (write) => {
+      expectOnlyPost(linkedApp(write, ""));
     });
 
     const classes = `class A { constructor(public k: any) {} f() { this.k.x = []; } g() { log(this.k); } }
@@ -1051,59 +1012,40 @@ class Z { f(k: any) {} run(k: any) { this.f(k); } }\n`;
       expectOnlyPost({ ...listed, "config/time.ts": both + x(`${classes}${write}\nlog(User);\n`) });
     });
 
-    test.each([
-      "new Runner(new A(Post)).go();",
-      "r.use(Post);\nnew Runner(r);",
-      "app.use({ a: new A(Post) });",
-      "app.use([new A(Post)]);",
-      "const a = new A(Post);\nconst opts = { a };\napp.use(opts);",
-      "const a = c ? new A(Post) : null;\napp.use(a);",
-      "let a: any;\na = new A(Post);\napp.use(a);",
-      "class H { a = new A(Post); go() { app.use(this.a); } }",
-      "class H { mk() { return new A(Post); } }\napp.use(new H());",
-      "const mk = () => new A(Post);\napp.use(mk());",
-      "async function mk() { return new A(Post); }\napp.use(await mk());",
-      'app.get("/", () => new A(Post));',
-      "app.use(r.use(Post));",
-      "function reg(o: any) { app.use(o); }\nreg(new A(Post));",
-      "class L { constructor(o: any) { app.use(o); } }\nnew L(new A(Post));",
-      "class L { constructor(private o: any) {} go() { app.use(this.o); } }\nnew L(new A(Post));",
-      "queue.push(new A(Post));",
-      "const l: any[] = [];\nl.push(new A(Post));\napp.use(l);",
-      "app.svc = new A(Post);",
-      "class S { constructor(private k: any) { app.use(this); } f() { this.k.x = []; } }\nnew S(Post);",
-      "F.add(Post.x);\napp.use(F);",
-      "class S extends A { constructor(k: any) { super(k); app.use(new.target); } }\nnew S(Post);",
-      "F.add(Post);\napp.use({ F });",
-      "@app class D { constructor(private k: any) {} f() { this.k.x = []; } }\nnew D(Post);",
-      "class D { constructor(private k: any) {} @app() f() { this.k.x = []; } }\nnew D(Post);",
-      "[new T(Post)].forEach(({ v }) => log(v));",
-      "function go({ v }: any) { log(v); }\ngo(new T(Post));",
-      "const a = new A(Post);\nfunction go({ f }: any, b: any) { f.call(b); }\ngo(a, a);",
-      "[new A(Post)].forEach(app.use);",
-      "class L extends Runner {}\nnew L(new A(Post)).go();",
-      "class M extends Runner {}\nclass L extends M {}\nnew L(r.use(Post));",
-      "Object.assign(app, { svc: new A(Post) });",
-      "Array.from([new A(Post)], (a) => app.use(a));",
-      "[new A(Post)].toSorted((a, b) => app.use(a));",
-      "const o = { ...new W(Post) };\no.f();",
-      "Object.values(new W(Post)).forEach((z: any) => z());",
-      "Object.assign(new T(Post), { w: 1 });",
-      "class H extends O { a = null; go() { this.a.f(); } }\nnew H({ a: new A(Post) }).go();",
-      "class H extends O { a: Runs; go() { this.a.f(); } }\nnew H({ a: new A(Post) }).go();",
-      "class H extends O { a: Runs | null = null; go() { this.a.f(); } }\nnew H({ a: new A(Post) }).go();",
-      "const o: any = { a: null };\nObject.assign(o, { a: new A(Post) });\no.a.f();",
-      "(log(1), new A(Post)).f();",
-      "namespace N { export const z = new A(Post); }\napp.use(N);",
-      "namespace N { export const z = new A(Post); }\napp.use({ ...N });",
-      "namespace N.M { export const z = new A(Post); }\napp.use(N);",
-      "namespace N { export class I extends A {} }\napp.use(N);\nnew N.I(Post);",
-      "namespace N { export class I extends F {} }\nN.I.add(Post.x);\napp.use(N);",
-      "namespace N { export namespace M { export const z = new A(Post); } }\napp.use(N.M);",
-      "new A(Post).me().then(app.use);",
-      "new A(Post).me().then((z) => app.use(z));",
-      "class G extends F { reg() { app.use(this.constructor); } }\nG.add(Post.x);\nnew G().reg();",
-    ])("%s may run the write that an instance keeps", (write) => {
+    const handed = `class D { @app() k: any; constructor(k: any) { this.k = k; } f() { this.k.x = []; } } new D(Post);
+class S { constructor(private k: any) { app.use(this); } f() { this.k.x = []; } } new S(Post);
+class D { constructor(private k: any) {} f(@app() z: any) { this.k.x = []; } } new D(Post);
+class S extends A { constructor(k: any) { super(k); app.use(new.target); } } new S(Post);
+class G extends F { reg() { app.use(this.constructor); } } G.add(Post.x); new G().reg();
+class H extends O { a: Runs | null = null; go() { this.a.f(); } } new H({ a: $ }).go();
+class D { constructor(@app() private k: any) {} f() { this.k.x = []; } } new D(Post);
+class D { constructor(private k: any) {} @app() f() { this.k.x = []; } } new D(Post);
+@app class D { constructor(private k: any) {} f() { this.k.x = []; } } new D(Post); ## app.use([$]);
+class L { constructor(private o: any) {} go() { app.use(this.o); } } new L($); ## queue.set("/", $);
+class H extends O { a = null; go() { this.a.f(); } } new H({ a: $ }).go(); ## app.use(new Set([$]));
+class H extends O { a: Runs; go() { this.a.f(); } } new H({ a: $ }).go(); ## app.get("/", () => $);
+namespace N { export namespace M { export const z = $; } } app.use(N.M); ## $.me().then(app.use);
+namespace N { export class I extends F {} } N.I.add(Post.x); app.use(N); ## [$].forEach(app.use);
+namespace N { export class I extends A {} } app.use(N); new N.I(Post); ## F.add(Post.x); app.use(F);
+const a = $; function go({ f }: any, b: any) { f.call(b); } go(a, a); ## r.use(Post); new Runner(r);
+class M extends Runner {} class L extends M {} new L(r.use(Post)); ## let a: any; a = $; app.use(a);
+const o: any = { a: null }; Object.assign(o, { a: $ }); o.a.f(); ## $.me().then((z) => app.use(z));
+class D extends F { @app() static h() {} } D.add(Post.x); ## Object.assign(app.locals, { svc: $ });
+class L { constructor(o: any) { app.use(o); } } new L($); ## Object.assign(new T(Post), { w: 1 });
+function reg(...os: any[]) { app.use(os[0]); } reg($); ## [new T(Post)].forEach(({ v }) => log(v));
+namespace N { export const z = $; } app.use({ ...N }); ## class L extends Runner {} new L($).go();
+async function mk() { return $; } app.use(await mk()); ## const o = { ...new W(Post) }; o.f();
+Object.values(new W(Post)).forEach((z: any) => z()); ## function reg(o: any) { app.use(o); } reg($);
+function go({ v }: any) { log(v); } go(new T(Post)); ## class H { a = $; go() { app.use(this.a); } }
+namespace N.M { export const z = $; } app.use(N); ## namespace N { export const z = $; } app.use(N);
+class D extends A { @app() h() {} } new D(Post); ## class H { mk() { return $; } } app.use(new H());
+const a = $; const opts = { a }; app.use(opts); ## const l: any[] = []; l.push($); app.use(l);
+[$].toSorted((a, b) => app.use(a)); ## Array.from([$], (a) => app.use(a)); ## app.use(r.use(Post));
+const a = c ? $ : null; app.use(a); ## const mk = () => $; app.use(mk()); ## new Runner($).go();
+Object.assign(app, { svc: $ }); ## F.add(Post); app.use({ F }); ## Array.from([$], app.use);
+app.use({ a: $ }); ## (log(1), $).f(); ## queue.push($); ## app.svc = $;`;
+    const forms = handed.replaceAll("$", "new A(Post)").split(/ ## |\n/);
+    test.each(forms)("%s may run the write that an instance keeps", (write) => {
       const kept = `import { app, Runner, queue } from "pkg";
 class A { constructor(public k: any) {} f() { this.k.x = []; } async me() { return this; } }
 class R { m: any; use(k: any) { this.m = k; return this; } reset() { this.m.x = []; } }
@@ -1120,14 +1062,18 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
       'import * as t from "./time.js";\napp.use(t);',
       'app.use(await import("./time.js"));',
       'app.use(require("./time.js"));',
+      "app.use(await import(f));",
+      'import * as d from "./time.js";\napp.use(d);',
+      'app.use(import.meta.glob("./*.ts", { eager: true }));',
       'import { t } from "./all.js";\napp.use(t);',
-      'import { N } from "./time.js";\napp.use(N);',
-      'import { N } from "./time.js";\napp.use(N.z);',
+      'import { Ns } from "./time.js";\napp.use(Ns);',
+      'import { Ns } from "./time.js";\napp.use(Ns.z);',
     ])("%s in a third file may run the write that an instance keeps", (third) => {
-      const made = third.includes("N") ? "namespace N { export const z" : "const r";
-      const write = `export ${made} = new Resets().use(Post);${third.includes("N") ? " }" : ""}`;
-      const app = linkedApp(write, "");
-      const all = 'export * as t from "./time.js";\n';
+      const made = third.includes("Ns") ? "namespace Ns { export const z" : "const r";
+      const write = `export ${made} = new Resets().use(Post);${third.includes("Ns") ? " }" : ""}`;
+      const isDefault = third.includes("as d ");
+      const app = linkedApp(isDefault ? "export default new Resets().use(Post);" : write, "");
+      const all = third.includes("all.js") ? 'export * as t from "./time.js";\n' : "export {};\n";
       const z = `import { app } from "pkg";\n${third}\n`;
       expectOnlyPost({ ...app, "config/all.ts": all, "config/z.ts": z });
     });
