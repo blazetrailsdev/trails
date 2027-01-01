@@ -154,6 +154,7 @@ export class Mock {
   }
 
   #caseEqual(pair: readonly [unknown, unknown], fmt = "", shown: unknown[] = []): boolean {
+    if (pair[0] === pair[1]) return true;
     if (this.#comparisons.some((comparison) => comparison.pair === pair)) return true;
     const answer = caseEqual(...pair);
     if (answer instanceof Promise) {
