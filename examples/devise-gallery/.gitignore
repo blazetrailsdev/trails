@@ -10,3 +10,6 @@ node_modules/
 /.trails/
 /log/*
 /tmp/*
+
+# Ignore what Vite builds.
+/public/vite*

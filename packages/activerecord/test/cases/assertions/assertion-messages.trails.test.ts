@@ -18,6 +18,7 @@ import {
   MockExpectationError,
   assertCalledWith,
 } from "@blazetrails/activesupport/testing/method-call-assertions";
+import { aryIncludes } from "@blazetrails/ruby-compat/array";
 import { rbAnyToS, rbInspect } from "@blazetrails/ruby-compat/object";
 import { Struct } from "@blazetrails/ruby-compat/struct";
 import { Thread } from "@blazetrails/ruby-compat/thread";
@@ -303,6 +304,14 @@ describe("an assertion that compares a relation", () => {
     expect(failing).toThrow("== answered a promise for a Struct member");
     assertEqual(new S(Post.all()), new S(Post.all()));
     assertNotEqual(new S(Post.all()), new S(Post.limit(1)));
+  });
+
+  it("raises where an Array search cannot await a relation's comparison", () => {
+    const failing = () => aryIncludes([Post.all()], []);
+    expect(failing).toThrow(TypeError);
+    expect(failing).toThrow("== answered a promise for an Array element");
+    expect(aryIncludes([Post.all()], Post.all())).toBe(true);
+    expect(aryIncludes([Post.all()], Post.limit(1))).toBe(false);
   });
 
   it("compares before with to: only once the value did not change", async () => {

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { createLogger, createServer, preview } from "vite";
 import { smokeDevise } from "./smoke-devise.mjs";
+import { requestsNoWebauthn } from "./smoke-devise-webauthn.mjs";
 
 let server;
 let url = process.argv[2];
@@ -172,7 +173,7 @@ const infoRequests = [];
 const starterRequests = [];
 const declarationRequests = [];
 const GALLERY =
-  /\/starter-devise-|\/images\/devise\.sqlite|\/examples\/devise-gallery\/|\/packages\/(devise|omniauth|letter-opener|warden|email-validator)[\w-]*\//;
+  /\/starter-devise-|\/images\/devise\.sqlite|\/examples\/devise-gallery\/|\/packages\/(devise|webauthn|cbor|tpm-key|android-key|omniauth|letter-opener|warden|email-validator)[\w-]*\//;
 const CHAT = /\/starter-chat-|\/images\/chat\.sqlite|\/vite-playground\//;
 const MB = 1024 * 1024;
 const transferred = { chat: new Map(), devise: new Map() };
@@ -1766,6 +1767,7 @@ export const SmokeMail = {
   }
   const viewport = page.viewportSize();
   await page.setViewportSize({ width: 1600, height: 900 });
+  await requestsNoWebauthn(bootOnly ? "the blog" : "the blog and Bookshelf", requestedUrls, dist);
   openingGallery = true;
   await smokeDevise({
     browser,
@@ -1796,6 +1798,9 @@ export const SmokeMail = {
   await page.setViewportSize(viewport);
   const chatUrl = `${url.split("#")[0]}#app=chat`;
   await page.goto("about:blank");
+  const chatRequests = new Set();
+  const noteChatRequest = (r) => chatRequests.add(r.url());
+  context.on("request", noteChatRequest);
   const openedAt = Date.now();
   await page.goto(chatUrl, { waitUntil: "commit" });
   await running(page, 300_000);
@@ -1882,6 +1887,8 @@ export const SmokeMail = {
   );
   if (unrendered) throw new Error(`a seeded message of chat did not render: ${unrendered[0]}`);
   await checkTransfer("chat", MB, 15 * MB, "its chunks, assets and image");
+  context.off("request", noteChatRequest);
+  await requestsNoWebauthn("chat", chatRequests, dist);
 
   const assets = await chat.locator("body").evaluate(async () => {
     const deadline = Date.now() + 30_000;

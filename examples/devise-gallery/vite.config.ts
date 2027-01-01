@@ -1,14 +1,15 @@
-/// <reference types="vitest/config" />
-import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import RubyPlugin from "vite-plugin-ruby";
 
 export default defineConfig({
-  test: {
-    root: fileURLToPath(new URL(".", import.meta.url)),
-    include: ["test/**/*.test.ts"],
-    globalSetup: ["test/global-setup.ts"],
-    testTimeout: 0,
-    hookTimeout: 0,
-    server: { deps: { external: [/\/packages\//] } },
-  },
+  plugins: [
+    RubyPlugin(),
+    {
+      name: "playground-relative-base",
+      config: (_, { mode }) =>
+        mode === "playground"
+          ? { base: "./", build: { sourcemap: false, emptyOutDir: true } }
+          : null,
+    },
+  ],
 });

@@ -236,7 +236,8 @@ export const IVAR_METHOD_COLLISION_RUBY_REFS = new Set(["value_for_database", "v
  * else stays burndown until its site is added here.
  *
  *   - `count/length`    — `track_writes(entries.count)` on an Array, solid_cache/store/entries.rb:61
- *   - `toJson/toJSON`   — `last_build_path.write to_json`, vite_ruby/build.rb:69
+ *   - `toJson/toJSON`   — `last_build_path.write to_json`, vite_ruby/build.rb:69, and
+ *                         `write key(feature, gate), Typecast.to_json(thing.value)`, flipper/adapters/pstore.rb:103
  *   - `tr/replaceAll`   — `name.sub(/^HTTP_/, "").tr("_", "-")`, rack/proxy.rb:136
  *   - `day/days`        — `default: 1.day`, solid_cable.rb:22 (`alias :day :days`, numeric/time.rb:40)
  *   - `second/seconds`  — `interruptible_sleep(1.second)`, solid_queue/supervisor.rb
@@ -251,7 +252,7 @@ export const IVAR_METHOD_COLLISION_RUBY_REFS = new Set(["value_for_database", "v
  */
 export const CITED_NO_JS_PAIRS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["count/length", new Set(["solid-cache store/entries.ts"])],
-  ["toJson/toJSON", new Set(["vite-assets build.ts"])],
+  ["toJson/toJSON", new Set(["vite-assets build.ts", "flipper adapters/pstore.ts"])],
   ["tr/replaceAll", new Set(["rack-proxy proxy.ts"])],
   ["day/days", new Set(["solid-cable solid-cable.ts"])],
   ["second/seconds", new Set(["solid-queue supervisor.ts"])],

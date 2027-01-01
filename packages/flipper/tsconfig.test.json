@@ -17,6 +17,9 @@
       "path": "../actionpack/tsconfig.test.json"
     },
     {
+      "path": "../connection-pool"
+    },
+    {
       "path": "../date"
     },
     {

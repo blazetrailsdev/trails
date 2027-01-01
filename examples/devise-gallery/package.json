@@ -31,6 +31,7 @@
     "@blazetrails/devise-passwordless": "workspace:*",
     "@blazetrails/devise-security": "workspace:*",
     "@blazetrails/devise-two-factor": "workspace:*",
+    "@blazetrails/devise-webauthn": "workspace:*",
     "@blazetrails/email-validator": "workspace:*",
     "@blazetrails/letter-opener": "workspace:*",
     "@blazetrails/omniauth": "workspace:*",
@@ -52,7 +53,10 @@
     "@blazetrails/sqlite3": "workspace:*",
     "@blazetrails/trails-i18n": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
+    "@blazetrails/vite-assets": "workspace:*",
+    "@blazetrails/vite-trails": "workspace:*",
     "@blazetrails/warden": "workspace:*",
+    "@blazetrails/webauthn": "workspace:*",
     "better-sqlite3": "^13.0.3"
   },
   "devDependencies": {
@@ -61,6 +65,7 @@
     "@blazetrails/trails-tsc": "workspace:*",
     "@types/node": "^26.6.12",
     "vite": "^8.4.6",
+    "vite-plugin-ruby": "^5.2.6",
     "vitest": "^5.0.0"
   }
 }

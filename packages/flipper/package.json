@@ -93,6 +93,7 @@
     "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/activesupport": "workspace:*",
     "@blazetrails/arel": "workspace:*",
+    "@blazetrails/connection-pool": "workspace:*",
     "@blazetrails/dalli": "workspace:*",
     "@blazetrails/rack-protection": "workspace:*",
     "@blazetrails/rack-test": "workspace:*",

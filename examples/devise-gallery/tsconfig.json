@@ -24,6 +24,7 @@
     "config.ts",
     "Rakefile.ts",
     "vite.config.ts",
+    "vitest.config.ts",
     "app",
     "config",
     "db",
