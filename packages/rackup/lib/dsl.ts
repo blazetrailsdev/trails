@@ -21,6 +21,9 @@ export interface DSLOptions extends ClusterOptions {
 
 /** @noRailsEquivalent PERMANENT */
 export const DEFAULTS = Object.freeze({
+  autoTrimTime: 30,
+  maxThreads: 5,
+  minThreads: 0,
   persistentTimeout: 65,
   workerBootTimeout: 60,
   workerCheckInterval: 5,

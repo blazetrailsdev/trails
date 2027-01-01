@@ -9,6 +9,7 @@ import {
   createSecureContext,
   getCACertificates,
   type PeerCertificate,
+  type SecureVersion,
   type SecureContextOptions,
   type TLSSocket,
 } from "node:tls";
@@ -21,6 +22,8 @@ import { Constants } from "../pg.js";
 
 export type Protocol = pg.Connection & {
   ssl?: ConnectionOptions | false;
+  sslNegotiation?: string;
+  attachListeners?(stream: Protocol["stream"]): void;
   connect(portOrPath: string | number, host?: string): void;
   cancel(processID: number, secretKey: number): void;
   parse(query: object): void;
@@ -74,6 +77,8 @@ export function _sslTries(connParams: Record<string, unknown>, whichhost: number
 /** @noRailsEquivalent PERMANENT */
 export function _connectOptions2(connParams: Record<string, unknown>): string | null {
   const { channelBinding, host, hostaddr, port, sslmode, sslcertmode, sslrootcert } = connParams;
+  const { sslnegotiation, sslMinProtocolVersion, sslMaxProtocolVersion } = connParams;
+  const { requireAuth, targetSessionAttrs, loadBalanceHosts } = connParams;
   const count = (value: unknown): number =>
     value == null || value === "" ? 0 : String(value).split(",").length;
   const nconnhost = count(hostaddr) || count(host) || 1;
@@ -81,14 +86,34 @@ export function _connectOptions2(connParams: Record<string, unknown>): string | 
     return `could not match ${count(host)} host names to ${nconnhost} hostaddr values\n`;
   if (count(port) > 1 && count(port) !== nconnhost)
     return `could not match ${count(port)} port numbers to ${nconnhost} hosts\n`;
+  const invalidRequireAuth = _requireAuthMethods(requireAuth).error;
+  if (invalidRequireAuth !== null) return invalidRequireAuth;
   if (channelBinding != null && !CHANNEL_BINDINGS.includes(String(channelBinding)))
     return `invalid channel_binding value: "${channelBinding}"\n`;
   if (sslmode != null && !SSLMODES.includes(String(sslmode)))
     return `invalid sslmode value: "${sslmode}"\n`;
+  if (sslnegotiation != null && !SSLNEGOTIATIONS.includes(String(sslnegotiation)))
+    return `invalid sslnegotiation value: "${sslnegotiation}"\n`;
+  if (sslnegotiation === "direct" && !/^(require|verify-)/.test(String(sslmode)))
+    return (
+      `weak sslmode "${sslmode}" may not be used with sslnegotiation=direct ` +
+      '(use "require", "verify-ca", or "verify-full")\n'
+    );
   if (sslrootcert === "system" && sslmode !== "verify-full")
     return `weak sslmode "${sslmode}" may not be used with sslrootcert=system (use "verify-full")\n`;
+  const min = _sslProtocolVersion(sslMinProtocolVersion);
+  if (min === undefined)
+    return `invalid "ssl_min_protocol_version" value: "${sslMinProtocolVersion}"\n`;
+  const max = _sslProtocolVersion(sslMaxProtocolVersion);
+  if (max === undefined)
+    return `invalid "ssl_max_protocol_version" value: "${sslMaxProtocolVersion}"\n`;
+  if (min !== null && max !== null && min > max) return "invalid SSL protocol version range\n";
   if (sslcertmode != null && !SSLCERTMODES.includes(String(sslcertmode)))
     return `invalid sslcertmode value: "${sslcertmode}"\n`;
+  if (targetSessionAttrs != null && !SESSION_ATTRS.includes(String(targetSessionAttrs)))
+    return `invalid target_session_attrs value: "${targetSessionAttrs}"\n`;
+  if (loadBalanceHosts != null && !["disable", "random"].includes(String(loadBalanceHosts)))
+    return `invalid load_balance_hosts value: "${loadBalanceHosts}"\n`;
   return null;
 }
 
@@ -96,6 +121,54 @@ const CHANNEL_BINDINGS = ["disable", "prefer", "require"];
 const SSLMODES = ["disable", "allow", "prefer", "require", "verify-ca", "verify-full"];
 const CERTIFICATE_BLOCK = /-----BEGIN (?:X509 |TRUSTED )?CERTIFICATE-----/;
 const SSLCERTMODES = ["disable", "allow", "require"];
+const SSLNEGOTIATIONS = ["postgres", "direct"];
+const SESSION_ATTRS = ["any", "read-write", "read-only", "primary", "standby", "prefer-standby"];
+const SSL_PROTOCOL_VERSIONS: SecureVersion[] = ["TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3"];
+const AUTH_METHODS = ["password", "md5", "gss", "sspi", "scram-sha-256", "oauth", "none"];
+
+function _sslProtocolVersion(value: unknown): SecureVersion | null | undefined {
+  if (value == null || value === "") return null;
+  return SSL_PROTOCOL_VERSIONS.find((v) => v.toLowerCase() === String(value).toLowerCase());
+}
+
+function _requireAuthMethods(requireAuth: unknown): { allowed: string[]; error: string | null } {
+  if (requireAuth == null) return { allowed: AUTH_METHODS, error: null };
+  if (requireAuth === "") return { allowed: ["none"], error: null };
+  const parts = String(requireAuth).split(",");
+  const isNegated = parts[0].startsWith("!");
+  const methods: string[] = [];
+  const invalid = (error: string) => ({ allowed: [], error: `${error}\n` });
+  for (const part of parts) {
+    const method = part.replace(/^!/, "");
+    if (part.startsWith("!") && !isNegated)
+      return invalid(
+        `negative require_auth method "${part}" cannot be mixed with non-negative methods`,
+      );
+    if (!part.startsWith("!") && isNegated)
+      return invalid(`require_auth method "${part}" cannot be mixed with negative methods`);
+    if (!AUTH_METHODS.includes(method)) return invalid(`invalid require_auth value: "${method}"`);
+    if (methods.includes(method))
+      return invalid(`require_auth method "${part}" is specified more than once`);
+    methods.push(method);
+  }
+  return {
+    allowed: isNegated ? AUTH_METHODS.filter((method) => !methods.includes(method)) : methods,
+    error: null,
+  };
+}
+
+function _inetAton(cp: string): string | null {
+  const parts = cp.split(".");
+  if (parts.length > 4 || !parts.every((part) => /^(0x[\da-f]+|0[0-7]*|[1-9]\d*)$/i.test(part)))
+    return null;
+  const values = parts.map((part) => (/^0\d/.test(part) ? Number.parseInt(part, 8) : Number(part)));
+  const last = values.pop()!;
+  if (values.some((value) => value > 0xff) || last >= 256 ** (4 - values.length)) return null;
+  const rest = [24, 16, 8, 0]
+    .slice(values.length)
+    .map((bits) => Math.floor(last / 2 ** bits) % 256);
+  return [...values, ...rest].join(".");
+}
 
 function _strerror(error: unknown): string {
   const { code, message } = error as { code?: string; message: string };
@@ -119,7 +192,10 @@ async function _initializeSsl(connParams: Record<string, unknown>): Promise<Secu
   };
   const reason = (error: unknown): string =>
     (error as { reason?: string }).reason ?? _strerror(error);
-  const options: SecureContextOptions = {};
+  const options: SecureContextOptions = {
+    minVersion: _sslProtocolVersion(connParams.sslMinProtocolVersion) ?? "TLSv1",
+    maxVersion: _sslProtocolVersion(connParams.sslMaxProtocolVersion) ?? "TLSv1.3",
+  };
 
   const rootcert = filename(connParams.sslrootcert, "root.crt");
   if (rootcert === "system") {
@@ -145,6 +221,11 @@ async function _initializeSsl(connParams: Record<string, unknown>): Promise<Secu
       }
     }
     options.ca = ca;
+    const crl = await _loadCrl(connParams, homedir);
+    if (crl !== null) {
+      if (crl.length === 0) throw new Error("SSL error: certificate verify failed");
+      options.crl = crl;
+    }
   } else if (String(connParams.sslmode).startsWith("verify")) {
     throw new Error(
       (rootcert === ""
@@ -218,30 +299,153 @@ async function _initializeSsl(connParams: Record<string, unknown>): Promise<Secu
   };
 }
 
+async function _loadCrl(
+  connParams: Record<string, unknown>,
+  homedir: string | null,
+): Promise<string[] | null> {
+  const { sslcrl, sslcrldir } = connParams;
+  const dname = sslcrldir == null ? "" : String(sslcrldir);
+  let fname = sslcrl == null ? "" : String(sslcrl);
+  if (fname === "" && dname === "" && homedir !== null) fname = `${homedir}/.postgresql/root.crl`;
+  if (fname === "" && dname === "") return null;
+  const read = async (path: string): Promise<string[]> => {
+    const pem = await File.readAsync(path).catch(() => "");
+    const blocks = pem.match(/-----BEGIN ([A-Z0-9 ]+)-----[^]*?-----END \1-----/g) ?? [];
+    for (const block of blocks) {
+      try {
+        createSecureContext(CERTIFICATE_BLOCK.test(block) ? { ca: block } : { crl: block });
+      } catch {
+        return [];
+      }
+    }
+    return blocks;
+  };
+  const blocks: string[] = [];
+  if (fname !== "") {
+    blocks.push(...(await read(fname)));
+    if (blocks.length === 0) return null;
+  }
+  if (dname !== "") {
+    const entries = await Dir.childrenAsync(dname).catch(() => []);
+    for (const entry of entries.sort())
+      if (/^[\da-f]{8}\.r\d+$/.test(entry)) blocks.push(...(await read(`${dname}/${entry}`)));
+  }
+  return blocks.filter((block) => block.startsWith("-----BEGIN X509 CRL-----"));
+}
+
+function _refuse(connection: Protocol, error: unknown): void {
+  connection.emit("error", error);
+  connection.stream.destroy();
+}
+
+function _requireAuth(
+  client: Client,
+  connection: Protocol,
+  requireAuth: unknown,
+  allowed: string[],
+): void {
+  let isFinished = false;
+  const fail = (reason: string): void =>
+    _refuse(
+      connection,
+      new Error(`authentication method requirement "${requireAuth}" failed: ${reason}`),
+    );
+  connection.on("authenticationCleartextPassword", () => {
+    isFinished = true;
+    if (!allowed.includes("password")) fail("server requested a cleartext password");
+  });
+  connection.on("authenticationMD5Password", () => {
+    isFinished = true;
+    if (!allowed.includes("md5")) fail("server requested a hashed password");
+  });
+  connection.on("authenticationSASL", ({ mechanisms }: { mechanisms: string[] }) => {
+    const isPlus = client.enableChannelBinding && mechanisms.includes("SCRAM-SHA-256-PLUS");
+    const mechanism = isPlus
+      ? "SCRAM-SHA-256-PLUS"
+      : (mechanisms.find((name) => name === "SCRAM-SHA-256") ?? "OAUTHBEARER");
+    if (!allowed.includes("scram-sha-256") && !allowed.includes("oauth"))
+      fail("server requested SASL authentication");
+    else if (!allowed.includes(mechanism === "OAUTHBEARER" ? "oauth" : "scram-sha-256"))
+      fail(`server requested ${mechanism} authentication`);
+  });
+  connection.on("authenticationSASLFinal", () => (isFinished = true));
+  connection.on("authenticationOk", () => {
+    if (!isFinished && !allowed.includes("none")) fail("server did not complete authentication");
+  });
+}
+
+function _unsupportedAuthentication(code: number, requireAuth: unknown, allowed: string[]): string {
+  const [method, name] =
+    code === 7
+      ? ["gss", "GSSAPI authentication"]
+      : code === 9
+        ? ["sspi", "SSPI authentication"]
+        : ["", "an unknown authentication type"];
+  return requireAuth == null || allowed.includes(method)
+    ? `authentication method ${code} not supported`
+    : `authentication method requirement "${requireAuth}" failed: server requested ${name}`;
+}
+
+async function _checkTargetSessionAttrs(
+  client: Client,
+  targetServerType: string,
+  parameterStatuses: Record<string, string>,
+): Promise<string | null> {
+  const show = async (query: string, command = query): Promise<boolean> => {
+    try {
+      const { rows } = await client.query({ text: query, rowMode: "array" });
+      return /^(t|on)/.test(String((rows[0] as unknown[])[0]));
+    } catch (error) {
+      const reason = _connectFailureReason(error, {
+        isConnected: true,
+        isHandshake: false,
+        isSecured: false,
+        isUnverified: false,
+        isSocket: false,
+      });
+      throw new Error(`${reason}"${command}" failed\n`, { cause: error });
+    }
+  };
+  const { in_hot_standby: inHotStandby, default_transaction_read_only: readOnly } =
+    parameterStatuses;
+  if (targetServerType === "read-write" || targetServerType === "read-only") {
+    const isReadOnly =
+      readOnly === undefined || inHotStandby === undefined
+        ? await show("SHOW transaction_read_only")
+        : readOnly === "on" || inHotStandby === "on";
+    if (targetServerType === "read-write") return isReadOnly ? "session is read-only\n" : null;
+    return isReadOnly ? null : "session is not read-only\n";
+  }
+  if (targetServerType === "any") return null;
+  const isInRecovery =
+    inHotStandby === undefined
+      ? await show("SELECT pg_catalog.pg_is_in_recovery()", "SELECT pg_is_in_recovery()")
+      : inHotStandby === "on";
+  if (targetServerType === "primary")
+    return isInRecovery ? "server is in hot standby mode\n" : null;
+  return isInRecovery ? null : "server is not in hot standby mode\n";
+}
+
 function _requireClientCert(connection: Protocol): void {
   connection.on("authenticationOk", () => {
     const stream = connection.stream as Partial<TLSSocket>;
     const isRequested = (stream.getSharedSigalgs?.().length ?? 0) > 0;
     const isSent = (connection.ssl as SecureOptions | undefined)?.isCertSent === true;
     if (isRequested && isSent) return;
-    connection.emit(
-      "error",
+    _refuse(
+      connection,
       new Error(
         isRequested
           ? "server accepted connection without a valid SSL certificate"
           : "server did not request an SSL certificate",
       ),
     );
-    connection.stream.destroy();
   });
 }
 
 function _requireChannelBinding(client: Client, connection: Protocol): void {
   let isBound = false;
-  const refuse = (message: string): void => {
-    connection.emit("error", new Error(message));
-    connection.stream.destroy();
-  };
+  const refuse = (message: string): void => _refuse(connection, new Error(message));
   for (const event of ["authenticationCleartextPassword", "authenticationMD5Password"]) {
     connection.on(event, () =>
       refuse("channel binding required but not supported by server's authentication request"),
@@ -274,7 +478,7 @@ export function _hostIdentityInfo(
     return `connection to server on socket "${host}/.s.PGSQL.${client.port}" failed: `;
   const displayed = hostaddr !== "" ? hostaddr : host;
   const addr = (client.connection?.stream as { remoteAddress?: string } | undefined)?.remoteAddress;
-  const resolved = addr == null || addr === displayed ? "" : ` (${addr})`;
+  const resolved = hostaddr !== "" || addr == null || addr === displayed ? "" : ` (${addr})`;
   return `connection to server at "${displayed}"${resolved}, port ${client.port} failed: `;
 }
 
@@ -293,11 +497,15 @@ function _verifyPeerNameMatchesCertificate(host: string, cert: PeerCertificate):
 
 function _connectFailureReason(
   error: unknown,
-  isConnected: boolean,
-  isHandshake: boolean,
-  isUnverified: boolean,
-  isSocket: boolean,
+  state: {
+    isConnected: boolean;
+    isHandshake: boolean;
+    isSecured: boolean;
+    isUnverified: boolean;
+    isSocket: boolean;
+  },
 ): string {
+  const { isConnected, isHandshake, isSecured, isUnverified, isSocket } = state;
   if (error instanceof pg.DatabaseError) return emptyResult(error).errorMessage();
   const { code, message, syscall } = error as { code?: string; message: string; syscall?: string };
   const closed =
@@ -315,10 +523,13 @@ function _connectFailureReason(
     return syscall == null
       ? "SSL error: unexpected eof while reading\n"
       : `${closed}SSL SYSCALL error: ${strerror}\n`;
+  if (isSecured && code === "ECONNRESET") return closed + closed;
   if (message === "Connection terminated unexpectedly" || code === "ECONNRESET" || code === "EPIPE")
     return closed;
-  if (isHandshake && code != null)
-    return `SSL error: ${isUnverified ? "certificate verify failed" : message}\n`;
+  if (isHandshake && code != null) {
+    const reason = /:error:[\dA-F]+:[^:]*:[^:]*:([^:]+):/.exec(message)?.[1] ?? message;
+    return `SSL error: ${isUnverified ? "certificate verify failed" : reason}\n`;
+  }
   return `${strerror}\n`;
 }
 
@@ -328,6 +539,7 @@ export async function _connect(
   connParams: Record<string, unknown>,
   whichhost: number,
   useSsl: boolean,
+  targetServerType: string,
 ): Promise<{
   error: unknown;
   message: string;
@@ -336,9 +548,9 @@ export async function _connect(
   isNextHostTried: boolean;
 } | null> {
   const { connection } = client;
-  const { channelBinding } = connParams;
+  const { channelBinding, requireAuth, requirepeer } = connParams;
   const { host, hostaddr, port } = _connhost(connParams)[whichhost];
-  const isParsed = hostaddr === "" || /^[\d.]+$|:/.test(hostaddr);
+  const isParsed = hostaddr === "" || hostaddr.includes(":") || _inetAton(hostaddr) !== null;
   const isInteger = port === "" || /^\s*[-+]?\d+\s*$/.test(port);
   const isPort = isInteger && (port === "" || (Number(port) >= 1 && Number(port) <= 65535));
   if (!isPort || !isParsed) {
@@ -360,36 +572,77 @@ export async function _connect(
   let reply: string | null = null;
   let secured = false;
   let authenticated = false;
+  const isSocket = hostaddr === "" && String(client.host).startsWith("/");
+  const isDirect = useSsl && connParams.sslnegotiation === "direct";
+  const { allowed } = _requireAuthMethods(requireAuth);
+  const parameterStatuses: Record<string, string> = {};
   let identity = _hostIdentityInfo(client, connParams, whichhost);
+  const refuse = (error: unknown): void => _refuse(connection!, error);
   connection?.once?.("connect", () => {
     connected = true;
     identity = _hostIdentityInfo(client, connParams, whichhost);
+    if (isSocket && requirepeer != null && requirepeer !== "")
+      return refuse(new Error("requirepeer parameter is not supported on this platform"));
+    if (!isDirect) return;
+    reply = "S";
+    if (sslError !== null) refuse(sslError);
+    else if (connection.sslNegotiation !== "direct")
+      refuse(new Error("sslnegotiation=direct is not supported by this version of node-pg"));
   });
-  const refuse = (error: unknown): void => {
-    connection!.emit("error", error);
-    connection!.stream.destroy();
-  };
-  const expectAuthentication = (chunk: Uint8Array): void => {
+  const isAuthenticationRequest = (chunk: Uint8Array): boolean => {
     const beresp = String.fromCharCode(chunk[0]);
-    if (!["R", "v", "E"].includes(beresp))
+    if (!["R", "v", "E"].includes(beresp)) {
       refuse(new Error(`expected authentication request from server, but received ${beresp}`));
+      return false;
+    }
+    if (beresp !== "R" || chunk.length < 9) return true;
+    const areq = new DataView(chunk.buffer, chunk.byteOffset).getUint32(5);
+    if ([0, 3, 5, 10].includes(areq)) return true;
+    refuse(new Error(_unsupportedAuthentication(areq, requireAuth, allowed)));
+    return false;
   };
-  connection?.stream?.once?.("data", (chunk: Uint8Array) => {
-    if (!useSsl) return expectAuthentication(chunk);
-    reply = String.fromCharCode(chunk[0]);
-    if (reply === "E") refuse(new Error("server sent an error response during SSL exchange"));
-    else if (reply !== "S" && reply !== "N")
-      refuse(new Error(`received invalid response to SSL negotiation: ${reply}`));
-    else if (reply === "S" && sslError !== null) refuse(sslError);
-  });
+  const attachListeners = connection?.attachListeners?.bind(connection);
+  if (connection != null && attachListeners !== undefined) {
+    connection.attachListeners = (stream) => {
+      stream.once("data", (chunk: Uint8Array) => {
+        if (!isAuthenticationRequest(chunk)) return;
+        attachListeners(stream);
+        stream.emit("data", chunk);
+      });
+    };
+  }
+  if (useSsl && !isDirect) {
+    connection?.stream?.once?.("data", (chunk: Uint8Array) => {
+      reply = String.fromCharCode(chunk[0]);
+      if (reply === "E") refuse(new Error("server sent an error response during SSL exchange"));
+      else if (reply !== "S" && reply !== "N")
+        refuse(new Error(`received invalid response to SSL negotiation: ${reply}`));
+      else if (reply === "S" && sslError !== null) refuse(sslError);
+    });
+  }
   connection?.once?.("sslconnect", () => {
-    const stream = connection.stream as { getPeerCertificate?: unknown };
+    const stream = connection.stream as Partial<TLSSocket>;
     client.enableChannelBinding =
       channelBinding !== "disable" && typeof stream.getPeerCertificate === "function";
-    connection.stream.once("secureConnect", () => (secured = true));
-    connection.stream.once("data", expectAuthentication);
+    connection.stream.once("secureConnect", () => {
+      secured = true;
+      if (isDirect && !stream.alpnProtocol)
+        refuse(
+          new Error(
+            "direct SSL connection was established without ALPN protocol negotiation extension",
+          ),
+        );
+    });
   });
+  connection?.on?.(
+    "parameterStatus",
+    (message: { parameterName: string; parameterValue: string }) => {
+      parameterStatuses[message.parameterName] = message.parameterValue;
+    },
+  );
   connection?.once?.("authenticationOk", () => (authenticated = true));
+  if (requireAuth != null && connection != null)
+    _requireAuth(client, connection, requireAuth, allowed);
   if (channelBinding === "require" && connection != null)
     _requireChannelBinding(client, connection);
   if (connParams.sslcertmode === "require" && connection != null) _requireClientCert(connection);
@@ -402,12 +655,13 @@ export async function _connect(
       if (connection.stream.destroyed) throw new Error("Connection terminated");
     }
     await client.connect();
-    return null;
   } catch (error) {
     const isHandshake = (reply === "S" || reply === "N") && !secured;
     const isServerError = error instanceof pg.DatabaseError && !authenticated;
     const isStartingUp = isServerError && error.code === "57P03";
     const { authorizationError } = (connection?.stream ?? {}) as { authorizationError?: unknown };
+    const min = connParams.sslMinProtocolVersion || "TLSv1";
+    const max = connParams.sslMaxProtocolVersion || "TLSv1.3";
     const isUntranslated = (error as { syscall?: string } | null)?.syscall === "getaddrinfo";
     const gaiStrerror =
       (error as { code?: string } | null)?.code === "EAI_AGAIN"
@@ -420,18 +674,53 @@ export async function _connect(
           ? `could not parse network address "${hostaddr}": ${gaiStrerror}\n`
           : `could not translate host name "${host}" to address: ${gaiStrerror}\n`
         : identity +
-          _connectFailureReason(
-            error,
-            connected,
+          _connectFailureReason(error, {
+            isConnected: connected,
             isHandshake,
-            authorizationError != null,
-            hostaddr === "" && host.startsWith("/"),
-          ),
+            isSecured: secured,
+            isUnverified: authorizationError != null,
+            isSocket,
+          }) +
+          (isHandshake && SSL_VERSION_ERROR.test((error as Error).message)
+            ? "This may indicate that the server does not support any SSL protocol version " +
+              `between ${min} and ${max}.\n`
+            : ""),
       isSslRetried: isHandshake || (isServerError && !isStartingUp),
       isSslRefused: isHandshake && reply === "N",
       isNextHostTried: !connected || isStartingUp,
     };
   }
+  let error: unknown = null;
+  const mismatch = await _checkTargetSessionAttrs(
+    client,
+    targetServerType,
+    parameterStatuses,
+  ).catch((e: unknown) => {
+    error = (e as Error).cause;
+    return (e as Error).message;
+  });
+  if (mismatch === null) return null;
+  connection!.end();
+  return {
+    error: error ?? new Error(mismatch),
+    message: identity + mismatch,
+    isSslRetried: false,
+    isSslRefused: false,
+    isNextHostTried: true,
+  };
+}
+
+const SSL_VERSION_ERROR = /alert protocol version|unsupported protocol|no protocols available/;
+
+/** @noRailsEquivalent PERMANENT */
+export function _loadBalance(connParams: Record<string, unknown>): Record<string, unknown> {
+  const connhost = _connhost(connParams);
+  for (let i = 1; i < connhost.length; i++) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [connhost[i], connhost[j]] = [connhost[j], connhost[i]];
+  }
+  const list = (key: "host" | "hostaddr" | "port") => connhost.map((ch) => ch[key]).join(",");
+  return { ...connParams, host: list("host"), hostaddr: list("hostaddr"), port: list("port") };
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -633,7 +922,12 @@ export function _clientConfig(
     user: connParams.user as string | undefined,
     database: connParams.dbname as string | undefined,
     password: connParams.password as string | undefined,
-    host: ch.hostaddr !== "" ? ch.hostaddr : ch.host !== "" ? ch.host : undefined,
+    host:
+      ch.hostaddr !== ""
+        ? (_inetAton(ch.hostaddr) ?? ch.hostaddr)
+        : ch.host !== ""
+          ? ch.host
+          : undefined,
     port: ch.port === "" ? undefined : Number(ch.port),
     options: connParams.options as string | undefined,
     client_encoding: connParams.clientEncoding as string | undefined,
@@ -643,7 +937,8 @@ export function _clientConfig(
     keepAliveInitialDelayMillis: seconds(connParams.keepalivesIdle),
     ...(connParams.replication == null ? {} : { replication: connParams.replication }),
     ssl,
-  };
+    sslnegotiation: useSsl && connParams.sslnegotiation === "direct" ? "direct" : "postgres",
+  } as pg.ClientConfig;
 }
 
 export type ProtocolWrite = (connection: Protocol) => void;
