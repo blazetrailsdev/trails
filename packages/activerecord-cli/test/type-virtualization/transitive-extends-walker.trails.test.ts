@@ -849,6 +849,19 @@ export const store = new S();`,
       "clear.ts": `export default function (k: any) { k.x = []; }`,
       "again.ts": `import f from "./clear.js";\nexport const q = f;`,
       "barrel.ts": `export * from "../app/models/post.js";`,
+      "resets.ts": `export class Resets { m: any; use(k: any) { this.m = k; return this; } set model(k: any) { this.m = k; } show() { log(this.m); } reset() { this.m.x = []; } }
+export class Logs { f(k: any) { log(k); } }
+export class Fills { static k: any; static add(l: any) { this.k = l; } static fill() { this.k.push("a"); } static empty() { this.k.x = []; } static get() { return this.k; } }`,
+      "calls.ts": `export class Call { static call(k: any) { return new this(k).run(); } constructor(private k: any) {} run() { this.k.x = []; } }
+export class CallReads { static call(k: any) { return new this(k).run(); } constructor(private k: any) {} run() { log(this.k); } }
+export class CallNow { static call(k: any) { return new this(k); } constructor(k: any) { k.x = []; } }
+export class CallSets { k: any; static call(k: any) { return new this(k).run(); } constructor(k: any) { this.k = k; } run() { this.k.x = []; } }
+export class CallList { static call(l: any) { return new this(l).run(); } constructor(private l: any) {} run() { this.l.push("a"); } }
+export class Application { static call(k: any) { return new this(k).run(); } constructor(protected k: any) {} run() {} }
+export class Writes extends Application { run() { this.k.x = []; } }
+export class Reads extends Application { run() { log(this.k); } }
+export class Chains { constructor(private k: any) {} run() { new CallSets(this.k).run(); } }`,
+      "actions.ts": `export class Actions { index(k: any) { this.reset(k); } reset(k: any) {} }`,
     };
     const importing = (text: string) => {
       const imports = Object.entries(linkedFiles).flatMap(([file, source]) => {
@@ -920,10 +933,87 @@ export const store = new S();`,
       ["a parameter pattern", `function g({ Post: P }: any) { P.x = []; }\ng(ms);`],
       ["an assignment pattern", `let P: any;\n({ Post: P } = ms as any);\nP.x = [];`],
       ["a taken argument", `const b: any = {};\nsecond(User.x, Post.x, b);\nb.l.push(1);`],
+      ["an instance a method gives a model", `new Resets().use(Post).reset();`],
+      [
+        "an instance a setter gives a model",
+        `const r = new Resets();\nr.model = Post;\nr.reset();`,
+      ],
+      [
+        "an instance a function resets",
+        `function go(o: any) { o.reset(); }\nconst r = new Resets();\nr.use(Post);\ngo(r);`,
+      ],
+      [
+        "an instance reset by a computed name",
+        `const r: any = new Resets();\nr.use(Post);\nr[name]();`,
+      ],
+      [
+        "an instance reset through a taken method",
+        `const r = new Resets();\nr.use(Post);\nconst { reset } = r;\nreset.call(r);`,
+      ],
+      [
+        "a property replaced later",
+        `const o: any = { s: new Logs() };\no.s = new S();\no.s.f(Post);`,
+      ],
+      [
+        "a property replaced through an alias",
+        `const o: any = { s: new Logs() };\nconst a = o;\na.s = new S();\no.s.f(Post);`,
+      ],
+      [
+        "a property an unread holder replaces",
+        `const o: any = { s: new Logs() };\nfunction h(a: any) { a.s = new S(); }\nh(o);\no.s.f(Post);`,
+      ],
+      [
+        "a field replaced later",
+        `class H { s: any = new Logs(); go() { this.s.f(Post); } }\nconst h = new H();\nh.s = new S();\nh.go();`,
+      ],
+      ["a destructured instance", `const { s } = { s: new S() };\ns.f(Post);\ns.g(User);`],
+      ["a listed instance a pattern takes", `const [s] = [new S()];\ns.f(Post);`],
+      ["a getter's instance", `class G { get s() { return new S(); } }\nnew G().s.f(Post);`],
+      ["a Map's instance", `const m = new Map([["a", new S()]]);\nm.get("a")!.f(Post);`],
+      [
+        "an instance a Map is given",
+        `const m = new Map();\nm.set("a", new S());\nm.get("a")!.f(Post);`,
+      ],
+      ["a typed Map's instance", `const m: Map<string, S> = make();\nm.get("a")!.f(Post);`],
+      ["an awaited instance", `const s = await Promise.resolve(new S());\ns.f(Post);`],
+      [
+        "an async function's instance",
+        `async function mk() { return new S(); }\nlet s: any;\ns = await mk();\ns.f(Post);`,
+      ],
+      ["a listed instance forEach takes", `[new S()].forEach((s) => s.f(Post));`],
+      ["a listed instance at takes", `[new S()].at(0)!.f(Post);`],
+      ["a typed list's instance", `const l: S[] = make();\nl[0].f(Post);`],
+      ["new this", `Call.call(Post);\nCallReads.call(User);`],
+      ["new this with a writing constructor", `CallNow.call(Post);`],
+      ["new this with an assigning constructor", `CallSets.call(Post);`],
+      ["new this with a list", `CallList.call(Post.x);`],
+      ["new this in an inherited static", `Writes.call(Post);\nReads.call(User);`],
+      [
+        "new this in one file",
+        `class C { static call(k: any) { return new this(k).run(); } constructor(private k: any) {} run() { this.k.x = []; } }\nC.call(Post);`,
+      ],
+      ["a service that makes another", `new Chains(Post).run();`],
+      ["a module's keys", `for (const n of Object.keys(ms)) (ms as any)[n].x = [];`],
+      ["a static field a static changes", `Fills.add(Post.x);\nFills.fill();`],
+      ["a static field a third file changes", `Fills.add(Post.x);`, `Fills.fill();`],
+      ["a static field changed by a computed name", `Fills.add(Post.x);\n(Fills as any)[name]();`],
+      ["a static field's model", `Fills.add(Post);\nFills.empty();`],
+      [
+        "a controller's override",
+        `export class PostsController extends Actions { create() { this.index(Post); } reset(k: any) { k.x = []; } }`,
+      ],
+      [
+        "an exported job's override",
+        `class CleanJob extends Actions { reset(k: any) { k.x = []; } }\nexport { CleanJob };\nexport function go(a: Actions) { a.index(Post); }`,
+      ],
     ])("follows %s in a linked file to the one model it writes", (_, write, third = "") => {
       expectOnlyPost(linkedApp(write, third));
     });
 
+    const classes = `class A { constructor(public k: any) {} f() { this.k.x = []; } g() { log(this.k); } }
+class I { k: any; add(l: any) { this.k = l; } get() { return this.k; } fill() { this.k.push("a"); } }
+class C { static K: any = C; f(k: any) { k.x = []; } }
+class Z { f(k: any) {} run(k: any) { this.f(k); } }\n`;
     test.each([
       ["a controller", `export class P extends Z { index() { this.g(Post); } g(k) { k.x = []; } }`],
       ["a slot filled later", `const o: any = { s: null };\no.s = new A(Post);\no.s.f();`],
@@ -932,11 +1022,34 @@ export const store = new S();`,
         `const { P }: any = { P: Z };\nclass Y extends P { f(k: any) { k.x = []; } }\nnew Y().run(Post);`,
       ],
       ["its own class", `C.K = new C.K();\nC.K.f(Post);`],
+      ["a kept model", `new A(Post).f();`],
+      ["a kept model and a computed name", `const a: any = new A(Post);\na[name]();`],
+      ["a kept model handed over", `app.use(new A(Post));`],
+      ["a kept list", `const i = new I();\ni.add(Post.x);\ni.fill();`],
+      ["a kept list handed over", `const i = new I();\ni.add(Post.x);\napp.use(i);`],
+      [
+        "a package's base class",
+        `import { Job } from "pkg";\nclass J extends Job { constructor(private k: any) { super(); } perform() { this.k.x = []; } }\nnew J(Post).enqueue();`,
+      ],
+      [
+        "a method JSON calls",
+        `class J { constructor(private k: any) {} toJSON() { this.k.x = []; } }\nJSON.stringify([new J(Post)]);`,
+      ],
+      [
+        "a class the framework loads",
+        `class B { index() { this.reset(Post); } reset(k: any) {} }\nexport class PostsController extends B { reset(k: any) { k.x = []; } }`,
+      ],
     ])("follows an instance through %s in one file", (_, write) => {
-      const classes = `class A { constructor(public k: any) {} f() { this.k.x = []; } }
-class C { static K: any = C; f(k: any) { k.x = []; } }
-class Z { f(k: any) {} run(k: any) { this.f(k); } }\n`;
       expectOnlyPost({ ...listed, "config/time.ts": both + x(`${classes}${write}\nlog(User);\n`) });
+    });
+
+    test.each([
+      ["a kept model", `new A(Post);`],
+      ["a kept model a method reads", `new A(Post).g();`],
+      ["a kept list a method reads", `const i = new I();\ni.add(Post.x);\ni.get().join();`],
+    ])("%s in one file that nothing changes leaves the column exact", (_, write) => {
+      const app = { ...listed, "config/time.ts": both + x(`${classes}${write}\n`) };
+      expect(readers(app, "post", SENT_AT)).toEqual([TWZ, TWZ]);
     });
 
     test.each<[string, string, string?]>([
@@ -952,6 +1065,30 @@ class Z { f(k: any) {} run(k: any) { this.f(k); } }\n`;
       ["the base of an overriding class", `Dp.a(Post);`],
       ["a module's values", `for (const k of Object.values(ms) as any) k.x.join();`],
       ["other arguments", `const b: any = {};\nsecond(Post.x, 1, b);\nb.l.push(1);`],
+      ["a method that keeps a model", `const r = new Resets();\nr.use(Post);`],
+      ["a setter that keeps a model", `const r = new Resets();\nr.model = Post;\nr.show();`],
+      ["a fluent method that keeps a model", `new Resets().use(Post).show();`],
+      [
+        "another object's property written later",
+        `const o = { s: new Logs() };\no.s.f(Post);\nconst q: any = {};\nq.s = new S();`,
+      ],
+      [
+        "another object's property written in a third file",
+        `const o = { s: new Logs() };\no.s.f(Post);`,
+        `const q: any = {};\nq.s = new S();`,
+      ],
+      [
+        "another class's field written later",
+        `class H { s: any = new Logs(); go() { this.s.f(Post); } }\nnew H().go();\nclass Q { s: any; }\nconst q = new Q();\nq.s = new S();`,
+      ],
+      [
+        "a destructured, listed or mapped instance",
+        `const { b } = { b: new Logs() };\nb.f(Post);\n[new Logs()].forEach((s) => s.f(Post));\nnew Map([[1, new Logs()]]).get(1)!.f(Post);\nconst [c] = [new Logs(), new S()];\nc.f(Post);`,
+      ],
+      ["new this", `CallReads.call(Post);\nReads.call(Post);\nWrites.call({});`],
+      ["a module's keys", `for (const n of Object.keys(ms)) (ms as any)[n].x.join();`],
+      ["a static field nothing changes", `Fills.add(Post.x);`],
+      ["a static field a third file reads", `Fills.add(Post.x);`, `Fills.get().join();`],
     ])("%s in a linked file that only reads changes no column", (_, write, third = "") => {
       expect(readers(linkedApp(write, third), "post", SENT_AT)).toEqual([TWZ, TWZ]);
     });

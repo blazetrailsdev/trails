@@ -12,6 +12,7 @@ import {
   writtenIn,
 } from "./walker.js";
 import { holderOf, isImported, namespaceOf, type Link, type Linked } from "./module-links.js";
+import { memo } from "./value-flow.js";
 import { includesOf, skipListFlags } from "./included-calls.js";
 import {
   declaresInherited,
@@ -80,7 +81,7 @@ function linkIn(project: Project, sources: readonly ts.SourceFile[]): Link {
     const loaded = ts.isStringLiteral(from) ? checker.getSymbolAtLocation(from) : undefined;
     return loaded ? checker.getTypeOfSymbol(loaded) : checker.getTypeAtLocation(from);
   };
-  const link = (named: Pick<ts.Identifier, "text">, within?: ts.Node): Linked | undefined => {
+  const linkOf = (named: Pick<ts.Identifier, "text">, within?: ts.Node): Linked | undefined => {
     const name = named as ts.Identifier;
     const holder = within ?? holderOf(name);
     const from = within ?? (holder && namespaceOf(name));
@@ -111,6 +112,9 @@ function linkIn(project: Project, sources: readonly ts.SourceFile[]): Link {
     }
     return undefined;
   };
+  const linkOfName = memo((name: Pick<ts.Identifier, "text">) => linkOf(name));
+  const link = (name: Pick<ts.Identifier, "text">, within?: ts.Node): Linked | undefined =>
+    within ? linkOf(name, within) : linkOfName(name);
   const declares = (source: ts.Expression, name: string): boolean => {
     const type = checker.getTypeAtLocation(source);
     return type !== undefined && checker.getPropertyOfType(type, name) !== undefined;
