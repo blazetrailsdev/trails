@@ -1497,17 +1497,22 @@ describe("a layout yield in an output tag", () => {
       "!== nope",
       "< nope",
       "in nope",
+      "in `a`",
+      "as string",
+      "<nope",
       "instanceof Nope",
       "/* c */ + nope",
     ]) {
       expect(output(`<%= yield ${rest} %>`)).toBe(`(await yield) ${rest}`);
     }
-    expect(output("<%= yield\n + nope %>".replace("\n", " "))).toBe("(await yield)  + nope");
+    expect(output("<%= yield + nope; %>")).toBe("(await yield) + nope");
     expect(code("<%= yield\n + nope %>")).toContain("(await yield)\n + nope");
   });
 
   it("reads a section name after a yield", () => {
     expect(output("<%= yield %>")).toBe("(await yield)");
+    expect(output("<%= yield; %>")).toBe("(await yield)");
+    expect(code("<%= yield(\n  nope) %>")).toContain("(await _(\n  nope))");
     for (const [tag, section] of [
       ['yield "sidebar"', '"sidebar"'],
       ['yield("sidebar")', '"sidebar"'],
@@ -1531,9 +1536,24 @@ describe("a layout yield in an output tag", () => {
     expect(code(`${own}<%= yield(":name") %>`)).toContain(
       '_ob.append(await ((await _(":name"))));',
     );
-    expect(
-      code("<% async function* f() { times(1, (i) => { %><%= yield %><% }) } %>"),
-    ).not.toContain("_(");
+    expect(code("<% async function* f() { times(1, (i) => { %><%= yield %><% }) } %>")).toContain(
+      "(await yield)",
+    );
+  });
+
+  it("calls the layout's block for each section in a synchronous function", () => {
+    for (const [tag, emitted] of [
+      ['yield("a") + yield("b")', '_("a") + _("b")'],
+      ['x + yield("b")', 'x + _("b")'],
+      ['yield "a" + yield("b")', '_("a" + _("b"))'],
+      ['f(function* () { yield(1) }, yield("b"))', 'f(function* () { yield(1) }, _("b"))'],
+      ['f("yield(1)", a.yield(2))', 'f("yield(1)", a.yield(2))'],
+    ]) {
+      const line = code(`<% function f() { %><%= ${tag} %><% } %>`);
+      expect(line.replace(/\s+/g, " ")).toMatch(
+        new RegExp(`append\\( ?${emitted.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} ?\\)`),
+      );
+    }
   });
 });
 

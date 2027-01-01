@@ -968,7 +968,9 @@ function pieces(nodes: TseNode[]): Piece[] {
     const split = splitBlocks({ ...node, prior: isOutput ? `${prior}§=` : prior });
     for (const [i, piece] of split.entries()) {
       if (piece.kind !== "code" && piece.kind !== "blockExpr") {
-        placed.push(piece);
+        const isText = piece.kind === "text";
+        const value = isText ? piece.value : piece.value.replace(/\s*;(?=\s*$)/, "");
+        placed.push({ ...piece, value });
         prior = condensed(`${prior}§;`);
         continue;
       }
@@ -2623,29 +2625,39 @@ function emit(ast: TseAst, options: EmitJsOptions): { code: string; mappings: Li
   return { code, mappings: lineMappings };
 }
 
-const YIELD_EXPR_RE = /^\s*yield(?:(\s*)\(([\s\S]*)\)|\s+([\s\S]*?))?\s*;?\s*$/;
+const YIELD_EXPR_RE = /^\s*yield(?:(\s*)\(([\s\S]*)\)|(\s[\s\S]*?))?\s*;?\s*$/;
 
 const OPERATOR_RE =
-  /^(?:\s|\/\*[\s\S]*?\*\/|\/\/.*\n)*(?:[+\-/](?=\s)|[*%&|^?>=]|!=|<(?=[\s<=])|\.(?![\d.])|(?:in|instanceof|as|satisfies)\s+[\w$({["'])/;
+  /^(?:\s|\/\*[\s\S]*?\*\/|\/\/.*\n)*(?:[+\-/](?=\s)|[*%&|^?>=]|!=|<(?![\w$][\w$\s.,[\]|]*>)|\.(?![\d.])|(?:in|instanceof|as|satisfies)\s+[\w$({["'`])/;
 
 /** @noRailsEquivalent PERMANENT */
 export function layoutSection(value: string, prior = ""): string | null {
   const m = YIELD_EXPR_RE.exec(value);
   if (m === null || isInGenerator(prior)) return null;
+  const trimmed = (section: string): string =>
+    section.trim() === "" ? "" : section.replace(/^[^\S\n]+|[^\S\n]+$/g, "");
   if (m[2] !== undefined) {
     const open = value.indexOf("(");
     const close = closingParen(value, codeMask(value), open);
-    if (close === value.lastIndexOf(")")) return m[2].trim();
-    return m[1] === "" ? null : value.slice(open).replace(/\s*;?\s*$/, "");
+    if (close === value.lastIndexOf(")")) return trimmed(m[1] + m[2]);
+    return m[1] === "" ? null : trimmed(m[1] + value.slice(open).replace(/\s*;?\s*$/, ""));
   }
   const section = m[3] ?? "";
-  return OPERATOR_RE.test(section) ? null : section.trim();
+  return OPERATOR_RE.test(section) ? null : trimmed(section);
 }
 
-function blockCall(value: string, prior?: string): string {
+function blockCall(value: string, prior = "§="): string {
   const section = layoutSection(value, prior);
-  if (section !== null) return section === "" && !value.includes("(") ? value : `_(${section})`;
-  return isInGenerator(prior) ? value : value.replace(/^(\s*)yield\(/, "$1_(");
+  if (section === "") return value.includes("(") ? "_()" : value;
+  return section === null ? sectionCalls(value, prior) : `_(${sectionCalls(section, prior)})`;
+}
+
+function sectionCalls(value: string, prior: string): string {
+  if (!value.includes("yield")) return value;
+  const { mask, whole } = scanned(value, prior);
+  return value.replace(/(?<![\w$.])yield(?=\s*\()/g, (word, at: number) =>
+    mask[at] && !isInGenerator(whole.slice(0, prior.length + at)) ? "_" : word,
+  );
 }
 
 function emitNode(

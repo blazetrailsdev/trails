@@ -172,16 +172,18 @@ function lineMappings(
   written: string = node.value,
 ): LineMapping[] {
   if (source.kind === "text" || node.kind === "text") return tagMappings(genLine, code, node);
-  const isSection =
-    (node.kind === "expr" || node.kind === "rawExpr") &&
-    layoutSection(node.value.trim(), node.prior) !== null;
-  if (source.value === node.value && (isSection || written.trim() === node.value.trim())) {
+  const isOutput = node.kind === "expr" || node.kind === "rawExpr";
+  const section = isOutput ? layoutSection(node.value.trim(), node.prior) : null;
+  const isUnchanged = section === "" || written.trim() === node.value.trim();
+  if (source.value === node.value && isUnchanged) {
     return tagMappings(genLine, code, node);
   }
   const base = tagMappings(genLine, code, { ...node, value: source.value });
   const srcLines = source.value.trim().split("\n");
   const genLines = written.trim().split("\n");
   const first = base.find((m) => m.genLine === genLine);
+  const from = section ? srcLines[0].lastIndexOf(section.split("\n")[0]) : 0;
+  const to = section ? "context.yield(".length : 0;
   const line = code.split("\n")[0];
   const opened = line.indexOf(genLines[0], OPENER_RE.exec(line)?.[0].length);
   const at = opened === -1 ? line.indexOf(genLines[0]) : opened;
@@ -189,11 +191,11 @@ function lineMappings(
     const i = m.genLine - genLine;
     if (i === 0 && first !== undefined && at !== -1) {
       return m === first
-        ? insertionRuns(srcLines[0], genLines[0]).map(([sc, gc]) => ({
+        ? insertionRuns(srcLines[0].slice(from), genLines[0].slice(to)).map(([sc, gc]) => ({
             genLine,
             srcLine: m.srcLine,
-            genCol: at + gc,
-            srcCol: (first.srcCol ?? 0) + sc,
+            genCol: at + to + gc,
+            srcCol: (first.srcCol ?? 0) + from + sc,
           }))
         : [];
     }
@@ -219,15 +221,12 @@ function tagMappings(genLine: number, code: string, node: EmitStep["node"]): Lin
   const value = node.kind === "text" ? "" : node.value.trim();
   const yielded =
     node.kind === "expr" || node.kind === "rawExpr" ? layoutSection(value, node.prior) : null;
-  const arg = yielded ?? "";
-  const anchor = yielded === null ? value.split("\n")[0] : arg || "context.yield";
-  const opened = OPENER_RE.exec(pieces[0])?.[0].length ?? 0;
-  const emitted = opened + (arg === "" ? 0 : "context.yield(".length);
+  const anchor = yielded === null ? value.split("\n")[0] : "context.yield";
+  const emitted = OPENER_RE.exec(pieces[0])?.[0].length ?? 0;
   const at = node.kind === "text" ? 0 : pieces[0].indexOf(anchor, emitted);
-  const srcCol = valueCol + (yielded !== null && arg !== "" ? value.lastIndexOf(arg) : 0);
+  const srcCol = valueCol;
   const valueLines = value.split("\n");
-  const srcEnd =
-    yielded !== null && arg === "" ? valueCol + valueLines[0].length : srcCol + anchor.length;
+  const srcEnd = valueCol + (yielded === null ? anchor.length : valueLines[0].length);
   return pieces.flatMap((piece, i) => {
     if (i > 0) {
       const end = (valueLines[i] ?? piece).length;
@@ -247,17 +246,35 @@ function tagMappings(genLine: number, code: string, node: EmitStep["node"]): Lin
 
 function contextYield(value: string, prior?: string): string {
   const section = layoutSection(value, prior);
-  return section === null ? embeddedYields(value, prior) : `context.yield(${section})`;
+  return section === null
+    ? embeddedYields(value, prior)
+    : `context.yield(${embeddedYields(section, prior)})`;
 }
+
+const YIELD_NAME = "_tseY";
 
 function embeddedYields(value: string, prior?: string): string {
   if (!value.includes("yield") || isInGenerator(prior)) return value;
-  const sf = ts.createSourceFile("expr.ts", `(${value})`, ts.ScriptTarget.ESNext, true);
+  const parsed = (text: string): ts.SourceFile =>
+    ts.createSourceFile("expr.ts", `_(${text})`, ts.ScriptTarget.ESNext, true);
+  const own = new Set<number>();
+  const visitOwn = (node: ts.Node, sf: ts.SourceFile, isOwn: boolean): void => {
+    if (ts.isYieldExpression(node) && isOwn) own.add(node.getStart(sf) - 2);
+    const inner = ts.isFunctionLike(node) ? "asteriskToken" in node && !!node.asteriskToken : isOwn;
+    ts.forEachChild(node, (child) => visitOwn(child, sf, inner));
+  };
+  const original = parsed(value);
+  visitOwn(original, original, false);
+  const sf = parsed(
+    value.replace(/(?<![\w$])yield(?![\w$])/g, (word, at: number) =>
+      own.has(at) ? word : YIELD_NAME,
+    ),
+  );
   const sites: [start: number, end: number, called: boolean][] = [];
   const visit = (node: ts.Node): void => {
-    if (ts.isIdentifier(node) && node.text === "yield" && isReference(node)) {
+    if (ts.isIdentifier(node) && node.text === YIELD_NAME && isReference(node)) {
       const called = ts.isCallExpression(node.parent) && node.parent.expression === node;
-      sites.push([node.getStart(sf) - 1, node.getEnd() - 1, called]);
+      sites.push([node.getStart(sf) - 2, node.getEnd() - 2, called]);
     }
     ts.forEachChild(node, visit);
   };

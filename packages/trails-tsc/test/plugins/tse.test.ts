@@ -328,6 +328,28 @@ describe("virtualizeTse", () => {
           `_ob.append(await (context.yield() ${rest}));`,
         );
       }
+      for (const [tag, emitted] of [
+        ["yield as unknown", "context.yield() as unknown"],
+        ["yield satisfies object", "context.yield() satisfies object"],
+        ["yield instanceof Object", "context.yield() instanceof Object"],
+        ['"a" in yield', '"a" in context.yield()'],
+        ["(yield as unknown)", "(context.yield() as unknown)"],
+        ["[yield as unknown, yield]", "[context.yield() as unknown, context.yield()]"],
+        ['yield ("a") + yield("b")', 'context.yield(("a") + context.yield("b"))'],
+        ['yield "a" + yield("b")', 'context.yield("a" + context.yield("b"))'],
+        [
+          "[...(function* () { yield /}/; yield 1 })(), yield]",
+          "[...(function* () { yield /}/; yield 1 })(), context.yield()]",
+        ],
+      ]) {
+        const out = virtualizeTse(`<%= ${tag} %>`);
+        expect(out).toContain(`_ob.append(await (${emitted}));`);
+        expect([tag, diagnose(out).filter((d) => /yield|'_'/.test(String(d)))]).toEqual([tag, []]);
+      }
+      expect(virtualizeTse("<%= yield in Object %>")).toContain("(context.yield() in Object)");
+      expect(
+        virtualizeTse("<% async function* f() { T(1, (i) => { %><%= yield %><% }) } %>"),
+      ).toContain("context.yield()");
       const out = virtualizeTse('<%= yield name %><%= yield("a") + yield("b") %>');
       expect(out).toContain("_ob.append(await (context.yield(name)));");
       expect(out).toContain('_ob.append(await (context.yield("a") + context.yield("b")));');
@@ -555,6 +577,17 @@ describe("virtualizeTse", () => {
         'take(contentFor("x"), yield, nope)',
         "yield(nope)",
         "yield nope",
+        'yield(contentFor("x"), nope)',
+        'yield(a || yield("b"), nope)',
+        'yield ("a") + yield("b") + nope',
+        'yield (("a") + nope)',
+        'yield "a" + yield("b") + nope',
+        "yield(\n  nope)",
+        "yield(\n  nope\n)",
+        "yield\n  nope",
+        "yield\n(\n  nope)",
+        "yield(a,\n  nope)",
+        "yield(a,\n  yield, nope)",
       ]) {
         for (const first of [waits, "<% const g = 1; %>"]) {
           expectColumn(`${first}\n<p><%= ${tag} %></p>`, "nope");
