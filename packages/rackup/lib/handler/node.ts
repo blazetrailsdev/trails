@@ -193,7 +193,10 @@ class _ThreadPool {
           const thread = Thread.current();
           for (const key of thread.keys()) thread.set(key, null);
         }
-        if (!processor.isAlive()) return;
+        if (!processor.isAlive()) {
+          this.reap();
+          return;
+        }
         try {
           this.checkIn?.();
         } catch (error) {
@@ -222,6 +225,15 @@ class _ThreadPool {
   }
 
   /** @noRailsEquivalent PERMANENT */
+  reap(): void {
+    const processors = this.#processors.filter((t) => t.isAlive());
+    this.spawned -= this.#processors.length - processors.length;
+    this.#processors = processors;
+    const backlog = this.#todo.length - this.waiting;
+    for (let n = Math.min(backlog, this.max - this.spawned); n > 0; n--) this.#spawnThread();
+  }
+
+  /** @noRailsEquivalent PERMANENT */
   autoTrim(timeout: number = DEFAULTS.autoTrimTime): void {
     this.#autoTrim = new _Automaton(this, timeout, `${this.#name} tp trim`, "trim");
     this.#autoTrim.start();
@@ -233,8 +245,10 @@ class _ThreadPool {
     this.trimRequested = this.spawned;
     this.#todo.close();
     this.#autoTrim?.stop();
-    const threads = [...this.#processors];
-    for (const t of threads) await t.join();
+    while (this.#processors.length > 0) {
+      await this.#processors[0].join();
+      this.reap();
+    }
     this.spawned = 0;
     this.#processors = [];
   }
@@ -344,11 +358,17 @@ export class Node {
     }
     const handler = new Node(app, { minThreads, maxThreads });
     const http = await getHttpAsync();
+    const outstanding = new WeakMap<HttpSocket, number>();
     const server = http.createServer((req, res) => {
       const { socket } = res;
-      res.on("close", () => {
-        if (!server.listening) socket?.end();
-      });
+      if (socket != null) {
+        outstanding.set(socket, (outstanding.get(socket) ?? 0) + 1);
+        res.on("close", () => {
+          const count = outstanding.get(socket)! - 1;
+          outstanding.set(socket, count);
+          if (count === 0 && !server.listening) socket.destroySoon?.();
+        });
+      }
       handler.service(req, res).catch((error: unknown) => {
         stderr.write(
           `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
@@ -463,6 +483,7 @@ export class Node {
         thread?.kill();
       }
       unhijacked.clear();
+      threadPools.get(server)?.reap();
       await new Promise<void>((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));
       });
@@ -488,6 +509,7 @@ export class Node {
         if (halting) {
           socket!.destroy();
           thread.kill();
+          this.threadPool.reap();
         }
         return (io ??= new TCPSocket(socket!));
       };
@@ -574,6 +596,7 @@ export class Node {
         if (halting) {
           socket.destroy();
           thread.kill();
+          this.threadPool.reap();
         }
         socket.removeListener("error", discard);
         io ??= new TCPSocket(socket);
