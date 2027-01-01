@@ -23,6 +23,7 @@ await Node.run(
       };
       return [200, { "rack.hijack": partial }, []];
     }
+    if (rackEnv.PATH_INFO === "/plain") return [200, {}, ["plain"]];
     if (rackEnv.PATH_INFO === "/slow") {
       ProbePlugin.launcher.logWriter.log("slow");
       await new Promise((resolve) => setTimeout(resolve, 1000));

@@ -229,6 +229,11 @@ class _ThreadPool {
     const processors = this.#processors.filter((t) => t.isAlive());
     this.spawned -= this.#processors.length - processors.length;
     this.#processors = processors;
+    this.spawnThreadIfNeeded();
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  spawnThreadIfNeeded(): void {
     const backlog = this.#todo.length - this.waiting;
     for (let n = Math.min(backlog, this.max - this.spawned); n > 0; n--) this.#spawnThread();
   }
@@ -365,7 +370,7 @@ export class Node {
       res.on("close", () => {
         const count = outstanding.get(socket)! - 1;
         outstanding.set(socket, count);
-        if (count === 0 && !server.listening) socket.destroySoon?.();
+        if (count === 0 && !server.listening) socket.destroySoon();
       });
       handler.service(req, res).catch((error: unknown) => {
         stderr.write(
@@ -693,7 +698,7 @@ export class Node {
             const str = rbObjAsString(chunk);
             socket.write(typeof str !== "string" || str.isWellFormed() ? str : b(str));
           }
-          socket.end();
+          socket.destroySoon();
         } finally {
           await closeBody(body);
         }
@@ -704,8 +709,9 @@ export class Node {
         );
         if (hijacked) return;
         if (socket.writableEnded) return;
-        if (started) socket.destroy();
-        else socket.end(responseHead(500, { "content-length": "0" }));
+        if (started) return void socket.destroy();
+        socket.write(responseHead(500, { "content-length": "0" }));
+        socket.destroySoon();
       }
     });
   }

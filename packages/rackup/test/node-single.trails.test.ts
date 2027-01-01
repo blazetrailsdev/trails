@@ -106,6 +106,31 @@ describe("Node.run without workers", () => {
     }
   }, 10_000);
 
+  it("closes a queued upgrade it answers without a hijack", async () => {
+    const { child, port, exited } = await boot();
+    const upgrade = connect({ port, host: "127.0.0.1", allowHalfOpen: true });
+    try {
+      for (let i = 0; i < 5; i++) {
+        const socket = connect(port, "127.0.0.1").on("error", () => {});
+        socket.write("GET /partial HTTP/1.1\r\nHost: x\r\n\r\n");
+        await once(socket, "data");
+      }
+      let received = "";
+      upgrade.on("error", () => {});
+      upgrade.on("data", (chunk: Buffer) => (received += chunk.toString()));
+      upgrade.write(
+        "GET /plain HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: probe\r\n\r\n",
+      );
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      child.kill("SIGTERM");
+      expect(await exited).toBe(0);
+      expect(received).toContain("plain");
+    } finally {
+      upgrade.destroy();
+      child.kill("SIGKILL");
+    }
+  }, 10_000);
+
   it("abandons a request that hijacks after shutdown starts", async () => {
     const { child, port, exited, output } = await boot();
     try {
