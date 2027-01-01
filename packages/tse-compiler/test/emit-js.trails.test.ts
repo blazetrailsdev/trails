@@ -1340,6 +1340,42 @@ describe("a block inside a synchronous function", () => {
     ],
     ["<% function q(): () => { b: 2 } { return () => ({ b: 2 }) } %><%= q()().b %>z", "2z"],
     ["<% G class K { a = [g(), () => { %>x<% }] } const k = new K(); k.a[1]() %>z", "0xz"],
+    [
+      "<% G async function a(): Promise<string> { done() }\nclass K { async m() { g(); return 3 } } %><%= await new K().m() %>z",
+      "03z",
+    ],
+    [
+      "<% G class K { async m() { g(); return 3 } }\nasync function a(): Promise<string> { g(); done() } %><%= await new K().m() %><% await a() %>z",
+      "030z",
+    ],
+    [
+      "<% G const a = async (): Promise<string> => { done() }\nclass K { async m() { g(); return 3 } } %><%= await new K().m() %>z",
+      "03z",
+    ],
+    [
+      "<% G async function a(): { a: number } { g(); return { a: 1 } }\nclass K { async m() { g(); return 3 } } %><%= await new K().m() %><%= (await a()).a %>z",
+      "0301z",
+    ],
+    [
+      "<% G async function a(): Promise<string> | { a: number } { g(); return { a: 1 } } %><%= (await a()).a %>z",
+      "01z",
+    ],
+    [
+      "<% async function* f(n) { %><%= (yield 1) + n %><% } const i = f(2); const r = [(await i.next()).value, (await i.next(3)).done] %>|<%= r %>",
+      "5|1,true",
+    ],
+    [
+      "<% async function* f() { %><%= yield 1 %>,<%= yield %>,<%= yield(2) %><% } const i = f(); const r = []; for (let n = 0; n < 4; n++) r.push((await i.next(n)).value) %>|<%= JSON.stringify(r) %>",
+      "1,2,3|[1,null,2,null]",
+    ],
+    [
+      "<% const o = { *f(n) { %><%= (yield 1) + n %><% } }; const i = o.f(2); const r = [i.next().value, i.next(3).done] %>|<%= r %>",
+      "5|1,true",
+    ],
+    [
+      "<% G async function* f(n) { g(); %><%= (yield 1) + n %><%= yield 2 %><% } const i = f(2); const r = [await i.next(), await i.next(3), await i.next(4)].map((x) => x.value) %>|<%= JSON.stringify(r) %>",
+      "054|[1,2,null]",
+    ],
   ])("%s", async (src, html) => {
     const code = src
       .replace(
@@ -1438,6 +1474,96 @@ describe("a block inside a synchronous function", () => {
       expect(unhandled).toEqual([]);
     } finally {
       process.off("unhandledRejection", listen);
+    }
+  });
+});
+
+describe("a layout yield in an output tag", () => {
+  const output = (src: string) => /_ob\.append\(await \((.*)\)\);/.exec(code(src))![1].trim();
+
+  it("reads an operator after a bare yield as an operator on its result", () => {
+    for (const rest of [
+      "+ nope",
+      "- nope",
+      "* nope",
+      "/ nope",
+      "|| nope",
+      "&& nope",
+      "?? nope",
+      "? a : b",
+      "?.length",
+      ".length",
+      "=== nope",
+      "!== nope",
+      "< nope",
+      "in nope",
+      "in `a`",
+      "as string",
+      "<nope",
+      "<nope && a > b",
+      "<= nope",
+      "< a > nope",
+      "instanceof Nope",
+      "/* c */ + nope",
+    ]) {
+      expect(output(`<%= yield ${rest} %>`)).toBe(`(await yield) ${rest}`);
+    }
+    expect(output("<%= yield + nope; %>")).toBe("(await yield) + nope");
+    expect(code("<%= yield\n + nope %>")).toContain("(await yield)\n + nope");
+  });
+
+  it("reads a section name after a yield", () => {
+    expect(output("<%= yield %>")).toBe("(await yield)");
+    expect(output("<%= yield; %>")).toBe("(await yield)");
+    expect(code("<%= yield(\n  nope) %>")).toContain("(await _(\n  nope))");
+    for (const [tag, section] of [
+      ['yield "sidebar"', '"sidebar"'],
+      ['yield("sidebar")', '"sidebar"'],
+      ['yield ("sidebar")', '"sidebar"'],
+      ["yield name", "name"],
+      ["yield inner", "inner"],
+      ["yield as", "as"],
+      ["yield -1", "-1"],
+      ["yield <T>nope", "<T>nope"],
+      ["yield <string><unknown>nope", "<string><unknown>nope"],
+      ["yield <Array<string>><unknown>nope", "<Array<string>><unknown>nope"],
+      ["yield <Array<string>>nope", "<Array<string>>nope"],
+      ["yield <{a: 1}>nope", "<{a: 1}>nope"],
+      ["yield <() => void>nope", "<() => void>nope"],
+      ["yield <Map<string, { a: 1 }[]>>(nope)", "<Map<string, { a: 1 }[]>>(nope)"],
+      ['yield <"a" | "b">"a"', '<"a" | "b">"a"'],
+      ["yield !name", "!name"],
+      ["yield name || other", "name || other"],
+      ['yield ("a") + f(1)', '("a") + f(1)'],
+    ]) {
+      expect(output(`<%= ${tag} %>`)).toBe(`(await _(${section}))`);
+    }
+    expect(output('<%= yield("a") + yield("b") %>')).toBe('(await _("a")) + (await _("b"))');
+  });
+
+  it("reads the layout's content outside an author's generator", () => {
+    const own = "<% async function* f() { %><%= yield 1 %><% } %>";
+    expect(code(`${own}<%= yield %>`)).toContain("_ob.append(await ( (await yield) ));");
+    expect(code(`${own}<%= yield(":name") %>`)).toContain(
+      '_ob.append(await ((await _(":name"))));',
+    );
+    expect(code("<% async function* f() { times(1, (i) => { %><%= yield %><% }) } %>")).toContain(
+      "(await yield)",
+    );
+  });
+
+  it("calls the layout's block for each section in a synchronous function", () => {
+    for (const [tag, emitted] of [
+      ['yield("a") + yield("b")', '_("a") + _("b")'],
+      ['x + yield("b")', 'x + _("b")'],
+      ['yield "a" + yield("b")', '_("a" + _("b"))'],
+      ['f(function* () { yield(1) }, yield("b"))', 'f(function* () { yield(1) }, _("b"))'],
+      ['f("yield(1)", a.yield(2))', 'f("yield(1)", a.yield(2))'],
+    ]) {
+      const line = code(`<% function f() { %><%= ${tag} %><% } %>`);
+      expect(line.replace(/\s+/g, " ")).toMatch(
+        new RegExp(`append\\( ?${emitted.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} ?\\)`),
+      );
     }
   });
 });
