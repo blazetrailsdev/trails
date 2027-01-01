@@ -114,6 +114,23 @@ describe("routes and URL helpers", () => {
   });
 });
 
+describe("Devise::Webauthn::Test", () => {
+  it("autoloads AuthenticatorHelpers through the package's own export", async () => {
+    const { exports } = JSON.parse(
+      readFileSync(join(import.meta.dirname, "../package.json"), "utf8"),
+    ) as { exports: Record<string, { default: string }> };
+    expect(exports["./webauthn/test/authenticator-helpers"].default).toBe(
+      "./dist/webauthn/test/authenticator-helpers.js",
+    );
+
+    await Devise.Webauthn.Test.loadPath["devise/webauthn/test/authenticator_helpers"]();
+
+    expect(Devise.Webauthn.Test.AuthenticatorHelpers!.prototype).toHaveProperty(
+      "addVirtualAuthenticator",
+    );
+  });
+});
+
 describe("a database written by the Rails gems", () => {
   const spec = requestTest();
   const { origin, ceremonies } = JSON.parse(
