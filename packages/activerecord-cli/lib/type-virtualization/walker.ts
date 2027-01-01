@@ -444,28 +444,29 @@ function buildClassInfo(
   }
   if (!info.skip) {
     info.calls.push(...info.includedCalls);
-    info.calls = lastAssociations(info);
+    info.calls = lastDefined(inOrder(info));
     info.calls.push(...(macroAssociations?.get(info.name) ?? []));
   }
 
   return info;
 }
 
-function belongsToRole(call: DelegatedTypeCall, calledAt: ClassInfo["calledAt"]): AssociationCall {
-  const { name } = call;
-  const belongsTo: AssociationCall = { kind: "belongsTo", name, options: { polymorphic: "true" } };
-  calledAt.set(belongsTo, calledAt.get(call) ?? Infinity);
-  return belongsTo;
+function inOrder({ calls, calledAt }: ClassInfo): RuntimeCall[] {
+  const at = (call: RuntimeCall): number => calledAt.get(call) ?? Infinity;
+  return [...calls].sort((a, b) => at(a) - at(b) || 0);
 }
 
-function lastAssociations({ calls: read, calledAt }: ClassInfo): RuntimeCall[] {
-  const calls = read.flatMap((call): RuntimeCall[] =>
-    call.kind === "delegatedType" ? [belongsToRole(call, calledAt), call] : [call],
-  );
-  const at = (call: RuntimeCall): number => calledAt.get(call) ?? Infinity;
-  const associations = calls.filter(isAssociationCall).sort((a, b) => at(a) - at(b) || 0);
-  const last = new Map(associations.map((call) => [call.name, call]));
-  return calls.filter((call) => !isAssociationCall(call) || last.get(call.name) === call);
+function lastDefined(defined: readonly RuntimeCall[]): RuntimeCall[] {
+  const calls = defined.flatMap((call): RuntimeCall[] => {
+    if (call.kind !== "delegatedType") return [call];
+    return [{ kind: "belongsTo", name: call.name, options: { polymorphic: "true" } }, call];
+  });
+  const associations = new Map(calls.filter(isAssociationCall).map((c) => [c.name, c]));
+  const attributes = new Map(calls.filter((c) => c.kind === "attribute").map((c) => [c.name, c]));
+  return calls.filter((call) => {
+    if (isAssociationCall(call)) return associations.get(call.name) === call;
+    return call.kind !== "attribute" || attributes.get(call.name) === call;
+  });
 }
 
 function readSkippedMember(member: ts.ClassElement, info: ClassInfo, constantOf: ConstantOf): void {

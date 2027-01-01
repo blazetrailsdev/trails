@@ -13,7 +13,6 @@ import {
   type AttributeCall,
   type ScopeCall,
   type EnumCall,
-  type AliasAttributeCall,
   SCOPE_RELATION,
 } from "./walker.js";
 import type { ConstantTableRows } from "./constant-table.js";
@@ -173,9 +172,7 @@ export function synthesizeDeclares(
     ),
   ]);
   const definedScopes = new Map<string, RenderedLine>();
-  const calledAt = ({ call }: (typeof rendered)[number]) => info.calledAt.get(call) ?? Infinity;
-  const inOrder = [...rendered].sort((a, b) => calledAt(a) - calledAt(b) || 0);
-  for (const line of inOrder.flatMap(({ lines }) => lines)) {
+  for (const line of rendered.flatMap(({ lines }) => lines)) {
     if (!line.relationScope) continue;
     if (line.unlessDefined && definedScopes.has(line.declaredName)) continue;
     definedScopes.set(line.declaredName, line);
@@ -221,9 +218,7 @@ export function synthesizeDeclares(
     if (mergeAttributeInterface) interfaceLines.push(`${INDENT}${names}`);
     else out.push(`${INDENT}declare ${names}`);
   }
-  const pendingAliases = info.calls.filter(
-    (c): c is AliasAttributeCall => c.kind === "aliasAttribute",
-  );
+  const pendingAliases = columnCalls.filter((c) => c.kind === "aliasAttribute");
   for (let progressed = true; progressed;) {
     progressed = false;
     for (const call of pendingAliases) {
@@ -628,7 +623,7 @@ function renderCall(
     case "hasOne":
       return renderSingularAssoc(info, call, aliases, targets, isKnownTarget, schema);
     case "hasSecurePassword":
-      return renderSecurePassword(info, call);
+      return renderSecurePassword(call);
     case "hasSecureToken":
       return renderSecureToken(call);
     case "storeAccessor":
@@ -854,7 +849,7 @@ function methodLine(name: string, type: string, isStatic = false): RenderedLine 
 
 const DURATION = `import("@blazetrails/activesupport").Duration`;
 
-function renderSecurePassword(info: ClassInfo, call: SecurePasswordCall): RenderedLine[] {
+function renderSecurePassword(call: SecurePasswordCall): RenderedLine[] {
   const { attribute } = call;
   const authenticate = "(unencryptedPassword: unknown) => false | this";
   const lines = [
@@ -867,6 +862,7 @@ function renderSecurePassword(info: ClassInfo, call: SecurePasswordCall): Render
   if (attribute === "password") lines.push(methodLine("authenticate", authenticate));
   if (call.resetToken === null) return lines;
   const find = `findBy${camelize(attribute)}ResetToken`;
+  const receiver = "<T>(this: { prototype: T }, token: unknown)";
   return [
     ...lines,
     methodLine(`${attribute}ResetToken`, "string"),
@@ -874,8 +870,8 @@ function renderSecurePassword(info: ClassInfo, call: SecurePasswordCall): Render
       `${attribute}ResetTokenExpiresIn`,
       call.resetToken === "byDefault" ? DURATION : `${DURATION} | number | undefined`,
     ),
-    methodLine(find, `(token: unknown) => Promise<${info.name} | null>`, true),
-    methodLine(`${find}Bang`, `(token: unknown) => Promise<${info.name}>`, true),
+    methodLine(find, `${receiver} => Promise<T | null>`, true),
+    methodLine(`${find}Bang`, `${receiver} => Promise<T>`, true),
   ];
 }
 

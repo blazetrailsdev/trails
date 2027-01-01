@@ -12,6 +12,8 @@ class Account extends Base {
   }
 }
 
+class Admin extends Account {}
+
 class Session extends Base {
   static {
     this.hasSecureToken();
@@ -74,6 +76,8 @@ describe("hasSecurePassword", () => {
     expectTypeOf(account.passwordResetTokenExpiresIn).toEqualTypeOf<Duration>();
     expectTypeOf(Account.findByPasswordResetToken("t")).resolves.toEqualTypeOf<Account | null>();
     expectTypeOf(Account.findByPasswordResetTokenBang("t")).resolves.toEqualTypeOf<Account>();
+    expectTypeOf(Admin.findByPasswordResetToken("t")).resolves.toEqualTypeOf<Admin | null>();
+    expectTypeOf(Admin.findByPasswordResetTokenBang("t")).resolves.toEqualTypeOf<Admin>();
   });
 
   it("names the members from the attribute", () => {

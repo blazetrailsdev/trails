@@ -1517,6 +1517,60 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
       expect(typed(call, OWN)).toEqual(["number", "number"]);
     });
 
+    const beside = (hook: string, parent: string, body = INCLUDE) => {
+      const app = concern("", "", body);
+      app["app/models/post/acc.ts"] =
+        `export const Acc = extend({}, Concern);\nAcc.included(null, function () { ${hook} });\n`;
+      app["app/models/application-record.ts"] =
+        `import { Acc } from "./post/acc.js";\n${record(` static { ${parent} } `)}`;
+      return app;
+    };
+
+    test("types a superclass's aliasAttribute by the class's own column", () => {
+      const alias = `this.aliasAttribute("happened", "sent_at");`;
+      const HAPPENED = /get happened\(\): (.*);/;
+      for (const app of [
+        beside(alias, "include(this, Acc);"),
+        beside(alias, "include(this, Acc);", ""),
+        beside("", alias, ""),
+      ])
+        expect(readers(app, "post", HAPPENED)).toEqual([TWZ, TWZ]);
+      const own = `\n  static { this.attribute("read", "string"); this.aliasAttribute("happened", "read"); }\n`;
+      expect(readers(beside("", alias, own), "post", HAPPENED)).toEqual(["string", "string"]);
+    });
+
+    const attribute = (type: string) => `this.attribute("sent_at", "${type}");`;
+    const SERIALIZE = `this.serialize("sent_at");`;
+    const ENUM = `this.enum("sent_at", { a: 0 });`;
+    test.each([
+      [
+        "a concern's before the class's",
+        attribute("string"),
+        "include(this, Acc);" + attribute("integer"),
+        "number",
+      ],
+      [
+        "a concern's after the class's",
+        attribute("string"),
+        attribute("integer") + "include(this, Acc);",
+        "string",
+      ],
+      ["two attributes", "", attribute("string") + attribute("integer"), "number"],
+      ["an attribute after serialize", "", SERIALIZE + attribute("string"), "string"],
+      ["serialize after an attribute", "", attribute("string") + SERIALIZE, "unknown"],
+      ["an attribute after an enum", "", ENUM + attribute("string"), "string"],
+      ["an enum after serialize", "", attribute("string") + SERIALIZE + ENUM, `"a"`],
+    ])(
+      "types a column by the last of %s, in the class and its subclass",
+      (_, hook, parent, expected) => {
+        const app = beside(hook, parent, "");
+        for (const model of ["application-record", "post"]) {
+          const found = readers(app, model, SENT_AT);
+          expect([model, ...found]).toEqual([model, expected, expected]);
+        }
+      },
+    );
+
     test("types a module's hook beside a superclass's concern that includes it", () => {
       const app = concern("");
       app["app/models/post/acc.ts"] =

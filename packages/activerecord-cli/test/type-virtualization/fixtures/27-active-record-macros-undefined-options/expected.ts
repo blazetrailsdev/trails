@@ -4,14 +4,14 @@ export class Account extends Base {
   declare authenticate: (unencryptedPassword: unknown) => false | this;
   declare passwordResetToken: string;
   declare passwordResetTokenExpiresIn: import("@blazetrails/activesupport").Duration;
-  declare static findByPasswordResetToken: (token: unknown) => Promise<Account | null>;
-  declare static findByPasswordResetTokenBang: (token: unknown) => Promise<Account>;
+  declare static findByPasswordResetToken: <T>(this: { prototype: T }, token: unknown) => Promise<T | null>;
+  declare static findByPasswordResetTokenBang: <T>(this: { prototype: T }, token: unknown) => Promise<T>;
   declare pinSalt: string | null;
   declare authenticatePin: (unencryptedPassword: unknown) => false | this;
   declare pinResetToken: string;
   declare pinResetTokenExpiresIn: import("@blazetrails/activesupport").Duration;
-  declare static findByPinResetToken: (token: unknown) => Promise<Account | null>;
-  declare static findByPinResetTokenBang: (token: unknown) => Promise<Account>;
+  declare static findByPinResetToken: <T>(this: { prototype: T }, token: unknown) => Promise<T | null>;
+  declare static findByPinResetTokenBang: <T>(this: { prototype: T }, token: unknown) => Promise<T>;
   declare colorChanged: () => boolean;
   declare colorChange: () => [unknown, unknown] | null;
   declare colorWas: () => unknown;

@@ -5,6 +5,7 @@ import {
   dynamicSkippedAttributes,
   readChangedConstants,
   walk,
+  type AliasAttributeCall,
   type AssociationCall,
   type AttributeCall,
   type ClassInfo,
@@ -39,19 +40,31 @@ export interface Reflection {
 }
 
 /** @noRailsEquivalent PERMANENT */
-export type ColumnCall = AttributeCall | EnumCall | SerializeCall;
+export type ColumnCall = AliasAttributeCall | AttributeCall | EnumCall | SerializeCall;
+
+function isColumnCall(call: RuntimeCall): call is ColumnCall {
+  return ["aliasAttribute", "attribute", "enum", "serialize"].includes(call.kind);
+}
+
+function isReplaced(earlier: ColumnCall, call: ColumnCall): boolean {
+  const nameOf = (c: ColumnCall): string => (c.kind === "enum" ? c.attr : c.name);
+  if (nameOf(earlier) !== nameOf(call)) return false;
+  if (earlier.kind === "aliasAttribute" || call.kind === "aliasAttribute")
+    return earlier.kind === call.kind;
+  return earlier.kind !== "attribute" || call.kind === "attribute";
+}
 
 /** @noRailsEquivalent PERMANENT */
 export function applyColumnCalls(
   inherited: readonly ColumnCall[] = [],
   calls: readonly RuntimeCall[] = [],
 ): ColumnCall[] {
-  const own = calls.filter(
-    (c) => c.kind === "attribute" || c.kind === "serialize" || c.kind === "enum",
-  );
-  const nameOf = (call: ColumnCall): string => (call.kind === "enum" ? call.attr : call.name);
-  const replaced = new Set(own.filter(({ kind }) => kind === "attribute").map(nameOf));
-  return [...inherited.filter((call) => !replaced.has(nameOf(call))), ...own];
+  return calls
+    .filter(isColumnCall)
+    .reduce<ColumnCall[]>(
+      (applied, call) => [...applied.filter((c) => !isReplaced(c, call)), call],
+      [...inherited],
+    );
 }
 
 export function inheritDeclarations(
@@ -112,7 +125,9 @@ export function declaresInheritedColumns(
   return [...superKeys.values()].some(
     (key) =>
       superKeys.has(key) &&
-      /\b(attribute|serialize|enum)\(/.test(textOf(key.slice(0, key.lastIndexOf("#"))) ?? ""),
+      /\b(aliasAttribute|attribute|serialize|enum)\(/.test(
+        textOf(key.slice(0, key.lastIndexOf("#"))) ?? "",
+      ),
   );
 }
 
