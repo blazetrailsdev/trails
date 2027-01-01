@@ -358,7 +358,7 @@ describe("an assertion that compares a relation", () => {
         }
       }
     }
-    assertNotEqual([relation()], [null]);
+    await assertNotEqual([relation()], [null]);
     await expect((async () => assertEqual([relation(), 1], [[post], 2]))()).rejects.toThrow(
       post.inspect(),
     );
