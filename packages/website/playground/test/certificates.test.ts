@@ -86,11 +86,19 @@ describe("the attestation root certificates in a tab", () => {
     expect(await register(seeds.tpm)).not.toThrow();
   });
 
-  it("verify an android-key chain, and refuse a statement from another root", async () => {
+  it("verify an android-key statement, and refuse one from another root", async () => {
     const { Statement } = await tab.android();
-    const [root] = Statement.GOOGLE_ROOT_CERTIFICATES;
-    const time = new Date(Date.UTC(2020, 0, 1));
-    expect(new Statement(root).verifyCertificateChain({ time })).toBe(true);
+    const { OpenSSL } = await load<typeof import("@blazetrails/ruby-compat/openssl")>(
+      "ruby-compat/dist/openssl.js",
+    );
+    const pem = await readFile(
+      new URL("fixtures/android-key-attestation.pem", import.meta.url),
+      "utf8",
+    );
+    const chain = pem.match(/-----BEGIN[^]+?-----END CERTIFICATE-----/g)!;
+    const statement = new Statement(...chain.map((text) => new OpenSSL.X509.Certificate(text)));
+    expect(statement.attestationSecurityLevel()).toBe("trustedEnvironment");
+    expect(statement.verifyCertificateChain({ time: new Date(Date.UTC(2020, 0, 1)) })).toBe(true);
     const { AttestationStatementVerificationError } = await tab.webauthn();
     expect(await register(seeds.androidKeyDirect)).toThrow(AttestationStatementVerificationError);
   });

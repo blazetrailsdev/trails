@@ -1,3 +1,4 @@
+import { ActionController } from "@blazetrails/actionpack";
 import { days } from "@blazetrails/activesupport";
 import { FakeClient } from "@blazetrails/webauthn/fake-client.js";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -10,7 +11,9 @@ const { SeededEverything } = await import("../../app/models/seeded-everything.ts
 const { EMAIL, PASSWORD } = SeededEverything;
 const ORIGIN = "http://www.example.com";
 const BACKUP_CODE = "backup-code";
+const SIGN_IN = `${ORIGIN}/everythings/sign-in`;
 const KEYS = "/everythings/second_factor_webauthn_credentials";
+const START = "/everythings/auth/everything_developer";
 const REFUSED = "this way in does not ask for it";
 
 type State = "codes" | "key" | "locked" | "unconfirmed" | "expired password" | "expired account";
@@ -100,8 +103,7 @@ describe("EverythingTest", () => {
       t.post("/everythings/sign-in", {
         params: { publicKeyCredential: await answer("passkey_authentication_options") },
       }),
-    OmniAuth: () =>
-      t.post("/users/auth/everything_developer/callback", { params: { email: EMAIL } }),
+    OmniAuth: () => t.post(`${START}/callback`, { params: { email: EMAIL } }),
     invitation: async () => {
       const passwords = { password: "Mercury-6", passwordConfirmation: "Mercury-6" };
       await t.put("/everythings/invitation", {
@@ -218,6 +220,36 @@ describe("EverythingTest", () => {
     expect(await account()).toMatchObject({ failed_attempts: 0, locked_at: null });
     for (let i = 0; i < Everything.maximumAttempts / 2; i++) await signIn({ password: "wrong" });
     expect((await account()).isAccessLocked()).toBe(true);
+  });
+
+  it("says why OmniAuth did not sign in, on this account type's own page", async () => {
+    const failure = (reason: string) =>
+      `Could not authenticate you from EverythingDeveloper because "${reason}".`;
+    ActionController.Base.allowForgeryProtection = true;
+    await t.post(START);
+    ActionController.Base.allowForgeryProtection = false;
+    expect(t.response.location).toBe(SIGN_IN);
+    expect(await pageOf(t).flash("alert")).toBe(
+      failure("Actioncontroller::invalidauthenticitytoken"),
+    );
+
+    await t.post(`${START}/callback`, { params: { email: "ada@example.com" } });
+    expect(t.response.location).toBe(SIGN_IN);
+    expect(await pageOf(t).flash("alert")).toBe(failure("no account is linked to it"));
+
+    await t.post(`${START}/callback`, { params: { email: " Katherine@Example.com" } });
+    expect(await isSignedIn()).toBe(true);
+  });
+
+  it("keeps remember-me cookies after a sign-out when Devise is set to", async () => {
+    Everything.expireAllRememberMeOnSignOut = false;
+    try {
+      await signIn({ rememberMe: "1" });
+      await t.delete("/everythings/sign-out");
+      expect((await account()).remember_created_at).not.toBeNull();
+    } finally {
+      Everything.expireAllRememberMeOnSignOut = true;
+    }
   });
 
   it("keeps the password rules, and returns the password it was given", async () => {

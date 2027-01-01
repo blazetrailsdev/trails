@@ -24,6 +24,8 @@ export class WebauthnCredential extends ApplicationRecord {
 
   /** A key turns the second step on, so cookies made without one must stop working. */
   async endRememberMe(): Promise<void> {
-    await (await this.everything)?.forgetMeBang();
+    const everything = await this.everything;
+    everything?.endRememberMe();
+    await everything?.save({ validate: false });
   }
 }

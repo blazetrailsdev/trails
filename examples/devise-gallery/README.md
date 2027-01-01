@@ -296,7 +296,8 @@ invitation confirms it. An expired password signs in, and is then asked for a ne
 
 **OmniAuth.** Devise draws OmniAuth's routes for one model, and here that is `User`. `Everything` is
 `omniauthable` too, but its `deviseFor` skips those routes. It has a provider of its own,
-`everything_developer`, whose two routes `config/routes.ts` writes out.
+`everything_developer`, whose two routes `config/routes.ts` writes out. They start with `/everythings`,
+set as the provider's `pathPrefix`, because Devise picks the controller for a failed sign-in from the path.
 
 It has no page yet, only Devise's own, such as `/everythings/sign-in`, which has no field for a code.
 `db/seeds.ts` creates `katherine@example.com` outside production.

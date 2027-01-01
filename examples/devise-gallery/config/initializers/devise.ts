@@ -33,6 +33,7 @@ Devise.setup((config) => {
     config.omniauth("developer");
     config.omniauth("everything_developer", {
       name: "everything_developer",
+      pathPrefix: "/everythings/auth",
       strategyClass: OmniAuth.Strategies.Developer,
     });
   }

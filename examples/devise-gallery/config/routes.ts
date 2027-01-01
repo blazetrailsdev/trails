@@ -45,11 +45,14 @@ Trails.application.routes().draw(function () {
 
   this.deviseFor("everythings", {
     skip: "omniauthCallbacks",
-    controllers: { unlocks: "everythings/unlocks" },
+    controllers: {
+      omniauthCallbacks: "everythings/omniauth_callbacks",
+      unlocks: "everythings/unlocks",
+    },
   });
   if (!Trails.env.isProduction()) {
     this.deviseScope("everything", () => {
-      const path = "users/auth/everything_developer";
+      const path = "everythings/auth/everything_developer";
       const controller = "everythings/omniauth_callbacks";
       this.match(path, {
         to: `${controller}#passthru`,

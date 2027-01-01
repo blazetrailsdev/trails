@@ -13,6 +13,7 @@ export const en = {
       no_email: "you gave no email",
       already_linked: "%{email} already signs in to another account",
       now_linked: "%{email} is now linked to this account.",
+      not_linked: "no account is linked to it",
     },
   },
   admins: {

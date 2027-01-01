@@ -43,6 +43,7 @@ export const fr = {
       no_email: "vous n'avez donné aucun email",
       already_linked: "%{email} donne déjà accès à un autre compte",
       now_linked: "%{email} est maintenant lié à ce compte.",
+      not_linked: "aucun compte n'y est associé",
     },
   },
   admins: {

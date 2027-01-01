@@ -1,6 +1,6 @@
 const CHANGE = ["edit", "update"];
 
-const HEADINGS: Record<string, string | { start: string; change: string }> = {
+const HEADINGS: Record<string, string | { start: string; change: string } | undefined> = {
   sessions: "devise.sessions.new.sign_in",
   registrations: {
     start: "devise.registrations.new.sign_up",
@@ -37,6 +37,9 @@ export const TitlesHelper = {
    */
   deviseTitle(this: DevisePage): string {
     const heading = HEADINGS[this.controllerName()];
+    if (heading == null) {
+      throw new Error(`Add ${this.controllerName()} to HEADINGS in app/helpers/titles-helper.ts`);
+    }
     const isChange = CHANGE.includes(this.actionName);
     const key = typeof heading === "string" ? heading : heading[isChange ? "change" : "start"];
     const resource = this.resourceClass().modelName.human();

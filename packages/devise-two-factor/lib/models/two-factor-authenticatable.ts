@@ -2,18 +2,9 @@ import { Concern, extend, isPresent } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { DatabaseAuthenticatable } from "@blazetrails/devise/models/database-authenticatable.js";
 import { ROTP, type TOTP, type TOTPOptions } from "@blazetrails/rotp";
-import {
-  classModule,
-  include,
-  rbCallSuper,
-  rbModInstanceMethod,
-} from "@blazetrails/ruby-compat/include";
+import { classModule, include, methodOwner, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { fixDiv } from "@blazetrails/ruby-compat/numeric";
-import {
-  rbModAttrReader,
-  rbModAttrWriter,
-  rbModMethodDefined,
-} from "@blazetrails/ruby-compat/object";
+import { rbModAttrReader, rbModAttrWriter } from "@blazetrails/ruby-compat/object";
 import { Devise } from "../namespaces.js";
 
 interface OtpOptions extends TOTPOptions {
@@ -153,10 +144,9 @@ Concern.included.call(
   null,
   function (this: TwoFactorAuthenticatableClass) {
     this.encrypts("otp_secret", { ...this.splattableEncryptedAttrOptions() });
-    const isOwn = (name: string): boolean =>
-      rbModMethodDefined(this, name, false) && rbModInstanceMethod(this, name).owner === this;
-    if (!isOwn("otpAttempt")) rbModAttrReader(this, "otpAttempt");
-    if (!isOwn("otpAttempt=")) rbModAttrWriter(this, "otpAttempt");
+    const isInherited = (mid: string) => methodOwner(this.prototype, mid) !== this;
+    rbModAttrReader(this, ...["otpAttempt"].filter(isInherited));
+    rbModAttrWriter(this, ...["otpAttempt"].filter((mid) => isInherited(`${mid}=`)));
   },
 );
 

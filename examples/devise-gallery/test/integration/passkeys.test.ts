@@ -230,7 +230,9 @@ describe("PasskeysTest", () => {
     await signUp();
     await addKey();
     await signOut();
-    await useKey().catch(() => {});
+    await t.post(SECOND_STEP, { params: { publicKeyCredential: "{}" } });
+    expect(t.response.location).toBe(`${ORIGIN}/passkey-users/sign-in`);
+    expect(await page.flash("alert")).toBe("Sign in was not initiated.");
     expect(await signedIn()).toEqual([]);
 
     const stranger = new FakeClient(ORIGIN);

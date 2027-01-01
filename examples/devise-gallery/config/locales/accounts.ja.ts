@@ -40,6 +40,7 @@ export const ja = {
       no_email: "メールアドレスが入力されていません",
       already_linked: "%{email} はすでに別のアカウントのログインに使われています",
       now_linked: "%{email} をこのアカウントに連携しました。",
+      not_linked: "連携されているアカウントがありません",
     },
   },
   admins: {

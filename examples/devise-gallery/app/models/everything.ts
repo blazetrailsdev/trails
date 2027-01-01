@@ -1,3 +1,4 @@
+import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { ApplicationRecord } from "./application-record.ts";
 
 /**
@@ -62,9 +63,8 @@ export class Everything extends ApplicationRecord {
   }
 
   async forgetMeBang(): Promise<boolean | null | undefined> {
-    if (this.isRefused || !this.isPersisted()) return null;
-    this.endRememberMe();
-    return await this.save({ validate: false });
+    if (this.isRefused) return null;
+    return (await rbCallSuper(this, Everything.prototype.forgetMeBang)) as boolean | null;
   }
 
   /** Every remember-me cookie made so far stops working. */
