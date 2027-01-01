@@ -139,7 +139,7 @@ const OPTION_AS_ERROR_MESSAGE =
   "and is followed by any combination of letters, numbers and underscores.";
 
 /**
- * @inventedArm replaceAll — PERMANENT
+ * @inventedArm replace — PERMANENT
  * @internal
  */
 export function localVariable(this: ObjectRenderingHost, path: string): string {
@@ -152,7 +152,7 @@ export function localVariable(this: ObjectRenderingHost, path: string): string {
   const base = path.endsWith("/") ? "" : File.basename(path);
   const match = /^_?(.*?)(?:\.\w+)*$/.exec(base);
   if (!match) raiseInvalidIdentifier(path);
-  return match[1].replaceAll("-", "_");
+  return match[1].replace(/[-_]+([a-z\d])/gi, (_, start: string) => start.toUpperCase());
 }
 
 /** @internal */

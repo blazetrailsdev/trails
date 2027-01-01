@@ -33,12 +33,12 @@ function withExternalEncoding<T>(encoding: string | Encoding, block: () => T): T
 }
 
 describe("Template#variable", () => {
-  it("names a kebab-case partial's variable in snake_case", () => {
+  it("names a partial's variable in camelCase", () => {
     const template = new Template("", "users/_push-subscription.html.tse", new TSE(), {
       locals: [],
       virtualPath: "users/_push-subscription",
     });
-    expect(template.variable).toBe("push_subscription");
+    expect(template.variable).toBe("pushSubscription");
   });
 });
 

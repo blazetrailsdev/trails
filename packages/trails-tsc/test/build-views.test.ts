@@ -834,7 +834,7 @@ describe("runCli", () => {
       "export class BlogPostsController { declare posts: string[]; }",
     );
     write(cwd, "app/models/admin/blog-post.ts", "export class BlogPost {}");
-    write(cwd, "app/views/admin/blog_posts/_blog_post.html.tse", "<%= blog_post %>");
+    write(cwd, "app/views/admin/blog_posts/_blog_post.html.tse", "<%= blogPost %>");
     write(
       cwd,
       "app/controllers/concerns/tracking.ts",
@@ -1030,7 +1030,7 @@ describe("runCli", () => {
     await buildViews({ cwd });
     const shim = fs.readFileSync(path.join(cwd, ".trails/views/posts/_post.html.tse.ts"), "utf8");
     expect(shim).toMatch(
-      /type ObjectLocals = \{ post: import\("[^"]*\/post\.js"\)\.Post & \{ loaded: true; \}; post_counter/,
+      /type ObjectLocals = \{ post: import\("[^"]*\/post\.js"\)\.Post & \{ loaded: true; \}; postCounter/,
     );
   });
 
@@ -1059,7 +1059,7 @@ describe("runCli", () => {
     }
   });
 
-  it("binds a kebab-case partial's local in snake_case", async () => {
+  it("binds a kebab-case partial's local in camelCase", async () => {
     const cwd = mkScratch();
     write(
       cwd,
@@ -1071,13 +1071,13 @@ describe("runCli", () => {
         "}",
       ].join("\n"),
     );
-    write(cwd, "app/views/posts/_blog-post.html.tse", "<%= blog_post %>");
+    write(cwd, "app/views/posts/_blog-post.html.tse", "<%= blogPost %>");
     await buildViews({ cwd });
     const shim = fs.readFileSync(
       path.join(cwd, ".trails/views/posts/_blog-post.html.tse.ts"),
       "utf8",
     );
-    expect(shim).toMatch(/type ObjectLocals = \{ blog_post: number; blog_post_counter: number;/);
+    expect(shim).toMatch(/type ObjectLocals = \{ blogPost: number; blogPostCounter: number;/);
   });
 
   it("binds a shorthand render of an intersection-typed collection to the model's partial", async () => {
@@ -1413,13 +1413,13 @@ describe("runCli", () => {
         '<%= render({ partial: "cell", object: 1, as: "value" }) %>',
       ].join(""),
     );
-    write(cwd, "app/views/posts/_row.html.tse", "<%= row %><%= row_counter %><%= psot %>");
+    write(cwd, "app/views/posts/_row.html.tse", "<%= row %><%= rowCounter %><%= psot %>");
     write(cwd, "app/views/posts/_cell.html.tse", "<%= value %>");
     await buildViews({ cwd });
     const shim = (rel: string): string =>
       fs.readFileSync(path.join(cwd, ".trails/views/posts", `${rel}.html.tse.ts`), "utf8");
     expect(shim("_row")).toContain(
-      'type ObjectLocals = { row: string; row_counter: number; row_iteration: import("@blazetrails/actionview").PartialIteration; wide: boolean };',
+      'type ObjectLocals = { row: string; rowCounter: number; rowIteration: import("@blazetrails/actionview").PartialIteration; wide: boolean };',
     );
     expect(shim("_row")).toContain("      : never;");
     expect(shim("_cell")).toContain("type ObjectLocals = { value: number };");

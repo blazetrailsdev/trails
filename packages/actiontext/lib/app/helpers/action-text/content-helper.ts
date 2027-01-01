@@ -109,7 +109,10 @@ export class ContentHelper {
     }
 
     if (rbObjRespondTo(attachment, "modelName")) {
-      options.as = (attachment as unknown as { modelName: { element: string } }).modelName.element;
+      const { modelName } = attachment as unknown as { modelName: { element: string } };
+      options.as = modelName.element.replace(/[-_]+([a-z\d])/gi, (_, start: string) =>
+        start.toUpperCase(),
+      );
     }
 
     return chomp(String(await this.render(options)));

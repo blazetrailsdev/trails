@@ -1,2 +1,2 @@
-<%= hash_object.first_name %>
-<%= [...hash_object.first_name].reverse().join("") %>
+<%= hashObject.first_name %>
+<%= [...hashObject.first_name].reverse().join("") %>

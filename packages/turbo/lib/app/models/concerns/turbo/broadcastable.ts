@@ -445,7 +445,9 @@ export const Broadcastable = {
   broadcastRenderingWithDefaults(this: BroadcastableHost, options: Options): Options {
     const o = options;
     o.locals = reverseMerge(o.locals != null && o.locals !== false ? (o.locals as Options) : {}, {
-      [this.modelName.element]: this,
+      [this.modelName.element.replace(/[-_]+([a-z\d])/gi, (_, start: string) =>
+        start.toUpperCase(),
+      )]: this,
     });
 
     if ((o.html != null && o.html !== false) || (o.partial != null && o.partial !== false)) {

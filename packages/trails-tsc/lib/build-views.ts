@@ -937,8 +937,8 @@ function bindCheckedTypes(
           untyped = true;
         } else if (collection) {
           bound.set(variable!, baseText(each!));
-          bound.set(`${variable}_counter`, "number");
-          bound.set(`${variable}_iteration`, 'import("@blazetrails/actionview").PartialIteration');
+          bound.set(`${variable}Counter`, "number");
+          bound.set(`${variable}Iteration`, 'import("@blazetrails/actionview").PartialIteration');
         } else if (object) bound.set(variable!, baseText(checker.getTypeAtLocation(object)));
         if (site.broadcaster) {
           const seen = checker.getTypeAtLocation(site.broadcaster);
@@ -1600,7 +1600,8 @@ function actionName(call: ts.CallExpression): string | undefined {
 
 function localVariable({ name }: { name: string }): string | undefined {
   const base = name.endsWith("/") ? "" : path.posix.basename(name);
-  return /^_?(.*?)(?:\.\w+)*$/u.exec(base)?.[1]?.replaceAll("-", "_") || undefined;
+  const own = /^_?(.*?)(?:\.\w+)*$/u.exec(base)?.[1];
+  return own?.replace(/[-_]+([a-z\d])/giu, (_, start: string) => start.toUpperCase()) || undefined;
 }
 
 function propertyName(p: ts.ObjectLiteralElementLike): string | undefined {

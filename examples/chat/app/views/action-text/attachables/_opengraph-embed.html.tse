@@ -1,16 +1,16 @@
-<%! types: { opengraph_embed: import("../../../../lib/trails-ext/actiontext-opengraph-embeds.ts").OpengraphEmbed } !%>
+<%! types: { opengraphEmbed: import("../../../../lib/trails-ext/actiontext-opengraph-embeds.ts").OpengraphEmbed } !%>
 <figure class="attachment attachment--content attachment--og">
   <actiontext-opengraph-embed>
-    <div class="og-embed gap <%= opengraph_embed.isTwitterAvatar() ? "og-embed--twitter-avatar" : "" %>">
+    <div class="og-embed gap <%= opengraphEmbed.isTwitterAvatar() ? "og-embed--twitter-avatar" : "" %>">
       <div class="og-embed__content">
         <div class="og-embed__title">
-          <%= linkToIf(isPresent(opengraph_embed.href), truncate(opengraph_embed.filename, { length: 280, omission: "…" }), opengraph_embed.href, { rel: "noreferrer", target: "_blank" }) %>
+          <%= linkToIf(isPresent(opengraphEmbed.href), truncate(opengraphEmbed.filename, { length: 280, omission: "…" }), opengraphEmbed.href, { rel: "noreferrer", target: "_blank" }) %>
         </div>
-        <div class="og-embed__description"><%= truncate(String(opengraph_embed.description ?? ""), { length: 560, omission: "…" }) %></div>
+        <div class="og-embed__description"><%= truncate(String(opengraphEmbed.description ?? ""), { length: 560, omission: "…" }) %></div>
       </div>
-      <% if (opengraph_embed.url != null) { %>
+      <% if (opengraphEmbed.url != null) { %>
         <div class="og-embed__image">
-          <%= tag().img({ src: opengraph_embed.url, class: "image center", alt: "" }) %>
+          <%= tag().img({ src: opengraphEmbed.url, class: "image center", alt: "" }) %>
         </div>
       <% } %>
     </div>

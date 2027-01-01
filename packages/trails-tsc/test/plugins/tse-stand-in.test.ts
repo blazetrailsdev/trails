@@ -247,7 +247,7 @@ const ACTIONPACK_SCENARIOS: Record<string, (view: Base) => unknown> = {
   "test/_customer_greeting": (view) =>
     view.render("test/customer_greeting", {
       greeting: "Hola",
-      customer_greeting: customer("david"),
+      customerGreeting: customer("david"),
     }),
   "test/_customer_iteration": partial("test/customer_iteration", {
     collection: [customer("david"), customer("mary"), customer("amazon")],
@@ -277,12 +277,12 @@ const ACTIONPACK_SCENARIOS: Record<string, (view: Base) => unknown> = {
   "test/greeting.xml": template("test/with_xml_template"),
   "test/_hash_greeting": partial("test/hash_greeting", {
     collection: [{ first_name: "Pratik" }, { first_name: "Amy" }],
-    as: "hash_greeting",
+    as: "hashGreeting",
     locals: { greeting: "Hello" },
   }),
   "test/_hash_object": partial("test/hash_object", {
     object: { first_name: "Sam" },
-    as: "hash_object",
+    as: "hashObject",
   }),
   "test/hello/hello": template("test/hello/hello"),
   "test/hello,world": template("test/hello,world"),
@@ -292,7 +292,7 @@ const ACTIONPACK_SCENARIOS: Record<string, (view: Base) => unknown> = {
   "test/html_template": template("test/html_template"),
   "test/hyphen-ated": template("test/hyphen-ated"),
   "test/_json_change_priority.json": partial("test/json_change_priority", { formats: ":json" }),
-  "test/_labelling_form": partial("test/labelling_form", { locals: { labelling_form: form } }),
+  "test/_labelling_form": partial("test/labelling_form", { locals: { labellingForm: form } }),
   "test/_layout_for_partial": template("test/calling-partial-with-layout"),
   "test/list": (view) =>
     assigns(view, { customers: [customer("david", "test/customer")] }, () =>

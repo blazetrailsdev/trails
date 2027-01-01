@@ -18,8 +18,8 @@ describe("PartialRenderer render blocks", () => {
     const resolver = new FixtureResolver({
       "layouts/_yield_only.html.tse": "<%= yield %>\n",
       "test/_partial.html.tse": "partial html",
-      "admin/line-items/_line_item.html.tse": "item <%= line_item.name %>;",
-      "test/_line-item.html.tse": "item <%= line_item %>;",
+      "admin/line-items/_line_item.html.tse": "item <%= lineItem.name %>;",
+      "test/_line-item.html.tse": "item <%= lineItem %>;",
       "test/_layout_for_partial.html.tse": "Before (<%= name %>)\n<%= yield %>\nAfter",
     });
     lookupContext = new LookupContext(null, {}, ["test"]);
@@ -59,7 +59,7 @@ describe("PartialRenderer render blocks", () => {
     );
   });
 
-  it("names the local of a kebab-case partial in snake_case", async () => {
+  it("names the local of a kebab-case partial in camelCase", async () => {
     const partial = "test/line-item";
     const collection = await renderer.renderPartial(view, { partial, collection: [1, 2] });
     expect(String(collection)).toBe("item 1;item 2;");

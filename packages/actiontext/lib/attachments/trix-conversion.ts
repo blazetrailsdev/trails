@@ -30,11 +30,14 @@ export const TrixConversion = {
   trixAttachmentContent(this: TrixConversionHost): unknown {
     const partialPath = Tryable.try(this.attachable, "toTrixContentAttachmentPartialPath");
     if (partialPath != null && partialPath !== false) {
+      const element = this.modelName.element.replace(/[-_]+([a-z\d])/gi, (_, start: string) =>
+        start.toUpperCase(),
+      );
       return ActionText.Content!.render({
         partial: partialPath,
         formats: ":html",
         object: this,
-        as: this.modelName.element,
+        as: element,
       });
     }
     return null;
