@@ -32,6 +32,16 @@ function withExternalEncoding<T>(encoding: string | Encoding, block: () => T): T
   }
 }
 
+describe("Template#variable", () => {
+  it("names a kebab-case partial's variable in snake_case", () => {
+    const template = new Template("", "users/_push-subscription.html.tse", new TSE(), {
+      locals: [],
+      virtualPath: "users/_push-subscription",
+    });
+    expect(template.variable).toBe("push_subscription");
+  });
+});
+
 describe("Template#encode!", () => {
   afterEach(async () => {
     for (const dir of dirs.splice(0)) getFs().rmSync(dir, { recursive: true, force: true });

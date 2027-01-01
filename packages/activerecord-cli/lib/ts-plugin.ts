@@ -16,6 +16,7 @@ import {
   collectImportedBaseDescendants,
   type ModuleCache,
   type Paths,
+  type Subpaths,
 } from "./type-virtualization/import-extends-walker.js";
 import {
   readUrlHelpersIncluded,
@@ -72,6 +73,7 @@ interface BuildInputs {
   timeZoneAwareAttributes?: boolean;
   root?: string;
   paths?: Paths;
+  manifests?: Readonly<Record<string, string>>;
 }
 
 const TABLE_NAME_PREFIXES = ".trails/table-name-prefixes.generated.json";
@@ -162,13 +164,45 @@ function inheritedKey(inherited: AppModelsPlugin["inherited"] = new Map()): stri
   });
 }
 
+function subpathsOf(manifests: Readonly<Record<string, string>>): Subpaths {
+  const targetsIn = (target: unknown): string[] => {
+    if (typeof target === "string") return [target];
+    return target && typeof target === "object" ? Object.values(target).flatMap(targetsIn) : [];
+  };
+  return Object.fromEntries(
+    Object.entries(manifests).map(([path, text]) => {
+      const dir = path.slice(0, path.lastIndexOf("/"));
+      const imports = Object.entries(importsIn(text)).map(([specifier, target]) => {
+        const own = targetsIn(target).filter((to) => to.startsWith("./"));
+        return [specifier, own.map((to) => File.expandPath(to, dir))];
+      });
+      return [dir, Object.fromEntries(imports)];
+    }),
+  );
+}
+
+function importsIn(manifest: string): Record<string, unknown> {
+  try {
+    return (JSON.parse(manifest) as { imports?: Record<string, unknown> } | null)?.imports ?? {};
+  } catch {
+    return {};
+  }
+}
+
 /** @noRailsEquivalent PERMANENT */
 export function appModelsPlugin(
   typescript: typeof ts,
   files: ReadonlyMap<string, string>,
   schema?: { path: string; text: string },
   caches: Caches = { extends: new Map() },
-  { fixtureFiles = [], tableNamePrefixes, timeZoneAwareAttributes, root, paths }: BuildInputs = {},
+  {
+    fixtureFiles = [],
+    tableNamePrefixes,
+    timeZoneAwareAttributes,
+    root,
+    paths,
+    manifests = {},
+  }: BuildInputs = {},
 ): AppModelsPlugin {
   const {
     superKeys,
@@ -178,7 +212,13 @@ export function appModelsPlugin(
     mailerKeys,
     skipListWrites,
     link,
-  } = collectImportedBaseDescendants(typescript, files, caches.extends, paths);
+  } = collectImportedBaseDescendants(
+    typescript,
+    files,
+    caches.extends,
+    paths,
+    subpathsOf(manifests),
+  );
   if (
     schema !== undefined &&
     (caches.schema?.path !== schema.path || caches.schema.text !== schema.text)
@@ -335,6 +375,21 @@ export function init(modules: { typescript: typeof ts }): {
         const expand = (path: string): string => File.expandPath(path, base);
         return Object.fromEntries(Object.entries(paths).map(([k, to]) => [k, to.map(expand)]));
       };
+      const manifestsFor = (files: Iterable<string>): Record<string, string> => {
+        const manifests: Record<string, string> = {};
+        const seen = new Set<string>();
+        for (const file of files) {
+          let dir = file;
+          while (dir.includes("/")) {
+            dir = dir.slice(0, dir.lastIndexOf("/"));
+            if (seen.has(dir)) break;
+            seen.add(dir);
+            const text = origReadFile?.(`${dir}/package.json`);
+            if (text !== undefined) manifests[`${dir}/package.json`] = text;
+          }
+        }
+        return manifests;
+      };
       const fixturesDir = `${cwd}/test/fixtures`;
       const fixturePaths = (): string[] =>
         (
@@ -433,6 +488,7 @@ export function init(modules: { typescript: typeof ts }): {
               timeZoneAwareAttributes: timeZone,
               root: cwd,
               paths: aliases(),
+              manifests: manifestsFor(files.keys()),
             },
           );
         } catch (err) {

@@ -16,7 +16,7 @@ export class FirstRun {
         ? userParams.merge({ role: "administrator" })
         : { ...userParams, role: "administrator" },
     );
-    room.creator = administrator as never;
+    room.creator = administrator;
     await room.saveBang();
 
     await room.memberships.grantTo(administrator);

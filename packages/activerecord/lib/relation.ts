@@ -116,6 +116,17 @@ import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 export type LoadedRelation<R> = Omit<R, "then">;
 
 /** @internal */
+export type IsGrouped<R> = 0 extends 1 & R
+  ? false
+  : R extends { asyncCount(): Promise<infer C> }
+    ? [C] extends [number]
+      ? false
+      : [number] extends [C]
+        ? boolean
+        : true
+    : boolean;
+
+/** @internal */
 export type FindEachOptions = {
   start?: unknown;
   finish?: unknown;
@@ -1027,21 +1038,21 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
   }
 
   async findOrCreateBy(
-    attributes: Record<string, unknown>,
+    attributes: Record<string, unknown> | PermittedAttributes,
     block?: (r: M) => void | Promise<void>,
   ): Promise<T | M> {
     return (await this.findBy(attributes)) || this.createOrFindBy(attributes, block);
   }
 
   async findOrCreateByBang(
-    attributes: Record<string, unknown>,
+    attributes: Record<string, unknown> | PermittedAttributes,
     block?: (r: M) => void | Promise<void>,
   ): Promise<T | M> {
     return (await this.findBy(attributes)) || this.createOrFindByBang(attributes, block);
   }
 
   async createOrFindBy(
-    attributes: Record<string, unknown>,
+    attributes: Record<string, unknown> | PermittedAttributes,
     block?: (r: M) => void | Promise<void>,
   ): Promise<T | M> {
     return this.withConnection(async (connection) => {
@@ -1068,7 +1079,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
   }
 
   async createOrFindByBang(
-    attributes: Record<string, unknown>,
+    attributes: Record<string, unknown> | PermittedAttributes,
     block?: (r: M) => void | Promise<void>,
   ): Promise<T | M> {
     return this.withConnection(async (connection) => {
@@ -1095,7 +1106,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
   }
 
   async findOrInitializeBy(
-    attributes: Record<string, unknown>,
+    attributes: Record<string, unknown> | PermittedAttributes,
     block?: (r: M) => void | Promise<void>,
   ): Promise<T | M> {
     return (
@@ -2239,9 +2250,9 @@ export interface Relation<T extends M, G extends boolean = false, M extends Base
   find(ids: unknown[]): Promise<T[]>;
   find(id: unknown): Promise<T>;
   find(...ids: unknown[]): Promise<T | T[]>;
-  findBy(arg: Record<string, unknown>): Promise<T | null>;
+  findBy(arg: Record<string, unknown> | PermittedAttributes): Promise<T | null>;
   findBy(arg: Map<unknown, unknown>): Promise<T | null>;
-  findByBang(arg: Record<string, unknown>): Promise<T>;
+  findByBang(arg: Record<string, unknown> | PermittedAttributes): Promise<T>;
   findSoleBy(...conditions: unknown[]): Promise<T>;
   first(): Promise<T | null>;
   first(n: number): Promise<T[]>;
@@ -2354,11 +2365,13 @@ export interface Relation<T extends M, G extends boolean = false, M extends Base
     args: Record<string, unknown> | null,
   ): Relation<T, G, M>;
   where<H extends Record<string, unknown> | null>(args: H & CheckedHash<T, H>): Relation<T, G, M>;
-  where(args: Map<unknown, unknown>): Relation<T, G, M>;
+  where(args: Map<unknown, unknown> | PermittedAttributes): Relation<T, G, M>;
   where(sql: string | Nodes.SqlLiteral, ...binds: unknown[]): Relation<T, G, M>;
   where(args: Nodes.Node | Nodes.SqlLiteral): Relation<T, G, M>;
   where(args: unknown[]): Relation<T, G, M>;
-  rewhere(conditions: Record<string, unknown> | Map<unknown, unknown> | null): Relation<T, G, M>;
+  rewhere(
+    conditions: Record<string, unknown> | Map<unknown, unknown> | PermittedAttributes | null,
+  ): Relation<T, G, M>;
   invertWhere(): Relation<T, G, M>;
   isStructurallyCompatible(other: Relation<M, boolean, M>): boolean;
   and(other: Relation<M, boolean, M>): Relation<T, G, M>;
@@ -2377,9 +2390,13 @@ export interface Relation<T extends M, G extends boolean = false, M extends Base
   distinct(value?: boolean): Relation<T, G, M>;
   reverseOrder(): Relation<T, G, M>;
   spawn(): Relation<T, G, M>;
-  merge<U extends Base, H extends boolean>(
-    other: Relation<U, H>,
-  ): Relation<M, [G] extends [true] ? true : [H] extends [true] ? true : G | H, M>;
+  merge<R extends Pick<Relation<Base, boolean>, "asyncCount" | "isNullRelation">>(
+    other: R,
+  ): Relation<
+    M,
+    [G] extends [true] ? true : [IsGrouped<R>] extends [true] ? true : G | IsGrouped<R>,
+    M
+  >;
   merge<V extends Partial<Record<ValueMethod, unknown>>>(
     other: V,
   ): Relation<"unscope" extends keyof V ? M : T, G, M>;

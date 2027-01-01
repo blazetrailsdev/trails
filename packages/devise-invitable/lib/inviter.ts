@@ -10,7 +10,7 @@ import { DeviseInvitable } from "./namespaces.js";
 
 export type InviterRecord = Base &
   Inviter & {
-    invitation_limit: number | null;
+    invitation_limit?: number | null;
     sentInvitations: ReturnType<typeof Invitation.pending>;
   };
 

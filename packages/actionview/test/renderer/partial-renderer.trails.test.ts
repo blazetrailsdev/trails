@@ -19,6 +19,7 @@ describe("PartialRenderer render blocks", () => {
       "layouts/_yield_only.html.tse": "<%= yield %>\n",
       "test/_partial.html.tse": "partial html",
       "admin/line-items/_line_item.html.tse": "item <%= line_item.name %>;",
+      "test/_line-item.html.tse": "item <%= line_item %>;",
       "test/_layout_for_partial.html.tse": "Before (<%= name %>)\n<%= yield %>\nAfter",
     });
     lookupContext = new LookupContext(null, {}, ["test"]);
@@ -56,6 +57,14 @@ describe("PartialRenderer render blocks", () => {
     expect(String(body)).toBe(
       "Before (Foo!)\npartial html\nAfterBefore (Foo!)\npartial html\nAfter",
     );
+  });
+
+  it("names the local of a kebab-case partial in snake_case", async () => {
+    const partial = "test/line-item";
+    const collection = await renderer.renderPartial(view, { partial, collection: [1, 2] });
+    expect(String(collection)).toBe("item 1;item 2;");
+    const object = await renderer.renderPartial(view, { partial, object: 3 });
+    expect(String(object)).toBe("item 3;");
   });
 
   it("marks a collection's joined body html_safe", async () => {

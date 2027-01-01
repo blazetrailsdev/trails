@@ -148,6 +148,7 @@ export class Template {
   private readonly _objectId = ++nextObjectId;
   private _compiled = false;
 
+  /** @inventedArm replaceAll — PERMANENT */
   constructor(
     source: string | SourcesFile,
     identifier: string,
@@ -162,7 +163,7 @@ export class Template {
 
     if (this.virtualPath) {
       const base = this.virtualPath.endsWith("/") ? "" : basename(this.virtualPath);
-      this.variable = VARIABLE_FROM_BASENAME.exec(base)?.[1] || null;
+      this.variable = VARIABLE_FROM_BASENAME.exec(base)?.[1].replaceAll("-", "_") || null;
     } else {
       this.variable = null;
     }

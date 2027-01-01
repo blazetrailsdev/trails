@@ -138,7 +138,10 @@ const OPTION_AS_ERROR_MESSAGE =
   "make sure it starts with lowercase letter, " +
   "and is followed by any combination of letters, numbers and underscores.";
 
-/** @internal */
+/**
+ * @inventedArm replaceAll — PERMANENT
+ * @internal
+ */
 export function localVariable(this: ObjectRenderingHost, path: string): string {
   const as = this.options["as"];
   if (as != null && as !== false) {
@@ -149,7 +152,7 @@ export function localVariable(this: ObjectRenderingHost, path: string): string {
   const base = path.endsWith("/") ? "" : File.basename(path);
   const match = /^_?(.*?)(?:\.\w+)*$/.exec(base);
   if (!match) raiseInvalidIdentifier(path);
-  return match[1];
+  return match[1].replaceAll("-", "_");
 }
 
 /** @internal */

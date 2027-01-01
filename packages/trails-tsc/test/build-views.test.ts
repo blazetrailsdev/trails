@@ -1034,6 +1034,52 @@ describe("runCli", () => {
     );
   });
 
+  it("binds a rendered model in its variant and localized partials", async () => {
+    const cwd = mkScratch();
+    write(cwd, "app/models/post.ts", "export class Post { title = ''; }");
+    write(
+      cwd,
+      "app/controllers/posts-controller.ts",
+      [
+        'import { Post } from "../models/post.js";',
+        "export class PostsController {",
+        "  render(..._args: unknown[]): void {}",
+        "  index(): void { this.render(new Post()); }",
+        "}",
+      ].join("\n"),
+    );
+    const files = ["html.tse", "html+phone.tse", "pt-BR.html.tse"].map((ext) => `_post.${ext}`);
+    for (const file of files) write(cwd, `app/views/posts/${file}`, "<%= post.title %>");
+    await buildViews({ cwd });
+    for (const file of files) {
+      const shim = path.join(cwd, ".trails/views/posts", `${file}.ts`);
+      expect(fs.readFileSync(shim, "utf8")).toMatch(
+        /type ObjectLocals = \{ post: import\("[^"]*\/post\.js"\)\.Post \};/,
+      );
+    }
+  });
+
+  it("binds a kebab-case partial's local in snake_case", async () => {
+    const cwd = mkScratch();
+    write(
+      cwd,
+      "app/controllers/posts-controller.ts",
+      [
+        "export class PostsController {",
+        "  render(..._args: unknown[]): void {}",
+        '  index(): void { this.render({ partial: "posts/blog-post", collection: [1] }); }',
+        "}",
+      ].join("\n"),
+    );
+    write(cwd, "app/views/posts/_blog-post.html.tse", "<%= blog_post %>");
+    await buildViews({ cwd });
+    const shim = fs.readFileSync(
+      path.join(cwd, ".trails/views/posts/_blog-post.html.tse.ts"),
+      "utf8",
+    );
+    expect(shim).toMatch(/type ObjectLocals = \{ blog_post: number; blog_post_counter: number;/);
+  });
+
   it("binds a shorthand render of an intersection-typed collection to the model's partial", async () => {
     const cwd = mkScratch();
     write(cwd, "app/models/post.ts", "export class Post { title = ''; }");
@@ -1157,6 +1203,50 @@ describe("runCli", () => {
     const locals = /type ObjectLocals = \{ boost: ([^;]*) \};/.exec(shim)?.[1];
     expect(locals).toMatch(/models\/boost\.js"\)\.Boost/);
     expect(locals).not.toContain("undefined");
+  });
+
+  it("binds a record a controller broadcasts beside a relation rendered as the same local", async () => {
+    const cwd = mkScratch();
+    write(
+      cwd,
+      "app/models/boost.ts",
+      [
+        "export class Boost {",
+        '  content = "";',
+        '  toPartialPath(): string { return "boosts/boost"; }',
+        "  broadcastPrependTo(..._args: unknown[]): void {}",
+        "}",
+        "export interface Boosts { visible(): Boosts; toArray(): Promise<Boost[]> }",
+      ].join("\n"),
+    );
+    write(
+      cwd,
+      "app/controllers/boosts-controller.ts",
+      [
+        'import type { Boost, Boosts } from "../models/boost.js";',
+        "export class BoostsController {",
+        "  declare boosts: Boosts;",
+        "  render(..._args: unknown[]): void {}",
+        '  index(): void { this.render({ partial: "sidebars/direct", collection: this.boosts, as: "boost" }); }',
+        "  async create(): Promise<void> {",
+        "    for (const made of await this.boosts.toArray())",
+        '      made.broadcastPrependTo("room", { partial: "sidebars/direct" });',
+        "  }",
+        "  swap(made: Boost): void {",
+        '    made.broadcastPrependTo("room", { partial: "sidebars/swapped", locals: { boost: 1 } });',
+        "  }",
+        "}",
+      ].join("\n"),
+    );
+    write(cwd, "app/views/sidebars/_direct.html.tse", "<%= boost.content %>");
+    write(cwd, "app/views/sidebars/_swapped.html.tse", "<%= boost %>");
+    await buildViews({ cwd });
+    const locals = (rel: string): string | undefined =>
+      /type ObjectLocals = \{ boost: ([^;]*);? /.exec(
+        fs.readFileSync(path.join(cwd, `.trails/views/sidebars/_${rel}.html.tse.ts`), "utf8"),
+      )?.[1];
+    expect(locals("direct")).toMatch(/models\/boost\.js"\)\.Boost$/);
+    expect(locals("swapped")).toBe("number");
   });
 
   it("binds each partial a union-typed object render reaches only its own local", async () => {

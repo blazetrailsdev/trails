@@ -916,7 +916,7 @@ function bindCheckedTypes(
           else {
             targets.push(...reached);
             for (const partial of reached) {
-              const name = path.basename(partial.rel).replace(/^_/u, "").replace(/\..*$/u, "");
+              const name = localVariable({ name: partial.rel.replace(/\.[^/]*$/u, "") })!;
               const own = boundFor.get(partial) ?? new Map<string, string>();
               const prior = own.get(name);
               own.set(name, prior === undefined ? baseText(type) : `${prior} | ${baseText(type)}`);
@@ -932,11 +932,7 @@ function bindCheckedTypes(
         const object = options && option(options, "object");
         const collection = site.collection ?? (options && option(options, "collection"));
         const each =
-          collection &&
-          checker.getIndexTypeOfType(
-            checker.getNonNullableType(checker.getTypeAtLocation(collection)),
-            ts.IndexKind.Number,
-          );
+          collection && elementType(checker, checker.getTypeAtLocation(collection), collection);
         if (options && (variable === undefined || (collection && each === undefined))) {
           untyped = true;
         } else if (collection) {
@@ -1403,6 +1399,20 @@ function classMacros(checker: ts.TypeChecker, klass: ts.ClassDeclaration): Class
   return macros;
 }
 
+function elementType(
+  checker: ts.TypeChecker,
+  type: ts.Type,
+  at: ts.Expression,
+): ts.Type | undefined {
+  const collection = checker.getNonNullableType(type);
+  const toArray = checker.getPropertyOfType(collection, "toArray");
+  const [signature] = toArray
+    ? checker.getTypeOfSymbolAtLocation(toArray, at).getCallSignatures()
+    : [];
+  const list = signature ? checker.getAwaitedType(signature.getReturnType()) : undefined;
+  return checker.getIndexTypeOfType(list ?? collection, ts.IndexKind.Number);
+}
+
 function sourceDeclaration(
   checker: ts.TypeChecker,
   expr: ts.Expression,
@@ -1590,7 +1600,7 @@ function actionName(call: ts.CallExpression): string | undefined {
 
 function localVariable({ name }: { name: string }): string | undefined {
   const base = name.endsWith("/") ? "" : path.posix.basename(name);
-  return /^_?(.*?)(?:\.\w+)*$/u.exec(base)?.[1] || undefined;
+  return /^_?(.*?)(?:\.\w+)*$/u.exec(base)?.[1]?.replaceAll("-", "_") || undefined;
 }
 
 function propertyName(p: ts.ObjectLiteralElementLike): string | undefined {

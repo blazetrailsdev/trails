@@ -8,11 +8,12 @@ import {
   isPlainObject as _isPlainObject,
   with as objectWith,
 } from "@blazetrails/activesupport";
+import type { PermittedAttributes } from "@blazetrails/activemodel";
 import type { AbstractModel, Base } from "./base.js";
 import type { PreloadedBy } from "./associations/singular-association.js";
 import type { AbstractAdapter as DatabaseAdapter } from "./connection-adapters/abstract-adapter.js";
 import type { FutureResult, Complete } from "./future-result.js";
-import type { FindEachOptions, Relation } from "./relation.js";
+import type { FindEachOptions, IsGrouped, Relation } from "./relation.js";
 import type { Result } from "./result.js";
 import type {
   AssociationSpec,
@@ -711,7 +712,7 @@ export async function isExists<T extends AbstractModel>(
 
 export function findOrCreateBy<T extends typeof Base>(
   this: T,
-  conditions: Record<string, unknown>,
+  conditions: Record<string, unknown> | PermittedAttributes,
   block?: (r: InstanceType<T>) => void | Promise<void>,
 ): Promise<InstanceType<T>> {
   return this.all().findOrCreateBy(conditions, block);
@@ -719,7 +720,7 @@ export function findOrCreateBy<T extends typeof Base>(
 
 export function findOrCreateByBang<T extends typeof Base>(
   this: T,
-  conditions: Record<string, unknown>,
+  conditions: Record<string, unknown> | PermittedAttributes,
   block?: (r: InstanceType<T>) => void | Promise<void>,
 ): Promise<InstanceType<T>> {
   return this.all().findOrCreateByBang(conditions, block);
@@ -727,7 +728,7 @@ export function findOrCreateByBang<T extends typeof Base>(
 
 export function findOrInitializeBy<T extends typeof Base>(
   this: T,
-  conditions: Record<string, unknown>,
+  conditions: Record<string, unknown> | PermittedAttributes,
   block?: (r: InstanceType<T>) => void | Promise<void>,
 ): Promise<InstanceType<T>> {
   return this.all().findOrInitializeBy(conditions, block);
@@ -912,7 +913,7 @@ export function reorder<T extends AbstractModel>(
 
 export function rewhere<T extends AbstractModel>(
   this: T,
-  conditions: Record<string, unknown>,
+  conditions: Record<string, unknown> | PermittedAttributes,
 ): Relation<InstanceType<T>> {
   return this.all().rewhere(conditions);
 }
@@ -1060,10 +1061,13 @@ export function only<T extends AbstractModel, A extends ExceptSkip[]>(
   return this.all().only(...types);
 }
 
-export function merge<T extends AbstractModel, U extends Base, H extends boolean>(
+export function merge<
+  T extends AbstractModel,
+  R extends Pick<Relation<Base, boolean>, "asyncCount" | "isNullRelation">,
+>(
   this: T,
-  other: Relation<U, H>,
-): Relation<InstanceType<T>, [H] extends [true] ? true : false | H> {
+  other: R,
+): Relation<InstanceType<T>, [IsGrouped<R>] extends [true] ? true : false | IsGrouped<R>> {
   return this.all().merge(other);
 }
 

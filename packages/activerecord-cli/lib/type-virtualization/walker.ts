@@ -646,9 +646,17 @@ export function isSkipList(node: ts.Node): node is SkipListAccess {
 }
 
 type Wrapped =
-  ts.ParenthesizedExpression | ts.AsExpression | ts.SatisfiesExpression | ts.NonNullExpression;
+  | ts.ParenthesizedExpression
+  | ts.AsExpression
+  | ts.TypeAssertion
+  | ts.SatisfiesExpression
+  | ts.NonNullExpression;
 type Wrapped5 =
-  ts5.ParenthesizedExpression | ts5.AsExpression | ts5.SatisfiesExpression | ts5.NonNullExpression;
+  | ts5.ParenthesizedExpression
+  | ts5.AsExpression
+  | ts5.TypeAssertion
+  | ts5.SatisfiesExpression
+  | ts5.NonNullExpression;
 
 /** @noRailsEquivalent PERMANENT */
 export function isWrapped(node: ts.Node): node is Wrapped;
@@ -659,6 +667,7 @@ export function isWrapped({ kind }: { kind: number }): boolean {
   return (
     kind === ts.SyntaxKind.ParenthesizedExpression ||
     kind === ts.SyntaxKind.AsExpression ||
+    kind === ts.SyntaxKind.TypeAssertionExpression ||
     kind === ts.SyntaxKind.SatisfiesExpression ||
     kind === ts.SyntaxKind.NonNullExpression
   );
@@ -1596,6 +1605,9 @@ const MAX_CLASSES = 60;
 const MAX_CLASS_DEPTH = 6;
 const MAX_BASE_DEPTH = 20;
 const MAX_OPEN_BASE_DEPTH = 3;
+const MAX_OPEN_CLASSES = 60;
+const OPEN_BASE_WEIGHT = 15;
+const MAX_TEXT = 60_000;
 
 interface LocalClass {
   own: Map<string, { type: string; isOptional: boolean; isHidden?: boolean }>;
@@ -1612,7 +1624,6 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
   const kinds = ts.SyntaxKind;
   const reading = new Set<ts.Node>();
   let isPartial = false;
-  let isClassRead = false;
   const typesRead = [
     new Map<ts.Node, string | undefined>(),
     new Map<ts.Node, string | undefined>(),
@@ -1664,7 +1675,8 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
         return undefined;
       return uniqueName(found);
     });
-    return isKnown(text) ? text : undefined;
+    if (!isKnown(text)) return undefined;
+    return /^(Function|Constructor|Conditional)Type$/.test(kinds[type.kind]) ? `(${text})` : text;
   };
   const classes: LocalClass[] = [];
   const classKeys: string[] = [];
@@ -1751,6 +1763,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     return side === "I" ? text : `(\uE000I${i}\uE000 extends infer __J ? ${text} : never)`;
   };
   const spelled = (type: string): string => {
+    if (type.length > MAX_TEXT) return "any";
     const texts = new Map<string, string>();
     const uses = new Map<string, number>();
     const visit = (text: string): void => {
@@ -1763,7 +1776,8 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     };
     visit(type);
     if (texts.size > MAX_CLASSES) return "any";
-    const isBound = (name: string): boolean => uses.get(name)! > 1 && !mentions(name, /\b__T\d+\b/);
+    const isOpen = (name: string): boolean => mentions(name, /\b__T\d+\b/);
+    const isBound = (name: string): boolean => uses.get(name)! > 1 && !isOpen(name);
     const groups: string[][] = [];
     const depths = new Map<string, number>();
     const depthOf = (text: string): number =>
@@ -1790,8 +1804,19 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
           return baseDepths.get(name)!;
         }),
       );
-    const isOpen = [...texts.keys()].some((name) => mentions(name, /\b__T\d+\b/));
-    if (baseDepthOf(type) > (isOpen ? MAX_OPEN_BASE_DEPTH : MAX_BASE_DEPTH)) return "any";
+    const isAnyOpen = [...texts.keys()].some(isOpen);
+    if (baseDepthOf(type) > (isAnyOpen ? MAX_OPEN_BASE_DEPTH : MAX_BASE_DEPTH)) return "any";
+    const weights = new Map<string, number>();
+    const weightOf = (text: string): number =>
+      [...text.matchAll(CLASS)]
+        .filter(([name]) => isOpen(name))
+        .reduce((sum, [name, side, i]) => {
+          const { base, baseInstance } = classes[Number(i)];
+          const own = (side === "I" ? baseInstance : base) ? OPEN_BASE_WEIGHT : 1;
+          if (!weights.has(name)) weights.set(name, own + weightOf(texts.get(name)!));
+          return sum + weights.get(name)!;
+        }, 0);
+    if (weightOf(type) > MAX_OPEN_CLASSES) return "any";
     const spell = (text: string): string =>
       text.replace(CLASS, (name, side, i) =>
         isBound(name) ? `__${side}${i}` : spell(texts.get(name)!),
@@ -1805,14 +1830,14 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       return before.length > 0 ? inferring(before, `[${all}]`, text) : `[${all}]`;
     }, "");
     const whole = values ? inferring(bound, spell(type), values) : spell(type);
-    return whole.replace(RegExp(SELF, "g"), "any");
+    return whole.length > MAX_TEXT ? "any" : whole.replace(RegExp(SELF, "g"), "any");
   };
   const unlessAny = (type: string, read: string): string =>
     `(${type} extends infer __F ? 0 extends 1 & __F ? any : ${read} : never)`;
   const taken = (pattern: string, type: Text, isInside = false): Text => {
     if (!type) return undefined;
     const read = (from: string): string => `(${from} extends ${pattern} ? __R : unknown)`;
-    const isGuarded = isInside || (isClassRead && (isOfClass(type) || !holdsRelation(type)));
+    const isGuarded = isInside || isOfClass(type) || !holdsRelation(type);
     return isGuarded ? unlessAny(type, read("__F")) : read(type);
   };
   const returnOf = (type: Text, isInside?: boolean): Text =>
@@ -1916,13 +1941,12 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
   const iterated = (type: Text): Text => taken("Iterable<infer __R>", type);
   const at = (type: Text, key: string | number, absent = "unknown"): Text => {
     const isName = /^"/.test(`${key}`);
-    const anyOf = isClassRead || !isName ? "0 extends 1 & __L ? any : " : "";
     const item = "__L extends Iterable<infer __R> ? __R : unknown";
     const untyped = `unknown extends __K ? string extends keyof __L ? __L[string & keyof __L] : ${item} : `;
     const numbered = "__K extends number ? `${__K}` extends keyof __L ? __L[`${__K}`] : ";
     return (
       type &&
-      `([${key}, ${type}] extends [infer __K, infer __L] ? ${anyOf}${isName ? "" : untyped}__K extends keyof __L ? __L[__K] : ${isName ? "" : `${numbered}${item} : `}__K extends string ? ${absent} : ${item} : never)`
+      `([${key}, ${type}] extends [infer __K, infer __L] ? 0 extends 1 & __L ? any : ${isName ? "" : untyped}__K extends keyof __L ? __L[__K] : ${isName ? "" : `${numbered}${item} : `}__K extends string ? ${absent} : ${item} : never)`
     );
   };
   const landedIn = (target: ts.Node, isThrough: boolean): string | undefined => {
@@ -2224,6 +2248,8 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       const { clauses } = node.caseBlock;
       const target: Target = { labels: [], isLoop: false, breaks: [], continues: [] };
       let tested = after(node.expression, state);
+      const jumps = [exits, ...targets.flatMap(({ breaks, continues }) => [breaks, continues])];
+      const held = jumps.map(({ length }) => length);
       const matched = within(target, () => {
         let end: State = new Set();
         for (const clause of clauses) {
@@ -2233,7 +2259,8 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
         return end;
       });
       if (clauses.some(({ kind }) => kind === kinds.DefaultClause)) return matched;
-      const isUnsetOnly = tested.has(undefined) && matched.size > 0 && !matched.has(undefined);
+      const left = either(matched, ...jumps.flatMap((states, i) => states.slice(held[i])));
+      const isUnsetOnly = tested.has(undefined) && left.size > 0 && !left.has(undefined);
       return isUnsetOnly ? either(matched, new Set([node])) : either(matched, tested);
     };
     const afterTry = (node: ts.TryStatement, state: State): State => {
@@ -2343,7 +2370,6 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     node: ts.ClassDeclaration,
     made?: Partial<Pick<ts.NewExpression, "typeArguments" | "arguments">>,
   ): Text => {
-    isClassRead = true;
     const base = baseOf(node);
     const { statements } = node.parent as Partial<ts.Block>;
     const isMerged = statements?.some(
@@ -2565,7 +2591,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
         const type = typeOf(expression, isThrough);
         if (!type) return undefined;
         close();
-        whole = `([${whole || "{}"}, ${type}] extends [infer __W, infer __S] ? ${isClassRead ? "0 extends 1 & __S ? any : " : ""}unknown extends __S ? unknown : __S extends object ? Omit<__W, keyof __S> & { [__K in keyof __S]: __S[__K] | ({} extends Pick<__S, __K> ? __K extends keyof __W ? __W[__K] : never : never) } : __W : never)`;
+        whole = `([${whole || "{}"}, ${type}] extends [infer __W, infer __S] ? 0 extends 1 & __S ? any : unknown extends __S ? unknown : __S extends object ? Omit<__W, keyof __S> & { [__K in keyof __S]: __S[__K] | ({} extends Pick<__S, __K> ? __K extends keyof __W ? __W[__K] : never : never) } : __W : never)`;
         continue;
       }
       const text = textOfName(name);
