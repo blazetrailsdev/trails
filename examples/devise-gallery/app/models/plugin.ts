@@ -161,4 +161,16 @@ const PLUGINS = [
     page: "Two-factor account",
     path: "/two-factor",
   },
+  {
+    name: "devise-webauthn",
+    adds: "Signing in with a passkey instead of a password.",
+    page: "Passkeys",
+    path: "/passkeys",
+  },
+  {
+    name: "webauthn",
+    adds: "The challenges and signature checks that devise-webauthn is built on.",
+    page: "Passkeys",
+    path: "/passkeys",
+  },
 ].map((attributes: PluginAttributes) => new Plugin(attributes));

@@ -262,6 +262,8 @@ export async function smokeDevise({
     requestedUrls,
     evaluate,
     imported,
+    visit,
+    flash,
   });
 
   for (const name of DECLARED_ONLY.devise) {
@@ -286,7 +288,9 @@ export async function smokeDevise({
     .filter(
       (line) =>
         line.startsWith("[error]") &&
-        !/\/(two-factor-users|admins)\/sign-in: Failed to load resource: .* 422 /.test(line) &&
+        !/\/(two-factor-users|passkey-users|admins)\/sign-in: Failed to load resource: .* 422 /.test(
+          line,
+        ) &&
         !(line.includes(`${opener}: Failed to load resource:`) && line.includes(" 422 ")) &&
         !(
           engine === "firefox" &&

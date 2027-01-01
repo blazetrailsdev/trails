@@ -13,6 +13,7 @@ export const de = {
       member: { one: "Mitglied", other: "Mitglieder" },
       teammate: { one: "Teammitglied", other: "Teammitglieder" },
       admin: { one: "Administrator", other: "Administratoren" },
+      passkey_user: { one: "Passkey-Benutzer", other: "Passkey-Benutzer" },
       two_factor_user: { one: "Zwei-Faktor-Benutzer", other: "Zwei-Faktor-Benutzer" },
     },
   },
@@ -61,6 +62,27 @@ export const de = {
         not_joining:
           "Sie möchten nicht beitreten? Sie können ablehnen. Das entfernt die Einladung und Ihre E-Mail-Adresse.",
         decline: "Einladung ablehnen",
+      },
+    },
+  },
+  "passkey-users": {
+    passkeys: {
+      new: {
+        add: "Passkey hinzufügen",
+        name: "Bezeichnung",
+        name_hint: "Etwas, das Sie wiedererkennen, etwa das Gerät, auf dem er gespeichert ist.",
+      },
+    },
+    sessions: {
+      new: { with_passkey: "Mit einem Passkey anmelden", or_password: "Oder mit Ihrem Passwort:" },
+    },
+    shared: {
+      "prompt-messages": {
+        cancelled:
+          "Es ist nichts passiert: Die Abfrage des Browsers wurde abgebrochen oder ist abgelaufen. Sie können es erneut versuchen.",
+        exists: "Dieses Gerät hat bereits einen Passkey für dieses Konto.",
+        failed: "Das hat nicht funktioniert. Laden Sie die Seite neu und versuchen Sie es erneut.",
+        unsupported: "Dieser Browser unterstützt keine Passkeys.",
       },
     },
   },

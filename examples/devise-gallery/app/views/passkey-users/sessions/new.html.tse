@@ -1,0 +1,24 @@
+<h2><%= t("devise.sessions.new.sign_in") %></h2>
+
+<%= await loginWithPasskeyFormFor(resourceName(), async (f) => { %>
+  <div class="actions"><%= f.submit(t(".with_passkey")) %></div>
+  <%= await render("passkey-users/shared/prompt-messages") %>
+<% }) %>
+
+<p><%= t(".or_password") %></p>
+
+<%= await formFor(resource(), { as: resourceName(), url: sessionPath(resourceName()) }, async (f) => { %>
+  <div class="field">
+    <p><%= f.label("email") %></p>
+    <p><%= f.emailField("email", { autocomplete: "email" }) %></p>
+  </div>
+
+  <div class="field">
+    <p><%= f.label("password") %></p>
+    <p><%= f.passwordField("password", { autocomplete: "current-password" }) %></p>
+  </div>
+
+  <div class="actions"><%= f.submit(t("devise.sessions.new.sign_in")) %></div>
+<% }) %>
+
+<%= await render("devise/shared/links") %>

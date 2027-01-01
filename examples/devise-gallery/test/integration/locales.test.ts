@@ -1,10 +1,12 @@
 import { I18n } from "@blazetrails/activesupport";
 import { describe, expect, it } from "vitest";
 import { ApplicationIntegrationTest } from "../test-helper.ts";
+import { FakeClient } from "@blazetrails/webauthn/fake-client.js";
 import { allMessages, clearMessages, lastMessage } from "../test-helpers/letter-opener-helper.ts";
 import { pageOf } from "../test-helpers/page-helper.ts";
 
 const { Member } = await import("../../app/models/member.ts");
+const { PasskeyUser } = await import("../../app/models/passkey-user.ts");
 const { SeededAdmin } = await import("../../app/models/seeded-admin.ts");
 const { SeededTeammate } = await import("../../app/models/seeded-teammate.ts");
 const { Teammate } = await import("../../app/models/teammate.ts");
@@ -25,6 +27,7 @@ const admin = { email: SeededAdmin.EMAIL, password: SeededAdmin.PASSWORD };
 async function tour(locale: string): Promise<Map<string, string[]>> {
   await clearMessages();
   for (const model of [User, Member, TwoFactorUser]) await model.deleteAll();
+  await PasskeyUser.destroyAll();
   await Teammate.destroyAll();
   await SeededTeammate.restore();
   await SeededAdmin.restore();
@@ -154,6 +157,40 @@ async function tour(locale: string): Promise<Map<string, string[]>> {
   await send("post", "/two-factor-users/sign-in", { two_factor_user: account }, "refused");
   await send("post", "/two-factor-users", { two_factor_user: { email: "ada", password: "a" } });
   await send("post", "/two-factor-users", { two_factor_user: account }, "again");
+
+  await get("/passkey-users/sign-up");
+  await get("/passkey-users/sign-in");
+  await send("post", "/passkey-users", { passkey_user: { email: "ada", password: "a" } });
+  await send("post", "/passkey-users", { passkey_user: account }, "again");
+  await get("/passkey-users/passkeys/new");
+  const prompt = page.nodes("[data-passkey-prompt]")[0];
+  seen.set(
+    "prompt",
+    ["cancelled", "exists", "failed", "unsupported"].map((reason) => prompt.get(`data-${reason}`)!),
+  );
+  const device = new FakeClient("http://www.example.com");
+  const addPasskey = async (name: string) => {
+    await t.post("/passkey-users/passkey_registration_options");
+    const { challenge } = JSON.parse(t.response.body) as { challenge: string };
+    const publicKeyCredential = JSON.stringify(device.create({ challenge, userVerified: true }));
+    await send("post", "/passkey-users/passkeys", { name, publicKeyCredential }, name);
+  };
+  await addPasskey("");
+  await addPasskey("Laptop");
+  const passkey = await (await PasskeyUser.findByBang({ email: EMAIL })).passkeys.first();
+  await t.delete(`/passkey-users/passkeys/${passkey!.id}`);
+  await see("removed a passkey");
+  await signOut("passkey-users");
+  await t.post("/passkey-users/passkey_authentication_options");
+  const { challenge } = JSON.parse(t.response.body) as { challenge: string };
+  const publicKeyCredential = JSON.stringify(
+    device.get({
+      challenge,
+      allowCredentials: [passkey!.external_id],
+      userVerified: true,
+    }),
+  );
+  await send("post", "/passkey-users/sign-in", { publicKeyCredential }, "refused");
 
   await t.post("/demo/seeded-admin");
   await t.post("/admins/sign-in", { params: { admin } });

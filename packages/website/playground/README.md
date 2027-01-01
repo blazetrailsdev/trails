@@ -148,7 +148,10 @@ The Devise gallery exercises:
   mailers and locales
 - **WebAuthn**: `pnpm playground:smoke` verifies a credential and a sign-in with it in the tab, for
   ES256, RS256 and Ed25519. The app loads the browser script of devise-webauthn, which Vite builds
-  ahead into `public/vite-playground`, as it does for chat
+  ahead into `public/vite-playground`, as it does for chat. In Chromium the smoke test also adds a
+  [passkey](../../../examples/devise-gallery/README.md#passkeys) with a virtual authenticator, signs in
+  with it, and removes it. Firefox and WebKit have no virtual one, so there it checks that the page opens
+  and the script loads
 - **Accounts**: sign-up, confirmation, sign-in, password reset, locking and timeouts, on
   [one page](../../../examples/devise-gallery/README.md#the-classic-account). Others have
   [magic links](../../../examples/devise-gallery/README.md#magic-links),

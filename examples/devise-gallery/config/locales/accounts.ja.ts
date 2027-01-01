@@ -13,6 +13,7 @@ export const ja = {
       member: { other: "メンバー" },
       teammate: { other: "チームメイト" },
       admin: { other: "管理者" },
+      passkey_user: { other: "パスキーユーザー" },
       two_factor_user: { other: "二要素認証ユーザー" },
     },
   },
@@ -60,6 +61,27 @@ export const ja = {
       edit: {
         not_joining: "参加しませんか？辞退すると、招待とあなたのメールアドレスが削除されます。",
         decline: "招待を辞退する",
+      },
+    },
+  },
+  "passkey-users": {
+    passkeys: {
+      new: {
+        add: "パスキーを追加する",
+        name: "名前",
+        name_hint: "保存先の端末名など、見分けやすい名前を付けてください。",
+      },
+    },
+    sessions: {
+      new: { with_passkey: "パスキーでログインする", or_password: "またはパスワードを使う:" },
+    },
+    shared: {
+      "prompt-messages": {
+        cancelled:
+          "ブラウザの確認画面がキャンセルされたか、時間切れになりました。もう一度お試しください。",
+        exists: "この端末には、このアカウントのパスキーがすでにあります。",
+        failed: "うまくいきませんでした。ページを再読み込みして、もう一度お試しください。",
+        unsupported: "このブラウザはパスキーに対応していません。",
       },
     },
   },

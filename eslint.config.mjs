@@ -279,6 +279,10 @@ export default defineConfig(
     },
   },
   {
+    files: ["examples/devise-gallery/app/javascript/**/*.js"],
+    languageOptions: { globals: { document: "readonly" } },
+  },
+  {
     files: ["examples/chatter/app/javascript/**/*.js"],
     languageOptions: {
       globals: { document: "readonly", window: "readonly", MutationObserver: "readonly" },

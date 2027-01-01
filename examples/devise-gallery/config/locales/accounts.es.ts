@@ -14,6 +14,7 @@ export const es = {
       member: { one: "Miembro", other: "Miembros" },
       teammate: { one: "Compañero", other: "Compañeros" },
       admin: { one: "Administrador", other: "Administradores" },
+      passkey_user: { one: "Usuario con clave de acceso", other: "Usuarios con clave de acceso" },
       two_factor_user: { one: "Usuario con dos factores", other: "Usuarios con dos factores" },
     },
   },
@@ -71,6 +72,30 @@ export const es = {
         not_joining:
           "¿No quieres unirte? Puedes rechazar la invitación, lo que la elimina junto con tu dirección de email.",
         decline: "Rechazar la invitación",
+      },
+    },
+  },
+  "passkey-users": {
+    passkeys: {
+      new: {
+        add: "Añadir una clave de acceso",
+        name: "Nombre",
+        name_hint: "Algo que reconozcas, como el dispositivo en el que está.",
+      },
+    },
+    sessions: {
+      new: {
+        with_passkey: "Iniciar sesión con una clave de acceso",
+        or_password: "O usa tu contraseña:",
+      },
+    },
+    shared: {
+      "prompt-messages": {
+        cancelled:
+          "No ha pasado nada: se canceló la ventana del navegador o se agotó el tiempo. Puedes volver a intentarlo.",
+        exists: "Este dispositivo ya tiene una clave de acceso para esta cuenta.",
+        failed: "No ha funcionado. Recarga la página y vuelve a intentarlo.",
+        unsupported: "Este navegador no admite claves de acceso.",
       },
     },
   },

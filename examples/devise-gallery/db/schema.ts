@@ -1,7 +1,7 @@
 import { Schema } from "@blazetrails/activerecord";
 import type { SQLite3Adapter } from "@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js";
 
-await Schema.get(8.1).define<SQLite3Adapter>({ version: 2026_12_27_000002 }, async (ctx) => {
+await Schema.get(8.1).define<SQLite3Adapter>({ version: 2027_01_01_000002 }, async (ctx) => {
   await ctx.createTable("admins", { force: "cascade" }, (t) => {
     t.string("email", { default: "", null: false });
     t.string("encrypted_password", { default: "", null: false });
@@ -83,6 +83,16 @@ await Schema.get(8.1).define<SQLite3Adapter>({ version: 2026_12_27_000002 }, asy
     });
   });
 
+  await ctx.createTable("passkey_users", { force: "cascade" }, (t) => {
+    t.string("email", { default: "", null: false });
+    t.string("encrypted_password", { default: "", null: false });
+    t.string("webauthn_id");
+    t.datetime("created_at", { null: false });
+    t.datetime("updated_at", { null: false });
+    t.index(["email"], { name: "index_passkey_users_on_email", unique: true });
+    t.index(["webauthn_id"], { name: "index_passkey_users_on_webauthn_id", unique: true });
+  });
+
   await ctx.createTable("security_questions", { force: "cascade" }, (t) => {
     t.string("locale", { null: false });
     t.string("name", { null: false });
@@ -157,4 +167,21 @@ await Schema.get(8.1).define<SQLite3Adapter>({ version: 2026_12_27_000002 }, asy
     });
     t.index(["unlock_token"], { name: "index_users_on_unlock_token", unique: true });
   });
+
+  await ctx.createTable("webauthn_credentials", { force: "cascade" }, (t) => {
+    t.string("external_id", { null: false });
+    t.string("name", { null: false });
+    t.text("public_key", { null: false });
+    t.integer("sign_count", { limit: 8, null: false });
+    t.integer("passkey_user_id", { null: false });
+    t.integer("authentication_factor", { limit: 1, null: false });
+    t.boolean("discoverable", { default: false, null: false });
+    t.boolean("uv_initialized", { default: false, null: false });
+    t.datetime("created_at", { null: false });
+    t.datetime("updated_at", { null: false });
+    t.index(["external_id"], { name: "index_webauthn_credentials_on_external_id", unique: true });
+    t.index(["passkey_user_id"], { name: "index_webauthn_credentials_on_passkey_user_id" });
+  });
+
+  await ctx.addForeignKey("webauthn_credentials", "passkey_users");
 });

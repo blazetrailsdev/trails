@@ -1,0 +1,14 @@
+<h2><%= t(".add") %></h2>
+
+<%= await passkeyCreationFormFor(resourceName(), async (f) => { %>
+  <div class="field">
+    <p><%= f.label("name", t(".name")) %></p>
+    <p><%= f.textField("name", { autofocus: true, autocomplete: "off", required: true }) %></p>
+    <p><%= t(".name_hint") %></p>
+  </div>
+
+  <div class="actions"><%= f.submit(t(".add")) %></div>
+  <%= await render("passkey-users/shared/prompt-messages") %>
+<% }) %>
+
+<p><%= linkTo(t("devise.shared.links.back"), passkeyUserRootPath()) %></p>
