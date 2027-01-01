@@ -286,6 +286,7 @@ async function smokePasskeys({ page, app, device, visit, flash }) {
   await signIn.click();
   await flash("Signed in successfully");
   await app.locator(".account", { hasText: `passkey_user: ${email}` }).waitFor();
+  await signOut();
   console.log(
     "a passkey is added, signs in alone, and is refused once removed; cancelling is safe. " +
       "A security key is asked for after the password",
