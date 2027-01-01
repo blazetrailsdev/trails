@@ -19,9 +19,8 @@ export async function requestsNoWebauthn(app, urls, dist) {
     if (!dist) return PACKAGES.test(url);
     return /\/assets\/[^?]+\.js$/.test(url) && CODE.test(await (await fetch(url)).text());
   };
-  const found = await Promise.all([...urls].map(async (url) => ((await holds(url)) ? url : null)));
-  const first = found.find((url) => url !== null);
-  if (first) throw new Error(`${app} requested a WebAuthn package: ${first}`);
+  for (const url of urls)
+    if (await holds(url)) throw new Error(`${app} requested a WebAuthn package: ${url}`);
   console.log(`${app} requested no WebAuthn package`);
 }
 
