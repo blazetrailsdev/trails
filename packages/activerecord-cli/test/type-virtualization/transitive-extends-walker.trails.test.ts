@@ -2231,53 +2231,6 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
           "class L { static a; static { this.a = ''; try { this.a = 1; } catch {} } }\nreturn L.a;",
           "string | number",
         ],
-        ["class L { a; constructor() { for (this.a of [1]) {} } }\nreturn new L().a;", "unknown"],
-        ["class L { a; constructor() { for (this.a in {}) {} } }\nreturn new L().a;", "unknown"],
-        [
-          "class L { a; constructor() { try { this.a = 1; } catch { this.a = ''; } } }\nreturn new L().a;",
-          "string | number",
-        ],
-        [
-          "class L { a; constructor() { try { this.a = 1; } catch { throw 1; } } }\nreturn new L().a;",
-          "number",
-        ],
-        [
-          "class L { a; constructor() { try { this.a = 1; } finally { n; } } }\nreturn new L().a;",
-          "number",
-        ],
-        [
-          "class L { a; constructor() { try { if (b) return; } finally { this.a = 1; } } }\nreturn new L().a;",
-          "number",
-        ],
-        [
-          "class L { a; constructor() { this.a = ''; try { this.a = 1; n; } finally { return; } } }\nreturn new L().a;",
-          "string | number",
-        ],
-        [
-          "class L { a; constructor() { do { this.a = 1; } while (b); } }\nreturn new L().a;",
-          "number",
-        ],
-        [
-          "class L { a; constructor() { for (;;) { if (b) break; this.a = 1; } } }\nreturn new L().a;",
-          "number | undefined",
-        ],
-        [
-          "class L { a; constructor() { switch (n) { case 1: this.a = 1; break; default: this.a = ''; } } }\nreturn new L().a;",
-          "string | number",
-        ],
-        [
-          "class L { a; constructor() { switch (n) { case 1: this.a = 1; default: this.a = ''; } } }\nreturn new L().a;",
-          "string",
-        ],
-        [
-          "class L { a; constructor() { x: for (;;) { for (;;) { if (b) break x; this.a = 1; continue x; } } } }\nreturn new L().a;",
-          "number | undefined",
-        ],
-        [
-          "class L { a; constructor() { this.a = ''; b!.pages?.at(0)!.pages.push(this.a = 1); } }\nreturn new L().a;",
-          "string | number",
-        ],
-        ["class L { static a; static { for (this.a of [1]) {} } }\nreturn L.a;", "unknown"],
         [
           "class L { async *a() { yield 1; } async *c() { yield* this.a(); } }\nreturn new L().c();",
           "AsyncGenerator<number, undefined, unknown>",

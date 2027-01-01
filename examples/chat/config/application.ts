@@ -63,7 +63,7 @@ declare module "@blazetrails/trailties" {
     gitRevision: string | undefined;
   }
   interface CustomRegistry {
-    vapid: { publicKey: string; privateKey: string };
+    vapid: { publicKey: string | null; privateKey: string | null };
     webPushPool: Pool;
   }
 }

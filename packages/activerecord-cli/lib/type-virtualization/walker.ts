@@ -2188,19 +2188,21 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
         return isEndless ? new Set() : tested;
       });
     };
-    const afterSwitch = ({ expression, caseBlock }: ts.SwitchStatement, state: State): State => {
+    const afterSwitch = (node: ts.SwitchStatement, state: State): State => {
+      const { clauses } = node.caseBlock;
       const target: Target = { labels: [], isLoop: false, breaks: [], continues: [] };
-      return within(target, () => {
-        let tested = after(expression, state);
+      let tested = after(node.expression, state);
+      const matched = within(target, () => {
         let end: State = new Set();
-        for (const clause of caseBlock.clauses) {
+        for (const clause of clauses) {
           if (clause.kind === kinds.CaseClause) tested = after(clause.expression, tested);
           end = clause.statements.reduce((from, child) => after(child, from), either(tested, end));
         }
-        return caseBlock.clauses.every(({ kind }) => kind === kinds.CaseClause)
-          ? either(tested, end)
-          : end;
+        return end;
       });
+      if (clauses.some(({ kind }) => kind === kinds.DefaultClause)) return matched;
+      const isUnsetOnly = tested.has(undefined) && matched.size > 0 && !matched.has(undefined);
+      return isUnsetOnly ? either(matched, new Set([node])) : either(matched, tested);
     };
     const afterTry = (node: ts.TryStatement, state: State): State => {
       const { tryBlock, catchClause, finallyBlock } = node;
@@ -2209,7 +2211,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       const before = writes.length;
       const tried = after(tryBlock, state);
       const thrown = either(state, new Set(writes.slice(before)));
-      const end = catchClause ? either(tried, after(catchClause.block, thrown)) : tried;
+      const end = catchClause ? either(tried, after(catchClause, thrown)) : tried;
       if (!finallyBlock) return end;
       const left = jumps.map((states, i) => either(...states.splice(held[i])));
       after(finallyBlock, either(state, new Set(writes.slice(before))));
@@ -2232,6 +2234,8 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
         return either(read, after(node.right, read));
       }
       switch (node.kind) {
+        case kinds.BindingElement:
+          return either(state, inOrder(node, state));
         case kinds.ReturnStatement:
           exits.push(inOrder(node, state));
           return new Set();
@@ -2280,7 +2284,11 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     const end = bodies.reduce((state, body) => after(body, state), new Set([undefined]) as State);
     const values = [...either(end, ...exits)];
     const assigned = values.filter((value) => value !== undefined);
-    if (assigned.length === 0 || assigned.some(isOwnName)) return undefined;
+    if (
+      assigned.length === 0 ||
+      assigned.some((value) => isOwnName(value) || value.kind === kinds.SwitchStatement)
+    )
+      return undefined;
     const types = assigned.map((value) => widen(typeOf(value as ts.Expression)));
     if (!types.every((type) => type)) return undefined;
     if (types.every((type) => /^(null|undefined)$/.test(type!))) return undefined;
