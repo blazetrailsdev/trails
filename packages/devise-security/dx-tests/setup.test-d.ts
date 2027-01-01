@@ -12,8 +12,14 @@ describe("Devise.setup", () => {
       config.passwordArchivingCount = 5;
       config.denyOldPasswords = true;
       config.emailValidation = { mode: "strict" };
+      config.captchaForRecover = true;
+      config.captchaForSignUp = true;
       config.captchaForSignIn = true;
+      config.captchaForUnlock = true;
+      config.captchaForConfirmation = true;
+      config.securityQuestionForRecover = true;
       config.securityQuestionForUnlock = true;
+      config.securityQuestionForConfirmation = true;
       config.verificationCodeGenerator = () => "12345";
       config.expireAfter = days(90);
       config.deleteExpiredAfter = days(90);

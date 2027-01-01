@@ -158,7 +158,9 @@ export function synthesizeDeclares(
     ),
   ]);
   const definedScopes = new Map<string, RenderedLine>();
-  for (const line of rendered.flatMap(({ lines }) => lines)) {
+  const calledAt = ({ call }: (typeof rendered)[number]) => info.calledAt.get(call) ?? Infinity;
+  const inOrder = [...rendered].sort((a, b) => calledAt(a) - calledAt(b) || 0);
+  for (const line of inOrder.flatMap(({ lines }) => lines)) {
     if (!line.relationScope) continue;
     if (line.unlessDefined && definedScopes.has(line.declaredName)) continue;
     definedScopes.set(line.declaredName, line);

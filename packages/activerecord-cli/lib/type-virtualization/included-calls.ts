@@ -40,6 +40,9 @@ interface Hook {
 }
 
 /** @noRailsEquivalent PERMANENT */
+export type IncludedCall = RuntimeCall & { at: number };
+
+/** @noRailsEquivalent PERMANENT */
 export interface IncludedList {
   at: number;
   receiver: string;
@@ -466,8 +469,8 @@ export function skipListFlags(
 export function readIncludedCalls(
   cls: ts.ClassDeclaration,
   link: Link,
-): { calls: RuntimeCall[]; lists: IncludedList[] } {
-  const calls: RuntimeCall[] = [];
+): { calls: IncludedCall[]; lists: IncludedList[] } {
+  const calls: IncludedCall[] = [];
   const lists: IncludedList[] = [];
   const { fileName } = cls.getSourceFile();
   const seen = new Set<string>();
@@ -499,7 +502,7 @@ export function readIncludedCalls(
           receiver,
           (type, rename) => qualifiedType(type, fileName, rename),
         );
-        if (call) calls.push(call);
+        if (call) calls.push({ ...call, at });
       }
     }
   };

@@ -1,3 +1,4 @@
+import type { IncludedCall } from "./included-calls.js";
 import type * as ts from "./ts-ast.js";
 import type { CallingClass, ModelMacros } from "./model-macros.js";
 import type { Link } from "./module-links.js";
@@ -7,7 +8,6 @@ import {
   walk,
   type AssociationCall,
   type ClassInfo,
-  type RuntimeCall,
   type SkippedAttributes,
 } from "./walker.js";
 
@@ -18,8 +18,8 @@ export interface InheritedDeclarations {
   reflections?: readonly Reflection[];
   ancestors?: readonly SkippingAncestor[];
   skipTimeZoneConversionForAttributes?: SkippedAttributes;
-  includedCalls?: readonly RuntimeCall[];
-  constants?: ReadonlyMap<string, string>;
+  includedCalls?: readonly IncludedCall[];
+  constants?: ReadonlyMap<string, string | undefined>;
 }
 
 type SkipListKeys = "skipTimeZoneConversionForAttributes" | "mutatesInheritedList";

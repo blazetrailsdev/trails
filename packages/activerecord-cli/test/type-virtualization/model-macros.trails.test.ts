@@ -288,7 +288,7 @@ describe("a registered class macro", () => {
 
     test("types one a concern's included hook adds", () => {
       const call = { kind: "macro" as const, name: "audited", args: [], partialArgs: [] };
-      const included = { includedCalls: [{ ...call, extended: false }] };
+      const included = { includedCalls: [{ ...call, extended: false, at: 0 }] };
       const text = (audited: ModelMacro): string => typed(model(""), audited, included);
       expect(text(given("Audit"))).toContain('import("./audit.js").Audit');
       expect(text(given(AUDIT))).toContain('import("./audit.js").Audit');
@@ -773,6 +773,45 @@ export const audited = (args, { calls, partialCalls }) => {
       expect(typed()).toContain('import("./billing/audit.js").default');
       files.set(barrel, `export { Audit } from "./audit.js";\n`);
       expect(typed()).toContain('import("./audit.js").Audit');
+    });
+
+    test.each([
+      ["before its file is there", []],
+      ["before its file exports it", ["export {};\n"]],
+    ])("type a class imported %s once it is added in the editor", (_, before) => {
+      const { app, files } = writeModels();
+      const caches = { extends: new Map() };
+      const [audit, top] = ["audit.ts", "top.ts"].map((file) => path.join(app, "app/models", file));
+      const text = files.get(audit)!;
+      const typed = (): string | undefined =>
+        appModelsPlugin(ts5, files, undefined, caches, { root: app }).virtualize(
+          top,
+          files.get(top)!,
+        )?.ts;
+      files.delete(audit);
+      for (const exported of before) files.set(audit, exported);
+      expect(typed() ?? "").not.toContain("declare audits");
+      files.set(audit, text);
+      expect(typed()).toContain('import("./audit.js").Audit');
+    });
+
+    test.each(["a program", "the editor"])("add nothing for a local variable, in %s", (where) => {
+      const { app, files } = writeModels();
+      const top = path.join(app, "app/models/top.ts");
+      const typed = (body: string): string => {
+        const text = `${BASE}import { Audit } from "./audit.js";\ndeclare function pick(): typeof Audit;\n${klass("Top", body)}`;
+        files.set(top, text);
+        write(top, text);
+        const plugin =
+          where === "the editor"
+            ? appModelsPlugin(ts5, files, undefined, undefined, { root: app })
+            : inProgram(app);
+        return plugin.virtualize(top, text)?.ts ?? "";
+      };
+      const local = `{ const Audit = pick(); ${AUDITED} }`;
+      expect(typed(`const Audit = pick(); ${AUDITED}`)).not.toContain("declare audits");
+      expect(typed(AUDITED)).toContain('import("./audit.js").Audit');
+      expect(typed(`${AUDITED} ${local}`)).toContain('import("./audit.js").Audit');
     });
   });
 

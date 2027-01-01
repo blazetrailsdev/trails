@@ -237,6 +237,7 @@ describe("query chaining DX", () => {
     expectTypeOf(Post.withRecursive({ cte: [posts, sql("SELECT 1")] })).toEqualTypeOf<
       Relation<Post>
     >();
+    expectTypeOf(Post.with({ cte: [[posts, posts], Post.all()] })).toEqualTypeOf<Relation<Post>>();
     expectTypeOf(Post.with({ cte: Post.all().arel() })).toEqualTypeOf<Relation<Post>>();
     // @ts-expect-error Ruby raises ArgumentError: Unsupported argument type: `SELECT 1` String
     Post.with({ cte: "SELECT 1" });

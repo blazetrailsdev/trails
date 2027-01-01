@@ -88,7 +88,7 @@ function macroReflectionsOf(
   return info.calls
     .filter((call) => call.kind === "macro")
     .flatMap((macro) => {
-      const isIncluded = info.includedCalls?.includes(macro) ?? false;
+      const isIncluded = info.includedCalls?.some((call) => call === macro) ?? false;
       return membersOf(macro, info, superclasses, modelMacros, undefined, constantTable)
         .flatMap(({ associations = [] }) => associations)
         .flatMap(({ kind, name, className }) => {

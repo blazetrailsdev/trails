@@ -8,6 +8,7 @@ import {
   declarationsOf,
   holderOf,
   importedNodes,
+  isShadowed,
   isFunction,
   isImported,
   ownerOf,
@@ -19,6 +20,7 @@ import {
   isIncludedList,
   qualifiedType,
   readIncludedCalls,
+  type IncludedCall,
   type IncludedList,
 } from "./included-calls.js";
 import {
@@ -186,9 +188,10 @@ export interface ClassInfo {
   dynamicTableName: boolean;
   skipSchemaColumns: Set<string>;
   serializedColumns: Set<string>;
-  includedCalls: readonly RuntimeCall[];
+  calledAt: Map<RuntimeCall, number>;
+  includedCalls: readonly IncludedCall[];
   includedLists: IncludedList[];
-  constants: Map<string, string>;
+  constants: Map<string, string | undefined>;
   skipTimeZoneConversionForAttributes?: SkippedAttributes;
   mutatesInheritedList?: boolean;
   tableName?: string;
@@ -404,6 +407,7 @@ function buildClassInfo(
     dynamicTableName: false,
     skipSchemaColumns: parseSkipColumns(cls, sourceFile),
     serializedColumns: new Set(),
+    calledAt: new Map(),
     includedCalls:
       included?.calls ??
       inheritedDeclarations?.get(constantKey(sourceFile, cls.name!.text))?.includedCalls ??
@@ -414,8 +418,10 @@ function buildClassInfo(
     ),
   };
   const constantOf: ConstantOf = (name) => {
+    if (isShadowed(name)) return undefined;
     const constant = link ? classOf(name, link) : undefined;
-    if (constant !== undefined) info.constants.set(name.text, constant);
+    if (constant !== undefined || (link && isImported(name)))
+      info.constants.set(name.text, constant);
     return info.constants.get(name.text);
   };
 
@@ -430,10 +436,13 @@ function buildClassInfo(
       for (const s of member.body.statements) {
         readStaticAssignment(s, info);
         const call = readCall(s, constantOf);
-        if (call) info.calls.push(call);
+        if (!call) continue;
+        info.calls.push(call);
+        info.calledAt.set(call, s.pos);
       }
     }
   }
+  for (const call of info.includedCalls) info.calledAt.set(call, call.at);
   if (!info.skip)
     info.calls.push(...info.includedCalls, ...(macroAssociations?.get(info.name) ?? []));
   for (const call of info.calls)

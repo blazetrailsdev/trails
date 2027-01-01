@@ -19,6 +19,7 @@ describe("Devise.setup", () => {
       config.createResourceOnInvitation = false;
       config.storeInviteKeysUntilDelivery = true;
       config.deliverInvitationLater = true;
+      config.invitationDeliveryJob = "DeviseInvitable::SendInvitationJob";
       config.invitationDeliveryQueueName = "mailers";
       config.supersedeOtherInvitationsOnAccept = true;
       // @ts-expect-error a limit is an Integer or nil

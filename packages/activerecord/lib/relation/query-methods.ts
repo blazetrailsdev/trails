@@ -176,9 +176,10 @@ type WithValue =
   | import("../associations/collection-proxy.js").CollectionProxy<any>
   | Nodes.SqlLiteral
   | Nodes.BoundSqlLiteral
-  | SelectManager;
+  | SelectManager
+  | WithValue[];
 
-export type WithArg = Record<string, WithValue | WithValue[]>;
+export type WithArg = Record<string, WithValue>;
 
 export type JoinSpec = AssociationSpec | Nodes.Join | JoinSpec[];
 
