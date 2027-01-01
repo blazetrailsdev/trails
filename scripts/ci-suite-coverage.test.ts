@@ -491,7 +491,9 @@ function gateRegex(name: string): RegExp {
  *  downstream suites, and the core shards do not run. A core run includes
  *  them. sql-lanes.test.mjs fails when another activerecord test loads the
  *  web stack. CLI_TESTS does the same for the activerecord test that loads
- *  activerecord-cli: it is in ar_scope when that suite is.
+ *  activerecord-cli: it is in ar_scope when that suite is. FLIPPER_TESTS
+ *  are the flipper test files that run on every database: they are in
+ *  ar_scope when a package upstream of flipper changes.
  *
  *  sqlite_only (scripts/ci/sql-lanes.mjs)
  *  True when every changed package upstream of a SQL-lane suite is
@@ -632,7 +634,10 @@ const TRAILTIES_SUITES = [
   "turbo",
 ]
   .map((p) => `packages/${p}`)
-  .concat("packages/activerecord/test/cases/models-dump.trails.test.ts")
+  .concat(
+    "packages/activerecord/test/cases/models-dump.trails.test.ts",
+    "packages/flipper/test/flipper/adapters/active-record-spec.test.ts",
+  )
   .sort()
   .join(" ");
 
@@ -2016,14 +2021,15 @@ describe("CI runs every tooling test suite", () => {
   });
 
   it("scopes by the same suites every database lane's shard queue runs", async () => {
-    const { SUITES } = await import("./ci/sql-lanes.mjs");
+    const { FLIPPER_TESTS, SUITES } = await import("./ci/sql-lanes.mjs");
     const queues = (await readFile(CI_YML, "utf8"))
       .split("\n")
       .filter((l) => l.includes("node scripts/ci/ar-shard-queue.mts"));
     expect(queues.length).toBeGreaterThanOrEqual(3);
     for (const line of queues) {
+      for (const file of FLIPPER_TESTS) expect(line).toContain(` ${file} `);
       const suites = [...line.matchAll(/\bpackages\/([a-z0-9-]+)\//g)].map((m) => m[1]);
-      expect([...suites, "activerecord-cli"].sort(), line).toEqual([...SUITES].sort());
+      expect([...suites, "activerecord-cli"].sort(), line).toEqual([...SUITES, "flipper"].sort());
     }
   });
 

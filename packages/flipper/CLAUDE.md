@@ -192,3 +192,13 @@ can still write its own adapter.
 packaging: the gemspecs and the gem's README. `api/rack_2_compatibility_test.rb`
 runs the API under Rack 2, and trails ships rack 3. All four have permanent
 `unportedFiles` rows.
+
+## The Active Record spec runs on one server database per lane (`ARCONN`)
+
+Upstream's `active_record_spec.rb` skips a database it cannot reach. Here the SQLite
+contexts always run, and the `mysql2` and `postgresql` contexts run when `ARCONN` names
+them, so a lane whose database is down fails. The spec is `FLIPPER_TESTS` in
+`scripts/ci/sql-lanes.mjs`. It creates and drops `flipper_test` itself.
+
+`test/fixtures/active-record.sqlite3` is written by the gem. `active-record.rb` beside
+it regenerates it, and the answers the gem gives for it.
