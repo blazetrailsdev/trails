@@ -2125,7 +2125,8 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     const either = (...states: State[]): State => new Set(states.flatMap((state) => [...state]));
     const isOpaque = (node: ts.Node): boolean =>
       /^(Do|While|For|ForIn|ForOf|Try|Switch|Labeled)Statement$/.test(kinds[node.kind]) ||
-      !!(node as Partial<ts.PropertyAccessExpression>).questionDotToken;
+      !!(node as Partial<ts.PropertyAccessExpression>).questionDotToken ||
+      ((isAccess(node) || ts.isCallExpression(node)) && isOpaque(node.expression));
     const inOrder = (node: ts.Node, state: State): State => {
       node.forEachChild((child) => {
         state = after(child, state);
@@ -2137,7 +2138,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       const visit = (child: ts.Node): void => {
         if (isFunction(child) || isClass(child)) return;
         if (isOwnName(child) && writeOf(child))
-          states.push(after(wrapping(child).parent, new Set()));
+          states.push(after(wrapping(child).parent, new Set([undefined])));
         child.forEachChild(visit);
       };
       visit(node);
@@ -2156,6 +2157,10 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
         if (/\breturn\b/.test(node.getText())) exits.push(every);
         return every;
       }
+      const callee = ts.isCallExpression(node) ? unwrapped(node.expression) : undefined;
+      const hidden =
+        callee && isFunction(callee) && nodesIn(callee).find((n) => isOwnName(n) && writeOf(n));
+      if (hidden) return new Set([hidden]);
       const { left, operatorToken } = node as ts.BinaryExpression;
       if (ts.isBinaryExpression(node) && /^(&&|\|\||\?\?)/.test(operatorToken.getText())) {
         const read = after(left, state);
