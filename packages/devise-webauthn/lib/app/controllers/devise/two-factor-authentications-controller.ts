@@ -1,3 +1,4 @@
+import type { Base } from "@blazetrails/activerecord";
 import { I18n, isPresent } from "@blazetrails/activesupport";
 import {
   DeviseController,
@@ -25,11 +26,9 @@ export class TwoFactorAuthenticationsController extends DeviseController {
   }
 
   /** @internal */
-  declare protected _resource?: unknown;
+  declare protected _resource?: Base;
 
-  new(): unknown {
-    return null;
-  }
+  new(): void | Promise<void> {}
 
   async create(block?: Block): Promise<void> {
     await this.setResource(
@@ -63,12 +62,15 @@ export class TwoFactorAuthenticationsController extends DeviseController {
     await this.redirectTo(this.newSessionPath(this.resourceName()));
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @returnsUnknown PERMANENT
+   */
   protected override async setResource(newResource?: unknown): Promise<unknown> {
     if (newResource !== undefined && typeof newResource !== "function")
       return super.setResource(newResource);
     return (this._resource = await (
-      this.resourceClass() as { find(id: unknown): Promise<unknown> }
+      this.resourceClass() as { find(id: unknown): Promise<Base> }
     ).find((await this.twoFactorSignInAttemptFor(this.resourceName()))!["id"]));
   }
 }

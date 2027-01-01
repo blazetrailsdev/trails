@@ -155,7 +155,10 @@ This may happen for two reasons:
     throw new AbstractController.ActionNotFound(msg);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @returnsUnknown PERMANENT
+   */
   protected setResource(newResource: unknown): unknown {
     return rbObjIvarSet(this, `@${this.resourceName()}`, newResource);
   }

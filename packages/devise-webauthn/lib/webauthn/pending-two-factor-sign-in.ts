@@ -46,7 +46,10 @@ export class PendingTwoFactorSignIn {
       await (this.request as Request).session.delete("two_factor_token");
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @returnsUnknown PERMANENT
+   */
   async receivedTwoFactorToken(this: Host, scope: string): Promise<unknown> {
     if (this.isTwoFactorTokenStoredInSession(scope)) {
       return await (this.request as Request).session.get("two_factor_token");

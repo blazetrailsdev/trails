@@ -14,6 +14,7 @@ export type ChallengePurpose =
 
 /** @noRailsEquivalent PERMANENT */
 export interface ChallengeStore {
+  /** @returnsUnknown PERMANENT */
   write(purpose: ChallengePurpose, challenge: string): unknown;
   isPending(purpose: ChallengePurpose): boolean | Promise<boolean>;
   consume(purpose: ChallengePurpose): string | null | Promise<string | null>;

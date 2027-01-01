@@ -36,6 +36,7 @@ export class WebauthnCredentialAuthenticatable {
     return this.webauthn_id;
   }
 
+  /** @returnsUnknown PERMANENT */
   webauthnUserName(): unknown {
     let authenticationKeys = (
       this.constructor as typeof Base & {

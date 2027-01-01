@@ -35,9 +35,7 @@ export class PasskeysController extends DeviseController {
     this.beforeAction(":authenticateScopeBang");
   }
 
-  new(): unknown {
-    return null;
-  }
+  new(): void | Promise<void> {}
 
   async create(): Promise<void> {
     try {

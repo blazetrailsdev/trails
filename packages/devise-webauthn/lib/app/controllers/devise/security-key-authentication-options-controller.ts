@@ -43,7 +43,10 @@ export class SecurityKeyAuthenticationOptionsController extends DeviseController
     await this.render({ json: securityKeyAuthenticationOptions });
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @returnsUnknown PERMANENT
+   */
   protected override async setResource(newResource?: unknown): Promise<unknown> {
     if (newResource !== undefined && typeof newResource !== "function")
       return super.setResource(newResource);
