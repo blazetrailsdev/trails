@@ -186,6 +186,9 @@ function lineMappings(
   const first = base.find((m) => m.genLine === genLine);
   const from = section ? srcLines[0].lastIndexOf(section.split("\n")[0]) : 0;
   const to = section ? "context.yield(".length : 0;
+  const isOneLine = section !== null && section !== "" && !section.includes("\n");
+  const srcFirst = srcLines[0].slice(from, isOneLine ? from + section.length : undefined);
+  const genFirst = genLines[0].slice(to, isOneLine ? -1 : undefined);
   const line = code.split("\n")[0];
   const found = line.indexOf(genLines[0], OPENER_RE.exec(line)?.[0].length);
   const at = found === -1 ? line.indexOf(genLines[0]) : found;
@@ -193,7 +196,7 @@ function lineMappings(
     const i = m.genLine - genLine;
     if (i === 0 && first !== undefined && at !== -1) {
       return m === first
-        ? insertionRuns(srcLines[0].slice(from), genLines[0].slice(to)).map(([sc, gc]) => ({
+        ? insertionRuns(srcFirst, genFirst).map(([sc, gc]) => ({
             genLine,
             srcLine: m.srcLine,
             genCol: at + to + gc,

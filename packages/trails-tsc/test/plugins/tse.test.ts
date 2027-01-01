@@ -661,6 +661,9 @@ describe("virtualizeTse", () => {
       const m = mappings.find((x) => lines[x.genLine].includes("context.yield"))!;
       expect(lines[m.genLine].slice(m.genCol)).toMatch(/^"sidebar"/);
       expect(src.slice(m.srcCol)).toMatch(/^"sidebar"/);
+      const end = mappings.filter((x) => x.genLine === m.genLine).at(-1)!;
+      expect(src.slice(m.srcCol, end.srcCol)).toBe('"sidebar"');
+      expect(lines[m.genLine].slice(m.genCol, end.genCol)).toBe('"sidebar"');
     });
   });
 });
