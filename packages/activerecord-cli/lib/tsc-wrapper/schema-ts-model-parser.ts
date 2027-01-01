@@ -19,7 +19,30 @@ function isFalse(node: ts.Expression | undefined): boolean {
 }
 
 /** @internal */
-function primaryKeyFor(opts: ts.ObjectLiteralExpression | undefined): {
+function defaultIdTypeOf(node: ts.Node): string | undefined {
+  if (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.name.text === "define"
+  ) {
+    const adapter = node.typeArguments?.[0];
+    return adapter &&
+      ts.isTypeReferenceNode(adapter) &&
+      ts.isIdentifier(adapter.typeName) &&
+      adapter.typeName.text === "SQLite3Adapter"
+      ? "integer"
+      : "bigint";
+  }
+  return node.forEachChild(defaultIdTypeOf);
+}
+
+const SERIAL_TYPES: Readonly<Record<string, string>> = { serial: "integer", bigserial: "bigint" };
+
+/** @internal */
+function primaryKeyFor(
+  opts: ts.ObjectLiteralExpression | undefined,
+  defaultIdType: string,
+): {
   primaryKey: string | string[] | null;
   idColumn: { name: string; type: string; null: boolean } | null;
 } {
@@ -32,7 +55,9 @@ function primaryKeyFor(opts: ts.ObjectLiteralExpression | undefined): {
   }
   const pk = synthesizePk(opts);
   if (!pk) return { primaryKey: null, idColumn: null };
-  return { primaryKey: pk.name, idColumn: { name: pk.name, type: pk.col.type, null: pk.col.null } };
+  const idType = idTypeOf(opts) ?? defaultIdType;
+  const type = Object.hasOwn(SERIAL_TYPES, idType) ? SERIAL_TYPES[idType] : idType;
+  return { primaryKey: pk.name, idColumn: { name: pk.name, type, null: pk.col.null } };
 }
 
 /** @internal */
@@ -171,7 +196,7 @@ function visitTables(
   tables: IntrospectedTable[],
   byTable: Map<string, ForeignKeyDefinition[]>,
   indexesByTable: Map<string, IntrospectedIndex[]>,
-  idTypes: Map<string, string | undefined>,
+  defaultIdType: string,
 ): void {
   if (
     ts.isCallExpression(node) &&
@@ -181,8 +206,7 @@ function visitTables(
     const parsed = parseCreateTable(node);
     if (parsed) {
       const { name, opts, arrowBody } = parsed;
-      const { primaryKey, idColumn } = primaryKeyFor(opts);
-      if (idColumn) idTypes.set(name, idTypeOf(opts));
+      const { primaryKey, idColumn } = primaryKeyFor(opts, defaultIdType);
       tables.push({
         name,
         primaryKey,
@@ -192,7 +216,7 @@ function visitTables(
       });
     }
   }
-  node.forEachChild((child) => visitTables(child, tables, byTable, indexesByTable, idTypes));
+  node.forEachChild((child) => visitTables(child, tables, byTable, indexesByTable, defaultIdType));
 }
 
 export function parseSchemaForModels(source: string, filePath: string): IntrospectedTable[] {
@@ -203,12 +227,7 @@ export function parseSchemaForModels(source: string, filePath: string): Introspe
   const indexesByTable = new Map<string, IntrospectedIndex[]>();
   visitIndexes(sourceFile, indexesByTable);
   const tables: IntrospectedTable[] = [];
-  const idTypes = new Map<string, string | undefined>();
-  visitTables(sourceFile, tables, byTable, indexesByTable, idTypes);
-  if (![...idTypes.values()].includes("serial")) {
-    for (const t of tables) {
-      if (idTypes.has(t.name) && idTypes.get(t.name) === undefined) t.adapterDefaultId = true;
-    }
-  }
+  const defaultIdType = defaultIdTypeOf(sourceFile) ?? "bigint";
+  visitTables(sourceFile, tables, byTable, indexesByTable, defaultIdType);
   return tables;
 }

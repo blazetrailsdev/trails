@@ -21,7 +21,6 @@ export interface IntrospectedTable {
   foreignKeys: ForeignKeyDefinition[];
   columns: { name: string; type: string; null: boolean }[];
   indexes: IntrospectedIndex[];
-  adapterDefaultId?: boolean;
 }
 
 export interface GenerateModelsOptions {
@@ -222,28 +221,14 @@ function planModels(
     );
   const tableOf = (cls: PlannedClass): IntrospectedTable =>
     kept.find((t) => t.name === cls.tableName)!;
-  const defaultIdReferences = [...kept, ...withoutKey].flatMap((t) =>
-    t.columns
-      .filter(({ name }) => {
-        if (t.adapterDefaultId && name === t.primaryKey) return false;
-        const cls = classForColumn(name);
-        return cls && tableOf(cls).adapterDefaultId && !isPolymorphicId(t, name);
-      })
-      .map(({ type }) => type),
-  );
-  const defaultIdType =
-    defaultIdReferences.includes("integer") && !defaultIdReferences.includes("bigint")
-      ? "integer"
-      : "bigint";
   const inferredClass = ({
     name,
     type,
   }: IntrospectedTable["columns"][number]): PlannedClass | undefined => {
     const cls = classForColumn(name);
     if (!cls) return undefined;
-    const { adapterDefaultId, columns } = tableOf(cls);
-    const key = columns.find((c) => c.name === keyOf(cls));
-    return key && type === (adapterDefaultId ? defaultIdType : key.type) ? cls : undefined;
+    const key = tableOf(cls).columns.find((c) => c.name === keyOf(cls));
+    return key?.type === type ? cls : undefined;
   };
   const joinSide = (
     t: IntrospectedTable,

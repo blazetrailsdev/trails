@@ -225,19 +225,28 @@ describe("parseSchemaForModels", () => {
     ]);
   });
 
-  it("marks the ids whose type the adapter decides, and none beside a serial id", () => {
-    const schema = (id: string) => `
-      export default async function defineSchema(ctx) {
+  it.each([
+    ["<SQLite3Adapter>", "integer"],
+    ["<PostgreSQLAdapter>", "bigint"],
+    ["<Mysql2Adapter>", "bigint"],
+    ["", "bigint"],
+  ])("reads a default id from define%s as %s", (adapter, expected) => {
+    const source = `
+      await Schema.get(8.1).define${adapter}({ version: 1 }, async (ctx) => {
         await ctx.createTable("authors", { force: "cascade" }, (t) => {});
-        await ctx.createTable("tags", { primaryKey: "tag_id", force: "cascade" }, (t) => {});
-        await ctx.createTable("tokens", { id: ${id}, force: "cascade" }, (t) => {});
-      }
+        await ctx.createTable("profiles", { primaryKey: "author_id", force: "cascade" }, (t) => {});
+        await ctx.createTable("tokens", { id: "ulid", force: "cascade" }, (t) => {});
+        await ctx.createTable("logs", { id: "serial", force: "cascade" }, (t) => {});
+        await ctx.createTable("events", { id: "bigserial", force: "cascade" }, (t) => {});
+      });
     `;
-    const marks = (id: string) =>
-      parseSchemaForModels(schema(id), FILE).map((t) => t.adapterDefaultId ?? false);
-    expect(marks('"uuid"')).toEqual([true, true, false]);
-    expect(marks("false")).toEqual([true, true, false]);
-    expect(marks('"serial"')).toEqual([false, false, false]);
+    expect(parseSchemaForModels(source, FILE).map(({ columns }) => columns[0].type)).toEqual([
+      expected,
+      expected,
+      "ulid",
+      "integer",
+      "bigint",
+    ]);
   });
 
   it("reads the columns of a composite foreign key", () => {
