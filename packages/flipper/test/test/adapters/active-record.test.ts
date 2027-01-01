@@ -106,11 +106,14 @@ describe("ActiveRecordTest", () => {
   });
 
   it("models honor table name prefixes and suffixes", async () => {
+    const lib = File.expandPath("../../../lib/adapters", import.meta.dirname);
+
     Base.tableNamePrefix = "foo_";
     Base.tableNameSuffix = "_bar";
 
     try {
-      const lib = File.expandPath("../../../lib/adapters", import.meta.dirname);
+      await loadIseqEval(`${lib}/active-record.ts`, true);
+      await loadIseqEval(`${lib}/active-record/model.ts`, true);
       const { Feature } = await loadIseqEval(`${lib}/active-record/feature.ts`, true);
       const { Gate } = await loadIseqEval(`${lib}/active-record/gate.ts`, true);
 
@@ -119,6 +122,11 @@ describe("ActiveRecordTest", () => {
     } finally {
       Base.tableNamePrefix = "";
       Base.tableNameSuffix = "";
+
+      await loadIseqEval(`${lib}/active-record.ts`, true);
+      await loadIseqEval(`${lib}/active-record/model.ts`, true);
+      await loadIseqEval(`${lib}/active-record/feature.ts`, true);
+      await loadIseqEval(`${lib}/active-record/gate.ts`, true);
     }
   });
 });

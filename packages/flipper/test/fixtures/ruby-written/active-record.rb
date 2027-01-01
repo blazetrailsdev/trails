@@ -1,4 +1,4 @@
-$:.unshift File.expand_path("../../../../vendor/flipper/v1.5.1/lib", __dir__)
+$:.unshift File.expand_path("../../../../../vendor/flipper/v1.5.1/lib", __dir__)
 gem "activerecord", "8.1.4.1"
 require "active_record"
 require "erb"
@@ -9,7 +9,7 @@ database = File.join(__dir__, "active-record.sqlite3")
 File.delete(database) if File.exist?(database)
 ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: database, pragmas: { journal_mode: "delete" })
 ActiveRecord::Migration.verbose = false
-template = File.expand_path("../../../../vendor/flipper/v1.5.1/lib/generators/flipper/templates/migration.erb", __dir__)
+template = File.expand_path("../../../../../vendor/flipper/v1.5.1/lib/generators/flipper/templates/migration.erb", __dir__)
 eval ERB.new(File.read(template)).result_with_hash(migration_version: "[8.1]")
 CreateFlipperTables.migrate(:up)
 
@@ -33,7 +33,7 @@ flipper.enable(:disabled)
 flipper.disable(:disabled)
 adapter.sync_version = Flipper::SyncVersion.new("scope", 10)
 
-File.write(File.join(__dir__, "active-record.jsonl"), JSON.generate(
+File.write(File.join(__dir__, "expected.json"), JSON.generate(
   sync_version: adapter.sync_version.to_s,
   gates: adapter.get_all.transform_values { |gates| gates.transform_values { |value| value.is_a?(Set) ? value.sort : value } },
   enabled: flipper.features.sort_by(&:key).to_h { |feature| [feature.key, [feature.enabled?, *ACTORS.map { |actor| feature.enabled?(actor) }]] }

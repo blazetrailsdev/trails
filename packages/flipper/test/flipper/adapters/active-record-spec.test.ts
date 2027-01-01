@@ -2,6 +2,7 @@ import { Base, Migration, VERSION } from "@blazetrails/activerecord";
 import "@blazetrails/activerecord/connection-adapters/sqlite3-adapter";
 import { DatabaseTasks } from "@blazetrails/activerecord/tasks/database-tasks";
 import { constantize } from "@blazetrails/activesupport";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
@@ -42,19 +43,19 @@ const CONFIGS = [
     adapter: "mysql2",
     encoding: "utf8mb4",
     host: ENV["MYSQL_HOST"],
-    username: ENV["MYSQL_USER"] || "root",
-    password: ENV["MYSQL_PASSWORD"] || "",
-    database: ENV["MYSQL_DATABASE"] || "flipper_test",
-    port: ENV["DB_PORT"] || 3306,
+    username: ENV["MYSQL_USER"] ?? "root",
+    password: ENV["MYSQL_PASSWORD"] ?? "",
+    database: ENV["MYSQL_DATABASE"] ?? "flipper_test",
+    port: ENV["DB_PORT"] ?? 3306,
   },
 
   {
     adapter: "postgresql",
     encoding: "unicode",
-    host: ENV["POSTGRES_HOST"] || "127.0.0.1",
-    username: ENV["POSTGRES_USER"] || "",
-    password: ENV["POSTGRES_PASSWORD"] || "",
-    database: ENV["POSTGRES_DATABASE"] || "flipper_test",
+    host: ENV["POSTGRES_HOST"] ?? "127.0.0.1",
+    username: ENV["POSTGRES_USER"] ?? "",
+    password: ENV["POSTGRES_PASSWORD"] ?? "",
+    database: ENV["POSTGRES_DATABASE"] ?? "flipper_test",
   },
 ];
 
@@ -79,7 +80,7 @@ const capture3 = (script: string) =>
     "--input-type=module",
     "-e",
     script,
-    { chdir: import.meta.dirname },
+    { chdir: File.expandPath("../../..", import.meta.dirname) },
   );
 
 const ADAPTER_FILE = File.expandPath("../../../lib/adapters/active-record.ts", import.meta.dirname);
@@ -217,7 +218,10 @@ describe("Flipper::Adapters::ActiveRecord", () => {
           it("warns once if the gates value column is not text", async () => {
             const columnForAttribute = vi
               .spyOn(ActiveRecord.Gate, "columnForAttribute")
-              .mockReturnValue({ type: "string" });
+              .mockImplementation((name) => {
+                if (name !== "value") throw new ArgumentError(`unexpected arguments: ${name}`);
+                return { type: "string" };
+              });
 
             try {
               const adapter = subject();

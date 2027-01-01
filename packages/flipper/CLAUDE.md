@@ -200,5 +200,15 @@ contexts always run, and the `mysql2` and `postgresql` contexts run when `ARCONN
 them, so a lane whose database is down fails. The spec is `FLIPPER_TESTS` in
 `scripts/ci/sql-lanes.mjs`. It creates and drops `flipper_test` itself.
 
-`test/fixtures/active-record.sqlite3` is written by the gem. `active-record.rb` beside
-it regenerates it, and the answers the gem gives for it.
+The specs that `load` the adapter's files again use `loadIseqEval` and read each file's
+exports. Ruby's `load` reopens `Flipper::Adapters::ActiveRecord`; `rbFLoad` would seat the
+file's `ActiveRecord` export on `TopLevel`, over the framework's. An ES import is cached, so
+a reloaded `feature.ts` still extends the first `Model`. That does not change the table
+name: `Model` holds no prefix and reads it from `Base` when asked.
+
+"builds before anything else has loaded ActiveRecord::Base" builds the adapter in a new
+process but does not check `ActiveRecord.autoload?(:Base)`. The adapter's models extend
+`Base`, and an ES `import` loads it with them, so there is no unloaded state to check.
+
+`test/fixtures/ruby-written/` holds a database the gem wrote and the answers the gem gives
+for it. `ruby packages/flipper/test/fixtures/ruby-written/active-record.rb` regenerates both.

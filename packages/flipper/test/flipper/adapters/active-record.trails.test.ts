@@ -10,7 +10,7 @@ import { ActiveRecord } from "../../../lib/adapters/active-record.js";
 import { Flipper } from "../../../lib/flipper.js";
 import { captureOutput } from "../../support/spec-helpers.js";
 
-const FIXTURES = File.expandPath("../../fixtures", import.meta.dirname);
+const FIXTURES = File.expandPath("../../fixtures/ruby-written", import.meta.dirname);
 const importedConfiguration = Flipper.configuration;
 
 async function createTables(prefix = "", valueType = "text"): Promise<void> {
@@ -179,7 +179,7 @@ describe("ActiveRecord", () => {
   });
 
   it("answers as the gem does for a database the gem wrote", async () => {
-    const expected = JSON.parse(await File.read(`${FIXTURES}/active-record.jsonl`)) as {
+    const expected = JSON.parse(await File.read(`${FIXTURES}/expected.json`)) as {
       sync_version: string;
       gates: Record<string, GatesHash>;
       enabled: Record<string, boolean[]>;

@@ -1,0 +1,93 @@
+{
+  "sync_version": "scope:10",
+  "gates": {
+    "actor": {
+      "boolean": null,
+      "expression": null,
+      "actors": ["Admin::User;3", "Üser;日本"],
+      "percentage_of_actors": null,
+      "percentage_of_time": null,
+      "groups": []
+    },
+    "added": {
+      "boolean": null,
+      "expression": null,
+      "actors": [],
+      "percentage_of_actors": null,
+      "percentage_of_time": null,
+      "groups": []
+    },
+    "boolean": {
+      "boolean": "true",
+      "expression": null,
+      "actors": [],
+      "percentage_of_actors": null,
+      "percentage_of_time": null,
+      "groups": []
+    },
+    "disabled": {
+      "boolean": null,
+      "expression": null,
+      "actors": [],
+      "percentage_of_actors": null,
+      "percentage_of_time": null,
+      "groups": []
+    },
+    "expression": {
+      "boolean": null,
+      "expression": {
+        "Any": [
+          { "Equal": [{ "Property": ["plan"] }, "pro"] },
+          { "GreaterThanOrEqualTo": [{ "Property": ["age"] }, 21] }
+        ]
+      },
+      "actors": [],
+      "percentage_of_actors": null,
+      "percentage_of_time": null,
+      "groups": []
+    },
+    "group": {
+      "boolean": null,
+      "expression": null,
+      "actors": [],
+      "percentage_of_actors": null,
+      "percentage_of_time": null,
+      "groups": ["admins"]
+    },
+    "percentage_of_actors": {
+      "boolean": null,
+      "expression": null,
+      "actors": [],
+      "percentage_of_actors": "41.687",
+      "percentage_of_time": null,
+      "groups": []
+    },
+    "percentage_of_time": {
+      "boolean": null,
+      "expression": null,
+      "actors": [],
+      "percentage_of_actors": null,
+      "percentage_of_time": "100",
+      "groups": []
+    },
+    "機能 🚀": {
+      "boolean": null,
+      "expression": null,
+      "actors": ["User;1"],
+      "percentage_of_actors": "75",
+      "percentage_of_time": null,
+      "groups": []
+    }
+  },
+  "enabled": {
+    "actor": [false, false, true, true],
+    "added": [false, false, false, false],
+    "boolean": [true, true, true, true],
+    "disabled": [false, false, false, false],
+    "expression": [false, true, true, false],
+    "group": [false, true, false, false],
+    "percentage_of_actors": [false, false, true, false],
+    "percentage_of_time": [true, true, true, true],
+    "機能 🚀": [false, true, true, true]
+  }
+}
