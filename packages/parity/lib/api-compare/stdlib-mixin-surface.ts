@@ -19,7 +19,8 @@ import type { ApiManifest, ClassInfo } from "../types.js";
  * Each stdlib mixin this report reads, keyed by the Ruby module name, with the
  * method an includer must define for the mixin to work (Enumerable's
  * contract is `each`, Comparable's is `<=>`) and the ruby-compat modules that
- * port it. `AsyncEnumerable` is `Enumerable` for a class whose `each` awaits.
+ * port it. `AsyncEnumerable` is the port for a class whose `each` awaits; it is
+ * partial, so a class that mixes it in can still lack `Enumerable` members.
  */
 export const STDLIB_MIXINS = {
   Enumerable: { contract: "each", ports: ["Enumerable", "AsyncEnumerable"] },
