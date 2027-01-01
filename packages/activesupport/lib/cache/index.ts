@@ -23,6 +23,7 @@ export interface CacheOptions {
   skipNil?: boolean | null;
   raw?: boolean | null;
   force?: boolean | null;
+  /** @returnsUnknown PERMANENT */
   version?: unknown;
   maxKeySize?: number | false | null;
   [key: string]: unknown;

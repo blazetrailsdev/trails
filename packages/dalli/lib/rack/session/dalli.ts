@@ -67,7 +67,9 @@ class AsyncSessionHash extends SecureSessionHash {
 export class Dalli extends PersistedSecure {
   static readonly MissingSessionError = class MissingSessionError extends StandardError {};
   static readonly RACK_SESSION_PERSISTED = "rack.session.persisted";
-  static readonly DEFAULT_DALLI_OPTIONS: ClientOptions & { memcacheServer?: unknown } = {
+  static readonly DEFAULT_DALLI_OPTIONS: ClientOptions & {
+    memcacheServer?: string | string[] | null;
+  } = {
     namespace: "rack:session",
   };
   readonly data: Client | ConnectionPool<Client>;
