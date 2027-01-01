@@ -39,13 +39,23 @@ const TS_CONTRACT_MEMBER: Record<StdlibMixin, string> = {
 };
 
 /**
+ * The ruby-compat modules that port each mixin. `AsyncEnumerable` is
+ * `Enumerable` for a class whose `each` awaits: the same methods, as promises.
+ */
+const TS_MIXINS: Record<StdlibMixin, readonly string[]> = {
+  Enumerable: ["Enumerable", "AsyncEnumerable"],
+  Comparable: ["Comparable"],
+};
+
+/**
  * Evidence the TS class mixes the ruby-compat module in. Enumerable arrives
  * through `include()` and is recorded as an edge; ruby-compat's Comparable is a
  * set of `this`-typed functions a class assigns to itself
  * (`time-with-zone.ts`, `date.ts`), so its derived operators are the evidence.
  */
 function mixesIn(mixin: StdlibMixin, info: ClassInfo): boolean {
-  if ([...info.includes, ...info.extends].includes(mixin)) return true;
+  const mixedIn = [...info.includes, ...info.extends];
+  if (TS_MIXINS[mixin].some((name) => mixedIn.includes(name))) return true;
   if (mixin !== "Comparable") return false;
   const names = new Set(info.instanceMethods.map((m) => m.name));
   return names.has("lessThan") && names.has("isBetween");
