@@ -224,4 +224,24 @@ describe("parseSchemaForModels", () => {
       { columns: ["author_id", "editor_id"], unique: true },
     ]);
   });
+
+  it.each([
+    ["integer", "", "integer"],
+    ["bigint", "", "bigint"],
+    ["integer", 't.bigint("editor_id");', "bigint"],
+    ["integer", 't.bigint("views");', "integer"],
+  ])("reads a default id beside a %s author_id and %j as %s", (type, other, expected) => {
+    const source = `
+      export default async function defineSchema(ctx) {
+        await ctx.createTable("authors", { force: "cascade" }, (t) => {});
+        await ctx.createTable("tokens", { id: "uuid", force: "cascade" }, (t) => {});
+        await ctx.createTable("books", { force: "cascade" }, (t) => {
+          t.${type}("author_id");
+          ${other}
+        });
+      }
+    `;
+    const ids = parseSchemaForModels(source, "schema.ts").map(({ columns }) => columns[0].type);
+    expect(ids).toEqual([expected, "uuid", expected]);
+  });
 });
