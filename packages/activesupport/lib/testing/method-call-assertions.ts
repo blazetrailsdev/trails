@@ -35,11 +35,13 @@ function isLoadedByPool(relation: AsyncRelation, pool: unknown): boolean {
 }
 
 function isUntouched(relation: AsyncRelation, copy: AsyncRelation): boolean {
-  const names = new Set([...Object.keys(relation._values), ...Object.keys(copy._values)]);
+  const values = relation.values();
+  const copied = copy.values();
+  const names = new Set([...Object.keys(values), ...Object.keys(copied)]);
   return (
     !relation.loaded &&
     !relation._loadResult &&
-    [...names].every((name) => relation._values[name] === copy._values[name])
+    [...names].every((name) => values[name] === copied[name])
   );
 }
 

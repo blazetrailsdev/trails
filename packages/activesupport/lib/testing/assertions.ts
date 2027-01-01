@@ -1296,12 +1296,17 @@ export interface AsyncRelation {
     };
   };
   loaded: boolean;
-  /** @noRailsEquivalent PERMANENT */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE relation-load-result-and-deferred-distinct-pk-names-converge
+   */
   _loadResult: unknown;
-  /** @noRailsEquivalent PERMANENT */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _isRecordsSynchronous: boolean;
-  /** @noRailsEquivalent PERMANENT */
-  _values: Record<string, unknown>;
+  values(): Record<string, unknown>;
   includesValues: unknown[];
   preloadValues: unknown[];
   whereClause: { predicates: DeferredIds[] };
