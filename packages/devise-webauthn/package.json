@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/devise-webauthn",
-  "version": "0.1.0-alpha0.22",
+  "version": "0.1.0-alpha0.23",
   "description": "Passkeys and WebAuthn two-factor sign-in for Devise, mirroring the devise-webauthn gem",
   "license": "MIT",
   "repository": {

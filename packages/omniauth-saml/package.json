@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/omniauth-saml",
-  "version": "0.1.0-alpha0.22",
+  "version": "0.1.0-alpha0.23",
   "description": "SAML strategy for OmniAuth, mirroring Ruby's omniauth-saml over the npm @node-saml/node-saml package",
   "license": "MIT",
   "repository": {

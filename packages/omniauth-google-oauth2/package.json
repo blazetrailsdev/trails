@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/omniauth-google-oauth2",
-  "version": "0.1.0-alpha0.22",
+  "version": "0.1.0-alpha0.23",
   "description": "Google sign-in strategy for OmniAuth, mirroring Ruby's omniauth-google-oauth2",
   "license": "MIT",
   "repository": {

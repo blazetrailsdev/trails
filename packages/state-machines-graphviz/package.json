@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/state-machines-graphviz",
-  "version": "0.1.0-alpha0.22",
+  "version": "0.1.0-alpha0.23",
   "description": "Draws state machines with Graphviz, mirroring the state_machines-graphviz gem",
   "license": "MIT",
   "repository": {
