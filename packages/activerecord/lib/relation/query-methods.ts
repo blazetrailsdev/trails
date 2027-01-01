@@ -174,7 +174,9 @@ export type SelectArg =
 type WithValue =
   | import("../relation.js").Relation<any, boolean>
   | import("../associations/collection-proxy.js").CollectionProxy<any>
-  | string;
+  | Nodes.SqlLiteral
+  | Nodes.BoundSqlLiteral
+  | SelectManager;
 
 export type WithArg = Record<string, WithValue | WithValue[]>;
 

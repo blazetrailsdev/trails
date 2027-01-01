@@ -1,5 +1,6 @@
 import { describe, it, expectTypeOf, assertType } from "vitest";
 import { type AssociationProxy, Base, Relation } from "@blazetrails/activerecord";
+import { sql } from "@blazetrails/arel";
 
 class Post extends Base {
   declare title: string;
@@ -126,11 +127,13 @@ describe("query chaining DX", () => {
   });
 
   it("Post.with / withRecursive return Relation<Post>", () => {
-    expectTypeOf(Post.with({ recent: "SELECT * FROM posts" })).toMatchTypeOf<Relation<Post>>();
-    expectTypeOf(Post.withRecursive({ tree: "SELECT * FROM posts" })).toMatchTypeOf<
+    expectTypeOf(Post.with({ recent: sql("SELECT * FROM posts") })).toMatchTypeOf<Relation<Post>>();
+    expectTypeOf(Post.withRecursive({ tree: sql("SELECT * FROM posts") })).toMatchTypeOf<
       Relation<Post>
     >();
-    expectTypeOf(Post["with"]({ recent: "SELECT * FROM posts" })).toMatchTypeOf<Relation<Post>>();
+    expectTypeOf(Post["with"]({ recent: sql("SELECT * FROM posts") })).toMatchTypeOf<
+      Relation<Post>
+    >();
   });
 
   it("Post.invertWhere / without / only / merge return Relation<Post>", () => {
@@ -231,8 +234,11 @@ describe("query chaining DX", () => {
     expectTypeOf(Post.where({}).with({ cte: posts, other: [posts, Post.all()] })).toEqualTypeOf<
       Relation<Post>
     >();
-    expectTypeOf(Post.withRecursive({ cte: [posts, "SELECT 1"] })).toEqualTypeOf<Relation<Post>>();
-    // @ts-expect-error Ruby raises ArgumentError: Unsupported argument type: `1` Integer
-    Post.with({ cte: 1 });
+    expectTypeOf(Post.withRecursive({ cte: [posts, sql("SELECT 1")] })).toEqualTypeOf<
+      Relation<Post>
+    >();
+    expectTypeOf(Post.with({ cte: Post.all().arel() })).toEqualTypeOf<Relation<Post>>();
+    // @ts-expect-error Ruby raises ArgumentError: Unsupported argument type: `SELECT 1` String
+    Post.with({ cte: "SELECT 1" });
   });
 });
