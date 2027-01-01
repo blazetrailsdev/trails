@@ -40,7 +40,7 @@ export interface HttpSocket {
   write(chunk: string | Uint8Array): unknown;
   end(chunk?: string | Uint8Array): unknown;
   destroy(): unknown;
-  destroySoon(): unknown;
+  destroySoon(): void;
   unshift(chunk: Uint8Array): unknown;
   pause(): unknown;
   resume(): unknown;
