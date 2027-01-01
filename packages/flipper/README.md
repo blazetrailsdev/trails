@@ -134,6 +134,29 @@ before each `ActiveSupport::TestCase` test; in another test framework, call
 `TestHelp.flipperConfigure()` once and `await TestHelp.flipperReset()` before each test,
 from `@blazetrails/flipper/test-help`.
 
+## Flipper Cloud
+
+[Flipper Cloud](https://www.flippercloud.io) syncs an app's features with the hosted
+service. In a trails app, set `FLIPPER_CLOUD_TOKEN`. Features are then polled every 10
+seconds. Set `FLIPPER_CLOUD_SYNC_SECRET` too, and Cloud sends a webhook to `/_flipper`
+(`config.flipper.cloudPath`) instead. A webhook needs a valid signature less than 5
+minutes old.
+
+Anywhere else, import it yourself:
+
+```ts
+import { Cloud } from "@blazetrails/flipper/cloud";
+
+const flipper = Cloud.new({ token: "...", syncSecret: "..." });
+await flipper.isEnabled("search");
+
+const webhook = Cloud.app(flipper);
+```
+
+`webhook` is a Rack app to mount at the path Cloud posts to. Import
+`@blazetrails/flipper/cloud` before you use a named instance that calls
+`named.cloud()`. `Cloud.migrate` and `Cloud.push` are not ported yet.
+
 ## The command line
 
 `flipper` loads `./config/environment` (or the file `-r` or `FLIPPER_REQUIRE` names) and
@@ -267,10 +290,10 @@ the JSON and gzip serializers, `Registry`, `SyncVersion`, `SemVer`, `Actor`,
 the gates, `GateValues`, `FeatureCheckContext`, `Adapter`, the `Memory`,
 `Memoizable`, `Wrapper`, `Strict`, `ActorLimit`, `ReadOnly`, `Instrumented`, `Failover`,
 `Failsafe`, `DualWrite`, `OperationLogger`, `Sync`, `Http`, `Dalli` and `ActiveSupportCacheStore` adapters, the JSON export, the log and statsd subscribers, the `Memoizer` and `SetupEnv` middleware, the engine, `TestHelp`, the `flipper` command, `Feature`, `DSL`,
-`Configuration`, named instances, `AdapterBuilder` and the `Flipper` module are here. You can
+`Configuration`, named instances, `AdapterBuilder`, Cloud and the `Flipper` module are here. You can
 create, enable and check flags, and store them in memory or, with the `ActiveRecord`
 adapter, in a database that the `flipper:setup`,
-`flipper:active-record` and `flipper:update` generators set up. The other storage adapters, Cloud, the UI and the API are not
+`flipper:active-record` and `flipper:update` generators set up. The other storage adapters, the UI and the API are not
 here yet.
 
 One package holds what upstream splits into 12 gems. It requires only

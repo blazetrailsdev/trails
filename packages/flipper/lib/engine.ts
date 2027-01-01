@@ -2,7 +2,7 @@ import "./constants.engine.generated.js";
 import { constantize, Notifications, onLoad, OrderedOptions } from "@blazetrails/activesupport";
 import { Gem } from "@blazetrails/ruby-compat/gem";
 import { include } from "@blazetrails/ruby-compat/include";
-import { LoadError } from "@blazetrails/ruby-compat/load-error";
+import { File } from "@blazetrails/ruby-compat/file";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { env as ENV, setEnv } from "@blazetrails/ruby-compat/process-adapter";
@@ -14,6 +14,8 @@ import { Flipper } from "./flipper.js";
 import type { MemoizerOptions } from "./middleware/memoizer.js";
 import { ActiveRecord } from "./model/active-record.js";
 import type { MemoizeOption, PreloadOption } from "./named-configuration.js";
+
+const __FILE__ = decodeURIComponent(new URL(import.meta.url).pathname);
 
 export interface FlipperOptions extends OrderedOptions {
   envKey: string;
@@ -63,6 +65,10 @@ export class Engine extends TrailsEngine {
   static {
     TrailsEngine.register(this, import.meta.url);
 
+    this.config.paths().add("config/routes.ts", {
+      with: File.join(File.dirname(__FILE__), "cloud", `routes${File.extname(__FILE__)}`),
+    });
+
     this.config.beforeConfiguration(() => {
       this.config.set(
         "flipper",
@@ -101,13 +107,16 @@ export class Engine extends TrailsEngine {
           );
         }
 
-        if (this.isCloud()) throw new LoadError("cannot load such file -- flipper/cloud");
-
-        Flipper.configure((config) => {
-          config.default(() =>
-            Flipper.new(config.adapter(), { instrumenter: app.config.flipper.instrumenter }),
-          );
-        });
+        if (this.isCloud()) {
+          const { Cloud } = await import("./cloud.js");
+          Cloud.setDefault(() => ({ instrumenter: app.config.flipper.instrumenter }));
+        } else {
+          Flipper.configure((config) => {
+            config.default(() =>
+              Flipper.new(config.adapter(), { instrumenter: app.config.flipper.instrumenter }),
+            );
+          });
+        }
       },
     );
 
@@ -144,6 +153,7 @@ export class Engine extends TrailsEngine {
         for (const named of Flipper.namedConfigurations()) {
           named.inheritTrailsConfiguration(flipper);
           if (named.isCloud() && !flipper.testHelp) {
+            await import("./cloud.js");
             const credentials = await app.credentials();
             named.resolveCloudCredentials({
               token: credentials.dig("flipper", named.name, "cloud_token") as string | null,

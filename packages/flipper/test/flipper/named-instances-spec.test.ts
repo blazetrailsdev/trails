@@ -1,29 +1,52 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { SimpleDelegator } from "@blazetrails/ruby-compat/delegate";
 import { include } from "@blazetrails/ruby-compat/include";
+import { JSON } from "@blazetrails/ruby-compat/json";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { Queue } from "@blazetrails/ruby-compat/queue";
 import { Thread } from "@blazetrails/ruby-compat/thread";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { Adapter } from "../../lib/adapter.js";
+import { OperationLogger } from "../../lib/adapters/operation-logger.js";
+import type { Configuration as CloudConfiguration } from "../../lib/cloud/configuration.js";
+import type { DSL as CloudDSL } from "../../lib/cloud/dsl.js";
+import type { Telemetry } from "../../lib/cloud/telemetry.js";
+import { Cloud } from "../../lib/cloud.js";
 import type { Configuration } from "../../lib/configuration.js";
 import type { DSL } from "../../lib/dsl.js";
 import { FeatureEnabled } from "../../lib/expressions/feature-enabled.js";
 import { Flipper as FlipperModule } from "../../lib/flipper.js";
 import type { NamedConfiguration } from "../../lib/named-configuration.js";
 import type { NamedProxy } from "../../lib/named-proxy.js";
+import type { Poller } from "../../lib/poller.js";
 import "../spec-helper.js";
+import { stubRequest } from "../support/webmock.js";
 
 const Flipper = FlipperModule as typeof FlipperModule & {
   crossApp: NamedProxy;
+  internal: NamedProxy;
   people: NamedProxy;
+  peopleCopy: NamedProxy;
   services: NamedProxy;
 };
 const { Memory } = Flipper.Adapters;
 
 const adapterOf = (instance: DSL) => (instance.adapter as unknown as { adapter: Adapter }).adapter;
 
+const cloudOf = (proxy: NamedProxy) => proxy.instance as CloudDSL;
+
+const internalsOf = (cloudConfiguration: CloudConfiguration) =>
+  cloudConfiguration as unknown as {
+    _memory: unknown;
+    _filled: Thread;
+    poller(): Poller;
+  };
+
 describe("named Flipper instances", () => {
+  beforeEach(() => {
+    stubRequest("GET", /flippercloud\.io/, { body: "{}" });
+  });
+
   async function withEnv(values: Record<string, string | null>, block: () => unknown) {
     const original = Object.keys(values).map((key) => [key, env[key] ?? null] as const);
     try {
@@ -489,6 +512,169 @@ describe("named Flipper instances", () => {
     expect(Flipper.crossApp.instance).toBe(replacement);
   });
 
+  it("honors an instrumenter configured through named Cloud options", () => {
+    const instrumenter = new Flipper.Instrumenters.Memory();
+    Flipper.configure((config) => {
+      config.named("cross_app", (named) => {
+        named.cloud({ token: "cloud-token", syncSecret: "cloud-secret", instrumenter });
+      });
+    });
+
+    const cloudInstrumenter = cloudOf(Flipper.crossApp).cloudConfiguration
+      .instrumenter as InstanceType<typeof Telemetry.Instrumenter>;
+
+    expect(cloudInstrumenter.instrumenter).toBe(instrumenter);
+  });
+
+  it("serves named Cloud reads from one Memory adapter every thread shares", async () => {
+    const database = new Memory();
+    await Flipper.new(database).enable("search");
+    const logged: OperationLogger[] = [];
+    Flipper.configure((config) => {
+      config.named("cross_app", (named) => {
+        named.adapter(() => {
+          const store = new OperationLogger(database);
+          logged.push(store);
+          return store;
+        });
+        named.cloud({ token: "cloud-token", syncSecret: "cloud-secret" });
+      });
+    });
+
+    const instances: CloudDSL[] = [];
+    for (let i = 0; i < 2; i++) {
+      const instance = new Thread(() => cloudOf(Flipper.crossApp)).value();
+      await internalsOf(instance.cloudConfiguration)._filled.join();
+      instances.push(instance);
+    }
+    expect(logged.reduce((sum, store) => sum + store.count("getAll"), 0)).toEqual(1);
+
+    for (const store of logged) store.reset();
+    for (const instance of instances) expect(await instance.isEnabled("search")).toBe(true);
+    expect(logged.reduce((sum, store) => sum + store.operations.length, 0)).toEqual(0);
+
+    const memories = instances.map((instance) => internalsOf(instance.cloudConfiguration)._memory);
+    expect(new Set(memories).size).toEqual(1);
+    expect(memories[0]).toBeInstanceOf(Cloud.SharedMemory);
+    expect(instances[0].isPreload()).toBe(false);
+    expect(await Flipper.isEnabled("search")).toBe(false);
+  });
+
+  it("gives each named Cloud instance its own Memory adapter", () => {
+    Flipper.configure((config) => {
+      config.named("cross_app", (named) => named.cloud({ token: "cross-app-token" }));
+      config.named("internal", (named) => named.cloud({ token: "internal-token" }));
+    });
+
+    const crossApp = internalsOf(cloudOf(Flipper.crossApp).cloudConfiguration)._memory;
+    const internal = internalsOf(cloudOf(Flipper.internal).cloudConfiguration)._memory;
+
+    expect(crossApp).toBeInstanceOf(Cloud.SharedMemory);
+    expect(crossApp).not.toBe(internal);
+  });
+
+  it("starts a new Memory adapter when the named adapter changes", async () => {
+    const first = new Memory();
+    await Flipper.new(first).enable("search");
+    const named = Flipper.configuration.named("cross_app", (crossApp) => {
+      crossApp.adapter(() => first);
+      crossApp.cloud({ token: "cloud-token", syncSecret: "cloud-secret" });
+    });
+    expect(await Flipper.crossApp.isEnabled("search")).toBe(true);
+
+    named.adapter(() => new Memory());
+
+    expect(await Flipper.crossApp.isEnabled("search")).toBe(false);
+  });
+
+  it("reads the named adapter when FLIPPER_CLOUD_MEMORY_READS is false", async () => {
+    await withEnv({ FLIPPER_CLOUD_MEMORY_READS: "false" }, async () => {
+      const database = new Memory();
+      await Flipper.new(database).enable("search");
+      const store = new OperationLogger(database);
+      Flipper.configure((config) => {
+        config.named("cross_app", (named) => {
+          named.adapter(() => store);
+          named.cloud({ token: "cloud-token", syncSecret: "cloud-secret" });
+        });
+      });
+
+      const instance = cloudOf(Flipper.crossApp);
+      expect(instance.cloudConfiguration.isMemoryReads()).toBe(false);
+      expect(instance.isPreload()).toBe(true);
+      await instance.features();
+      store.reset();
+      expect(await instance.isEnabled("search")).toBe(true);
+      expect(store.count("get")).toEqual(1);
+    });
+  });
+
+  it("isolates Cloud workers when endpoint strings overlap", () => {
+    stubRequest("GET", /^https:\/\/example\.test\/a(?:b)?\/features/, {
+      body: JSON.generate({ features: {} }),
+    });
+    Flipper.configure((config) => {
+      config.named("people", (named) => {
+        named.cloud({ token: "bc", url: "https://example.test/a" });
+      });
+      config.named("cross_app", (named) => {
+        named.cloud({ token: "c", url: "https://example.test/ab" });
+      });
+      config.named("people_copy", (named) => {
+        named.cloud({ token: "bc", url: "https://example.test/a" });
+      });
+    });
+
+    const people = cloudOf(Flipper.people).cloudConfiguration;
+    const crossApp = cloudOf(Flipper.crossApp).cloudConfiguration;
+    const peopleCopy = cloudOf(Flipper.peopleCopy).cloudConfiguration;
+
+    expect(internalsOf(people).poller()).not.toBe(internalsOf(crossApp).poller());
+    expect(people.telemetry).not.toBe(crossApp.telemetry);
+    expect(internalsOf(people).poller()).toBe(internalsOf(peopleCopy).poller());
+    expect(people.telemetry).toBe(peopleCopy.telemetry);
+  });
+
+  it("uses only name-scoped environment credentials for named Cloud", async () => {
+    await withEnv(
+      {
+        FLIPPER_CLOUD_TOKEN: "default-token",
+        FLIPPER_CLOUD_SYNC_SECRET: "default-secret",
+        FLIPPER_CLOUD_CROSS_APP_TOKEN: "named-token",
+        FLIPPER_CLOUD_CROSS_APP_SYNC_SECRET: "named-secret",
+      },
+      () => {
+        Flipper.configure((config) => {
+          config.named("cross_app", (named) => named.cloud());
+        });
+
+        const cloud = cloudOf(Flipper.crossApp).cloudConfiguration;
+
+        expect(cloud.token).toEqual("named-token");
+        expect(cloud.syncSecret).toEqual("named-secret");
+      },
+    );
+  });
+
+  it("never falls back to default Cloud credentials for a named instance", async () => {
+    await withEnv(
+      {
+        FLIPPER_CLOUD_TOKEN: "default-token",
+        FLIPPER_CLOUD_SYNC_SECRET: "default-secret",
+        FLIPPER_CLOUD_CROSS_APP_TOKEN: null,
+        FLIPPER_CLOUD_CROSS_APP_SYNC_SECRET: null,
+      },
+      async () => {
+        Flipper.configure((config) => {
+          config.named("cross_app", (named) => named.cloud());
+        });
+
+        await expect(() => void Flipper.crossApp.instance).toOutput(/CROSS_APP_TOKEN/, "stderr");
+        expect(Flipper.crossApp.instance).not.toBeInstanceOf(Cloud.DSL);
+      },
+    );
+  });
+
   it("uses the named adapter and warns once when the named Cloud token is missing", async () => {
     await withEnv(
       { FLIPPER_CLOUD_CROSS_APP_TOKEN: null, FLIPPER_CLOUD_CROSS_APP_SYNC_SECRET: null },
@@ -512,6 +698,27 @@ describe("named Flipper instances", () => {
         expect(Flipper.crossApp.instance).toBeInstanceOf(Flipper.DSL);
         expect((await adapter.get(Flipper.crossApp.get("search"))).boolean).toEqual("true");
         expect(await Flipper.isEnabled("search")).toBe(false);
+      },
+    );
+  });
+
+  it("prefers explicit named Cloud credentials over scoped environment credentials", async () => {
+    await withEnv(
+      {
+        FLIPPER_CLOUD_CROSS_APP_TOKEN: "environment-token",
+        FLIPPER_CLOUD_CROSS_APP_SYNC_SECRET: "environment-secret",
+      },
+      () => {
+        Flipper.configure((config) => {
+          config.named("cross_app", (named) => {
+            named.cloud({ token: "explicit-token", syncSecret: "explicit-secret" });
+          });
+        });
+
+        const cloud = cloudOf(Flipper.crossApp).cloudConfiguration;
+
+        expect(cloud.token).toEqual("explicit-token");
+        expect(cloud.syncSecret).toEqual("explicit-secret");
       },
     );
   });

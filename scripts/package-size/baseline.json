@@ -114,8 +114,8 @@
       "reason": "Logger's file rotation and SSL certificate files (trails#12156), == that answers a promise raising in Array and Hash searches (trails#12160), trails#12154 and trails#12158 add 5,485 together; drift already on main at 3bfc205c5b (1281424) is left out of the value"
     },
     "unpacked": {
-      "value": 6291864,
-      "reason": "Interruptible socket, pipe and Net::HTTP waits, Logger's file rotation and SSL_CERT_FILE / SSL_CERT_DIR add 23,168 (RFC 0479); drift already on main at 3bfc205c5b (6313740) is left out of the value"
+      "value": 6293919,
+      "reason": "Errno::ENOTSOCK and a Thread asleep on a contended Mutex add 2,055 (RFC 0407); Interruptible socket, pipe and Net::HTTP waits, Logger's file rotation and SSL_CERT_FILE / SSL_CERT_DIR add 23,168 (RFC 0479); drift already on main at 3bfc205c5b (6313740) is left out of the value"
     },
     "entries": {
       "value": 705,

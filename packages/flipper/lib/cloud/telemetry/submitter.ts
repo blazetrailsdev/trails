@@ -1,4 +1,5 @@
 import "../../constants.telemetry-submitter.generated.js";
+import { Exception } from "@blazetrails/ruby-compat/exception";
 import type { Hash } from "@blazetrails/ruby-compat/hash";
 import type { Net } from "@blazetrails/ruby-compat/net/protocol";
 import { toI } from "@blazetrails/ruby-compat/numeric";
@@ -135,6 +136,7 @@ export class Submitter {
       if (!shouldRetry) return [result, null];
     } catch (error) {
       if (Thread.current().toKill) throw error;
+      if (error instanceof Exception && !(error instanceof StandardError)) throw error;
       await this.cloudConfiguration.instrument(
         `telemetry_retry.${TopLevel.Flipper!.InstrumentationNamespace}`,
         { attempts_remaining: attemptsRemaining, exception: error },

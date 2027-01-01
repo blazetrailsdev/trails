@@ -247,7 +247,7 @@ export class DSL {
     return null;
   }
 
-  get syncSecret(): string | null {
+  get syncSecret(): string | false | null {
     return null;
   }
 }

@@ -1085,6 +1085,8 @@ describe("Net::HTTP over Net::BufferedIO", () => {
     expect(new Net.ProtocolError("x")).toBeInstanceOf(Error);
     expect(new Errno.EHOSTUNREACH().message).toBe("No route to host");
     expect(new Errno.ENETUNREACH("a").message).toBe("Network is unreachable - a");
+    expect(new Errno.ENOTSOCK().message).toBe("Socket operation on non-socket");
+    expect(new Errno.ENOTSOCK().errno).toBe(88);
   });
 });
 

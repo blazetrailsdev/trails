@@ -408,11 +408,11 @@ export class Flipper {
     return this.instance.isReadOnly();
   }
 
-  static async sync(): Promise<null> {
-    return await this.instance.sync();
+  static async sync(...args: [kwargs?: { cacheBust?: boolean }]): Promise<null> {
+    return await this.instance.sync(...(args as []));
   }
 
-  static get syncSecret(): string | null {
+  static get syncSecret(): string | false | null {
     return this.instance.syncSecret;
   }
 

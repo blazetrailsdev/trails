@@ -1,10 +1,13 @@
 import { AtomicFixnum } from "@blazetrails/ruby-compat/concurrent/atomic-fixnum";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
-import { LoadError } from "@blazetrails/ruby-compat/load-error";
+import { rbRequireLoaded } from "@blazetrails/ruby-compat/load";
+import { Mutex } from "@blazetrails/ruby-compat/mutex";
 import { rbInspect, TopLevel } from "@blazetrails/ruby-compat/object";
 import { env } from "@blazetrails/ruby-compat/process-adapter";
 import { stringToSym } from "@blazetrails/ruby-compat/symbol";
+import type { ConfigurationOptions } from "./cloud/configuration.js";
+import type { SharedMemory } from "./cloud/shared-memory.js";
 import { Configuration } from "./configuration.js";
 import type { DSL } from "./dsl.js";
 import { InvalidConfigurationValue } from "./errors.js";
@@ -59,6 +62,12 @@ export class NamedConfiguration extends Configuration {
   private _resolvedCloudOptions: NamedCloudOptions | null;
   /** @internal */
   private _warnedMissingCloudToken: boolean;
+  /** @internal */
+  private _cloudMemory: SharedMemory | null;
+  /** @internal */
+  private _cloudMemoryVersion: number | null;
+  /** @internal */
+  private _cloudMemoryLock: Mutex;
 
   get instrumenter(): Instrumenter | null {
     return this._instrumenter;
@@ -80,6 +89,9 @@ export class NamedConfiguration extends Configuration {
     this._cloudOptions = {};
     this._resolvedCloudOptions = null;
     this._warnedMissingCloudToken = false;
+    this._cloudMemory = null;
+    this._cloudMemoryVersion = null;
+    this._cloudMemoryLock = new Mutex();
     this._default = () => this.localInstance();
   }
 
@@ -143,7 +155,12 @@ export class NamedConfiguration extends Configuration {
         return this.localInstance();
       }
 
-      throw new LoadError("cannot load such file -- flipper/cloud");
+      rbRequireLoaded("flipper/cloud");
+      return TopLevel.Flipper!.Cloud!.new({
+        ...resolved,
+        instrumenter: this.instrumenter ?? Noop,
+        ...this.cloudAdapterOptions(),
+      });
     };
     this.changedBang();
     return this;
@@ -200,6 +217,25 @@ export class NamedConfiguration extends Configuration {
   /** @internal */
   private localInstance(): DSL {
     return TopLevel.Flipper!.new(this.adapter(), { instrumenter: this.instrumenter ?? Noop });
+  }
+
+  /** @internal */
+  private cloudAdapterOptions(): ConfigurationOptions {
+    if (!TopLevel.Flipper!.Cloud!.isMemoryReads()) return { localAdapter: this.adapter() };
+
+    return { memory: this.cloudMemory(), adapterBuilder: this };
+  }
+
+  /** @internal */
+  private cloudMemory(): SharedMemory {
+    return this._cloudMemoryLock.synchronize(() => {
+      const current = this.version;
+      if (this._cloudMemory == null || this._cloudMemoryVersion !== current) {
+        this._cloudMemory = new TopLevel.Flipper!.Cloud!.SharedMemory();
+        this._cloudMemoryVersion = current;
+      }
+      return this._cloudMemory;
+    }) as SharedMemory;
   }
 
   /** @internal */

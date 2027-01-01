@@ -1,9 +1,11 @@
 import { include } from "@blazetrails/ruby-compat/include";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { describe, expect, it } from "vitest";
+import "../../lib/cloud.js";
 import { Flipper as FlipperModule } from "../../lib/flipper.js";
 import type { NamedProxy } from "../../lib/named-proxy.js";
 import { TestHelp } from "../../lib/test-help.js";
+import { stubRequest } from "../support/webmock.js";
 
 const Flipper = FlipperModule as typeof FlipperModule & {
   crossApp: NamedProxy;
@@ -43,6 +45,35 @@ describe("Flipper::TestHelp", () => {
     expect(await new Thread(() => Flipper.crossApp.isEnabled("chat")).value()).toBe(true);
     expect(await Flipper.internal.isEnabled("chat")).toBe(false);
     expect(await Flipper.isEnabled("chat")).toBe(false);
+  });
+
+  it("replaces a named Cloud default without contacting Cloud", () => {
+    const aRequest = stubRequest("ANY", /flippercloud/, {});
+    Flipper.configure((config) => {
+      config.named("cross_app", (named) => {
+        named.cloud({ token: "cloud-token", syncSecret: "cloud-secret" });
+      });
+    });
+
+    describedClass.flipperConfigure();
+
+    expect(Flipper.crossApp.instance.constructor).toBe(Flipper.DSL);
+    expect(aRequest).not.toHaveBeenCalled();
+  });
+
+  it("replaces a named polling Cloud instance added after test setup", async () => {
+    const aRequest = stubRequest("ANY", /flippercloud/, {});
+    describedClass.flipperConfigure();
+    Flipper.configure((config) => {
+      config.named("cross_app", (named) => {
+        named.cloud({ token: "cloud-token", syncSecret: "" });
+      });
+    });
+
+    await describedClass.flipperReset();
+
+    expect(Flipper.crossApp.instance.constructor).toBe(Flipper.DSL);
+    expect(aRequest).not.toHaveBeenCalled();
   });
 
   it("shares Memory for a non-Cloud named instance added after test setup", async () => {
@@ -104,5 +135,22 @@ describe("Flipper::TestHelp", () => {
     await new exampleClass().flipperReset();
 
     expect(await Flipper.crossApp.isEnabled("chat")).toBe(false);
+  });
+
+  it("clears the previous test adapter when a named configuration changes", async () => {
+    const aRequest = stubRequest("ANY", /flippercloud/, {});
+    Flipper.configure((config) => config.named("cross_app"));
+    describedClass.flipperConfigure();
+    await Flipper.crossApp.enable("chat");
+    const retained = Flipper.crossApp.instance;
+    const named = Flipper.configuration.namedConfiguration("cross_app")!;
+    named.cloud({ token: "cloud-token", syncSecret: "" });
+
+    await describedClass.flipperReset();
+
+    expect(await retained.isEnabled("chat")).toBe(false);
+    expect(Flipper.crossApp.instance).toBeInstanceOf(Flipper.DSL);
+    expect(await Flipper.crossApp.isEnabled("chat")).toBe(false);
+    expect(aRequest).not.toHaveBeenCalled();
   });
 });

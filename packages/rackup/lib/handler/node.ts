@@ -642,7 +642,9 @@ function sentHeaders(headers: RackResponse[1]): Record<string, string | string[]
     if (key === SET_COOKIE) continue;
     if (typeof value === "function") continue;
     if (value == null) continue;
-    sent[key] = Array.isArray(value) ? value.map(latin1).join(", ") : latin1(value);
+    const line = Array.isArray(value) ? value.map(latin1).join(", ") : latin1(value);
+    const values = rbObjAsString(line).split("\n");
+    sent[key] = values.length === 1 ? line : values;
   }
   return sent;
 }
