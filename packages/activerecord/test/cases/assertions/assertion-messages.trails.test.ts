@@ -13,6 +13,7 @@ import {
   assertSame,
   Minitest,
 } from "@blazetrails/activesupport/testing/assertions";
+import { rbAnyToS } from "@blazetrails/ruby-compat/object";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Author } from "../../models/author.js";
 import { Post } from "../../models/post.js";
@@ -112,6 +113,64 @@ describe("the message of an assertion that fails on a relation inside a containe
     await expect(assertIncludes(Post.where({ id: -1 }), [nested])).rejects.toThrow(
       `Expected #<ActiveRecord::Relation []> to include [#<ActiveRecord::Relation [${post.inspect()}]>].`,
     );
+  });
+});
+
+describe("the message of an assertion that fails on a relation in an instance variable", () => {
+  const { self } = fixtures(["posts"]);
+
+  class Holder {
+    owner: Holder | null = null;
+    constructor(readonly _recentPosts: unknown) {}
+  }
+
+  it("starts no query and shows no promise when the assertion is synchronous", async () => {
+    const recursive = new Holder([Post.all()]);
+    recursive.owner = recursive;
+    const sql = await self().captureSql({}, async () => {
+      for (const [failing, message] of [
+        [
+          () => assertNil(new Holder(Post.all())),
+          /^Expected #<[\w:]*Holder:0x\w+ @recent_posts=#<Post::ActiveRecord_Relation:0x\w+>, @owner=nil> to be nil\.$/,
+        ],
+        [
+          () => assertNil([new Holder({ posts: Post.all() })]),
+          /^Expected \[#<[\w:]*Holder:0x\w+ @recent_posts=\{"posts"=>#<Post::ActiveRecord_Relation:0x\w+>\}, @owner=nil>\] to be nil\.$/,
+        ],
+        [
+          () => assertNil(recursive),
+          /^Expected #<[\w:]*Holder:(0x\w+) @recent_posts=\[#<[\w:]+:0x\w+>\], @owner=#<[\w:]*Holder:\1 \.\.\.>> to be nil\.$/,
+        ],
+        [
+          () => assertNil(Object.assign(new Holder(Post.all()), { inspect: true })),
+          /^Expected #<[\w:]*Holder:0x\w+ @recent_posts=#<Post::ActiveRecord_Relation:0x\w+>, @owner=nil, @inspect=true> to be nil\.$/,
+        ],
+        [
+          () => assertNil(new Holder([Post.all(), new Uint8Array([97, 255])])),
+          /@recent_posts=\[#<Post::ActiveRecord_Relation:0x\w+>, "a\\xFF"\], @owner=nil>/,
+        ],
+        [
+          () => assertNil(Object.create({}, { posts: { value: Post.all(), enumerable: true } })),
+          /^Expected \{"posts"=>#<Post::ActiveRecord_Relation:0x\w+>\} to be nil\.$/,
+        ],
+      ] as [() => void, RegExp][]) {
+        expect(failing).toThrow(message);
+      }
+      expect(() => assertNil(recursive)).toThrow(rbAnyToS(recursive).slice(0, -1));
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(sql).toEqual([]);
+  });
+
+  it("shows the records when the assertion awaits its answer", async () => {
+    const post = (await Post.first())!;
+    const holder = new Holder(Post.where({ id: post.id }));
+    const inspected = `@recent_posts=#<ActiveRecord::Relation [${post.inspect()}]>, @owner=nil>`;
+
+    await expect(assertIncludes(Post.where({ id: -1 }), holder)).rejects.toThrow(
+      `Expected #<ActiveRecord::Relation []> to include ${rbAnyToS(holder).slice(0, -1)} ${inspected}.`,
+    );
+    await expect(assertEqual(holder, Post.where({ id: -1 }))).rejects.toThrow(inspected);
   });
 });
 
