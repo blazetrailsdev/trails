@@ -480,7 +480,9 @@ function valuesIn(
     const isOpen = (isPassed && !passed) || written.some((w) => w.taken);
     const made = trusted([...through(values), ...assigned], type, link);
     const held = [...made, ...through([...types, ...(passed ?? [])]), ...items];
-    return isOpen || held.length === 0 ? [...held, declaration] : held;
+    const isSeen = seen.has(declaration);
+    seen.add(declaration);
+    return isOpen || (held.length === 0 && !isSeen) ? [...held, declaration] : held;
   };
   const assignedTo = (
     key: string | undefined,

@@ -1323,6 +1323,18 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
         "an unmade heir",
         "class P { s: any = new Logs(); go() { this.s.f(Post); } }\nclass Q extends P { s = new S(); }\nclass Z extends Q {}\nnew P().go();",
       ],
+      [
+        "a field of a typed local",
+        "class H { s = new Logs(); } const h: H = new H(); h.s.f(Post);",
+      ],
+      [
+        "a field of a typed field",
+        "class H { s = new Logs(); } class J { h: H = new H(); go() { this.h.s.f(Post); } } new J().go();",
+      ],
+      [
+        "a field of a typed return",
+        "class H { s = new Logs(); } function g(): H { return new H(); } g().s.f(Post);",
+      ],
       ["a model beside an instance that reads", `app.fill(new Logs(), Post);`],
       ["a static field a third file reads", `Fills.add(Post.x);`, `Fills.get().join();`],
     ])("%s in a linked file that only reads changes no column", (_, write, third = "") => {
