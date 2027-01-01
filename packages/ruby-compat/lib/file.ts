@@ -1326,7 +1326,7 @@ export class File extends IO {
       return 0;
     }
     const locked = await fs.flock(this.fd, op);
-    if (this.fd < 0) throw new IOError("closed stream");
+    if (this.fd < 0) throw new IOError("stream closed in another thread");
     return locked === false ? false : 0;
   }
 

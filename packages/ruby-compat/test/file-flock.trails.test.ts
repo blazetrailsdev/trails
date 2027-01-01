@@ -197,6 +197,19 @@ for (const { route, program, missing } of routes) {
       expect(out).toBe("0 0 0\n");
     });
 
+    it("takes a lock again on a handle that holds one", async () => {
+      const [out] = await run(
+        `
+          console.log(f.flock(File.LOCK_SH), f.flock(${EXNB}), f.flock(File.LOCK_EX));
+          console.log(await f.flockAsync(File.LOCK_SH), await f.flockAsync(File.LOCK_EX));
+          f.close();
+        `,
+        env,
+      );
+
+      expect(out).toBe("0 0 0\n0 0\n");
+    });
+
     it("raises when the file is closed while it waits", async () => {
       const [out] = await run(
         `
@@ -206,15 +219,18 @@ for (const { route, program, missing } of routes) {
           await new Promise((resolve) => setTimeout(resolve, 300));
           g.close();
           const reused = File.open(${JSON.stringify(path)}, "r");
-          f.close();
-          const error = await waiter;
+          const error = await Promise.race([
+            waiter,
+            new Promise((resolve) => setTimeout(resolve, 5000, { name: "still waiting" })),
+          ]);
           console.log(error.name, error.message);
+          f.close();
           console.log(File.open(${JSON.stringify(path)}, "r").flock(${EXNB}), reused.isClosed());
         `,
         env,
       );
 
-      expect(out).toBe("IOError closed stream\n0 false\n");
+      expect(out).toBe("IOError stream closed in another thread\n0 false\n");
     });
 
     it("warns once where it has no program", async () => {
@@ -238,14 +254,14 @@ describe("File#flock", { timeout: 60_000 }, () => {
       mkdirSync(bin);
       writeFileSync(
         join(bin, "flock"),
-        "#!/bin/sh\necho 'flock: 3: No locks available' >&2\nexit 1\n",
+        "#!/bin/sh\n[ \"$LC_ALL\" = C ] && echo 'flock: 3: No locks available' >&2\nexit 1\n",
         {
           mode: 0o755,
         },
       );
       const [out] = await run(
         `try { ${call}(${EXNB}); } catch (error) { console.log(error instanceof SystemCallError, error.code, error.message); }`,
-        { PATH: bin },
+        { PATH: bin, LC_ALL: "de_DE.utf8" },
       );
 
       expect(out).toBe(`true ENOLCK No locks available @ rb_file_flock - ${path}\n`);

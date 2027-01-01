@@ -223,7 +223,7 @@ const LOCK_RETRY_MS = 5;
 const PROGRAM_RETRY_MS = 100;
 let sleepBuffer: Int32Array | null = null;
 
-const flockPaths = new Map<number, { path: string }>();
+const flockPaths = new Map<number, { path: string; children: Set<FlockChild> }>();
 const flockHeld = new Map<number, string>();
 
 interface FlockableAsyncFs {
@@ -231,17 +231,16 @@ interface FlockableAsyncFs {
   unlink(path: string): Promise<void>;
 }
 
+interface FlockChild {
+  stderr: { on(event: "data", listener: (chunk: unknown) => void): void } | null;
+  kill(signal: "SIGKILL"): boolean;
+  on(event: "error", listener: (error: Error) => void): void;
+  on(event: "close", listener: (status: number | null, signal: string | null) => void): void;
+}
+
 interface FlockChildProcess {
   spawnSync(command: string, args: string[], options: unknown): FlockExit;
-  spawn(
-    command: string,
-    args: string[],
-    options: unknown,
-  ): {
-    stderr: { on(event: "data", listener: (chunk: unknown) => void): void } | null;
-    on(event: "error", listener: (error: Error) => void): void;
-    on(event: "close", listener: (status: number | null, signal: string | null) => void): void;
-  };
+  spawn(command: string, args: string[], options: unknown): FlockChild;
 }
 
 interface FlockExit {
@@ -358,6 +357,7 @@ function withFlock<T extends FlockableFs>(
     stdio: ["ignore", "ignore", "pipe", fd],
     detached: true,
     encoding: "utf8",
+    env: { ...nodeProcess()?.env, LC_ALL: "C" },
   });
 
   const useLockFile = (): void => {
@@ -380,7 +380,12 @@ function withFlock<T extends FlockableFs>(
         );
         child.stderr?.on("data", (chunk) => (stderr += String(chunk)));
         child.on("error", fail);
-        child.on("close", (status, signal) => resolve({ status, signal, stderr }));
+        const children = flockPaths.get(fd)?.children;
+        children?.add(child);
+        child.on("close", (status, signal) => {
+          children?.delete(child);
+          resolve({ status, signal, stderr });
+        });
       } catch (error) {
         fail(error as Error);
       }
@@ -398,8 +403,9 @@ function withFlock<T extends FlockableFs>(
     const opened = flockPaths.get(fd);
     for (const program of flockPrograms()) {
       for (;;) {
-        const locked = flockAnswer(program, fd, operation, await run(program, fd, operation));
+        const exit = await run(program, fd, operation);
         if (flockPaths.get(fd) !== opened) return;
+        const locked = flockAnswer(program, fd, operation, exit);
         if (locked === null) break;
         if (locked || operation.endsWith("nb")) return locked;
         await new Promise((resolve) => setTimeout(resolve, PROGRAM_RETRY_MS));
@@ -417,6 +423,7 @@ function withFlock<T extends FlockableFs>(
     }
 
     if (opened == null) return;
+    if (flockHeld.has(fd)) return true;
     const lockPath = `${opened.path}.lock`;
     for (;;) {
       try {
@@ -458,6 +465,7 @@ function withFlock<T extends FlockableFs>(
 
     const path = flockPaths.get(fd)?.path;
     if (path == null) return;
+    if (flockHeld.has(fd)) return true;
     const lockPath = `${path}.lock`;
     for (;;) {
       try {
@@ -475,11 +483,12 @@ function withFlock<T extends FlockableFs>(
   return {
     openSync: (path: string, flags: string | number, mode?: number) => {
       const fd = nodeFs.openSync(path, flags, mode);
-      flockPaths.set(fd, { path });
+      flockPaths.set(fd, { path, children: new Set() });
       return fd;
     },
     closeSync: (fd: number) => {
       if (flockHeld.has(fd)) flockSync(fd, "un");
+      for (const child of flockPaths.get(fd)?.children ?? []) child.kill("SIGKILL");
       flockPaths.delete(fd);
       nodeFs.closeSync(fd);
     },
@@ -492,6 +501,7 @@ function withFlock<T extends FlockableFs>(
 interface NodeProcess {
   versions?: { node?: string };
   platform?: string;
+  env?: Record<string, string | undefined>;
   cwd(): string;
   geteuid?(): number;
   getgid?(): number;
@@ -647,7 +657,7 @@ function tryAutoRegisterNode(): boolean {
         new Promise<number>((resolve, reject) => {
           nodeCallbackFs.open(p, flags, mode, (error, fd) => {
             if (error) return reject(error);
-            flockPaths.set(fd, { path: p });
+            flockPaths.set(fd, { path: p, children: new Set() });
             resolve(fd);
           });
         }),
