@@ -248,7 +248,17 @@ function literalValue(node: ts.Expression, sourceFile: ts.SourceFile): unknown {
       }),
     );
   }
-  return { $code: node.getText(sourceFile).replace(/^(-?\d+)n$/, "$1") };
+  if (ts.isNewExpression(node)) {
+    const args = (node.arguments ?? []).map((arg) => literalValue(arg, sourceFile));
+    const name = node.expression.getText(sourceFile);
+    if (name === "Range" && args.length > 1) {
+      return { $range: [args[0], args[1], args[2] === true] };
+    }
+    if (name === "Uint8Array" && Array.isArray(args[0])) return { $bytes: args[0] };
+  }
+  const [code, bigint] = /^(-?\d+)n$/.exec(node.getText(sourceFile)) ?? [];
+  if (bigint === undefined) return { $code: code ?? node.getText(sourceFile) };
+  return Number.isSafeInteger(Number(bigint)) ? Number(bigint) : { $code: bigint };
 }
 
 function parseStatement(stmt: ts.Statement, sourceFile: ts.SourceFile): SchemaStatement {

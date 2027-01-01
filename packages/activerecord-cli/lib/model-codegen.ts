@@ -98,6 +98,14 @@ function isUniqueColumn(table: IntrospectedTable, column: string): boolean {
   );
 }
 
+function isTaken(name: string, { columns }: IntrospectedTable, cls: PlannedClass): boolean {
+  return (
+    Base.isDangerousAttributeMethod(name) ||
+    columns.some((c) => camelize(c.name, false) === name) ||
+    cls.associations.some((a) => a.name === name)
+  );
+}
+
 function planModels(
   tables: IntrospectedTable[],
   opts: PlanOptions,
@@ -198,21 +206,17 @@ function planModels(
         continue;
       }
 
-      const belongsToBase = camelize(
-        fk.column.endsWith("_id") && fk.column !== "_id"
-          ? fk.column.slice(0, -3)
-          : underscore(singularize(toTableUnqual)),
-        false,
-      );
+      const targetName = underscore(singularize(toTableUnqual));
+      const isIdColumn = fk.column.endsWith("_id") && fk.column !== "_id";
+      const roleBase = isIdColumn ? fk.column.slice(0, -3) : underscore(fk.column);
 
-      let belongsToName = belongsToBase;
-      if (fromCls.associations.some((a) => a.kind === "belongsTo" && a.name === belongsToName)) {
-        belongsToName = camelize(underscore(fk.column), false);
+      let belongsToName = camelize(isIdColumn ? roleBase : targetName, false);
+      if (isTaken(belongsToName, t, fromCls)) {
+        const roleName = `${roleBase}_${roleBase === targetName ? "record" : targetName}`;
+        belongsToName = camelize(roleName, false);
         let suffix = 2;
-        while (
-          fromCls.associations.some((a) => a.kind === "belongsTo" && a.name === belongsToName)
-        ) {
-          belongsToName = camelize(`${underscore(fk.column)}_${suffix}`, false);
+        while (isTaken(belongsToName, t, fromCls)) {
+          belongsToName = camelize(`${roleName}_${suffix}`, false);
           suffix += 1;
         }
       }
@@ -241,19 +245,15 @@ function planModels(
   }
 
   for (const { fromCls, toCls, column, unique, belongsToName, opts } of belongsTos) {
-    const { columns } = kept.find((t) => t.name === toCls.tableName)!;
-    const isTaken = (name: string): boolean =>
-      Base.isDangerousAttributeMethod(name) ||
-      columns.some((c) => camelize(c.name, false) === name) ||
-      toCls.associations.some((a) => a.name === name);
+    const toTable = kept.find((t) => t.name === toCls.tableName)!;
     const inverseBaseName = unique ? underscore(fromCls.name) : pluralize(underscore(fromCls.name));
     const roleName = `${underscore(belongsToName)}_${inverseBaseName}`;
 
     let inverseName = camelize(inverseBaseName, false);
-    if (isTaken(inverseName)) {
+    if (isTaken(inverseName, toTable, toCls)) {
       inverseName = camelize(roleName, false);
       let suffix = 2;
-      while (isTaken(inverseName)) {
+      while (isTaken(inverseName, toTable, toCls)) {
         inverseName = camelize(`${roleName}_${suffix}`, false);
         suffix += 1;
       }

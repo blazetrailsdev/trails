@@ -75,6 +75,9 @@ const RAILS = {
     t.jsonb "settings", default: {}
     t.datetime "sent_at", precision: nil
     t.bigint "serial", default: 9223372036854775807
+    t.int8range "serials", default: 1..9223372036854775807
+    t.daterange "season", default: "2024-01-01"...nil
+    t.binary "seal", default: "\\xFF"
     t.check_constraint "serial >= 0", name: "serial_check"
     t.references "customer", foreign_key: true
     t.index ["first_name", "serial"], name: "by_name", order: { serial: :desc }, where: "(serial > 0)"
@@ -924,6 +927,115 @@ end
       'await this.changeColumnDefault("a", "f", { from: -Infinity, to: NaN });',
     );
     expect((await report(app)).levels.schema).toMatchObject({ score: 100 });
+  });
+
+  it("writes a range or byte default, and imports Range for it", async () => {
+    const columns = String.raw`t.int4range "i", default: 1...10
+    t.int8range "l", default: 1..9223372036854775807
+    t.daterange "d", default: "2024-01-01"...::Float::INFINITY
+    t.binary "b", default: "\e\x00\xFF"`;
+    await write({
+      "rails/Gemfile.lock": RAILS["rails/Gemfile.lock"],
+      "rails/db/schema.rb": `ActiveRecord::Schema[8.0].define(version: 2026_01_02_030405) do
+  create_table "a" do |t|
+    ${columns}
+  end
+end
+`,
+      "rails/db/migrate/20260102030405_create_a.rb": `class CreateA < ActiveRecord::Migration[8.0]
+  def change
+    create_table "a" do |t|
+    ${columns}
+    end
+  end
+end
+`,
+    });
+    const app = await appFor();
+    await scaffold(app, []);
+    const migration = await read("db/migrate/20260102030405_create_a.ts");
+    const schema = await read("db/schema.ts");
+    for (const source of [schema, migration]) {
+      expect(source.match(/\bt\..*/g)).toEqual([
+        't.int4range("i", { default: new Range(1, 10, true) });',
+        't.int8range("l", { default: new Range(1n, 9223372036854775807n) });',
+        't.daterange("d", { default: new Range("2024-01-01", null, true) });',
+        't.binary("b", { default: new Uint8Array([27, 0, 255]) });',
+      ]);
+    }
+    expect(migration).toContain('import { Migration, Range } from "@blazetrails/activerecord";');
+    expect(schema).toContain('import { Range, Schema } from "@blazetrails/activerecord";');
+    expect((await report(app)).levels.schema).toMatchObject({ score: 100 });
+  });
+
+  it.runIf(isBuilt)("writes an override of a ported property or accessor as one", async () => {
+    await write({
+      "rails/app/models/missing_page.rb": `class MissingPage < StandardError
+  def message = "no page"
+  def page = 1
+end
+`,
+      "rails/app/models/missing_cover.rb": `class MissingCover < MissingPage
+  def message = "no cover"
+  def page = 2
+end
+`,
+      "rails/app/models/shelf.rb": `class Shelf < ActiveRecord::Base
+  def self.table_name = "shelves"
+  def self.table_name=(value)
+  end
+end
+`,
+      "rails/app/controllers/base_controller.rb": `class BaseController < ActionController::Base
+  def status; end
+  private
+  def response_body = 1
+  def response_body=(body); end
+  def content_type=(type); end
+end
+`,
+      "rails/app/controllers/orders_controller.rb": `class OrdersController < BaseController
+  def status; end
+  def response_body; end
+  def index; end
+end
+`,
+    });
+    const app = await appFor();
+    const cwd = await link();
+    await scaffold(app, []);
+    const members = async (file: string) =>
+      (await read(file)).match(/^ {2}(\/\/ @ts.*|\w.*(?= \{$))/gm)!.map((line) => line.trim());
+    expect(await members("app/models/missing-page.ts")).toEqual([
+      "get message(): never",
+      "page(): never",
+    ]);
+    expect(await members("app/models/missing-cover.ts")).toEqual([
+      "get message(): never",
+      "page(): never",
+    ]);
+    expect(await members("app/models/shelf.ts")).toEqual([
+      "static get tableName(): never",
+      "static set tableName(value: unknown)",
+    ]);
+    expect(await members("app/controllers/base-controller.ts")).toEqual([
+      "// @ts-expect-error status is an accessor of ActionController::Base",
+      "status(): never",
+      "get responseBody(): never",
+      "set responseBody(body: unknown)",
+      "setContentType(type: unknown): never",
+    ]);
+    expect(await members("app/controllers/orders-controller.ts")).toEqual([
+      "status(): never",
+      "// @ts-expect-error responseBody is an accessor of BaseController",
+      "responseBody(): never",
+      "index(): never",
+    ]);
+    const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
+    expect(tsc).toMatchObject({ status: 0, stdout: "" });
+    for (const level of Object.values((await report(app)).levels)) {
+      expect(level.items.filter((i) => i.status !== "matched")).toEqual([]);
+    }
   });
 
   it("writes an older schema as the current version reads it", async () => {

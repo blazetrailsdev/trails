@@ -1,0 +1,114 @@
+import * as ts from "typescript-5";
+import { File } from "./sibling.js";
+
+export interface Override {
+  base: readonly [name: string, module: string];
+  isStatic: boolean;
+  name: string;
+}
+
+export interface InheritedMember {
+  isAccessor: boolean;
+  isCallable: boolean;
+  isController: boolean;
+  isMethodRefused: boolean;
+  isGetterRefused: boolean;
+}
+
+export const overrideKey = ({ base, isStatic, name }: Override): string =>
+  [...base, isStatic, name].join(" ");
+
+const OPTIONS: ts.CompilerOptions = {
+  module: ts.ModuleKind.Node16,
+  target: ts.ScriptTarget.ESNext,
+  strict: true,
+  skipLibCheck: true,
+  noEmit: true,
+  types: [],
+};
+
+function programOf(file: string, lines: readonly string[], oldProgram?: ts.Program) {
+  const host = ts.createCompilerHost(OPTIONS);
+  const source = ts.createSourceFile(file, lines.join("\n"), ts.ScriptTarget.ESNext, true);
+  const { getSourceFile } = host;
+  host.getSourceFile = (name, ...rest) =>
+    name === file ? source : getSourceFile.call(host, name, ...rest);
+  return { source, program: ts.createProgram([file], OPTIONS, host, oldProgram) };
+}
+
+export function inheritedMembers(
+  tsRoot: string,
+  overrides: Iterable<Override>,
+): Map<string, InheritedMember> {
+  const file = File.join(tsRoot, "trails-parity-inherited-members.mts");
+  const host = ts.createCompilerHost(OPTIONS);
+  const installed = new Map<string, boolean>();
+  const isInstalled = (module: string): boolean => {
+    const mode = ts.ModuleKind.ESNext;
+    const read = () =>
+      ts.resolveModuleName(module, file, OPTIONS, host, undefined, undefined, mode)
+        .resolvedModule !== undefined;
+    if (!installed.has(module)) installed.set(module, read());
+    return installed.get(module)!;
+  };
+  const wanted = new Map([...overrides].map((override) => [overrideKey(override), override]));
+  const found = [...wanted.values()].filter(({ base: [, module] }) => isInstalled(module));
+  if (found.length === 0) return new Map();
+
+  const bases = [...new Map(found.map(({ base }) => [base.join(" "), base])).values()];
+  const aliases = new Map(
+    bases.map(([name, module], i) => [`${name} ${module}`, name.replace(/^\w+/, `base${i}`)]),
+  );
+  const aliasOf = ({ base }: Override): string => aliases.get(base.join(" "))!;
+  const imports = bases.map(([name, module], i) => {
+    return `import { ${name.split(".")[0]} as base${i} } from "${module}";`;
+  });
+  const named = [...aliases.values()].map((alias, i) => `const class${i} = ${alias};`);
+  const first = programOf(file, [...imports, ...named]);
+  const checker = first.program.getTypeChecker();
+  const classes = new Map<string, ts.Type>();
+  for (const statement of first.source.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    const { name, initializer } = statement.declarationList.declarations[0];
+    classes.set(initializer!.getText(first.source), checker.getTypeAtLocation(name));
+  }
+  const members = found.flatMap((override) => {
+    const type = classes.get(aliasOf(override))!;
+    const construct = type.getConstructSignatures()[0];
+    const owner = override.isStatic ? type : construct?.getReturnType();
+    const member = owner && checker.getPropertyOfType(owner, override.name);
+    if (!member || member.flags & ts.SymbolFlags.Method) return [];
+    const read = checker.getNonNullableType(checker.getTypeOfSymbol(member));
+    const isCallable = read.getCallSignatures().length > 0;
+    const isAccessor = (member.flags & ts.SymbolFlags.Accessor) !== 0;
+    const isController = checker.getPropertyOfType(owner, "processAction") !== undefined;
+    return [{ override, isCallable, isAccessor, isController }];
+  });
+  if (members.length === 0) return new Map();
+
+  const probes = members.flatMap(({ override }, i) => {
+    const lead = override.isStatic ? "static " : "";
+    return [
+      `class Method${i} extends ${aliasOf(override)} {`,
+      `  ${lead}${override.name}(..._args: unknown[]): never { throw 0; } }`,
+      `class Getter${i} extends ${aliasOf(override)} {`,
+      `  ${lead}get ${override.name}(): never { throw 0; } }`,
+    ];
+  });
+  const { source, program } = programOf(file, [...imports, ...probes], first.program);
+  const refused = new Set(
+    program.getSemanticDiagnostics(source).flatMap(({ start, code }) => {
+      const line = source.getLineAndCharacterOfPosition(start!).line - imports.length;
+      const isMember = line % 2 === 1;
+      return isMember || code === STATIC_SIDE ? [line - Number(isMember)] : [];
+    }),
+  );
+  return new Map(
+    members.map(({ override, ...member }, i) => [
+      overrideKey(override),
+      { ...member, isMethodRefused: refused.has(4 * i), isGetterRefused: refused.has(4 * i + 2) },
+    ]),
+  );
+}
+
+const STATIC_SIDE = 2417;

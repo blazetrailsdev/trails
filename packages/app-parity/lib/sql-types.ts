@@ -111,9 +111,8 @@ function intervalDefault(value: string): string {
   return time === "" && date !== "" ? `P${date}` : `P${date}T${time || "0S"}`;
 }
 
-function fromHex(hex: string): string {
-  return hex.replace(/../g, (byte) => String.fromCharCode(parseInt(byte, 16)));
-}
+const bytesOf = (hex: string) => (hex.match(/../g) ?? []).map((byte) => parseInt(byte, 16));
+const fromHex = (hex: string): string => String.fromCharCode(...bytesOf(hex));
 
 function castDefault(value: string, type: string, { precision, scale, bare }: Options): unknown {
   if (["float", "date", ...TIMES].includes(type) && /^(-?infinity|NaN)$/i.test(value)) {
@@ -134,7 +133,7 @@ function castDefault(value: string, type: string, { precision, scale, bare }: Op
     case "interval":
       return intervalDefault(value);
     case "binary":
-      return value.startsWith("\\x") ? fromHex(value.slice(2)) : value;
+      return value.startsWith("\\x") ? { $bytes: bytesOf(value.slice(2)) } : value;
     case "decimal":
       if (isWhole) return whole;
       return (scale ? toD(number).round(Number(scale), "half_up") : toD(number)).toString("F");
@@ -182,6 +181,8 @@ export function defaultValue(
   options: Options,
 ): unknown {
   const expression = dialect === "sqlite" ? sql.replace(/^\((.*)\)$/s, "$1").trim() : sql;
+  const blob = type === "binary" && dialect === "sqlite" && /^x'(.*)'$/i.exec(expression);
+  if (blob) return { $bytes: bytesOf(blob[1]) };
   const value = literal(expression, dialect);
   if (value === undefined) {
     return FUNCTIONS[dialect].test(expression) ? { $lambda: expression } : null;
