@@ -1667,6 +1667,7 @@ describe("a layout yield in an output tag", () => {
       "nope satisfies { yield }",
       "take<{ yield }>(nope)",
       "take((a?: { yield }) => a)",
+      "take((a: () => { yield }) => a)",
     ]) {
       expect(emitted(`<%= ${tag} %>`)).toBe(tag);
     }
@@ -1678,6 +1679,14 @@ describe("a layout yield in an output tag", () => {
       [
         "take(a ? { yield } : { yield })",
         "take(a ? { yield: (await yield) } : { yield: (await yield) })",
+      ],
+      [
+        'take(async (): Promise<void> => { yield("a") })',
+        'take(async (): Promise<void> => { _("a") })',
+      ],
+      [
+        'take((): B => ({ c: f({ yield: 1 }), d: { a: yield("a") } }))',
+        'take((): B => ({ c: f({ yield: 1 }), d: { a: _("a") } }))',
       ],
       ["take(a < b, { yield })", "take(a < b, { yield: (await yield) })"],
     ]) {

@@ -315,6 +315,7 @@ function isTypeLiteral(code: string, opened: Map<number, number>, brace: number)
   let isTyped = false;
   let isSeparated = false;
   let isValue = false;
+  let isArrow = false;
   let depth = 0;
   for (let at = before.length - 1; at >= 0; at--) {
     const ch = code[at];
@@ -322,6 +323,7 @@ function isTypeLiteral(code: string, opened: Map<number, number>, brace: number)
     if (open !== undefined) at = open;
     else if (ch === "{") return isTypeLiteral(code, opened, at);
     else if (ch === ">" && code[at - 1] !== "=") depth++;
+    else if (ch === ">") isArrow = true;
     else if (ch === "<" && depth > 0) depth--;
     else if (ch === "<") isSeparated = false;
     else if (ch === "(" || ch === "[") {
@@ -331,6 +333,7 @@ function isTypeLiteral(code: string, opened: Map<number, number>, brace: number)
       if (ch === "(" && !isCast && CALLED_RE.test(head)) isValue = true;
       isSeparated = false;
     } else if (ch === "," && depth === 0) isSeparated = true;
+    else if (ch === ":" && isArrow && /\)\s*$/.test(code.slice(0, at))) isValue = true;
     else if (ch === ":" && !isSeparated) isTyped = true;
     else if (/^(?:&&|\|\||[;+*/%^!]|=(?!>)|\?(?!\s*:))/.test(code.slice(at, brace))) isValue = true;
     else if (/(?<![\w$.])(?:as|satisfies)$/.test(code.slice(0, at + 1))) {
