@@ -1593,6 +1593,7 @@ type ClassMember = ts.Node &
 
 const MAX_CLASSES = 60;
 const MAX_CLASS_DEPTH = 6;
+const MAX_BASE_DEPTH = 4;
 
 interface LocalClass {
   own: Map<string, { type: string; isOptional: boolean }>;
@@ -1760,6 +1761,19 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
         }),
       );
     if (depthOf(type) > MAX_CLASS_DEPTH) return "any";
+    const baseDepths = new Map<string, number>();
+    const baseDepthOf = (text: string): number =>
+      Math.max(
+        0,
+        ...[...text.matchAll(CLASS)].map(([name, side, i]) => {
+          const { base, baseInstance } = classes[Number(i)];
+          const own = (side === "I" ? baseInstance : base) ? 1 : 0;
+          if (!baseDepths.has(name)) baseDepths.set(name, own + baseDepthOf(texts.get(name)!));
+          return baseDepths.get(name)!;
+        }),
+      );
+    const isOpen = [...texts.keys()].some((name) => mentions(name, /\b__T\d+\b/));
+    if (baseDepthOf(type) > MAX_BASE_DEPTH - Number(isOpen)) return "any";
     const spell = (text: string): string =>
       text.replace(CLASS, (name, side, i) =>
         isBound(name) ? `__${side}${i}` : spell(texts.get(name)!),
@@ -2138,8 +2152,9 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
   };
   const typeOfInherited = (cls: ts.ClassDeclaration, name: string, isStatic: boolean): Text => {
     const base = baseOf(cls);
-    const whole = base && typeOfBase(base);
-    if (!base || !whole) return undefined;
+    if (!base) return nativeProperty(name, isStatic);
+    const whole = typeOfBase(base);
+    if (!whole) return undefined;
     return propertyOf(isStatic ? whole : instanceOf(whole, base), name);
   };
   const typeOfOwn = ({ expression }: ts.PropertyAccessExpression, name: string): Text => {
@@ -2266,6 +2281,12 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     const key = JSON.stringify(name);
     return `(${holder} extends infer __H ? 0 extends 1 & __H ? any : __H extends { ${key}: ${type} } ? __R : __H extends { ${key}?: ${type} } ? __R${absent} : unknown : never)`;
   };
+  const nativeProperty = (name: string, isStatic: boolean): Text => {
+    const prototype = isStatic ? Function.prototype : Object.prototype;
+    return name in prototype
+      ? at(isStatic ? "Function" : "Object", JSON.stringify(name))
+      : undefined;
+  };
   const propertyOf = (holder: string, name: string): string => {
     const key = JSON.stringify(name);
     const [, side, i] = ONE_CLASS.exec(holder) ?? [];
@@ -2276,13 +2297,11 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       if (side === "S" && name === "prototype") return `\uE000I${i}\uE000`;
       const inherited = side === "I" ? baseInstance : base;
       if (side === "I" ? isOpen : isOpenStatic) return "unknown";
-      const [native, prototype] =
-        side === "I" ? ["Object", Object.prototype] : ["Function", Function.prototype];
-      const byDefault = name in prototype ? at(native, key)! : "unknown";
-      if (!inherited) return byDefault;
+      const byDefault = nativeProperty(name, side === "S");
+      if (!inherited) return byDefault ?? "unknown";
       const type = propertyOf(inherited, name);
-      if (byDefault === "unknown") return type;
-      return `(${type} extends infer __V ? unknown extends __V ? ${byDefault} : __V : never)`;
+      if (!byDefault) return type;
+      return `(${type} extends infer __V ? 0 extends 1 & __V ? any : unknown extends __V ? ${byDefault} : __V : never)`;
     }
     if (!holdsRelation(holder)) return at(`NonNullable<${holder}>`, key)!;
     if (!isOfClass(holder)) return member(holder, name, "infer __R");

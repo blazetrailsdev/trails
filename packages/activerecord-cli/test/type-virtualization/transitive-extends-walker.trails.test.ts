@@ -1590,9 +1590,15 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
           .flatMap((f) => held.map((i) => `${f}${i} = new F${i}();`));
         return `${classes.join("")}class Hub { ${fields.join(" ")} }`;
       };
-      const line = (levels: number) =>
+      const line = (levels: number, base = "") =>
         Array.from({ length: levels + 1 }, (_, i) =>
-          i === 0 ? "class C0 { k = 1; }" : `class C${i} { a = new C${i - 1}(); }`,
+          i === 0 ? `class C0${base} { k = 1; }` : `class C${i}${base} { a = new C${i - 1}(); }`,
+        ).join("\n");
+      const opened = (levels: number) =>
+        Array.from({ length: levels + 1 }, (_, i) =>
+          i === 0
+            ? "class C0 { v!: T; }"
+            : `class C${i} extends Sec { a() { return new C${i - 1}(); } }`,
         ).join("\n");
       const generic = (levels: number) =>
         Array.from({ length: levels + 1 }, (_, i) =>
@@ -1869,6 +1875,19 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         [`${line(12)}\nreturn [new C12()][0]${".a".repeat(12)}.k;`, "number"],
         [`${generic(4)}\nreturn [new C4<Page>()][0].a.b.a.b.v;`, "Page[][]"],
         [`${generic(12)}\nreturn new C12<Page>();`, "any"],
+        ["class L extends Page.any() { a = 1; }\nreturn new L().constructor.foo;", "any"],
+        ["class L extends Page.any() { a = 1; }\nreturn new L().toString().foo;", "any"],
+        ["class L extends Page.any() { a = 1; }\nreturn L.name;", "any"],
+        ["class L { t() { return this.toString(); } }\nreturn new L().t();", "string"],
+        ["class L { t() { return this.constructor.name; } }\nreturn new L().t();", "string"],
+        [
+          "class L { static t() { return this.name; } static u() { return L.name; } }\nreturn [L.t(), L.u()];",
+          "string[]",
+        ],
+        [`${line(3, " extends Sec")}\nreturn [new C3()][0].a.a.a.k;`, "number"],
+        [`${line(20, " extends Sec")}\nreturn new C20();`, "any"],
+        [`return h(b!);\nfunction h<T>(v: T) { ${opened(2)}\nreturn new C2().a().a().v; }`, "Page"],
+        [`return h(b!);\nfunction h<T>(v: T) { ${opened(8)}\nreturn new C8(); }`, "any"],
         ["class L { a: any = 1; }\nreturn new L().a;", "any"],
         ["class L { static a?: any; }\nreturn L.a;", "any"],
         ["class L { constructor(public q: any) {} }\nreturn new L().q;", "any"],
