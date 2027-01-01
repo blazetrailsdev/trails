@@ -848,6 +848,15 @@ export const audited = (args, { calls, partialCalls }) => {
       edit(barrel, `export { Audit } from "./audit.js";\n`);
       expect(host.getScriptVersion(barreled)).not.toBe(before[0]);
       expect(typed(barreled)).toContain('import("./audit.js").Audit');
+      const entry = path.join(app, "app/models/entry.ts");
+      files.delete(path.join(app, "app/models/aliased.ts"));
+      edit(barrel, `export { Entry as Audit } from "./entry.js";\n`);
+      const named = host.getScriptVersion(barreled);
+      expect(typed(barreled)).toContain('import("./entry.js").Entry');
+      edit(barrel, `export { Item as Audit } from "./entry.js";\n`);
+      edit(entry, files.get(entry)!.replace("Inner as Entry", "Inner as Item"));
+      expect(host.getScriptVersion(barreled)).not.toBe(named);
+      expect(typed(barreled)).toContain('import("./entry.js").Item');
     });
 
     test.each([
