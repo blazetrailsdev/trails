@@ -362,6 +362,27 @@ describe("OAuth2::Client over Net::HTTP", () => {
     expect(seen.slice(-2)).toEqual(["text/y", "stream"]);
   });
 
+  it("sends Content-Length: 0 for a POST, PUT or PATCH with no body, as fetch does", async () => {
+    const seen: unknown[] = [];
+    const site = await listen((req, res) => {
+      seen.push([req.method, req.headers["content-length"]]);
+      res.end();
+    });
+    for (const connectionOpts of [{}, { request: { openTimeout: 5 } }]) {
+      for (const verb of ["post", "put", "patch", "delete", "get"]) {
+        await over(site, connectionOpts).request(verb, "/");
+      }
+    }
+    const expected = [
+      ["POST", "0"],
+      ["PUT", "0"],
+      ["PATCH", "0"],
+      ["DELETE", undefined],
+      ["GET", undefined],
+    ];
+    expect(seen).toEqual([...expected, ...expected]);
+  });
+
   it("verifies the server against the given CA unless verify is false", async () => {
     const site = await listenTls();
     const get = async (ssl: object) => (await over(site, { ssl }).request("get", "/")).body();

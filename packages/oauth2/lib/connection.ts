@@ -314,6 +314,8 @@ export const FlatParamsEncoder: ParamsEncoder = {
   },
 };
 
+const METHODS_WITH_BODY = new Set(["post", "put", "patch"]);
+
 /** @noRailsEquivalent PERMANENT */
 export class Env {
   method: string;
@@ -344,6 +346,17 @@ export class Env {
 
   get params(): Params | null {
     return (this.request.paramsEncoder ?? NestedParamsEncoder).decode(this.url.query);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  isNeedsBody(): boolean {
+    return !rtest(this.body) && METHODS_WITH_BODY.has(this.method.toLowerCase());
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  clearBody(): void {
+    this.requestHeaders.set("Content-Length", "0");
+    this.body = "";
   }
 }
 
@@ -578,6 +591,7 @@ class NetHttp {
   }
 
   async call(env: Env): Promise<AdapterResponse> {
+    if (env.isNeedsBody()) env.clearBody();
     const http = this.buildConnection(env);
     try {
       return await this.performRequest(http, env);
