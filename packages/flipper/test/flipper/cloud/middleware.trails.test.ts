@@ -108,3 +108,14 @@ describe("Flipper::Cloud::DSL (trails)", () => {
     );
   });
 });
+
+describe("Flipper::Cloud::MessageVerifier (trails)", () => {
+  it("builds its header through a subclass's own class method", () => {
+    class Custom extends Cloud.MessageVerifier {
+      static override header(signature: string): string {
+        return `custom ${signature}`;
+      }
+    }
+    expect(new Custom({ secret: "tasty" }).header("abc", Time.now())).toBe("custom abc");
+  });
+});

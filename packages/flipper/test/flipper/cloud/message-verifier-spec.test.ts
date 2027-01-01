@@ -3,6 +3,12 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { beforeEach, describe, expect, it } from "vitest";
 import { MessageVerifier } from "../../../lib/cloud/message-verifier.js";
 
+const invalidSignature = (message: RegExp) =>
+  expect.objectContaining({
+    constructor: MessageVerifier.InvalidSignature,
+    message: expect.stringMatching(message),
+  });
+
 describe("Flipper::Cloud::MessageVerifier", () => {
   const payload = "some payload";
   const secret = "secret";
@@ -66,7 +72,7 @@ describe("Flipper::Cloud::MessageVerifier", () => {
       expect(() => {
         const messageVerifier = new MessageVerifier({ secret: "secret" });
         messageVerifier.verify(payload, header);
-      }).toThrow(/No signatures found with expected version/);
+      }).toThrow(invalidSignature(/No signatures found with expected version/));
     });
 
     it("raises a InvalidSignature when there are no valid signatures for the payload", () => {
@@ -86,7 +92,7 @@ describe("Flipper::Cloud::MessageVerifier", () => {
       expect(() => {
         const messageVerifier = new MessageVerifier({ secret });
         messageVerifier.verify(payload, header, { tolerance: 10 });
-      }).toThrow(/Timestamp outside the tolerance zone/);
+      }).toThrow(invalidSignature(/Timestamp outside the tolerance zone/));
     });
 
     it("returns true when the header contains a valid signature and the timestamp is within the tolerance", () => {

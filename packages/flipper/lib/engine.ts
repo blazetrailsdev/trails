@@ -65,9 +65,11 @@ export class Engine extends TrailsEngine {
   static {
     TrailsEngine.register(this, import.meta.url);
 
-    this.config.paths().add("config/routes.ts", {
-      with: File.join(File.dirname(__FILE__), "cloud", `routes${File.extname(__FILE__)}`),
-    });
+    this.config
+      .paths()
+      .set("config/routes.ts", [
+        File.join(File.dirname(__FILE__), "cloud", `routes${File.extname(__FILE__)}`),
+      ]);
 
     this.config.beforeConfiguration(() => {
       this.config.set(

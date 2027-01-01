@@ -8,6 +8,14 @@ import { Engine } from "../engine.js";
 import { Flipper } from "../flipper.js";
 import type { MemoizerOptions } from "../middleware/memoizer.js";
 
+if (
+  (ENV["FLIPPER_CLOUD_TOKEN"] != null && (ENV["FLIPPER_CLOUD_SYNC_SECRET"] ?? "") !== "") ||
+  (!Trails.application!.config.flipper.testHelp &&
+    Flipper.namedConfigurations().some((named) => named.cloudWebhookPath() != null))
+) {
+  await import("../cloud.js");
+}
+
 Trails.application!.routes().draw(function (this: Mapper) {
   const cloudMounts: [path: string, cloudApp: RackApp][] = [];
 

@@ -8,7 +8,7 @@ type Http = InstanceType<typeof HTTP>;
 export interface StubbedResponse {
   status?: 200 | 402 | 404 | 429 | 500 | 502 | 503;
   raise?: unknown;
-  with?: { headers: Record<string, string>; body: (body: unknown) => boolean };
+  with?: { headers: Record<string, string>; body?: (body: unknown) => boolean };
   body?: string;
   headers?: Record<string, string>;
 }
@@ -53,7 +53,7 @@ export function stubRequest(
       expected &&
       !(
         Object.entries(expected.headers).every(([key, value]) => sent[key] === value) &&
-        expected.body(req.body)
+        (expected.body?.(req.body) ?? true)
       )
     ) {
       throw new NetConnectNotAllowedError(

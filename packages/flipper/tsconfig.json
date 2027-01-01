@@ -8,6 +8,7 @@
   },
   "include": ["lib", "lib/ui/sources.json"],
   "references": [
+    { "path": "../actionpack" },
     { "path": "../activerecord" },
     { "path": "../arel" },
     { "path": "../date" },

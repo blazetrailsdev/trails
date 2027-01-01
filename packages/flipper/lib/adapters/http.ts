@@ -95,7 +95,9 @@ export class Http {
 
     const parsedResponse = Typecast.fromJson(response.body as Uint8Array) as ApiFeatures;
     const parsedFeatures = fetch<ApiFeature[]>(parsedResponse, "features");
-    const gatesByKey = parsedFeatures.reduce<GatesByKey>((hash, parsedFeature) => {
+    const gatesByKey = (
+      Object.keys(parsedFeatures).length === 0 ? [] : parsedFeatures
+    ).reduce<GatesByKey>((hash, parsedFeature) => {
       hashAset(hash, parsedFeature.key, parsedFeature.gates);
       return hash;
     }, {});

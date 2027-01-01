@@ -67,7 +67,7 @@ export class MessageVerifier {
   }
 
   header(signature: string, timestamp: Time): string {
-    return MessageVerifier.header(signature, timestamp, this._version);
+    return (this.constructor as typeof MessageVerifier).header(signature, timestamp, this._version);
   }
 
   verify(

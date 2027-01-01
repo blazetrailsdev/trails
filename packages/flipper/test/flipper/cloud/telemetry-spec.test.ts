@@ -141,7 +141,10 @@ describe("Flipper::Cloud::Telemetry", () => {
   });
 
   it("doesn't try to update telemetry interval from error if not response error", async () => {
-    const stub = stubRequest("POST", TELEMETRY, { raise: new Net.OpenTimeout() });
+    const stub = stubRequest("POST", TELEMETRY, {
+      with: { headers: { "flipper-cloud-token": "non-response-error-test" } },
+      raise: new Net.OpenTimeout(),
+    });
 
     const cloudConfiguration = new Configuration({ token: "non-response-error-test" });
     const telemetry = new Telemetry(cloudConfiguration);

@@ -75,8 +75,9 @@ describe("Flipper::Cloud::DSL", () => {
 
       expect(localAdapter.count("add")).toBe(1);
       expect(localAdapter.count("enable")).toBe(1);
-      expect(addStub).toHaveBeenCalledOnce();
-      expect(enableStub).toHaveBeenCalledOnce();
+      const headers = expect.objectContaining({ "flipper-cloud-token": "asdf" });
+      expect(addStub).toHaveBeenCalledExactlyOnceWith(headers, expect.anything());
+      expect(enableStub).toHaveBeenCalledExactlyOnceWith(headers, expect.anything());
     });
   });
 });

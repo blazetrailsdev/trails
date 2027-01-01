@@ -103,6 +103,7 @@ export class Submitter {
 
       return Typecast.toGzip(json);
     } catch (exception) {
+      if (exception instanceof Exception && !(exception instanceof StandardError)) throw exception;
       const instrumented = this.cloudConfiguration.instrument(
         `telemetry_error.${TopLevel.Flipper!.InstrumentationNamespace}`,
         { exception, request_id: this.requestId },

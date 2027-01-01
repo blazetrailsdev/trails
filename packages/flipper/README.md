@@ -155,7 +155,8 @@ const webhook = Cloud.app(flipper);
 
 `webhook` is a Rack app to mount at the path Cloud posts to. Import
 `@blazetrails/flipper/cloud` before you use a named instance that calls
-`named.cloud()`. `Cloud.migrate` and `Cloud.push` are not ported yet.
+`named.cloud()`. In a trails app you need that import only if an initializer uses the
+instance, for example to check a flag. `Cloud.migrate` and `Cloud.push` are not ported yet.
 
 ## The command line
 
