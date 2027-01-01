@@ -18,15 +18,19 @@ import {
   wrapping,
 } from "./walker.js";
 import {
+  assignsTo,
   defaultName,
   calledStatics,
   classesNamed,
   exportOf,
   exportsOf,
+  heirsOf,
   importedBinding,
   importedNodes,
   isCallable,
+  isRun,
   isRunBy,
+  isRunOn,
   memberAround,
   memberOf,
   type Link,
@@ -174,7 +178,8 @@ function isListing(node: ts.Node): boolean {
   return ts.isCallExpression(node) && /^Object\.(values|entries)$/.test(node.expression.getText());
 }
 
-const ITERATES =
+/** @noRailsEquivalent PERMANENT */
+export const ITERATES =
   /^(forEach|(flatM|m)ap|filter|find\w*|some|every|reduce\w*|sort|then|catch|finally)$/;
 const COMPUTES = /^(JSON\.stringify|String|Boolean|Number|Array\.isArray|structuredClone)$/;
 const COPIES = /^(Array\.from|Set|Map)$/;
@@ -188,11 +193,13 @@ export function isCopied(call: Called): boolean {
 const collected = bySource((sourceFile) => {
   const names: ts.Identifier[] = [];
   const elements: ts.Identifier[] = [];
+  const made: ts.NewExpression[] = [];
   const declared = new Map<ts.Node, ts.Identifier[]>();
   const collect = (node: ts.Node): void => {
     const isNamed = /^(String|NoSub|Computed|Private)/.test(ts.SyntaxKind[node.kind]);
     if (isNamed && isMemberName(node)) names.push(node as ts.Identifier);
     if (isElement(node) || isListing(node)) elements.push(node as ts.Identifier);
+    if (ts.isNewExpression(node) && staticSelf(node.expression)) made.push(node);
     if (ts.isIdentifier(node)) {
       names.push(node);
       if (isBinding(node)) group(declared, scopeOf(node), node);
@@ -200,24 +207,25 @@ const collected = bySource((sourceFile) => {
     node.forEachChild(collect);
   };
   collect(sourceFile);
-  return { names, elements, declared, text: sourceFile.text };
+  return { names, elements, made, declared, text: sourceFile.text };
 });
+
+function staticSelf(expression: ts.Node): ts.ClassDeclaration | undefined {
+  const self = unwrapped(expression as ts.Expression);
+  return self.kind === ts.SyntaxKind.ThisKeyword ? staticClass(self) : undefined;
+}
 
 /** @noRailsEquivalent PERMANENT */
 export const valueFlow = bySource((sourceFile) => flowOver(sourceFile));
 
 const linkedFlow = bySource((link: Link) =>
-  memo((others: ReadonlySet<ts.Node>) =>
-    bySource((sourceFile) => flowOver(sourceFile, others, link)),
-  ),
+  memo((others: ReadonlySet<ts.Node>) => flowOver(undefined, others, link)),
 );
 
 /** @noRailsEquivalent PERMANENT */
 export function flowFrom(node: ts.Node, link: Link | undefined): ReturnType<typeof flowOver> {
   const sourceFile = node.getSourceFile();
-  return link
-    ? linkedFlow(link)(importedNodes(node, link, true))(sourceFile)
-    : valueFlow(sourceFile);
+  return link ? linkedFlow(link)(importedNodes(node, link, true)) : valueFlow(sourceFile);
 }
 
 function isCarried(node: ts.Node): boolean {
@@ -230,7 +238,7 @@ function isCarried(node: ts.Node): boolean {
 }
 
 function flowOver(
-  sourceFile: ts.SourceFile,
+  sourceFile: ts.SourceFile | undefined,
   others: ReadonlySet<ts.Node> = new Set(),
   link?: Link,
 ) {
@@ -240,10 +248,14 @@ function flowOver(
     while (node.parent && !isClassNode(node.parent)) node = node.parent;
     return node.kind === ts.SyntaxKind.HeritageClause && others.has(node.parent);
   };
-  const sources = new Set([sourceFile, ...[...others].map((node) => node.getSourceFile())]);
+  const sources = new Set([
+    ...(sourceFile ? [sourceFile] : []),
+    ...[...others].map((node) => node.getSourceFile()),
+  ]);
   const files = [...sources].map(collected);
   const names = files.flatMap((file) => file.names).filter(isLinked);
   const elements = files.flatMap((file) => file.elements).filter(isLinked);
+  const made = files.flatMap((file) => file.made).filter(isLinked);
 
   const bindingOf = memo((name: ts.Identifier) => {
     if (name.parent && defaultName(name.parent) === name) return name;
@@ -450,8 +462,14 @@ function flowOver(
     if (own.length > 0 || !base || seen.has(node)) return own;
     return constructorsOf(base, seen.add(node));
   };
+  const selfConstructors = memo((self: ts.Node): FunctionNode[] => {
+    const cls = staticSelf(self);
+    const classes = cls && link ? heirsOf(link)(cls) : cls ? [cls] : [];
+    return [...new Set(classes.flatMap((heir) => constructorsOf(heir)))];
+  });
   const functionsOf: (callee: ts.Node) => FunctionNode[] = memo((callee) => {
     const direct = unwrapped(callee as ts.Expression);
+    if (direct.kind === ts.SyntaxKind.ThisKeyword) return selfConstructors(direct);
     if (isClassNode(direct)) return constructorsOf(direct);
     if (isFunction(direct)) return [direct];
     const known = resolved(direct)?.parent;
@@ -503,6 +521,9 @@ function flowOver(
     const declared = isFunction(fn) || isClassNode(fn) ? (fn.name ?? defaultName(fn)) : undefined;
     const isConstructor = fn.kind === ts.SyntaxKind.Constructor;
     const own = isConstructor ? callsOf(fn.parent, seen) : named(declared);
+    if (isConstructor)
+      for (const call of made)
+        if (selfConstructors(call.expression).includes(fn as FunctionNode)) own.push({ call });
     let node = wrapping(fn);
     while (isCarried(node)) node = wrapping(node.parent);
     const { parent } = node;
@@ -556,9 +577,7 @@ function flowOver(
     return [...own, {}];
   };
 
-  const referencesTo = memo((fn: ts.Node) =>
-    fn.kind === ts.SyntaxKind.SetAccessor ? [{} as Reference] : callsOf(fn),
-  );
+  const referencesTo = memo((fn: ts.Node) => callsOf(fn));
   const isClass = (name: ts.Identifier): boolean =>
     /^ClassD/.test(boundAs(name)) ||
     (/^(Import|NamespaceI|$)/.test(boundAs(name)) && /^[A-Z]/.test(name.text));
@@ -576,13 +595,18 @@ function flowOver(
     return modules.get(node)!;
   };
   const classed = new Set<ts.Node>();
+  const writtenIn = memo(writtenFrom);
+  const isReached = memo((use: ts.Node): boolean => {
+    const { parent } = wrapping(use);
+    return isAccess(parent) || isCalled(parent);
+  });
   const reaching = (value: ts.Node, deep = false, seen: Seen = new Map()): Reached => {
     const nodes = new Set<ts.Node>();
     const classes: Reached["classes"] = [];
-    const start = link && memberAround(value);
+    let self = link && memberAround(value);
     let origin: ts.Node | undefined;
     const isSeen = (item: unknown, deep: boolean, step: string): boolean => {
-      const at = [origin, start].map((node) => (node ? memberKey("", node) : "")).join();
+      const at = [origin, self].map((node) => (node ? memberKey("", node) : "")).join();
       return !(mark(seen, item, step + at) || (deep && mark(seen, item, `${step} deep${at}`)));
     };
     const isSelf = (call: Called, fn: ts.Node): boolean => {
@@ -591,13 +615,29 @@ function flowOver(
       const method = ts.isPropertyDeclaration(holder) ? holder : fn;
       const called = origin ?? method;
       if (!staticClass(fn)) origin = undefined;
+      if (staticSelf(callee)) {
+        origin = fn;
+        return true;
+      }
       if (!link || !isAccess(callee) || !ts.isClassDeclaration(method.parent)) return true;
       if (!isCallable(callee, method as ts.ClassElement, link)) return false;
-      const self = valuesOf(link)(callee.expression);
-      const isOwn = self.some(({ kind }) => /^(This|Super)K/.test(ts.SyntaxKind[kind]));
+      const isOwn = isOwnCall(callee);
       origin = isOwn && accessName(callee) !== undefined ? called : undefined;
+      if (called.kind === ts.SyntaxKind.Constructor) {
+        origin = called;
+        const classes = isOwn ? [] : classesNamed(callee.expression, link);
+        return classes.length === 0 || classes.some((cls) => isMadeFrom(cls, called));
+      }
       const reached = isOwn ? undefined : calledFrom(unwrapped(callee.expression));
       return !reached?.size || reached.has(called);
+    };
+    const isMadeFrom = (cls: ClassNode, constructor: ts.Node): boolean =>
+      constructorsOf(cls).includes(constructor as FunctionNode) &&
+      (!self || isRunOn(cls, self, link!));
+    const isOwnCall = (callee: ts.Node): boolean => {
+      const { expression: holder = callee } = callee as Partial<ts.PropertyAccessExpression>;
+      const values = isAccess(callee) && link ? valuesOf(link)(holder) : [callee];
+      return values.some(({ kind }) => /^(This|Super)K/.test(ts.SyntaxKind[kind]));
     };
     const visitAll = (values: readonly (ts.Node | undefined)[], deep: boolean): void => {
       for (const node of values) if (node) visit(node, deep);
@@ -611,27 +651,46 @@ function flowOver(
       const fn = param.parent as FunctionNode;
       const own = fn.parameters.filter((p) => p.name.getText() !== "this");
       const at = own.indexOf(param);
-      const outer = origin;
+      const outer = [origin, self] as const;
+      const isConstructor = fn.kind === ts.SyntaxKind.Constructor;
+      const isConstructed = ({ kind, expression }: Called): boolean =>
+        kind === ts.SyntaxKind.NewExpression || expression.kind === ts.SyntaxKind.SuperKeyword;
+      for (const use of fn.kind === ts.SyntaxKind.SetAccessor ? usesOf(keyOf(fn.name)) : []) {
+        const written = writtenFrom(useNode(use));
+        const { name: key, initializer } = use.parent as Partial<ts.PropertyAssignment>;
+        if (!written && !(key === use && ts.isPropertyAssignment(use.parent))) continue;
+        if (written && self && !isRunBy(link!)(useNode(use))(self)) continue;
+        if (link && !isOwnCall(useNode(use))) self = memberAround(use);
+        visitAll([written ? written.value : initializer], deep || written?.nested === true);
+        [origin, self] = outer;
+      }
+      for (const source of fn.kind === ts.SyntaxKind.SetAccessor && link
+        ? assignsTo(fn, link)
+        : []) {
+        self = memberAround(source);
+        visit(source, true);
+        [origin, self] = outer;
+      }
       for (const { call, callback } of referencesTo(fn)) {
         if (!call) classes.push({ node: fn, instance: false });
         if (!call || !isSelf(call, fn)) continue;
-        const isMade = start && ts.isNewExpression(call);
-        if (isMade && !isRunBy(link)(call.expression)(start)) continue;
+        if (self && !isRunBy(link!)(call)(self)) continue;
+        if (link && !isOwnCall(unwrapped(call.expression))) self = memberAround(call);
         const args = argumentsOf(call);
         const isSpread = args.some((arg) => arg.kind === ts.SyntaxKind.SpreadElement);
         if (callback) {
           const callee = unwrapped(call.expression);
           const others = args.filter((arg) => arg !== callback);
           visitAll(isAccess(callee) ? [callee.expression, ...others] : others, true);
-        } else if (isSpread || param.dotDotDotToken || fn.kind === ts.SyntaxKind.Constructor)
+        } else if (isSpread || param.dotDotDotToken || (isConstructor && !isConstructed(call)))
           visitAll(args, true);
         else {
           visitAll([args[at] && takenFrom(args[at], key)], deep);
           if (args[at]) pushExports(args[at], key);
         }
-        origin = outer;
+        [origin, self] = outer;
       }
-      origin = outer;
+      [origin, self] = outer;
     };
     const pushExports = (holder: ts.Node, name: string | undefined, isListed = false): void => {
       if (!hasModules || (name === undefined && !isListed)) return;
@@ -672,6 +731,7 @@ function flowOver(
         visit(loop.expression, true);
     };
     const visitWrites = (use: ts.Node, deep: boolean): void => {
+      if (!writtenIn(use) && !(deep && isReached(use))) return;
       if (isSeen(use, deep, "write")) return;
       const written = writtenFrom(use);
       if (written) visit(written.value, deep || written.nested);
@@ -739,7 +799,7 @@ function flowOver(
         if (ts.isPropertyAccessExpression(node)) classes.push({ node, instance: false });
         const direct = resolved(node);
         if (direct) classes.push({ node: direct, instance: false });
-        else pushExports(node.expression, accessName(node));
+        else pushExports(node.expression, accessName(node), accessName(node) === undefined);
         if (accessName(node) === "constructor" && !classed.has(node)) {
           classed.add(node);
           const held = reaching(node.expression).classes.map((c) => ({ ...c, instance: false }));
@@ -798,9 +858,11 @@ function flowOver(
     const isNew = (item: unknown, step: string): boolean =>
       mark(unchanged, item, step) && marked.push([item, step]) > 0;
     const pending: [ts.Node, Kind][] = [];
-    const holdKey = (key: Key | undefined, kind: Kind): void => {
-      if (key === undefined || !isNew(key, `key ${kind}`)) return;
+    const holdKey = (key: Key | undefined, kind: Kind, isKept = false): void => {
+      if (key === undefined || !isNew(key, `key ${kind}${isKept ? " kept" : ""}`)) return;
       for (const name of usesOf(key)) {
+        const user = isKept && link ? memberAround(name) : undefined;
+        if (user && !isRun(link!)(user)) continue;
         const { parent } = name;
         const element = parent as ts.BindingElement;
         const { propertyName, name: member, initializer: into = member } = element;
@@ -818,10 +880,10 @@ function flowOver(
         }
       }
     };
-    const hold = (target: ts.Node, kind: Kind): void => {
+    const hold = (target: ts.Node, kind: Kind, isKept = false): void => {
       const node = unwrapped(target as ts.Expression);
       const key = keyOf(node);
-      if (key !== undefined) return holdKey(key, kind);
+      if (key !== undefined) return holdKey(key, kind, isKept);
       if (isAccess(node)) return hold(node.expression, "box");
       if (kind === "list") return;
       node.forEachChild((child) => {
@@ -930,7 +992,8 @@ function flowOver(
         const operator = parent.operatorToken.getText();
         if (ASSIGNMENT.test(operator)) {
           if (parent.left === node) return;
-          hold(parent.left, kind);
+          const { expression: self } = unwrapped(parent.left) as Partial<ts.AsExpression>;
+          hold(parent.left, kind, self?.kind === ts.SyntaxKind.ThisKeyword);
         } else if (!/^(\|\||\?\?|&&|,)$/.test(operator)) return;
         else if (/^(&&|,)$/.test(operator) && parent.left === node) return;
         return void pending.push([parent, kind]);
