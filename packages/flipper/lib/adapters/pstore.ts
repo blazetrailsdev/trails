@@ -18,6 +18,7 @@ import { Flipper } from "../flipper.js";
 import { SyncVersion } from "../sync-version.js";
 import { Typecast } from "../typecast.js";
 
+/** @noRailsEquivalent PERMANENT */
 class Store extends PStoreDatabase {
   static readonly name = "PStore";
 
