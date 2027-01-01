@@ -59,6 +59,6 @@ describe("Flipper::Adapters::Poll", () => {
     await instance.features();
 
     expect(calls).toEqual(1);
-    expect((await localAdapter.features()).size).toEqual(0);
+    expect(await localAdapter.features()).toBeEmpty();
   });
 });

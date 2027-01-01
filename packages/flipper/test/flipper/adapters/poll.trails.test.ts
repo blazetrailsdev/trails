@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Poll } from "../../../lib/adapters/poll.js";
 import { DSL } from "../../../lib/dsl.js";
 import { Flipper } from "../../../lib/flipper.js";
+import { captureOutput } from "../../support/spec-helpers.js";
 
 const { Memory } = Flipper.Adapters;
 
@@ -113,8 +114,11 @@ describe("Flipper::Poller", () => {
     }
   });
 
+  it("raises for a missing remote adapter", () => {
+    expect(() => new Flipper.Poller()).toThrow("key not found: :remoteAdapter");
+  });
+
   it("warns with the Float it was given when the interval is too short", async () => {
-    const { captureOutput } = await import("../../support/spec-helpers.js");
     const output = await captureOutput(
       () =>
         new Flipper.Poller({

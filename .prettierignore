@@ -148,5 +148,4 @@ packages/ember-cli-trails/test/assets/dummy/tmp/
 packages/devise-webauthn/app/assets/javascript/
 packages/devise-webauthn/lib/generators/devise/webauthn/templates/controllers/README
 
-# Byte-for-byte copies of vendor/flipper/v1.5.1/lib/flipper/ui/public, shipped unmodified.
 packages/flipper/lib/ui/public/

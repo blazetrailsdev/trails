@@ -19,13 +19,13 @@ import { Typecast } from "./typecast.js";
 
 type HTTPResponse = InstanceType<typeof Net.HTTPResponse>;
 
-export type PollerOptions = {
+export interface PollerOptions {
   remoteAdapter: Adapter;
   instrumenter?: Instrumenter;
   interval?: unknown;
   startAutomatically?: boolean;
   shutdownAutomatically?: boolean;
-};
+}
 
 export class Poller {
   /** @internal */
@@ -87,7 +87,10 @@ export class Poller {
     this._pid = Process.pid;
     this._mutex = new Mutex();
     this._instrumenter = Object.hasOwn(options, "instrumenter") ? options.instrumenter! : Noop;
-    this._remoteAdapter = fetch<Adapter>(options, "remoteAdapter");
+    this._remoteAdapter = fetch<Adapter>(
+      "remoteAdapter" in options ? { ":remoteAdapter": options.remoteAdapter } : {},
+      ":remoteAdapter",
+    );
     this.lastSyncedAt = new AtomicFixnum(0);
     this._syncedAt = 0;
     this.adapter = new Memory(null, { threadsafe: true });
