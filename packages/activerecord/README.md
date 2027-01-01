@@ -309,8 +309,8 @@ ar models:dump --out app/models/         # one file per table, associations from
 Without `--out` it prints one module with every model. When there is a Rails app to
 port, use `trails-parity scaffold` instead: its models declare more than a schema can.
 `ar models:dump` also takes `--force`, `--only`, `--ignore`, `--strip-prefix`,
-`--strip-suffix` and `--inflections`. It marks each association that only a column name
-shows, so that you can check it. A join table gives `hasAndBelongsToMany`, and any other table with no
+`--strip-suffix` and `--inflections`. It also writes the associations that only column
+names show, which are guesses: check them. A join table gives `hasAndBelongsToMany`, and any other table with no
 primary key is skipped with a comment.
 Against the root quickstart's app `ar models:dump` printed (excerpt):
 
@@ -324,7 +324,7 @@ import { Base } from "@blazetrails/activerecord";
 
 export class Author extends Base {
   static {
-    this.hasMany("posts"); // inferred from the column name
+    this.hasMany("posts");
   }
 }
 
@@ -336,15 +336,15 @@ export class Comment extends Base {
 
 export class Post extends Base {
   static {
-    this.belongsTo("author", { optional: true }); // inferred from the column name
+    this.belongsTo("author", { optional: true });
     this.hasMany("comments");
-    this.hasAndBelongsToMany("tags"); // inferred from the column name
+    this.hasAndBelongsToMany("tags");
   }
 }
 
 export class Tag extends Base {
   static {
-    this.hasAndBelongsToMany("posts"); // inferred from the column name
+    this.hasAndBelongsToMany("posts");
   }
 }
 ```

@@ -430,7 +430,6 @@ describe("ar models:dump", () => {
 
   describe("the test schema", () => {
     const schemaPath = resolve(SCRIPT_DIR, "../support/models-dump/db/schema.ts");
-    const INFERRED = " // inferred from the column name";
 
     async function dump(...args: string[]): Promise<{
       stdout: string;
@@ -447,7 +446,7 @@ describe("ar models:dump", () => {
       };
     }
 
-    it("gives the associations of its foreign keys, and marks those that only column names show", async () => {
+    it("gives the associations of its foreign keys, and those that only column names show", async () => {
       const { stdout, associations: dumped } = await dump();
       const sorted = (byModel: Record<string, string[]>) =>
         Object.fromEntries(Object.entries(byModel).map(([name, lines]) => [name, lines.sort()]));
@@ -456,10 +455,7 @@ describe("ar models:dump", () => {
           Object.fromEntries(
             Object.entries(associations).map(([name, { declared, inferred = [] }]) => [
               name,
-              [
-                ...declared.map((line) => `${line};`),
-                ...inferred.map((line) => `${line};${INFERRED}`),
-              ],
+              [...declared.map((line) => `${line};`), ...inferred.map((line) => `${line};`)],
             ]),
           ),
         ),
@@ -474,7 +470,7 @@ describe("ar models:dump", () => {
       const models = join(tmp, "app", "models");
       await dump("--out", `${models}/`);
       expect(readFileSync(join(models, "comment.ts"), "utf8")).toContain(
-        `this.belongsTo("subject", { polymorphic: true });${INFERRED}\n`,
+        `this.belongsTo("subject", { polymorphic: true });\n`,
       );
       expect(existsSync(join(models, "books_tag.ts"))).toBe(false);
     });
@@ -508,8 +504,8 @@ describe("ar models:dump", () => {
       const schemaPath = resolve(REPO_ROOT, "examples/chat/db/schema.ts");
       const { stdout } = await runDumpInProcess(["--schema", schemaPath]);
       const membership = /class Membership [^]*?^\}/m.exec(stdout)![0];
-      expect(membership).toContain('this.belongsTo("room"); // inferred');
-      expect(membership).toContain('this.belongsTo("user"); // inferred');
+      expect(membership).toContain('this.belongsTo("room");');
+      expect(membership).toContain('this.belongsTo("user");');
     });
 
     it.each([

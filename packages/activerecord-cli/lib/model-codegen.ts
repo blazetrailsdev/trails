@@ -107,7 +107,6 @@ function unquoteIdentifier(id: string): string {
 
 const KINDS: readonly AssocKind[] = ["belongsTo", "hasOne", "hasMany", "hasAndBelongsToMany"];
 const POLYMORPHIC_TYPE = /^(?:string|text|citext|enum)\b/;
-const INFERRED = " // inferred from the column name";
 
 const IMPORTS = `import { Base } from "@blazetrails/activerecord";\n\n`;
 
@@ -465,7 +464,7 @@ function planModels(
       (a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || a.name.localeCompare(b.name),
     );
     for (const a of ordered) {
-      staticLines.push(`    ${formatAssoc(a.kind, a.name, a.opts)}${a.inferred ? INFERRED : ""}`);
+      staticLines.push(`    ${formatAssoc(a.kind, a.name, a.opts)}`);
     }
 
     if (staticLines.length === 0) {

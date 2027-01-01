@@ -205,8 +205,8 @@ A table with no primary key whose only columns are two foreign keys is a join ta
 It gives no model, but `hasAndBelongsToMany` on the two models it joins, with `joinTable`
 when its name is not the one Rails derives. Any other table with no primary key is skipped.
 
-It also writes the associations that only column names show. Each such line ends
-in `// inferred from the column name`, so that you can check it:
+It also writes the associations that only column names show. These are guesses, so check
+them; the header counts them apart from those of foreign keys:
 
 - A column `author_id` with no foreign key gives `belongsTo("author")`, and the
   `hasMany` or `hasOne` of the other side, when there is an `authors` table and the
