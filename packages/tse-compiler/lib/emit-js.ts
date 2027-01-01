@@ -2634,7 +2634,7 @@ function startsCast(section: string): boolean {
   const { code } = scanned(section);
   const at = code.search(/\S/);
   if (!/^<[^\s<=]/.test(code.slice(at))) return false;
-  return typeArgumentsEnd(code, at, /^\s*[\w$§({[!~+-]/) !== null;
+  return typeArgumentsEnd(code, at, /^\s*[\w$§({[<!~+-]/) !== null;
 }
 
 /** @noRailsEquivalent PERMANENT */

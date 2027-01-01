@@ -1502,6 +1502,7 @@ describe("a layout yield in an output tag", () => {
       "<nope",
       "<nope && a > b",
       "<= nope",
+      "< a > nope",
       "instanceof Nope",
       "/* c */ + nope",
     ]) {
@@ -1524,6 +1525,8 @@ describe("a layout yield in an output tag", () => {
       ["yield as", "as"],
       ["yield -1", "-1"],
       ["yield <T>nope", "<T>nope"],
+      ["yield <string><unknown>nope", "<string><unknown>nope"],
+      ["yield <Array<string>><unknown>nope", "<Array<string>><unknown>nope"],
       ["yield <Array<string>>nope", "<Array<string>>nope"],
       ["yield <{a: 1}>nope", "<{a: 1}>nope"],
       ["yield <() => void>nope", "<() => void>nope"],
