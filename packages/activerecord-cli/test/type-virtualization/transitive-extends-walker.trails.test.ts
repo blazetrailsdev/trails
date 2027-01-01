@@ -1582,6 +1582,24 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         Array.from({ length: levels + 1 }, (_, i) =>
           i === 0 ? "class C0 {}" : `class C${i} { a = new C${i - 1}(); b = new C${i - 1}(); }`,
         ).join("\n");
+      const hub = (count: number, base = "", again = "") => {
+        const held = Array.from({ length: count }, (_, i) => i);
+        const classes = held.map((i) => `class F${i}${base} { k${i} = 1; }\n`);
+        const fields = ["f", again]
+          .filter(Boolean)
+          .flatMap((f) => held.map((i) => `${f}${i} = new F${i}();`));
+        return `${classes.join("")}class Hub { ${fields.join(" ")} }`;
+      };
+      const line = (levels: number) =>
+        Array.from({ length: levels + 1 }, (_, i) =>
+          i === 0 ? "class C0 { k = 1; }" : `class C${i} { a = new C${i - 1}(); }`,
+        ).join("\n");
+      const generic = (levels: number) =>
+        Array.from({ length: levels + 1 }, (_, i) =>
+          i === 0
+            ? "class C0<T> { v!: T; }"
+            : `class C${i}<T> { a = new C${i - 1}<T>(); b = new C${i - 1}<T[]>(); }`,
+        ).join("\n");
       const forms: [body: string, type: string][] = [
         ["return a + 1;", "string | number | bigint"],
         ["return a + Page.named();", "string"],
@@ -1720,7 +1738,7 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         ],
         [
           "class L extends Sec { run() { return 2; } }\nclass M { k = new L(); }\nreturn h(new M().k);\nfunction h<T extends Sec>(v: T): Set<T> {}",
-          "Set<{ run: (...args: any) => number; } & Sec>",
+          "Set<{ run: (...args: any) => number; } & Sec & { run: (first?: any, ...args: any) => number; }>",
         ],
         ["class L extends Sec { run() { return super.run(); } }\nreturn new L().run();", "number"],
         [
@@ -1801,11 +1819,11 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         ],
         [
           "class L extends Sec { page() { return new Big(); } }\nclass H { l = new L(); }\nreturn h(new H().l);\nfunction h<T extends Sec>(v: T): T {}",
-          "{ page: (...args: any) => Big; } & Sec",
+          "{ page: (...args: any) => Big; } & Sec & { page: (first?: any, ...args: any) => Big; }",
         ],
         [
-          "class L extends Sec { page() { return new Big(); } }\nconst { l: { page } } = { l: new L() };\nreturn page;",
-          "(...args: any) => Big",
+          "class L extends Sec { page() { return new Big(); } }\nconst { l: { page } } = { l: new L() };\nreturn page();",
+          "Big",
         ],
         [
           "class L { a() { return [new L()]; } b = 1; }\nclass M { l = new L(); }\nreturn new M().l.b;",
@@ -1815,6 +1833,42 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         [`${supers(6, " extends Page")}\nreturn [new C6()][0].end();`, "number"],
         [`${holders(12)}\nreturn new C12()${".a".repeat(12)};`, "object"],
         [`${holders(6)}\nreturn [new C6()][0]${".a".repeat(6)};`, "object"],
+        ["class M<U> extends Box<U> {}\nreturn new M<Page>().v;", "Page"],
+        ["class M<U = Page> extends Box<U[]> {}\nreturn new M().v;", "Page[]"],
+        [
+          "class A<T> { a!: T; }\nclass M<U> extends A<U> {}\nreturn new M<Page>();",
+          "{ a: Page; }",
+        ],
+        [
+          "class L extends Sec { a = 1; page() { return new Big(); } }\nreturn h(new L()).a;\nfunction h<T extends Sec>(v: T): T {}",
+          "number",
+        ],
+        [
+          "class L extends Sec { a = 1; page() { return new Big(); } }\nreturn h(new L()).page();\nfunction h<T extends Sec>(v: T): T {}",
+          "Big",
+        ],
+        [
+          "class L extends Sec { a = 1; page() { return new Big(); } }\nconst { a: q } = h(new L());\nreturn q;\nfunction h<T extends Sec>(v: T): T {}",
+          "number",
+        ],
+        [
+          "class L extends Sec { a = 1; page() { return new Big(); } }\nclass H { k = h(new L()); }\nreturn new H().k.a;\nfunction h<T extends Sec>(v: T): T {}",
+          "number",
+        ],
+        [
+          "class L extends Sec { a = 1; page() { return new Big(); } }\nreturn h([new L()]).page();\nfunction h<T extends Sec>(v: T[]): T {}",
+          "Big",
+        ],
+        ["class L { a = 1; }\nreturn new L().toString();", "string"],
+        ["class L { static a = 1; }\nreturn L.name;", "string"],
+        ["class L extends Page { a = 1; }\nreturn new L().toString();", "string"],
+        ["class L { '__I0' = 1; a!: '__I0'; }\nreturn new L().a;", '"__I0"'],
+        [`${hub(12)}\nreturn [new Hub()][0].f11.k11;`, "number"],
+        [`${hub(12, " extends Sec")}\nreturn [new Hub()][0].f11.run();`, "number"],
+        [`${hub(12, "", "g")}\nreturn [new Hub()][0].g11.k11;`, "number"],
+        [`${line(12)}\nreturn [new C12()][0]${".a".repeat(12)}.k;`, "number"],
+        [`${generic(4)}\nreturn [new C4<Page>()][0].a.b.a.b.v;`, "Page[][]"],
+        [`${generic(12)}\nreturn new C12<Page>();`, "any"],
         ["class L { a: any = 1; }\nreturn new L().a;", "any"],
         ["class L { static a?: any; }\nreturn L.a;", "any"],
         ["class L { constructor(public q: any) {} }\nreturn new L().q;", "any"],
@@ -1842,7 +1896,7 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         ["class K<T> { v!: T; }\nclass L extends K<Page> { a = 1; }\nreturn new L().v;", "Page"],
         [
           "class L extends Sec { run() { return 2; } }\nreturn h(new L());\nfunction h<T extends Sec>(v: T): T {}",
-          "{ run: (...args: any) => number; } & Sec",
+          "{ run: (...args: any) => number; } & Sec & { run: (first?: any, ...args: any) => number; }",
         ],
         ["class L extends Sec { run() { return 2; } }\nreturn new L().run();", "number"],
         ["class L extends Sec { page() { return new Big(); } }\nreturn new L().page();", "Big"],

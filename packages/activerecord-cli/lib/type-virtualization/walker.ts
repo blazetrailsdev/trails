@@ -1591,6 +1591,9 @@ type ClassMember = ts.Node &
   Omit<ts.MethodDeclaration, keyof ts.Node> &
   Pick<ts.ParameterDeclaration, "initializer" | "questionToken">;
 
+const MAX_CLASSES = 60;
+const MAX_CLASS_DEPTH = 6;
+
 interface LocalClass {
   own: Map<string, { type: string; isOptional: boolean }>;
   statics: Map<string, { type: string; isOptional: boolean }>;
@@ -1661,7 +1664,8 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
   const classes: LocalClass[] = [];
   const classKeys: string[] = [];
   const returnTypes = new Map<string, string>();
-  const CLASS = /\b__([IS])(\d+)(r?)\b/g;
+  const CLASS = /\uE000([IS])(\d+)\uE000/g;
+  const ONE_CLASS = /^\uE000([IS])(\d+)\uE000$/;
   const keyOf = (local: LocalClass): string =>
     JSON.stringify({ ...local, own: [...local.own], statics: [...local.statics] });
   const named = (local: LocalClass): number => {
@@ -1671,7 +1675,6 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
   };
   const isOfClass = (type: string): boolean =>
     type.search(CLASS) >= 0 || type.includes(" extends infer __B ? ");
-  const readOf = (type: string): string => type.replace(CLASS, "__$1$2r");
   const mentions = (type: string, pattern: RegExp, seen = new Set<string>()): boolean =>
     pattern.test(type) ||
     [...type.matchAll(CLASS)].some(([, , i]) => {
@@ -1686,7 +1689,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     const replaceAll = (fields: LocalClass["own"]): LocalClass["own"] =>
       new Map([...fields].map(([key, field]) => [key, { ...field, type: replace(field.type) }]));
     const text = type
-      .replace(CLASS, (name, side, i, read) => {
+      .replace(CLASS, (name, side, i) => {
         if (!mentions(name, pattern)) return name;
         const { own, statics, base, baseInstance, ...rest } = classes[Number(i)];
         const made = named({
@@ -1696,44 +1699,76 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
           base: base && replace(base),
           baseInstance: baseInstance && replace(baseInstance),
         });
-        return `__${side}${made}${read}`;
+        return `\uE000${side}${made}\uE000`;
       })
       .replace(RegExp(pattern, "g"), () => value);
     const returned = returnTypes.get(type);
     if (returned !== undefined && text !== type) returnTypes.set(text, replace(returned));
     return text;
   };
-  const textOfClass = (side: string, i: number, read: string): string => {
+  const textOfClass = (side: string, i: number): string => {
     const { own, statics, base, baseInstance, maker, isOpen, isOpenStatic } = classes[i];
     const fields = [...(side === "I" ? own : statics)].map(
       ([key, { type, isOptional }]) => `${key}${isOptional ? "?" : ""}: ${type}`,
     );
     const index = (side === "I" ? isOpen : isOpenStatic) ? " & { [__key: string]: unknown }" : "";
-    const made =
-      side === "S" ? ` & { prototype: __I${i} } & (${maker} (...args: any) => __I${i})` : "";
-    const added = `${index}${made}`;
+    const made = `{ prototype: __J } & (${maker} (...args: any) => __J)`;
+    const added = side === "S" ? `${index} & ${made}` : index;
     const from = side === "I" ? baseInstance : base;
-    if (!from) return `({ ${fields.join("; ")} }${added})`;
     const keys = side === "I" ? "keyof __O" : 'keyof __O | "prototype"';
-    const isKin = side === "I" && !read;
-    const fitting = isKin ? "__O extends Pick<__P, keyof __P & keyof __O> ? __O & __P : " : "";
-    return `(${from} extends infer __P ? unknown extends __P ? any : { ${fields.join("; ")} } extends infer __O ? (${fitting}{ [__K in keyof __P as __K extends ${keys} ? never : __K]: __P[__K] } & __O)${added} : never : never)`;
+    const kept = `{ [__K in keyof __P as __K extends ${keys} ? never : __K]: __P[__K] } & __O`;
+    const methods = fields
+      .filter((field) => field.includes("=>"))
+      .map((field) => field.replace("(...args: any) =>", "(first?: any, ...args: any) =>"))
+      .join("; ");
+    const again = methods
+      ? `{ ${methods} } extends infer __M ? [keyof __P & keyof __M] extends [never] ? __O & __P : __O & __P & { [__K in keyof __P & keyof __M]: __M[__K] } : never`
+      : "__O & __P";
+    const fitting = `__O extends Pick<__P, keyof __P & keyof __O> ? ${again} : `;
+    const whole = `{ ${fields.join("; ")} }`;
+    const text = from
+      ? `(${from} extends infer __P ? unknown extends __P ? any : ${whole} extends infer __O ? (${side === "I" ? fitting : ""}${kept})${added} : never : never)`
+      : `(${whole}${added})`;
+    return side === "I" ? text : `(\uE000I${i}\uE000 extends infer __J ? ${text} : never)`;
   };
   const spelled = (type: string): string => {
     const texts = new Map<string, string>();
+    const uses = new Map<string, number>();
+    const visit = (text: string): void => {
+      for (const [name, side, i] of text.matchAll(CLASS)) {
+        uses.set(name, (uses.get(name) ?? 0) + 1);
+        if (texts.has(name) || texts.size > MAX_CLASSES) continue;
+        texts.set(name, textOfClass(side, Number(i)));
+        visit(texts.get(name)!);
+      }
+    };
+    visit(type);
+    if (texts.size > MAX_CLASSES) return "any";
+    const isBound = (name: string): boolean => uses.get(name)! > 1 && !mentions(name, /\b__T\d+\b/);
+    const groups: string[][] = [];
+    const depths = new Map<string, number>();
+    const depthOf = (text: string): number =>
+      Math.max(
+        0,
+        ...[...text.matchAll(CLASS)].map(([name]) => {
+          if (!depths.has(name)) {
+            const depth = depthOf(texts.get(name)!);
+            if (isBound(name)) (groups[depth] ??= []).push(name);
+            depths.set(name, isBound(name) ? depth + 1 : depth);
+          }
+          return depths.get(name)!;
+        }),
+      );
+    if (depthOf(type) > MAX_CLASS_DEPTH) return "any";
     const spell = (text: string): string =>
-      text.replace(CLASS, (name, side, i, read) => {
-        const inner = texts.get(name) ?? textOfClass(side, Number(i), read);
-        const found = texts.get(name) ?? spell(read ? readOf(inner) : inner);
-        texts.set(name, found);
-        return /\b__T\d+\b/.test(found) ? found : name;
-      });
-    const body = spell(type);
-    const bound = [...texts].filter(([, text]) => !/\b__T\d+\b/.test(text));
-    return bound.reduceRight(
-      (rest, [name, text]) => `([${text}] extends [infer ${name}] ? ${rest} : never)`,
-      body,
-    );
+      text.replace(CLASS, (name, side, i) =>
+        isBound(name) ? `__${side}${i}` : spell(texts.get(name)!),
+      );
+    return groups.reduceRight((rest, names) => {
+      const bound = names.map((name) => name.replace(CLASS, "infer __$1$2"));
+      const values = names.map((name) => spell(texts.get(name)!));
+      return `([${values.join(", ")}] extends [${bound.join(", ")}] ? ${rest} : never)`;
+    }, spell(type));
   };
   const taken = (pattern: string, type: Text): Text =>
     type && `(${type} extends ${pattern} ? __R : unknown)`;
@@ -1969,7 +2004,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     klass: string,
     { typeArguments }: Partial<ts.ExpressionWithTypeArguments>,
   ): string => {
-    if (/^__S\d+$/.test(klass)) return klass.replace("S", "I");
+    if (ONE_CLASS.test(klass)) return klass.replace("S", "I");
     const made = "(__B extends abstract new (...args: any) => infer __R ? __R : unknown)";
     const first = typeArguments
       ? made
@@ -2052,17 +2087,29 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       (other) => other !== node && !!node.name && lastName(other) === node.name.text,
     );
     if (isMerged) return undefined;
-    if (node.members.length === 0) return base ? typeOfBase(base) : "(new () => object)";
     if (node.members.some(({ kind }) => kind === kinds.IndexSignature)) return undefined;
+    if (classes.length > MAX_CLASSES * 4) return undefined;
     if (reading.has(node)) return unread();
     reading.add(node);
     const whole = base && typeOfBase(base);
+    const applied = (type: string): string =>
+      (node.typeParameters ?? []).reduceRight((text, generic, at) => {
+        const given = made?.typeArguments?.[at];
+        const isInferred = !made || (!made.typeArguments && !!made.arguments?.length);
+        const { defaultType = (generic as { default?: ts.TypeNode }).default } = generic;
+        const read = given ?? (isInferred ? undefined : defaultType);
+        return replaced(text, uniqueName(generic), `(${(read && known(read)) ?? "any"})`);
+      }, type);
+    if (node.members.length === 0) {
+      reading.delete(node);
+      return base ? whole && applied(whole) : "(new () => object)";
+    }
     const [own, statics] = [false, true].map((isStatic) => membersOf(node, isStatic));
     const [ownType, staticType] = [own, statics].map(typeOfMembers);
     reading.delete(node);
     if (base && !whole) return undefined;
-    const local = /^__S(\d+)$/.exec(whole ?? "");
-    const parent = local ? classes[Number(local[1])] : undefined;
+    const local = ONE_CLASS.exec(whole ?? "");
+    const parent = local ? classes[Number(local[2])] : undefined;
     const i = named({
       own: new Map([...(parent?.own ?? []), ...ownType]),
       statics: new Map([...(parent?.statics ?? []), ...staticType]),
@@ -2072,13 +2119,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       isOpen: own.has(undefined) || !!parent?.isOpen,
       isOpenStatic: statics.has(undefined) || !!parent?.isOpenStatic,
     });
-    return (node.typeParameters ?? []).reduceRight((text, generic, at) => {
-      const given = made?.typeArguments?.[at];
-      const isInferred = !made || (!made.typeArguments && !!made.arguments?.length);
-      const { defaultType = (generic as { default?: ts.TypeNode }).default } = generic;
-      const read = given ?? (isInferred ? undefined : defaultType);
-      return replaced(text, uniqueName(generic), `(${(read && known(read)) ?? "any"})`);
-    }, `__S${i}`);
+    return applied(`\uE000S${i}\uE000`);
   };
   const classNamed = (callee: ts.Expression): ts.ClassDeclaration | undefined => {
     const node = unwrapped(callee);
@@ -2225,19 +2266,24 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     const key = JSON.stringify(name);
     return `(${holder} extends infer __H ? 0 extends 1 & __H ? any : __H extends { ${key}: ${type} } ? __R : __H extends { ${key}?: ${type} } ? __R${absent} : unknown : never)`;
   };
-  const propertyOf = (from: string, name: string): string => {
+  const propertyOf = (holder: string, name: string): string => {
     const key = JSON.stringify(name);
-    const [, side, i] = /^__([IS])(\d+)$/.exec(from) ?? [];
+    const [, side, i] = ONE_CLASS.exec(holder) ?? [];
     if (side) {
       const { own, statics, base, baseInstance, isOpen, isOpenStatic } = classes[Number(i)];
       const field = (side === "I" ? own : statics).get(key);
       if (field) return field.isOptional ? `(${field.type} | undefined)` : field.type;
-      if (side === "S" && name === "prototype") return `__I${i}`;
+      if (side === "S" && name === "prototype") return `\uE000I${i}\uE000`;
       const inherited = side === "I" ? baseInstance : base;
       if (side === "I" ? isOpen : isOpenStatic) return "unknown";
-      return inherited ? propertyOf(inherited, name) : "unknown";
+      const [native, prototype] =
+        side === "I" ? ["Object", Object.prototype] : ["Function", Function.prototype];
+      const byDefault = name in prototype ? at(native, key)! : "unknown";
+      if (!inherited) return byDefault;
+      const type = propertyOf(inherited, name);
+      if (byDefault === "unknown") return type;
+      return `(${type} extends infer __V ? unknown extends __V ? ${byDefault} : __V : never)`;
     }
-    const holder = readOf(from);
     if (!holdsRelation(holder)) return at(`NonNullable<${holder}>`, key)!;
     if (!isOfClass(holder)) return member(holder, name, "infer __R");
     return memberOfClass(holder, name, "infer __R", " | undefined");
@@ -2337,13 +2383,13 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       const signature = isEarlierOverload(name, node.arguments)
         ? "{ (...args: any): infer __R; (...args: any): any }"
         : "(...args: any) => infer __R";
-      return (isOfClass(holder) ? memberOfClass : member)(readOf(holder), name, signature);
+      return (isOfClass(holder) ? memberOfClass : member)(holder, name, signature);
     }
     if (ts.isNewExpression(node)) {
       const cls = classNamed(node.expression);
       const klass = cls?.typeParameters ? typeOfClass(cls, node) : typeOf(node.expression);
       const made = taken("abstract new (...args: any) => infer __R", "__C");
-      if (/^__S\d+$/.test(klass ?? "")) return instanceOf(klass!, {});
+      if (ONE_CLASS.test(klass ?? "")) return instanceOf(klass!, {});
       if (!klass || !isOfClass(klass))
         return taken("abstract new (...args: any) => infer __R", klass);
       return `(${klass} extends infer __C ? unknown extends __C ? any : ${made} : never)`;
