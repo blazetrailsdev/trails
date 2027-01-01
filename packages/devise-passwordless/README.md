@@ -93,7 +93,8 @@ with an email only.
 ### Refuse a link for a user with a second factor
 
 Only signing in with a password asks for the code of `@blazetrails/devise-two-factor` or the key of
-`@blazetrails/devise-webauthn`. A hook can refuse the rest, in an initializer:
+`@blazetrails/devise-webauthn`. A hook can refuse the link, in an initializer. This one is for users with
+codes:
 
 <!-- typecheck:setup
 type User = { otp_required_for_login: boolean };
@@ -114,6 +115,10 @@ Manager.prependAfterSetUser(
   },
 );
 ```
+
+**It lets a user who has only a key sign in by link.** If the model has
+`webauthnTwoFactorAuthenticatable`, refuse those too: return early only when
+`!user.otp_required_for_login && !(await user.webauthnCredentials.isAny())`.
 
 Add the words as `devise.failure.second_factor_required`. Prepending matters: the hook then runs before
 the one of `sessionLimitable`, which ends the user's other sessions. `warden.logout` also ends every
