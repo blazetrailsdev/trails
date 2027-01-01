@@ -10,6 +10,7 @@ import {
   gemItems,
   loadGemRegistry,
   parseLockfile,
+  readGemOwners,
   reportGems,
 } from "../lib/deps.js";
 import { resolveLevels } from "../lib/levels.js";
@@ -200,6 +201,54 @@ describe("deps", () => {
     const [row] = classifyGems({ gems: transitive, direct: new Set() }, registry);
     expect(row).toMatchObject({ direct: false });
     expect(gemItems([row]).items).toEqual([]);
+  });
+
+  it("credits the root a family shares to its covered gem", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "app-parity-deps-"));
+    const lock = `GEM
+  remote: https://rubygems.org/
+  specs:
+    aws-eventstream (1.3.0)
+    aws-partitions (1.1000.0)
+    aws-sdk-core (3.211.0)
+      aws-eventstream (~> 1, >= 1.3.0)
+      aws-partitions (~> 1, >= 1.992.0)
+      aws-sigv4 (~> 1.9)
+      jmespath (~> 1, >= 1.6.1)
+    aws-sdk-kms (1.95.0)
+      aws-sdk-core (~> 3, >= 3.210.0)
+      aws-sigv4 (~> 1.5)
+    aws-sdk-s3 (1.169.0)
+      aws-sdk-core (~> 3, >= 3.210.0)
+      aws-sdk-kms (~> 1)
+      aws-sigv4 (~> 1.5)
+    aws-sigv4 (1.10.1)
+      aws-eventstream (~> 1, >= 1.0.2)
+    jmespath (1.6.2)
+    opentelemetry-api (1.4.0)
+    opentelemetry-instrumentation-rails (0.33.0)
+      opentelemetry-api (~> 1.0)
+    opentelemetry-sdk (1.5.0)
+      opentelemetry-api (~> 1.1)
+
+DEPENDENCIES
+  aws-sdk-s3
+  opentelemetry-instrumentation-rails
+  opentelemetry-sdk
+`;
+    try {
+      await writeFile(path.join(dir, "Gemfile.lock"), lock);
+      const ownerOf = await readGemOwners(dir, resolveLevels());
+      for (const name of ["Aws::S3::Client", "Aws::Errors", "OpenTelemetry"]) {
+        expect([name, ownerOf(name)?.isCovered]).toEqual([name, true]);
+      }
+      expect(ownerOf("OpenTelemetry::Instrumentation::Rails")).toEqual({
+        gem: "opentelemetry-instrumentation-rails",
+        isCovered: false,
+      });
+    } finally {
+      await rm(dir, { recursive: true });
+    }
   });
 
   it("names a gem once, and only packages that exist", async () => {

@@ -516,8 +516,14 @@ for (const [name, [written, module]] of Object.entries(${JSON.stringify(STDLIB_C
   include Comparable, Helpful
   extend Helpful
   include Rails.application.routes.url_helpers
+  include Helpful if ENV["A"]
+  class << self
+    include Helpful
+    include Helpful unless defined?(Gone)
+  end
   def new = 1
   def call = 1
+  def self.later = include(Gone)
 end
 class Plain
   include Helpful
@@ -532,6 +538,8 @@ end`,
     expect(book.match(/TODO.*/g)).toEqual([
       "TODO lib/make_book.rb:2: Interactor has no known port",
       "TODO lib/make_book.rb:6: include Rails.application.routes.url_helpers",
+      "TODO lib/make_book.rb:7: include Helpful",
+      "TODO lib/make_book.rb:10: include Helpful",
     ]);
     expect(book).toContain(`  static {
     include(this, Interactor);
@@ -540,6 +548,9 @@ end`,
     include(this, Comparable);
     extend(this, Helpful);
     // TODO lib/make_book.rb:6: include Rails.application.routes.url_helpers
+    // TODO lib/make_book.rb:7: include Helpful
+    extend(this, Helpful);
+    // TODO lib/make_book.rb:10: include Helpful
   }`);
     expect(book).toContain("  new(): never {");
     expect(book).toContain("export class Plain {\n  static {\n    include(this, Helpful);\n  }\n}");
@@ -629,8 +640,9 @@ end`,
     const bin = path.join(ROOT, "packages/activerecord-cli/bin/trails-tsc.js");
     const tsc = spawnSync("node", [bin, "-p", cwd], { cwd: ROOT, encoding: "utf8" });
     expect(tsc).toMatchObject({ status: 0, stdout: "", stderr: "" });
-    const { models } = (await report(app)).levels;
-    expect(models!.score).toBe(100);
+    const result = await report(app);
+    expect(open(result, "models")).toEqual(["Job aasm state { }"]);
+    const { models } = result.levels;
     const names = models!.items.map((i) => i.name).filter((n) => / aasm /.test(n));
     expect(names.sort()).toEqual([
       ...[
@@ -639,7 +651,12 @@ end`,
         "Job aasm state cleaning",
         "Job aasm state move.walking",
       ],
-      ...["Job aasm state running", "Job aasm state sleeping", "Stateful aasm state open"],
+      ...[
+        "Job aasm state running",
+        "Job aasm state sleeping",
+        "Job aasm state { }",
+        "Stateful aasm state open",
+      ],
     ]);
   });
 

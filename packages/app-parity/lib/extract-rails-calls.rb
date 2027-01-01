@@ -214,7 +214,7 @@ class CallVisitor < Prism::Visitor
       found[:receiver][:call] = @indexes[node] if node
     end
     readers = @readers.reject { |found| @entities[found[:owner]][:instance].include?(found[:name].to_sym) }
-    { entities: @entities, calls: @calls, returns: @returns + readers, globals: @globals, constants: @constants }
+    { entities: @entities, calls: @calls, returns: @returns + readers, globals: @globals, lets: @lets, constants: @constants }
   end
 
   def initialize
@@ -229,6 +229,7 @@ class CallVisitor < Prism::Visitor
     @calls = []
     @returns = []
     @globals = []
+    @lets = []
     @readers = []
     @its = {}.compare_by_identity
     @constants = []
@@ -326,7 +327,7 @@ class CallVisitor < Prism::Visitor
 
   def define_let(node)
     name = node.arguments&.arguments&.first&.then { |arg| text_of(arg) }
-    (entity ? entity[:instance] : @globals) << name if name
+    @lets << name if name
   end
 
   def block_side(node)

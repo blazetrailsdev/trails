@@ -148,6 +148,46 @@ describe.runIf(hasRuby)("the model macros of a Rails app", () => {
     ]);
   });
 
+  it("counts the states and events of conditions, loops and machines with no literal name", async () => {
+    const source = `
+      aasm do
+        state :a
+        state :b if FLAG
+        [1].each { state :c }
+        if FLAG
+          event(:go) { transitions from: :a, to: :b if FLAG }
+        end
+      end
+      aasm(MACHINE) { state :walking }
+    `;
+    const dir = await mkdtemp(path.join(tmpdir(), "app-parity-models-"));
+    try {
+      await mkdir(path.join(dir, "app/models"), { recursive: true });
+      await writeFile(path.join(dir, "app/models/post.rb"), `class Post\n${source}\nend`);
+      const files = await extractRuby({ rubyRoot: dir, levels: resolveLevels() });
+      const ruby = files["app/models/post.rb"];
+      const names = (port: string) => {
+        const { items, extra } = compareMacros(ruby.models!, tsMacros(port, "post.ts"));
+        return [items.map((i) => `${i.name} ${i.status}`).sort(), extra];
+      };
+      const port = `class Post { static {
+        this.aasm((aasm) => {
+          aasm.state("a");
+          if (FLAG) aasm.state("b");
+          [1].forEach(() => aasm.state("c"));
+          if (FLAG) aasm.event("go", () => {});
+        });
+        this.aasm(MACHINE, (aasm) => { aasm.state("walking"); });
+      } }`;
+      const all = ["event go", "state <non-literal>.walking", "state a", "state b", "state c"];
+      expect(names(port)).toEqual([all.map((n) => `Post aasm ${n} matched`), []]);
+      const [missing] = names(port.replace(/if \(FLAG\) aasm.state.*/, ""));
+      expect(missing).toContain("Post aasm state b missing");
+    } finally {
+      await rm(dir, { recursive: true });
+    }
+  });
+
   it("merges the options of with_options, the call's own winning", async () => {
     expect(
       await macros(`

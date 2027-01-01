@@ -79,6 +79,7 @@ export interface CallFile {
   calls: Call[];
   returns: Return[];
   globals?: string[];
+  lets?: string[];
   constants: { name: string; line: number; owner: string }[];
 }
 
@@ -193,6 +194,9 @@ const RELATION_RETURNS = /^(all|unscoped|load|load_async|reload)$/;
 const TEST_DIR = /^(?:.*\bengines\/[^/]+\/)?(?:(?!(?:app|lib)\/)[^/]+\/)*?(?:test|spec)\//;
 
 const SPEC_HOSTS: readonly (readonly [directory: string, host: string])[] = [
+  ["requests", "ActionDispatch::IntegrationTest"],
+  ["integration", "ActionDispatch::IntegrationTest"],
+  ["api", "ActionDispatch::IntegrationTest"],
   ["controllers", "ActionController::TestCase"],
   ["mailers", "ActionMailer::TestCase"],
   ["jobs", "ActiveJob::TestCase"],
@@ -288,8 +292,9 @@ export class Resolver {
       if (names.gems?.has(gem)) this.#addGem(gem, entities);
     }
     const { singularize } = names.inflector;
-    for (const [file, { entities, returns, globals = [] }] of Object.entries(calls)) {
-      for (const name of globals) this.#globals.add(`${globalScope(file)} ${name}`);
+    for (const [file, { entities, returns, globals = [], lets = [] }] of Object.entries(calls)) {
+      const named = this.#isSpec(file) ? [...globals, ...lets] : globals;
+      for (const name of named) this.#globals.add(`${globalScope(file)} ${name}`);
       if (/(^|\/)app\/helpers\//.test(file)) this.#helpers.push(...Object.keys(entities));
       for (const [name, entity] of Object.entries(entities)) {
         if (!own(this.#files, name)) (this.#models[(this.#files[name] = file)] ??= []).push(name);
@@ -600,7 +605,7 @@ export class Resolver {
     const hosts = known ?? (TEST_DIR.test(file) ? ["ActiveSupport::TestCase"] : []);
     if (known === undefined && this.#isSpec(file)) {
       const inferred = SPEC_HOSTS.find(([directory]) => file.includes(`spec/${directory}/`));
-      hosts.unshift(inferred?.[1] ?? "ActionDispatch::IntegrationTest");
+      if (inferred) hosts.unshift(inferred[1]);
     }
     return hosts.includes(VIEW) ? [...this.#helpers, ...hosts] : hosts;
   }

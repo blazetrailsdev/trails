@@ -178,7 +178,7 @@ class StateMachine < MacroCall
 
   def row
     name, = names_of(@positional)
-    { macro: :aasm, name: name || "default", options: pairs(@options), line: @line, statements: statements_of(@body, :machine) }
+    { macro: :aasm, name: name.is_a?(Hash) ? NON_LITERAL : name || "default", options: pairs(@options), line: @line, statements: statements_of(@body, :machine), **(name.is_a?(Hash) ? { constant: name["$constant"] } : {}) }
   end
 
   def initialize(node)
@@ -197,10 +197,15 @@ class StateMachine < MacroCall
     block.body.body.map { |node| statement(node, dsl, receivers) }
   end
 
+  def known?(node, dsl, receivers) = node.is_a?(Prism::CallNode) && DSLS[dsl].key?(node.name) && receivers.include?(node.receiver&.slice || "self")
+
+  def statements_in(node, dsl, receivers)
+    node.compact_child_nodes.flat_map { |child| known?(child, dsl, receivers) ? [statement(child, dsl, receivers)] : statements_in(child, dsl, receivers) }
+  end
+
   def statement(node, dsl, receivers)
     line = node.location.start_line
-    is_known = node.is_a?(Prism::CallNode) && DSLS[dsl].key?(node.name) && receivers.include?(node.receiver&.slice || "self")
-    return { call: nil, source: node.slice.lines.first.strip, line: } unless is_known
+    return { call: nil, source: node.slice.lines.first.strip, line:, statements: statements_in(node, dsl, receivers) } unless known?(node, dsl, receivers)
 
     nested = DSLS[dsl][node.name]
     *args, last = node.arguments&.arguments
@@ -492,7 +497,8 @@ class AppVisitor < Prism::Visitor
     @owners.push(node.constant_path.slice)
     @owned[@owners.join("::")] ||= { class: in_class, superclass:, abstract: false, line: node.location.start_line, namespace: true }
     @owned[@owners.join("::")][:namespace] &&= superclass.nil? && namespace?(node.body, in_class)
-    (@owned[@owners.join("::")][:mixins] ||= []).concat(mixins_of(node.body)) if in_class && mixins_of(node.body).any?
+    mixins = in_class ? mixins_of(node.body) : []
+    (@owned[@owners.join("::")][:mixins] ||= []).concat(mixins) if mixins.any?
     saved = [@singleton, @in_class, @declaring, @on_instance]
     @singleton = 0
     @on_instance = false
@@ -506,12 +512,34 @@ class AppVisitor < Prism::Visitor
     @owners.pop
   end
 
-  def mixins_of(body)
-    macros = @model_file ? %i[extend] : %i[include extend]
-    calls = body.is_a?(Prism::StatementsNode) ? body.body.grep(Prism::CallNode) : []
-    calls.select { |call| macros.include?(call.name) && call.arguments && [NilClass, Prism::SelfNode].include?(call.receiver.class) }.map do |call|
-      { macro: call.name, names: call.arguments.arguments.map { |arg| arg.slice.lines.first.strip }, line: call.location.start_line }
+  def mixins_of(body, in_singleton: false, nested: false)
+    return [] unless body
+
+    nodes = body.is_a?(Prism::StatementsNode) ? body.body : [body]
+    nodes.flat_map do |node|
+      case node
+      when Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::LambdaNode then []
+      when Prism::SingletonClassNode
+        node.expression.is_a?(Prism::SelfNode) && !in_singleton ? mixins_of(node.body, in_singleton: true, nested:) : []
+      else
+        next mixin(node, in_singleton, nested) if mixin?(node, in_singleton)
+        next [] if node.is_a?(Prism::CallNode) && %i[new included class_methods].include?(node.name)
+
+        node.compact_child_nodes.flat_map { |child| mixins_of(child, in_singleton:, nested: true) }
+      end
     end
+  end
+
+  def mixin?(node, in_singleton)
+    macros = @model_file && !in_singleton ? %i[extend] : %i[include extend]
+    node.is_a?(Prism::CallNode) && macros.include?(node.name) && node.arguments && [NilClass, Prism::SelfNode].include?(node.receiver.class)
+  end
+
+  def mixin(node, in_singleton, nested)
+    macro = in_singleton ? :extend : node.name
+    unwritten = nested || (in_singleton && node.name == :extend)
+    source = { source: node.slice.lines.first.strip } if unwritten
+    [{ macro:, names: node.arguments.arguments.map { |arg| arg.slice.lines.first.strip }, line: node.location.start_line, **source.to_h }]
   end
 
   def namespace?(body, in_class)

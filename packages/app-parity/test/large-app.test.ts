@@ -917,6 +917,8 @@ end`;
         "rails/app/models/book.rb": "class Book < ApplicationRecord; end",
         "rails/spec/models/book_spec.rb": spec,
         "rails/spec/requests/books_spec.rb": 'RSpec.describe("a") { it { get "/" } }',
+        "rails/spec/models/page_spec.rb": 'RSpec.describe("a") { it { get "/" } }',
+        "rails/lib/own.rb": "class Own; let(:bar) { 1 }; def a = bar; end",
       };
       const gems = ["rspec-core", "rspec-expectations", "rspec-mocks", "rspec-rails"];
       const { levels, covered } = await usesOf({
@@ -924,7 +926,11 @@ end`;
         "rails/Gemfile.lock": lockOf(...gems, "factory_bot"),
       });
       expect(levels.tests!.calls).toBe(1);
-      expect(namesOf(levels.tests!)).toEqual(["spec/models/book_spec.rb.nothing_here"]);
+      expect(namesOf(levels.tests!)).toEqual([
+        "spec/models/book_spec.rb.nothing_here",
+        "spec/models/page_spec.rb.get",
+      ]);
+      expect(namesOf(levels.other!).sort()).toEqual(["Own.bar", "Own.let"]);
       expect(covered(levels.tests!)).toMatchObject({
         ...{ let: "rspec-core", it: "rspec-core", expect: "rspec-expectations" },
         ...{ be_open: "rspec-expectations", "expect.not_to": "rspec-expectations" },

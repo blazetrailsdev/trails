@@ -233,8 +233,12 @@ const machineItem = (machine: string, call: string, name: unknown) => ({
   options: {},
 });
 
-function rubyMachineItems({ name: machine, statements = [] }: RubyMacro): RubyMacro[] {
+function rubyMachineItems(row: RubyMacro): RubyMacro[] {
+  const { name: machine, statements = [] } = row;
   return statements.flatMap(({ line, ...statement }) => {
+    if (statement.call === null) {
+      return rubyMachineItems({ ...row, statements: statement.statements });
+    }
     if (statement.call !== "state" && statement.call !== "event") return [];
     const { call, args } = statement;
     const names = call === "state" ? args : args.slice(0, 1);
@@ -243,7 +247,9 @@ function rubyMachineItems({ name: machine, statements = [] }: RubyMacro): RubyMa
 }
 
 function tsMachineItems(args: readonly ts.Expression[]): Omit<TsMacro, "owner">[] {
-  const machine = args[0] && ts.isStringLiteralLike(args[0]) ? args[0].text : "default";
+  const [first] = args;
+  const isNamed = first && !ts.isObjectLiteralExpression(first) && !isFunction(first);
+  const machine = !isNamed ? "default" : ts.isStringLiteralLike(first) ? first.text : NON_LITERAL;
   const block = args.find(isFunction);
   const receiver = parameterName(block);
   const found: Omit<TsMacro, "owner">[] = [];

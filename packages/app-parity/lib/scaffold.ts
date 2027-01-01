@@ -707,11 +707,13 @@ class ScaffoldedFile {
     });
   }
 
-  private machine({ name, options, line, statements = [] }: RubyMacro, owner: string): string {
+  private machine(row: RubyMacro, owner: string): string {
+    const { name, constant, options, line, statements = [] } = row;
+    const named = constant === undefined ? name : { $constant: constant };
     const isClass = this.info.owners?.[owner]?.class === true;
     const host = isClass ? "this" : `(this as unknown as ${this.use("type AASMClass", AASM)})`;
     const args = [
-      ...(name === "default" ? [] : [this.machineValue(name, "", line, owner)]),
+      ...(name === "default" ? [] : [this.machineValue(named, "", line, owner)]),
       ...this.machineOptions(options, line, owner),
       ...(statements.length > 0 ? [this.machineBlock(statements, "aasm", owner)] : []),
     ];
@@ -766,7 +768,8 @@ class ScaffoldedFile {
     return JSON.stringify(isCallback ? methodName(value) : value);
   }
 
-  private mixin({ macro, names, line }: RubyMixin, owner: string): string[] {
+  private mixin({ macro, names, line, source }: RubyMixin, owner: string): string[] {
+    if (source !== undefined) return [`// TODO ${this.rubyFile}:${line}: ${source}`];
     return [...names].reverse().map((name) => {
       if (!isConstant(name)) return `// TODO ${this.rubyFile}:${line}: ${macro} ${name}`;
       if (macro === "include") {

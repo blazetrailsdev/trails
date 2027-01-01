@@ -57,6 +57,7 @@ export interface RubyMixin {
   macro: "include" | "extend";
   names: string[];
   line: number;
+  source?: string;
 }
 
 export interface RubyOwner {
@@ -119,10 +120,11 @@ export interface RubyMacro {
   joined?: boolean;
   hook?: boolean;
   statements?: MachineStatement[];
+  constant?: string;
 }
 
 export type MachineStatement =
-  | { call: null; source: string; line: number }
+  | { call: null; source: string; line: number; statements: MachineStatement[] }
   | {
       call: string;
       args: unknown[];

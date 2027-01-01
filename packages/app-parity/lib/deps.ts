@@ -229,7 +229,10 @@ export async function readGemOwners(rubyRoot: string, levels: App["levels"]): Pr
   );
   const unported = rows.filter((row) => !row.isCovered && row.gem.includes("-"));
   const prefixed = new Map(
-    [...unported, ...inFamily].reverse().map((owner) => [plain(owner.gem.split("-")[0]), owner]),
+    [...unported.reverse(), ...inFamily.reverse()].map((owner) => [
+      plain(owner.gem.split("-")[0]),
+      owner,
+    ]),
   );
   const frameworks = new Set(
     Object.keys(registry.ported)

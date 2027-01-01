@@ -179,7 +179,7 @@ pnpm trails-parity scaffold
   throws. A statement the DSL does not have, such as a loop, becomes a `TODO` comment. Its types need
   [`trails-tsc`](../aasm/README.md#types).
 - The `include` and `extend` calls of any class are written, such as `include Singleton`. One whose argument is not a
-  constant becomes a `TODO` comment.
+  constant, or that a condition or loop makes, becomes a `TODO` comment.
 - An instance method `new` is written as `new()`, and `initialize` as the constructor.
 - A method that replaces a property or accessor of a class trails ports, such as `message` of `StandardError`, is
   written as a getter, with a setter when the class also defines the Ruby writer. When it does not, and the member can
@@ -391,7 +391,7 @@ hooks and `extend(X, Concern).included(null, function () { })`. Options an enclo
 are merged in. No model is imported or run.
 
 Each state and event of an `aasm` block is an item, matched with the `aasm.state(…)` or `aasm.event(…)` of the same name inside
-`this.aasm(…)`. Those of a named machine, `aasm(:move)`, are listed as `move.walking`. Options, transitions and callbacks
+`this.aasm(…)`, also in a condition or loop. Those of a named machine, `aasm(:move)`, are listed as `move.walking`. Options, transitions and callbacks
 inside the block are not compared, nor are they macros of the model.
 
 The macro is one item. Each option that differs is one more, named by its trails key, such
@@ -572,7 +572,7 @@ of calls and where they are. With `--level` or `--missing` it also lists:
   The app's own method of the same name wins.
 
   In the specs of an app with `rspec-core`, so are the methods and matchers of RSpec and rspec-rails, and `create`, `build`
-  and the like with `factory_bot`. A name that a file defines with `let`, `subject` or `def` is the file's own.
+  and the like with `factory_bot`. Only a spec under `requests/`, `integration/` or `api/` has the methods of an integration test. A name that a file defines with `let`, `subject` or `def` is the file's own.
 
 The files of the `schema` level are not read for readiness: their calls are the schema itself, which that level compares. The
 columns of each dump, `db/schema.rb` or `db/structure.sql`, are attributes of its models. A table of a `structure.sql` that the
