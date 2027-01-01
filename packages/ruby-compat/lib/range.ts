@@ -341,6 +341,7 @@ export class Range<T = unknown> {
    * Ruby, where JS `===` sees two distinct objects.
    */
   equals(other: unknown): boolean {
+    if (this === other) return true;
     if (!(other instanceof Range)) return false;
     const begin: unknown = rbEqual(this.begin, other.begin);
     /** @inventedArm if — PERMANENT */

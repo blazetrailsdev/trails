@@ -360,6 +360,12 @@ describe("rbEqual over an element whose equals is async", () => {
     );
   });
 
+  it("answers true for Range#== on the same object before comparing its endpoints", () => {
+    const range = new Range(NaN, null);
+    expect(range.equals(range)).toBe(true);
+    expect(range.equals(new Range(NaN, null))).toBe(false);
+  });
+
   it("raises from each === walk instead of matching the promise", () => {
     const message = "== answered a promise for the receiver of ===";
     const lazy = () => new Lazy<unknown>([1], null, (y, v) => y.yield(v));
