@@ -976,7 +976,8 @@ const r: any = new Resets(); r.use(Post); r[name]();
 const { s } = { s: new S() }; s.f(Post); s.g(User);
 ${logs}({ s: o.s } = { s: new S() }); o.s.f(Post); ## ${logs}const d: {} = { s: new S() }; ${assign}
 const r = new Resets(); r.model = Post; r.reset();
-${logs}Reflect.set(o, "s", new S()); o.s.f(Post);`;
+${logs}(o as any).s = new S(); o.s.f(Post); ## ${logs}o!.s = new S(); o.s.f(Post);
+${logs}(o).s = new S(); o.s.f(Post); ## ${logs}Reflect.set(o, "s", new S()); o.s.f(Post);`;
     test.each(linkedForms.split(/ ## |\n/))("%s in a linked file writes to one model", (write) => {
       expectOnlyPost(linkedApp(write, ""));
     });

@@ -116,7 +116,7 @@ const assignments = bySource((sourceFile) =>
     .flatMap(({ left, right }) =>
       nodesIn(left)
         .filter(ts.isIdentifier)
-        .filter((name) => !isAccess(name.parent))
+        .filter((name) => !isAccess(wrapping(name).parent))
         .map((name) => ({ name, value: right })),
     ),
 );
