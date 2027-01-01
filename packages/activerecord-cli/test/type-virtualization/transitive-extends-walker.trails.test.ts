@@ -1000,6 +1000,8 @@ const r = new Resets(); r.model = Post; r.reset();
 ${logs}(o as any).s = new S(); o.s.f(Post); ## ${logs}o!.s = new S(); o.s.f(Post);
 ${logs}(o).s = new S(); o.s.f(Post); ## ${logs}Reflect.set(o, "s", new S()); o.s.f(Post);
 ${hidden}
+(await new Promise<any>((r) => r(new S()))).f(Post); ## const o: any = new Object(new S()); o.f(Post);
+const p = new Promise<any>((r) => r(new S())); p.then((s: any) => s.f(Post));
 class K { set model(k: any) { k.x = []; } } app.fill(new K(), Post); ## app.fill(Post, new S());
 class K { model(k: any) { k.x = []; } } app.fill(new K(), Post); ## app.fill(new Resets(), Post);
 class H { constructor(private s: any = new Logs()) {} go() { this.s.f(Post); } } new H(make()).go();

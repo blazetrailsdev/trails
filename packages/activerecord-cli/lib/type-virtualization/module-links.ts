@@ -420,7 +420,7 @@ function valuesIn(
       if (held.kind === ts.SyntaxKind.TypeReference) return [held];
       if (isSpread(held)) return itemsIn(through([held.expression]));
       const made = ts.isNewExpression(held) ? held.expression.getText() : "";
-      const isKnown = /^(Weak)?(Map|Set)$/.test(made);
+      const isKnown = COLLECTION.test(made);
       const isList = isKnown || ts.isArrayLiteralExpression(held);
       if (!isList && isUnread(held, link)) return [held];
       const added = isKnown ? opened(itemsAdded(held, link)) : [];
@@ -572,6 +572,7 @@ function valuesIn(
   return [node];
 }
 
+const COLLECTION = /^(Weak)?(Map|Set)$/;
 const TAKES_ITEM = /^(at|get|pop|shift|find|findLast)$/;
 const KEEPS_ITEMS = /^(filter|slice|concat|reverse|sort|to(Reversed|Sorted)|values|catch|finally)$/;
 const ADDS_ITEM = ["push", "unshift", "add", "set", "splice", "fill"];
@@ -879,7 +880,7 @@ const NEVER_MADE =
 function isUnread(value: ts.Node, link: Link): boolean {
   if (ts.isNewExpression(value))
     return (
-      !isBuiltIn(value.expression) &&
+      !isBuiltIn(value.expression, COLLECTION) &&
       !valuesOf(link)(value.expression).every((v) => isClass(v) || isSelf(v))
     );
   if (isSelf(value)) return memberAround(value) === undefined;
@@ -1397,16 +1398,16 @@ const BUILT_IN =
 const BUILT_IN_HOLDER =
   /^(Object|Reflect|JSON|Math|Promise|Array|String|Number|Boolean|Symbol|(Weak)?(Map|Set))$/;
 
-function isBuiltIn(root: ts.Node): boolean {
+function isBuiltIn(root: ts.Node, ...names: readonly RegExp[]): boolean {
   const isGlobal = ts.isIdentifier(root) && !isImported(root) && !bindingOf(root);
-  return isGlobal && [BUILT_IN, BUILT_IN_HOLDER].some((p) => p.test(root.getText()));
+  return isGlobal && names.some((name) => name.test(root.getText()));
 }
 
 function isUnreadCall({ expression }: Called, link: Link): boolean {
   const callee = unwrapped(expression);
   let root: ts.Node = callee;
   while (isAccess(root) || ts.isCallExpression(root)) root = unwrapped(root.expression);
-  if (isBuiltIn(root)) return false;
+  if (isBuiltIn(root, BUILT_IN, BUILT_IN_HOLDER)) return false;
   const values = valuesOf(link)(callee);
   if (values.some((value) => isFunction(value) || isClass(value) || isSelf(value))) return false;
   const holder = isAccess(callee) ? valuesOf(link)(callee.expression) : values;
