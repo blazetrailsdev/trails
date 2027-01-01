@@ -1,9 +1,7 @@
 import { mkdtempSync, rmSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-// @ts-expect-error -- ruby-compat cannot depend on the package that seats strftime
-import "@blazetrails/date";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ArgumentError } from "../../lib/argument-error.js";
 import { File } from "../../lib/file.js";
 import { IO, STDERR, STDOUT } from "../../lib/io.js";
@@ -11,11 +9,17 @@ import { Logger } from "../../lib/logger.js";
 import { TEMPORAL_METHOD_TABLE } from "../../lib/object.js";
 import { stderr } from "../../lib/process-adapter.js";
 
-const strftime = (time: Date, format: string) =>
-  (TEMPORAL_METHOD_TABLE.Date.strftime as (time: Date, format: string) => string)(
-    new Date(+time - time.getTimezoneOffset() * 60_000),
-    format,
-  );
+const seat = TEMPORAL_METHOD_TABLE.Date;
+const strftime = (time: Date, format: string) => {
+  const [, Y, m, d, H, M, S] = /(....)-(..)-(..)T(..):(..):(..)/.exec(time.toISOString())!;
+  const fields: Record<string, string> = { Y, m, d, H, M, S, F: `${Y}-${m}-${d}`, "6N": "000000" };
+  return format.replace(/%(6N|\w)/g, (_, field: string) => fields[field]);
+};
+const local = (format: string) =>
+  strftime(new Date(Date.now() - new Date().getTimezoneOffset() * 60_000), format);
+
+beforeAll(() => void (TEMPORAL_METHOD_TABLE.Date = { ...seat, strftime }));
+afterAll(() => void (TEMPORAL_METHOD_TABLE.Date = seat));
 
 describe("TestLogDevice", () => {
   const d = (log: unknown, opt = {}) => new Logger.LogDevice(log, opt);
@@ -164,7 +168,7 @@ describe("TestLogDevice", () => {
   });
 
   it("test_shifting_age", () => {
-    const yyyymmdd = strftime(new Date(), "%Y%m%d");
+    const yyyymmdd = local("%Y%m%d");
     const names = [".", ".1", ".2"].map((n) => `${filename}.${yyyymmdd}${n === "." ? "" : n}`);
     const logger = new Logger(filename, "now");
     expect(exist(filename, ...names)).toEqual([true, false, false, false]);
@@ -180,7 +184,7 @@ describe("TestLogDevice", () => {
   it("test_shifting_period_suffix", () => {
     for (const shiftPeriodSuffix of ["%Y-%m-%d", "%Y"]) {
       const logger = new Logger(filename, "now", 1048576, { shiftPeriodSuffix });
-      const name = `${filename}.${strftime(new Date(), shiftPeriodSuffix)}`;
+      const name = `${filename}.${local(shiftPeriodSuffix)}`;
       for (let i = 0; i < 3; i++) logger.info("0".repeat(15));
       expect(exist(filename, name, `${name}.1`, `${name}.2`)).toEqual([true, true, true, true]);
       logger.close();
