@@ -66,7 +66,7 @@ export function planDryRuns(
   return { run: queue.slice(0, left), waiting: queue.slice(left), reported };
 }
 
-const CEILING = 1000;
+const CEILING = 2000;
 const FIXED = 200;
 const PER_SEED_ROW = 10;
 const PER_RED_GATE = 20;
@@ -97,7 +97,7 @@ export function estimatedLines(report: BumpReport): number {
 
 /**
  * RFC 0284, "Which reports flip without a burn-down RFC", against the PR ceiling
- * agents work to (btwhooks' `PR_MAX_LOC`, 1000). A report that measured
+ * agents work to (btwhooks' `PR_MAX_LOC`, 2000). A report that measured
  * no package cannot show that its reds fit one PR, so it is a ledger.
  */
 export function labelOf(report: BumpReport): "empty" | "one PR" | "ledger" {
