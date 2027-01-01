@@ -4,8 +4,8 @@ export class Account extends Base {
   declare authenticate: (unencryptedPassword: unknown) => false | this;
   declare passwordResetToken: string;
   declare passwordResetTokenExpiresIn: import("@blazetrails/activesupport").Duration;
-  declare static findByPasswordResetToken: (token: unknown) => Promise<Account | null>;
-  declare static findByPasswordResetTokenBang: (token: unknown) => Promise<Account>;
+  declare static findByPasswordResetToken: <T>(this: { prototype: T }, token: unknown) => Promise<T | null>;
+  declare static findByPasswordResetTokenBang: <T>(this: { prototype: T }, token: unknown) => Promise<T>;
   declare recoveryPinSalt: string | null;
   declare authenticateRecoveryPin: (unencryptedPassword: unknown) => false | this;
   declare theme_optionsChanged: () => boolean;

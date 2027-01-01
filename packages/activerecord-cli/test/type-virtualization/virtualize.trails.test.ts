@@ -24,6 +24,7 @@ import * as activeStorage from "../../../activestorage/lib/model-macros.js";
 import * as stateMachines from "../../../state-machines/lib/model-macros.js";
 import * as stateMachineScopes from "../../../state-machines-activerecord/lib/model-macros.js";
 import { modelMacros } from "../../lib/type-virtualization/model-macros.js";
+import { AR_BASE } from "../../lib/type-virtualization/resolve-target.js";
 import { tsApi } from "../../lib/type-virtualization/ts-api.js";
 
 const MACROS = modelMacros([aasm, actionText, activeStorage, stateMachines, stateMachineScopes]);
@@ -1488,6 +1489,36 @@ describe("virtualize — materializing-generator gaps", () => {
     expect(virtualize(src, "file.ts", { attributesNullable: true }).text).toContain(
       "get content(): string | null;",
     );
+  });
+
+  test.each([
+    ["hasMany", "hasMany", "declare owners: .*AssociationProxy<Robot>;"],
+    ["hasOne", "hasMany", "declare owners: .*AssociationProxy<Robot>;"],
+    ["hasMany", "belongsTo", "get owners\\(\\): Robot \\| null"],
+  ])("types the last of two associations of one name, %s then %s", (first, last, expected) => {
+    const src =
+      "class Post extends Base {\n" +
+      "  static {\n" +
+      `    this.${first}("owners", { className: "User" });\n` +
+      `    this.${last}("owners", { className: "Robot" });\n` +
+      "  }\n" +
+      "}\n";
+    const { text } = virtualize(src, "file.ts");
+    expect(text).toMatch(new RegExp(expected));
+    expect(text.match(/(declare owners:|get owners\()/g)).toHaveLength(1);
+    expect(text).not.toMatch(/\bUser\b(?!" \})/);
+  });
+
+  const USER = `this.belongsTo("owner", { className: "User" });`;
+  const DELEGATED = `this.delegatedType("owner", { types: ["Robot"] });`;
+  test.each([
+    ["a delegatedType after an association", USER + DELEGATED, AR_BASE],
+    ["an association after a delegatedType", DELEGATED + USER, "User"],
+  ])("types the last of two associations, %s", (_, body, expected) => {
+    const { text } = virtualize(`class Post extends Base {\n  static { ${body} }\n}\n`, "file.ts");
+    expect([...text.matchAll(/get owner\(\): (.*?) \|/g)].map((m) => m[1])).toEqual([expected]);
+    for (const name of ["static ownerTypes", "ownerClass", "ownerName", "buildOwner", "robot"])
+      expect(text).toContain(`declare ${name}: `);
   });
 
   test("classNameAliases resolves association targets registered under an alias", () => {

@@ -1439,6 +1439,242 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
       },
     );
 
+    test.each([
+      ["before", "include(this, Acc); OWN", "ApplicationRecord"],
+      ["after", "OWN include(this, Acc);", "User"],
+    ])(
+      "types the last of two associations with the hook included %s the class's",
+      (_, body, expected) => {
+        const app = concern(
+          `base.hasMany("owners", { className: "User" });`,
+          "",
+          `\n  static { ${body.replace("OWN", `this.hasMany("owners", { className: "ApplicationRecord" });`)} }\n`,
+        );
+        const found = readers(app, "post", /declare owners: .*AssociationProxy<(.*)>;/);
+        expect(found).toEqual([expected, expected]);
+      },
+    );
+
+    test.each([
+      [
+        "leaves an association to the class when its superclass includes the concern",
+        `extend({}, Concern);\nAcc.included(null, function () { this.belongsTo("owner", { className: "ApplicationRecord" }); })`,
+        "User",
+      ],
+      [
+        "types the association of a module's hook that a superclass has run too",
+        `defineModule({ [included](base) { base.belongsTo("owner", { className: "ApplicationRecord" }); } })`,
+        "ApplicationRecord",
+      ],
+    ])("%s", (_, acc, expected) => {
+      const own = `this.belongsTo("owner", { className: "User" });`;
+      const app = concern("", "", `\n  static { ${own} include(this, Acc); }\n`);
+      app["app/models/post/acc.ts"] = `export const Acc = ${acc};\n`;
+      app["app/models/application-record.ts"] =
+        `import { Acc } from "./post/acc.js";\n${record(" static { include(this, Acc); } ")}`;
+      const found = readers(app, "post", /owner\(\): (\w+) \|/);
+      expect(found).toEqual([expected, expected]);
+    });
+
+    test("leaves what a superclass's concern adds to the superclass", () => {
+      const inherits = (hook: string, own: string, pattern: RegExp): (string | undefined)[] => {
+        const app = concern("");
+        app["app/models/post/acc.ts"] = x(
+          `export const Acc = extend({}, Concern);\nAcc.included(null, function () { ${hook} });\n`,
+        );
+        app["app/models/application-record.ts"] =
+          `import { Acc } from "./post/acc.js";\n${record(x(` static { include(this, Acc); ${own} } `))}`;
+        return readers(app, "post", pattern);
+      };
+      const none = [undefined, undefined];
+      const owner = (className: string) =>
+        `this.belongsTo("owner", { className: "${className}" });`;
+      expect(inherits(owner("ApplicationRecord"), owner("User"), /(owner)\(\):/)).toEqual(none);
+      const scope = (type: string) =>
+        `this.scope("recent", function (a: ${type}) { return this; });`;
+      expect(inherits(scope("string"), scope("number"), /static (recent):/)).toEqual(none);
+      expect(inherits(`this.x = ["sent_at"];`, "", SENT_AT)).toEqual([TIME, TIME]);
+      expect(inherits(`this.x = ["sent_at"];`, "this.x = [];", SENT_AT)).toEqual([TWZ, TWZ]);
+    });
+
+    test.each([
+      ["serialize", `this.serialize("sent_at");`, "unknown"],
+      ["attribute", `this.attribute("sent_at", "string");`, "string"],
+      ["enum", `this.enum("sent_at", { a: 0, b: 1 });`, `"a" | "b"`],
+    ])("types a column by a superclass's %s", (_, call, expected) => {
+      const typed = (parent: string, body: string) => {
+        const app = concern("", "", body);
+        app["app/models/post/acc.ts"] =
+          `export const Acc = extend({}, Concern);\nAcc.included(null, function () { ${call} });\n`;
+        app["app/models/application-record.ts"] =
+          `import { Acc } from "./post/acc.js";\n${record(` static { ${parent} } `)}`;
+        return readers(app, "post", SENT_AT);
+      };
+      const OWN = `\n  static { this.attribute("sent_at", "integer"); }\n`;
+      expect(typed("include(this, Acc);", INCLUDE)).toEqual([expected, expected]);
+      expect(typed("include(this, Acc);", "")).toEqual([expected, expected]);
+      expect(typed(call, "")).toEqual([expected, expected]);
+      expect(typed(call, OWN)).toEqual(["number", "number"]);
+    });
+
+    const beside = (hook: string, parent: string, body = INCLUDE) => {
+      const app = concern("", "", body);
+      app["app/models/post/acc.ts"] =
+        `export const Acc = extend({}, Concern);\nAcc.included(null, function () { ${hook} });\n`;
+      app["app/models/application-record.ts"] =
+        `import { Acc } from "./post/acc.js";\n${record(` static { ${parent} } `)}`;
+      return app;
+    };
+
+    test("types a superclass's aliasAttribute by the class's own column", () => {
+      const alias = `this.aliasAttribute("happened", "sent_at");`;
+      const HAPPENED = /get happened\(\): (.*);/;
+      for (const app of [
+        beside(alias, "include(this, Acc);"),
+        beside(alias, "include(this, Acc);", ""),
+        beside("", alias, ""),
+      ])
+        expect(readers(app, "post", HAPPENED)).toEqual([TWZ, TWZ]);
+      const own = `\n  static { this.attribute("read", "string"); this.aliasAttribute("happened", "read"); }\n`;
+      expect(readers(beside("", alias, own), "post", HAPPENED)).toEqual(["string", "string"]);
+    });
+
+    describe("over a superclass's attribute without a column", () => {
+      const NICK = `this.attribute("nick", "string");`;
+      test.each([
+        ["aliasAttribute", `this.aliasAttribute("handle", "nick");`, "handle", "string"],
+        ["enum", `this.enum("nick", { a: 0 });`, "nick", `"a"`],
+        [
+          "an alias of an enum",
+          `this.enum("nick", { a: 0 }); this.aliasAttribute("handle", "nick");`,
+          "handle",
+          `"a"`,
+        ],
+        [
+          "an alias of serialize",
+          `this.serialize("nick"); this.aliasAttribute("handle", "nick");`,
+          "handle",
+          "unknown",
+        ],
+      ])("types the class's own %s", (_, own, name, expected) => {
+        const reader = new RegExp(`get ${name}\\(\\): (.*);`);
+        const body = (include: string) => `\n  static { ${include} ${own} }\n`;
+        for (const app of [
+          beside(NICK, "include(this, Acc);", body("include(this, Acc);")),
+          beside(NICK, "include(this, Acc);", body("")),
+          beside("", NICK, body("")),
+        ])
+          expect(readers(app, "post", reader)).toEqual([expected, expected]);
+      });
+
+      test.each([
+        ["serialize", NICK, `this.serialize("nick");`],
+        [
+          "an enum of another type",
+          `this.attribute("nick", "integer");`,
+          `this.enum("nick", { a: 0 });`,
+        ],
+        ["an inherited alias", NICK + `this.aliasAttribute("handle", "nick");`, ""],
+      ])("keeps the superclass's reader for %s", (_, parent, own) => {
+        const app = beside("", parent, `\n  static { ${own} }\n`);
+        expect(readers(app, "post", /get (nick|handle)\(\):/)).toEqual([undefined, undefined]);
+      });
+
+      test.each([
+        ["fewer keys", "{ a: 0, b: 1 }", "", "{ a: 0 }", `"a"`],
+        ["more keys", "{ a: 0 }", "", "{ a: 0, b: 1 }", undefined],
+        ["keys it cannot read", "{ a: 0 }", "", "KEYS", undefined],
+        ["keys of an intermediate class only", "{ a: 0 }", "{ a: 0, b: 1 }", "{ b: 1 }", undefined],
+      ])("redefines a superclass's enum with %s", (_, above, between, own, expected) => {
+        const nick = (keys: string) => (keys ? `this.enum("nick", ${keys});` : "");
+        const body = `\n  static { ${nick(own)} this.aliasAttribute("handle", "nick"); }\n`;
+        const app = beside("", NICK + nick(above), body);
+        app["app/models/post.ts"] = app["app/models/post.ts"]
+          .replace(
+            "export class Post extends",
+            `class Mid extends ApplicationRecord { static { ${nick(between)} } }\nexport class Post extends`,
+          )
+          .replace("class Post extends ApplicationRecord", "class Post extends Mid");
+        const reader = /class Post[^]*get nick\(\): (.*);/;
+        expect(readers(app, "post", reader)).toEqual([expected, expected]);
+      });
+
+      test("types an alias of an alias that a superclass has", () => {
+        const parent = NICK + `this.aliasAttribute("handle", "nick");`;
+        const app = beside("", parent, `\n  static { this.aliasAttribute("tag", "handle"); }\n`);
+        expect(readers(app, "post", /get tag\(\): (.*);/)).toEqual(["string", "string"]);
+      });
+    });
+
+    test("leaves a superclass's alias to a member that a superclass writes", () => {
+      const alias = `this.aliasAttribute("happened", "sent_at");`;
+      const HAPPENED = /get (happened)\(\):/;
+      const none = [undefined, undefined];
+      const app = beside("", alias, "");
+      const record = app["app/models/application-record.ts"];
+      app["app/models/application-record.ts"] = record.replace(
+        " static {",
+        ` get happened(): string { return ""; } static {`,
+      );
+      expect(readers(app, "post", HAPPENED)).toEqual(none);
+      app["app/models/application-record.ts"] = record;
+      app["app/models/post.ts"] = app["app/models/post.ts"]
+        .replace(
+          "export class Post extends",
+          "class Mid extends ApplicationRecord { declare happened: string; }\nexport class Post extends",
+        )
+        .replace("class Post extends ApplicationRecord", "class Post extends Mid");
+      expect(readers(app, "post", HAPPENED)).toEqual(none);
+    });
+
+    const attribute = (type: string) => `this.attribute("sent_at", "${type}");`;
+    const SERIALIZE = `this.serialize("sent_at");`;
+    const ENUM = `this.enum("sent_at", { a: 0 });`;
+    test.each([
+      [
+        "a concern's before the class's",
+        attribute("string"),
+        "include(this, Acc);" + attribute("integer"),
+        "number",
+      ],
+      [
+        "a concern's after the class's",
+        attribute("string"),
+        attribute("integer") + "include(this, Acc);",
+        "string",
+      ],
+      ["two attributes", "", attribute("string") + attribute("integer"), "number"],
+      ["an attribute after serialize", "", SERIALIZE + attribute("string"), "string"],
+      ["serialize after an attribute", "", attribute("string") + SERIALIZE, "unknown"],
+      ["an attribute after an enum", "", ENUM + attribute("string"), "string"],
+      ["an enum after serialize", "", attribute("string") + SERIALIZE + ENUM, `"a"`],
+    ])(
+      "types a column by the last of %s, in the class and its subclass",
+      (_, hook, parent, expected) => {
+        const app = beside(hook, parent, "");
+        for (const model of ["application-record", "post"]) {
+          const found = readers(app, model, SENT_AT);
+          expect([model, ...found]).toEqual([model, expected, expected]);
+        }
+      },
+    );
+
+    test("types a module's hook beside a superclass's concern that includes it", () => {
+      const app = concern("");
+      app["app/models/post/acc.ts"] =
+        `export const Nested = defineModule({ [included](base) { base.belongsTo("owner", { className: "User" }); } });\n` +
+        `export const Acc = extend({}, Concern);\nAcc.included(null, function () { include(this, Nested); });\n`;
+      app["app/models/post.ts"] = app["app/models/post.ts"]
+        .replace("{ Acc }", "{ Acc, Nested }")
+        .replace(
+          "include(this, Acc);",
+          `this.belongsTo("owner", { className: "ApplicationRecord" }); include(this, Acc); include(this, Nested);`,
+        );
+      app["app/models/application-record.ts"] =
+        `import { Acc } from "./post/acc.js";\n${record(" static { include(this, Acc); } ")}`;
+      expect(readers(app, "post", /owner\(\): (\w+) \|/)).toEqual(["User", "User"]);
+    });
+
     test("orders an included hook's skip list with the class's own", () => {
       const sentAt = (body: string) =>
         readers(concern(`base.x = ["sent_at"];`, "", body), "post", SENT_AT);

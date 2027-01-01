@@ -30,7 +30,7 @@ import {
   type WrittenInterface,
 } from "./model-macros.js";
 import { AR_BASE, isBaseType } from "./resolve-target.js";
-import type { InheritedDeclarations } from "./inherited-declarations.js";
+import { isAssociationCall, type InheritedDeclarations } from "./inherited-declarations.js";
 
 export type AssociationKind = "hasMany" | "hasAndBelongsToMany" | "belongsTo" | "hasOne";
 
@@ -186,7 +186,6 @@ export interface ClassInfo {
   abstract: boolean;
   dynamicTableName: boolean;
   skipSchemaColumns: Set<string>;
-  serializedColumns: Set<string>;
   calledAt: Map<RuntimeCall, number>;
   includedCalls: readonly RuntimeCall[];
   includedLists: IncludedList[];
@@ -405,7 +404,6 @@ function buildClassInfo(
     abstract: false,
     dynamicTableName: false,
     skipSchemaColumns: parseSkipColumns(cls, sourceFile),
-    serializedColumns: new Set(),
     calledAt: new Map(
       included?.calledAt ??
         inheritedDeclarations?.get(constantKey(sourceFile, cls.name!.text))?.calledAt,
@@ -444,12 +442,31 @@ function buildClassInfo(
       }
     }
   }
-  if (!info.skip)
-    info.calls.push(...info.includedCalls, ...(macroAssociations?.get(info.name) ?? []));
-  for (const call of info.calls)
-    if (call.kind === "serialize") info.serializedColumns.add(call.name);
+  if (!info.skip) {
+    info.calls.push(...info.includedCalls);
+    info.calls = lastDefined(inOrder(info));
+    info.calls.push(...(macroAssociations?.get(info.name) ?? []));
+  }
 
   return info;
+}
+
+function inOrder({ calls, calledAt }: ClassInfo): RuntimeCall[] {
+  const at = (call: RuntimeCall): number => calledAt.get(call) ?? Infinity;
+  return [...calls].sort((a, b) => at(a) - at(b) || 0);
+}
+
+function lastDefined(defined: readonly RuntimeCall[]): RuntimeCall[] {
+  const calls = defined.flatMap((call): RuntimeCall[] => {
+    if (call.kind !== "delegatedType") return [call];
+    return [{ kind: "belongsTo", name: call.name, options: { polymorphic: "true" } }, call];
+  });
+  const associations = new Map(calls.filter(isAssociationCall).map((c) => [c.name, c]));
+  const attributes = new Map(calls.filter((c) => c.kind === "attribute").map((c) => [c.name, c]));
+  return calls.filter((call) => {
+    if (isAssociationCall(call)) return associations.get(call.name) === call;
+    return call.kind !== "attribute" || attributes.get(call.name) === call;
+  });
 }
 
 function readSkippedMember(member: ts.ClassElement, info: ClassInfo, constantOf: ConstantOf): void {

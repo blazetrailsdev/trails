@@ -28,6 +28,7 @@ import type { SchemaColumnValue } from "./type-virtualization/synthesize.js";
 import {
   callsMacro,
   declaresInherited,
+  declaresInheritedColumns,
   inheritedDeclarations,
   declaringClasses,
   type InheritedDeclarations,
@@ -234,6 +235,7 @@ export function appModelsPlugin(
   const usesInherited =
     included.size > 0 ||
     skipListWrites.size > 0 ||
+    declaresInheritedColumns(superKeys, (file) => files.get(file)) ||
     [...models].some((p) => declaresInherited(files.get(p)!, modelMacros));
   const isLinked = ({ text, classes }: { text: string; classes: DeclaringClasses }): boolean =>
     callsMacro(text, modelMacros) && [...classes.values()].some(({ constants }) => constants?.size);

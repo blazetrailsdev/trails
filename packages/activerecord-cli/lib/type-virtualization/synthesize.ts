@@ -13,12 +13,18 @@ import {
   type AttributeCall,
   type ScopeCall,
   type EnumCall,
-  type AliasAttributeCall,
   SCOPE_RELATION,
 } from "./walker.js";
 import type { ConstantTableRows } from "./constant-table.js";
-import type { InheritedDeclarations, SkippingAncestor } from "./inherited-declarations.js";
 import {
+  applyColumnCalls,
+  columnOf,
+  type ColumnCall,
+  type InheritedDeclarations,
+  type SkippingAncestor,
+} from "./inherited-declarations.js";
+import {
+  isInheritedConcern,
   membersOf,
   stringAttributes,
   type MacroMembers,
@@ -79,15 +85,21 @@ export function synthesizeDeclares(
   const interfaceLines: string[] = [];
   const relationScopeLines: string[] = [];
   const mergeAttributeInterface = opts.mergeAttributeInterface ?? true;
-  const enumKeys = enumKeyUnions(info);
+  const columnCalls = applyColumnCalls(opts.inheritedDeclarations?.columnCalls, info.calls);
+  const decorators = new Map(
+    columnCalls
+      .filter((c) => c.kind === "enum" || c.kind === "serialize")
+      .map((c) => [columnOf(c), c]),
+  );
+  const enumKeys = enumKeyUnions([...decorators.values()]);
+  const isSerialized = (name: string): boolean => decorators.get(name)?.kind === "serialize";
   const superclasses = opts.inheritedDeclarations?.superclasses ?? [];
   const stringNames = stringAttributes(info, superclasses, opts.modelMacros);
   const attributeTypes = new Map<string, NonNullable<RenderedLine["attribute"]>>();
   const declaredNames = new Set(info.existingMembers);
   const declaredStaticNames = new Set(info.existingStaticMembers);
-  const emit = (l: RenderedLine): void => {
-    (l.isStatic ? declaredStaticNames : declaredNames).add(l.declaredName);
-    if (l.attribute?.attributeMethods && info.serializedColumns.has(l.declaredName)) {
+  const decorated = (l: RenderedLine): RenderedLine => {
+    if (l.attribute?.attributeMethods && isSerialized(l.declaredName)) {
       l = attributeLine(l.attribute.memberName, "unknown", l.declaredName);
     }
     const keys = l.attribute?.attributeMethods && enumKeys.get(l.declaredName);
@@ -99,6 +111,11 @@ export function synthesizeDeclares(
       const { memberName } = l.attribute!;
       l = attributeLine(memberName, "string | null", l.declaredName, "string | number | null");
     }
+    return l;
+  };
+  const emit = (rendered: RenderedLine): void => {
+    const l = decorated(rendered);
+    (l.isStatic ? declaredStaticNames : declaredNames).add(l.declaredName);
     if (l.attribute) attributeTypes.set(l.declaredName, l.attribute);
     if (mergeAttributeInterface && l.attribute) {
       interfaceLines.push(
@@ -134,7 +151,14 @@ export function synthesizeDeclares(
       .filter((call) => call.kind === "macro")
       .map((call) => [
         call as RuntimeCall,
-        membersOf(call, info, superclasses, opts.modelMacros, opts.superName, opts.constantTable),
+        membersOf(
+          call,
+          info,
+          superclasses,
+          opts.modelMacros,
+          opts.superName,
+          opts.constantTable,
+        ).filter((members) => !isInheritedConcern(call, members, superclasses)),
       ]),
   );
   const rendered = info.calls.map((call) => ({
@@ -158,9 +182,7 @@ export function synthesizeDeclares(
     ),
   ]);
   const definedScopes = new Map<string, RenderedLine>();
-  const calledAt = ({ call }: (typeof rendered)[number]) => info.calledAt.get(call) ?? Infinity;
-  const inOrder = [...rendered].sort((a, b) => calledAt(a) - calledAt(b) || 0);
-  for (const line of inOrder.flatMap(({ lines }) => lines)) {
+  for (const line of rendered.flatMap(({ lines }) => lines)) {
     if (!line.relationScope) continue;
     if (line.unlessDefined && definedScopes.has(line.declaredName)) continue;
     definedScopes.set(line.declaredName, line);
@@ -192,7 +214,12 @@ export function synthesizeDeclares(
       }
     }
   }
-  for (const line of renderSchemaColumnDeclares(info, synthesizedInstanceNames, opts)) {
+  for (const line of renderSchemaColumnDeclares(
+    info,
+    synthesizedInstanceNames,
+    opts,
+    columnCalls,
+  )) {
     emit(line);
   }
   const columns = Object.keys(opts.schemaColumnsByTable?.[tableNameFor(info)] ?? {}).sort();
@@ -201,9 +228,20 @@ export function synthesizeDeclares(
     if (mergeAttributeInterface) interfaceLines.push(`${INDENT}${names}`);
     else out.push(`${INDENT}declare ${names}`);
   }
-  const pendingAliases = info.calls.filter(
-    (c): c is AliasAttributeCall => c.kind === "aliasAttribute",
-  );
+  const writtenMembers = new Set(opts.inheritedDeclarations?.writtenMembers);
+  for (const call of columnCalls) {
+    if (call.kind !== "attribute" || attributeTypes.has(call.name)) continue;
+    if (info.existingMembers.has(call.name)) continue;
+    const timeZoneAware = createTimeZoneConversionAttribute(call.name, info, opts);
+    for (const l of renderAttribute(call, opts.attributesNullable ?? false, timeZoneAware)) {
+      const isNarrowed =
+        /^string( \| null)?$/.test(l.attribute?.readerType ?? "") &&
+        narrowsEnum(info, call.name, columnCalls);
+      if (isNarrowed && !writtenMembers.has(call.name)) emit(l);
+      else attributeTypes.set(call.name, decorated(l).attribute!);
+    }
+  }
+  const pendingAliases = columnCalls.filter((c) => c.kind === "aliasAttribute");
   for (let progressed = true; progressed;) {
     progressed = false;
     for (const call of pendingAliases) {
@@ -212,7 +250,7 @@ export function synthesizeDeclares(
       const readerType = target?.readerType ?? info.existingMemberTypes.get(call.target);
       if (!readerType) continue;
       const memberName = renderDeclaredMemberName(call.name);
-      emit({
+      const alias = {
         ...attributeLine(memberName, readerType, call.name),
         attribute: {
           memberName,
@@ -220,7 +258,10 @@ export function synthesizeDeclares(
           writerType: target?.writerType,
           attributeMethods: true,
         },
-      });
+      };
+      const isOwn = (info.calls as readonly RuntimeCall[]).includes(call);
+      if (isOwn || (declaredNames.has(call.target) && !writtenMembers.has(call.name))) emit(alias);
+      else attributeTypes.set(call.name, alias.attribute);
       synthesizedInstanceNames.add(call.name);
       progressed = true;
     }
@@ -317,9 +358,20 @@ function attributeMethodFamily(attr: string, type: string): [string, string][] {
   ];
 }
 
-function enumKeyUnions(info: ClassInfo): Map<string, { keys: string; values: string }> {
+function narrowsEnum(info: ClassInfo, name: string, columnCalls: readonly ColumnCall[]): boolean {
+  const enums = columnCalls.filter((c) => c.kind === "enum" && c.attr === name) as EnumCall[];
+  const own = enums.at(-1);
+  if (own === undefined || own.values.length === 0 || !info.calls.includes(own)) return false;
+  return enums
+    .filter((c) => c.values.length > 0 && !info.calls.includes(c))
+    .every((c) => own.values.every((value) => c.values.includes(value)));
+}
+
+function enumKeyUnions(
+  calls: readonly ColumnCall[],
+): Map<string, { keys: string; values: string }> {
   const out = new Map<string, { keys: string; values: string }>();
-  for (const call of info.calls) {
+  for (const call of calls) {
     if (call.kind === "enum" && call.values.length > 0) {
       out.set(call.attr, {
         keys: call.values.map((v) => JSON.stringify(v)).join(" | "),
@@ -358,6 +410,7 @@ function renderSchemaColumnDeclares(
   info: ClassInfo,
   synthesizedInstanceNames: Set<string>,
   opts: SynthesizeOptions,
+  columnCalls: readonly ColumnCall[],
 ): RenderedLine[] {
   const map = opts.schemaColumnsByTable;
   if (!map) return [];
@@ -365,6 +418,9 @@ function renderSchemaColumnDeclares(
   if (!cols) return [];
   const out: RenderedLine[] = [];
   const entries = Object.entries(cols).sort(([a], [b]) => a.localeCompare(b));
+  const attributes = new Map(
+    columnCalls.filter((c) => c.kind === "attribute").map((c) => [c.name, c]),
+  );
   const composedCols = opts.composedOfColumns?.get(info.name);
   const pkTypes = Object.values(cols)
     .filter(
@@ -393,6 +449,12 @@ function renderSchemaColumnDeclares(
     if (col === "id") continue;
     if (composedCols?.has(col)) continue;
     if (info.skipSchemaColumns.has(col)) continue;
+    const attribute = attributes.get(col);
+    if (attribute) {
+      const timeZoneAware = createTimeZoneConversionAttribute(col, info, opts);
+      out.push(...renderAttribute(attribute, opts.attributesNullable ?? false, timeZoneAware));
+      continue;
+    }
     const trailsType = typeof value === "string" ? value : value.type;
     const keyLike = isForeignKeyColumn(col, value) || isDefaultTypedPrimaryKey(value);
     const tsType = keyLike
@@ -596,7 +658,7 @@ function renderCall(
     case "hasOne":
       return renderSingularAssoc(info, call, aliases, targets, isKnownTarget, schema);
     case "hasSecurePassword":
-      return renderSecurePassword(info, call);
+      return renderSecurePassword(call);
     case "hasSecureToken":
       return renderSecureToken(call);
     case "storeAccessor":
@@ -822,7 +884,7 @@ function methodLine(name: string, type: string, isStatic = false): RenderedLine 
 
 const DURATION = `import("@blazetrails/activesupport").Duration`;
 
-function renderSecurePassword(info: ClassInfo, call: SecurePasswordCall): RenderedLine[] {
+function renderSecurePassword(call: SecurePasswordCall): RenderedLine[] {
   const { attribute } = call;
   const authenticate = "(unencryptedPassword: unknown) => false | this";
   const lines = [
@@ -835,6 +897,7 @@ function renderSecurePassword(info: ClassInfo, call: SecurePasswordCall): Render
   if (attribute === "password") lines.push(methodLine("authenticate", authenticate));
   if (call.resetToken === null) return lines;
   const find = `findBy${camelize(attribute)}ResetToken`;
+  const receiver = "<T>(this: { prototype: T }, token: unknown)";
   return [
     ...lines,
     methodLine(`${attribute}ResetToken`, "string"),
@@ -842,8 +905,8 @@ function renderSecurePassword(info: ClassInfo, call: SecurePasswordCall): Render
       `${attribute}ResetTokenExpiresIn`,
       call.resetToken === "byDefault" ? DURATION : `${DURATION} | number | undefined`,
     ),
-    methodLine(find, `(token: unknown) => Promise<${info.name} | null>`, true),
-    methodLine(`${find}Bang`, `(token: unknown) => Promise<${info.name}>`, true),
+    methodLine(find, `${receiver} => Promise<T | null>`, true),
+    methodLine(`${find}Bang`, `${receiver} => Promise<T>`, true),
   ];
 }
 
@@ -871,13 +934,7 @@ const INQUIRER = "String & { readonly [query: `is${string}`]: () => boolean }";
 
 function renderDelegatedType(info: ClassInfo, call: DelegatedTypeCall): RenderedLine[] {
   const { name: role, types, primaryKey } = call;
-  const association: AssociationCall = {
-    kind: "belongsTo",
-    name: role,
-    options: { polymorphic: "true" },
-  };
   return [
-    ...renderSingularAssoc(info, association),
     methodLine(`${role}Types`, "string[]", true),
     methodLine(`${role}Class`, `typeof ${AR_BASE}`),
     methodLine(`${role}Name`, INQUIRER),

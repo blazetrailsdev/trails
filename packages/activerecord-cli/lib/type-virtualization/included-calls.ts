@@ -3,6 +3,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { computeRelativeImport } from "./auto-import.js";
 import { bySource } from "./by-source.js";
 import {
+  ancestorsOf,
   assignmentsTo,
   bindingOf,
   classOf,
@@ -562,11 +563,19 @@ export function skipListFlags(
   return flags;
 }
 
+interface IncludedCalls {
+  calls: RuntimeCall[];
+  calledAt: Map<RuntimeCall, number>;
+  lists: IncludedList[];
+  modules: ReadonlySet<string>;
+}
+
 /** @noRailsEquivalent PERMANENT */
 export function readIncludedCalls(
   cls: ts.ClassDeclaration,
   link: Link,
-): { calls: RuntimeCall[]; calledAt: Map<RuntimeCall, number>; lists: IncludedList[] } {
+  ancestors: (cls: ts.ClassDeclaration, link: Link) => Iterable<ts.Node> = ancestorsOf,
+): IncludedCalls {
   const calls: RuntimeCall[] = [];
   const calledAt = new Map<RuntimeCall, number>();
   const lists: IncludedList[] = [];
@@ -579,6 +588,11 @@ export function readIncludedCalls(
         const isKnown = isCertain && (!from || (from.isCertain && at !== Infinity));
         include(module, from?.at ?? at, isKnown);
       });
+  const isInherited = (module: string): boolean =>
+    [...ancestors(cls, link)]
+      .filter(ts.isClassDeclaration)
+      .filter((ancestor) => ancestor !== cls)
+      .some((ancestor) => readIncludedCalls(ancestor, link, () => []).modules.has(module));
   const include = (module: ts.Expression, at: number, isCertain: boolean): void => {
     for (const constant of packageModules(module, link)) {
       if (seen.has(constant)) continue;
@@ -592,6 +606,7 @@ export function readIncludedCalls(
     const hooks = linked ? hooksIn(linked.sourceFile).filter((hook) => hook.key === key) : [];
     if (key === undefined || seen.has(key)) return;
     seen.add(key);
+    if (hooks.some(({ receiver }) => receiver === "this") && isInherited(key)) return;
     includeAll(key, { at, isCertain });
     for (const { receiver, body } of hooks) {
       for (const expression of expressionsOf(body)) {
@@ -627,5 +642,6 @@ export function readIncludedCalls(
     calls,
     calledAt,
     lists: isExact ? lists : lists.map((list) => ({ ...list, value: undefined })),
+    modules: seen,
   };
 }

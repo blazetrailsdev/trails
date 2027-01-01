@@ -730,7 +730,8 @@ const ancestorsIn = bySource((link: Link) =>
   ),
 );
 
-function ancestorsOf(cls: ClassNode, link: Link): ReadonlySet<ClassNode> {
+/** @noRailsEquivalent PERMANENT */
+export function ancestorsOf(cls: ClassNode, link: Link): ReadonlySet<ClassNode> {
   return ancestorsIn(link)(cls);
 }
 
