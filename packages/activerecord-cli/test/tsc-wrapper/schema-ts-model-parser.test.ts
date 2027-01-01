@@ -235,12 +235,14 @@ describe("parseSchemaForModels", () => {
       await Schema.get(8.1).define${adapter}({ version: 1 }, async (ctx) => {
         await ctx.createTable("authors", { force: "cascade" }, (t) => {});
         await ctx.createTable("profiles", { primaryKey: "author_id", force: "cascade" }, (t) => {});
+        await ctx.createTable("books", { id: "primary_key", force: "cascade" }, (t) => {});
         await ctx.createTable("tokens", { id: "ulid", force: "cascade" }, (t) => {});
         await ctx.createTable("logs", { id: "serial", force: "cascade" }, (t) => {});
         await ctx.createTable("events", { id: "bigserial", force: "cascade" }, (t) => {});
       });
     `;
     expect(parseSchemaForModels(source, FILE).map(({ columns }) => columns[0].type)).toEqual([
+      expected,
       expected,
       expected,
       "ulid",

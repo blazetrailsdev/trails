@@ -147,6 +147,8 @@ describe("parseSchemaTs", () => {
   it.each([
     ["{}", "bigint"],
     ['{ force: "cascade" }', "bigint"],
+    ['{ id: "primary_key" }', "bigint"],
+    ['{ id: { type: "primary_key" } }', "bigint"],
     ['{ id: "bigint" }', "bigint"],
     ['{ id: "bigserial" }', "bigint"],
     ['{ id: "serial" }', "integer"],

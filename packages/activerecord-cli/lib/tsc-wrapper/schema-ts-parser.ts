@@ -86,7 +86,8 @@ export function synthesizePk(
   const pkVal = objPropValue(opts, "primaryKey");
 
   if (isArrayLiteral(pkVal) || isFalse(idVal)) return null;
-  const idType = idTypeOf(opts) ?? defaultIdType;
+  const id = idTypeOf(opts) ?? "primary_key";
+  const idType = id === "primary_key" ? defaultIdType : id;
   return {
     name: strLiteral(pkVal) ?? "id",
     col: {
