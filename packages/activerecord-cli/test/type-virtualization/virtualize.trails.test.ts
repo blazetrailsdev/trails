@@ -20,8 +20,12 @@ import {
 import * as aasm from "../../../aasm/lib/model-macros.js";
 import * as actionText from "../../../actiontext/lib/model-macros.js";
 import * as activeStorage from "../../../activestorage/lib/model-macros.js";
+import * as stateMachines from "../../../state-machines/lib/model-macros.js";
+import * as stateMachineScopes from "../../../state-machines-activerecord/lib/model-macros.js";
 import { modelMacros } from "../../lib/type-virtualization/model-macros.js";
 import { tsApi } from "../../lib/type-virtualization/ts-api.js";
+
+const MACROS = modelMacros([aasm, actionText, activeStorage, stateMachines, stateMachineScopes]);
 
 function virtualize(
   text: string,
@@ -40,7 +44,7 @@ function virtualize(
               baseNames.includes(t.expression.text),
           ),
       ),
-    modelMacros: modelMacros([aasm, actionText, activeStorage]),
+    modelMacros: MACROS,
     ...options,
   });
 }
@@ -147,7 +151,15 @@ describe("virtualize — state machines", () => {
       ["car.ts#Car", `${fileName}#Vehicle`],
       [`${fileName}#Vehicle`, "base.ts#Base"],
     ]);
-    return { inheritedStateMachines: inheritedStateMachines(superKeys, () => classes) };
+    return {
+      inheritedStateMachines: inheritedStateMachines(
+        superKeys,
+        () => classes,
+        undefined,
+        undefined,
+        MACROS,
+      ),
+    };
   };
   const car = (body: string, before = ""): string =>
     `${before}export class Car extends Vehicle {\n  static {\n    ${body}\n  }\n}\n`;
@@ -224,6 +236,16 @@ describe("virtualize — state machines", () => {
     const args = `"status", { ${options} }, (m) => { m.event("e"); }`;
     const { text } = virtualize(model(machine(args)), "vehicle.ts");
     expect(statics(text)).toEqual(["humanStatusName", "humanStatusEventName", ...scopes]);
+  });
+
+  test("a machine whose options are spread keeps its class methods", () => {
+    const { text } = virtualize(model(machine(`{ ...options }, (m) => { m.event("e"); }`)), "v.ts");
+    expect(statics(text)).toEqual([
+      "humanStateName",
+      "humanStateEventName",
+      "withState",
+      "withoutState",
+    ]);
   });
 
   test("a class method or scope the model declares is not declared again", () => {
