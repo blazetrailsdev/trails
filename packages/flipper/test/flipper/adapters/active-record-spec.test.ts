@@ -1,5 +1,3 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import { Base, Migration, VERSION } from "@blazetrails/activerecord";
 import "@blazetrails/activerecord/connection-adapters/sqlite3-adapter";
 import { DatabaseTasks } from "@blazetrails/activerecord/tasks/database-tasks";
@@ -7,8 +5,9 @@ import { constantize } from "@blazetrails/activesupport";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
-import { rbFLoad } from "@blazetrails/ruby-compat/load";
-import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
+import { loadIseqEval, rbFLoad } from "@blazetrails/ruby-compat/load";
+import { Open3 } from "@blazetrails/ruby-compat/open3";
+import { env as ENV, getProcessAdapter } from "@blazetrails/ruby-compat/process-adapter";
 import { Set } from "@blazetrails/ruby-compat/set";
 import { buildTemplates } from "@blazetrails/trails-tsc";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -46,17 +45,16 @@ const CONFIGS = [
     username: ENV["MYSQL_USER"] || "root",
     password: ENV["MYSQL_PASSWORD"] || "",
     database: ENV["MYSQL_DATABASE"] || "flipper_test",
-    port: ENV["MYSQL_PORT"] || 3306,
+    port: ENV["DB_PORT"] || 3306,
   },
 
   {
     adapter: "postgresql",
     encoding: "unicode",
-    host: ENV["PGHOST"] || "127.0.0.1",
-    username: ENV["PGUSER"] || "",
-    password: ENV["PGPASSWORD"] || "",
+    host: ENV["POSTGRES_HOST"] || "127.0.0.1",
+    username: ENV["POSTGRES_USER"] || "",
+    password: ENV["POSTGRES_PASSWORD"] || "",
     database: ENV["POSTGRES_DATABASE"] || "flipper_test",
-    port: ENV["PGPORT"] || 5432,
   },
 ];
 
@@ -72,22 +70,19 @@ async function clearAllConnectionsBang(): Promise<void> {
   await Base.connectionHandler.clearAllConnectionsBang("all");
 }
 
-async function capture3(script: string): Promise<[string, boolean]> {
-  try {
-    const { stderr } = await promisify(execFile)(
-      process.execPath,
-      ["--import", "tsx", "--no-warnings", "--input-type=module", "-e", script],
-      { cwd: import.meta.dirname, timeout: 50_000 },
-    );
-    return [stderr, true];
-  } catch (error) {
-    return [String(error), false];
-  }
-}
+const capture3 = (script: string) =>
+  Open3.capture3(
+    getProcessAdapter().execPath!(),
+    "--import",
+    "tsx",
+    "--no-warnings",
+    "--input-type=module",
+    "-e",
+    script,
+    { chdir: import.meta.dirname },
+  );
 
-const ADAPTER_FILE = JSON.stringify(
-  new URL("../../../lib/adapters/active-record.ts", import.meta.url).pathname,
-);
+const ADAPTER_FILE = File.expandPath("../../../lib/adapters/active-record.ts", import.meta.dirname);
 
 describe("Flipper::Adapters::ActiveRecord", () => {
   const subject = () => new ActiveRecord();
@@ -457,7 +452,7 @@ describe("Flipper::Adapters::ActiveRecord", () => {
               Flipper.configuration = null;
               Flipper.instance = null;
 
-              await silence(() => rbFLoad("adapters/active-record.ts"));
+              await silence(() => loadIseqEval(ADAPTER_FILE, true));
             });
 
             afterEach(() => {
@@ -515,7 +510,7 @@ describe("Flipper::Adapters::ActiveRecord", () => {
             await silence(async () => {
               await expect(
                 (async () => {
-                  await rbFLoad("adapters/active-record.ts");
+                  await loadIseqEval(ADAPTER_FILE, true);
                   new Adapters.ActiveRecord();
                 })(),
               ).resolves.not.toThrow();
@@ -527,28 +522,28 @@ describe("Flipper::Adapters::ActiveRecord", () => {
   }
 
   it("builds before anything else has loaded ActiveRecord::Base", async () => {
-    const [stderr, status] = await capture3(`
-      import { ActiveRecord } from ${ADAPTER_FILE};
+    const [, stderr, status] = await capture3(`
+      import { ActiveRecord } from ${JSON.stringify(ADAPTER_FILE)};
 
       new ActiveRecord();
     `);
 
-    expect(status, stderr).toBeTruthy();
+    expect(status.isSuccess(), stderr).toBeTruthy();
   }, 60_000);
 
   it("builds prefixed models when ActiveRecord::Base has a record validator", async () => {
-    const [stderr, status] = await capture3(`
+    const [, stderr, status] = await capture3(`
       import { Validator } from "@blazetrails/activemodel";
       import { onLoad } from "@blazetrails/activesupport";
       class AlwaysValid extends Validator {
         validate(_record) {}
       }
       onLoad("active_record", (base) => base.validatesWith(AlwaysValid));
-      const { ActiveRecord } = await import(${ADAPTER_FILE});
+      const { ActiveRecord } = await import(${JSON.stringify(ADAPTER_FILE)});
 
       new ActiveRecord({ tablePrefix: "prefixed_" });
     `);
 
-    expect(status, stderr).toBeTruthy();
+    expect(status.isSuccess(), stderr).toBeTruthy();
   }, 60_000);
 });

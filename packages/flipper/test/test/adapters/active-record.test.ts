@@ -1,6 +1,6 @@
 import { Base, Migration } from "@blazetrails/activerecord";
-import { constantize } from "@blazetrails/activesupport";
-import { rbFLoad } from "@blazetrails/ruby-compat/load";
+import { File } from "@blazetrails/ruby-compat/file";
+import { loadIseqEval } from "@blazetrails/ruby-compat/load";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ActiveRecord } from "../../../lib/adapters/active-record.js";
 import { Flipper } from "../../../lib/flipper.js";
@@ -110,11 +110,12 @@ describe("ActiveRecordTest", () => {
     Base.tableNameSuffix = "_bar";
 
     try {
-      await rbFLoad("adapters/active-record/feature.ts");
-      await rbFLoad("adapters/active-record/gate.ts");
+      const lib = File.expandPath("../../../lib/adapters", import.meta.dirname);
+      const { Feature } = await loadIseqEval(`${lib}/active-record/feature.ts`, true);
+      const { Gate } = await loadIseqEval(`${lib}/active-record/gate.ts`, true);
 
-      expect((constantize("Feature") as typeof Base).tableName).toEqual("foo_flipper_features_bar");
-      expect((constantize("Gate") as typeof Base).tableName).toEqual("foo_flipper_gates_bar");
+      expect((Feature as typeof Base).tableName).toEqual("foo_flipper_features_bar");
+      expect((Gate as typeof Base).tableName).toEqual("foo_flipper_gates_bar");
     } finally {
       Base.tableNamePrefix = "";
       Base.tableNameSuffix = "";

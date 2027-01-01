@@ -1,6 +1,3 @@
-# ruby packages/flipper/test/fixtures/active-record.rb
-# Writes active-record.sqlite3 with the gem, and active-record.jsonl with what the gem
-# reads back: its gate values, and which features are on for each actor.
 $:.unshift File.expand_path("../../../../vendor/flipper/v1.5.1/lib", __dir__)
 gem "activerecord", "8.1.4.1"
 require "active_record"

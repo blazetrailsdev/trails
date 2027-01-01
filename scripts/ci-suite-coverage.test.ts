@@ -491,9 +491,7 @@ function gateRegex(name: string): RegExp {
  *  downstream suites, and the core shards do not run. A core run includes
  *  them. sql-lanes.test.mjs fails when another activerecord test loads the
  *  web stack. CLI_TESTS does the same for the activerecord test that loads
- *  activerecord-cli: it is in ar_scope when that suite is. FLIPPER_TESTS
- *  are the flipper test files that run on every database: they are in
- *  ar_scope when a package upstream of flipper changes.
+ *  activerecord-cli: it is in ar_scope when that suite is.
  *
  *  sqlite_only (scripts/ci/sql-lanes.mjs)
  *  True when every changed package upstream of a SQL-lane suite is
