@@ -22,13 +22,10 @@ export interface MacroModel extends MacroClass {
   readonly superclasses: readonly MacroClass[];
 }
 
-interface Names {
+interface Call {
   readonly states: Set<string>;
   readonly events: Set<string>;
   readonly integerStates: Set<string>;
-}
-
-interface Call extends Names {
   readonly name?: string;
   readonly attribute?: string;
   readonly namespace?: string;
@@ -71,23 +68,21 @@ const CALLBACK_KEYS = [
 ];
 
 /** @noRailsEquivalent PERMANENT */
-export function readCall(call: Args): Call {
-  const isBlock = (arg: unknown): arg is Block => typeof arg === "function";
-
-  const isOptions = (arg: unknown): arg is Options =>
+export function machinesOf(model: MacroModel): MacroMachine[] {
+  const optionsOf = (arg: unknown): Options | undefined =>
     typeof arg === "object" &&
     arg !== null &&
     !Array.isArray(arg) &&
     !(METHOD_CALL in arg) &&
-    !(CONSTANT in arg);
+    !(CONSTANT in arg)
+      ? (arg as Options)
+      : undefined;
 
   const argsOf = (arg: unknown, callee: string): Args => {
     if (typeof arg !== "object" || arg === null || !(METHOD_CALL in arg)) return [];
     const { name, args } = arg[METHOD_CALL] as { name: string; args: Args };
     return name === callee ? args : [];
   };
-
-  const option = (arg: unknown, key: string): unknown => (isOptions(arg) ? arg[key] : undefined);
 
   function addNames(out: Set<string>, arg: unknown): void {
     if (typeof arg === "string") out.add(arg);
@@ -97,97 +92,17 @@ export function readCall(call: Args): Call {
 
   function addRequirements(out: Set<string>, arg: unknown, reserved: readonly string[]): void {
     addNames(out, argsOf(arg, "Map")[0]);
-    if (!isOptions(arg)) return;
-    const isExplicit = STATE_KEYS.some((key) => key in arg);
-    for (const [key, value] of Object.entries(arg)) {
+    const options = optionsOf(arg);
+    if (!options) return;
+    const isExplicit = STATE_KEYS.some((key) => key in options);
+    for (const [key, value] of Object.entries(options)) {
       if (isExplicit ? !STATE_KEYS.includes(key) : reserved.includes(key)) continue;
       if (!isExplicit) out.add(key);
       addNames(out, value);
     }
-    if (!isExplicit) addNames(out, arg[UNKNOWN]);
+    if (!isExplicit) addNames(out, options[UNKNOWN]);
   }
 
-  function readBlock(block: Block, { states, events, integerStates }: Names): void {
-    for (const { name, args } of block()) {
-      const last = args.at(-1);
-      const transitions = (isBlock(last) ? last() : []).filter(
-        (call) => call.name === "transition",
-      );
-      switch (name) {
-        case "state":
-        case "otherStates":
-          addNames(states, args);
-          if (args.some((arg) => Number.isInteger(option(arg, "value"))))
-            addNames(integerStates, args);
-          for (const arg of transitions.flatMap((call) => call.args)) {
-            for (const key of STATE_KEYS) addNames(states, option(arg, key));
-            addNames(events, option(arg, "on"));
-          }
-          break;
-        case "event":
-        case "on":
-          addNames(events, args);
-          for (const call of transitions) addRequirements(states, call.args[0], CONDITION_KEYS);
-          break;
-        case "transition": {
-          const on = option(args[1], "on");
-          addNames(events, on ?? option(args[0], "on"));
-          addRequirements(
-            states,
-            args[0],
-            on ? CONDITION_KEYS : [...EVENT_KEYS, ...CONDITION_KEYS],
-          );
-          break;
-        }
-        case "beforeTransition":
-        case "afterTransition":
-        case "aroundTransition":
-          for (const arg of args) addRequirements(states, arg, CALLBACK_KEYS);
-      }
-    }
-  }
-
-  const args = [...call];
-  const isNamed = args.length > 0 && !isOptions(args[0]) && !isBlock(args[0]);
-  const name = isNamed ? args.shift() : undefined;
-  const options = isOptions(args[0]) ? (args.shift() as Options) : undefined;
-  const isRead = options !== undefined || args.length === 0 || isBlock(args[0]);
-  const block = args.find(isBlock);
-
-  const isSpread = ((options?.[UNKNOWN] ?? []) as Args[]).some((value) => value.length === 0);
-  const named = (key: string): string | false | undefined => {
-    const value = options?.[key];
-    if (isSpread) return false;
-    return typeof value === "string" ? value : value == null || value === false ? undefined : false;
-  };
-  const { integration, action } = options ?? {};
-  const isActiveRecord = integration === undefined || integration === "active-record";
-  const names = {
-    states: new Set<string>(),
-    events: new Set<string>(),
-    integerStates: new Set<string>(),
-  };
-  if (block || args.length === 0) addNames(names.states, options?.initial);
-  if (block) readBlock(block, names);
-  return {
-    ...names,
-    name: typeof name === "string" ? name : name === undefined ? undefined : ANY,
-    attribute: named("attribute") || undefined,
-    namespace: named("namespace") || undefined,
-    action:
-      named("action") || (!isSpread && action === undefined && isActiveRecord ? "save" : undefined),
-    plural: named("plural"),
-    isActiveRecord: isRead && isActiveRecord,
-    isUnread:
-      (name !== undefined && typeof name !== "string") ||
-      !isRead ||
-      named("attribute") === false ||
-      named("namespace") === false,
-  };
-}
-
-/** @noRailsEquivalent PERMANENT */
-export function machinesOf(model: MacroModel): MacroMachine[] {
   function writtenMachines({ writtenInterfaces }: MacroClass): Map<string, Call> {
     const written = writtenInterfaces.filter(({ name }) => name === "StateMachineMethods");
     return new Map(
@@ -201,21 +116,104 @@ export function machinesOf(model: MacroModel): MacroMachine[] {
           Object.entries(shape!).some(
             ([key, value]) => value === UNKNOWN && !["state", "event"].includes(key),
           );
-        const names = {
-          states: new Set<string>(),
-          events: new Set<string>(),
-          integerStates: new Set<string>(),
-        };
         return [
           name,
-          { ...names, name, attribute, namespace, action, isActiveRecord: false, isUnread },
+          {
+            states: new Set<string>(),
+            events: new Set<string>(),
+            integerStates: new Set<string>(),
+            name,
+            attribute,
+            namespace,
+            action,
+            isActiveRecord: false,
+            isUnread,
+          },
         ];
       }),
     );
   }
 
   function readCalls(klass: MacroClass): Call[] {
-    const calls = klass.partialCalls.map(readCall);
+    const calls = klass.partialCalls.map((partialCall): Call => {
+      const args = [...partialCall];
+      const isNamed = args.length > 0 && !optionsOf(args[0]) && typeof args[0] !== "function";
+      const name = isNamed ? args.shift() : undefined;
+      const options = optionsOf(args[0]);
+      if (options) args.shift();
+      const isRead = options !== undefined || args.length === 0 || typeof args[0] === "function";
+      const block = args.find((arg) => typeof arg === "function") as Block | undefined;
+
+      const states = new Set<string>();
+      const events = new Set<string>();
+      const integerStates = new Set<string>();
+      if (block || args.length === 0) addNames(states, options?.initial);
+      for (const { name, args } of block?.() ?? []) {
+        const last = args.at(-1);
+        const transitions = (typeof last === "function" ? (last as Block)() : []).filter(
+          (call) => call.name === "transition",
+        );
+        switch (name) {
+          case "state":
+          case "otherStates":
+            addNames(states, args);
+            if (args.some((arg) => Number.isInteger(optionsOf(arg)?.value)))
+              addNames(integerStates, args);
+            for (const arg of transitions.flatMap((call) => call.args)) {
+              for (const key of STATE_KEYS) addNames(states, optionsOf(arg)?.[key]);
+              addNames(events, optionsOf(arg)?.on);
+            }
+            break;
+          case "event":
+          case "on":
+            addNames(events, args);
+            for (const call of transitions) addRequirements(states, call.args[0], CONDITION_KEYS);
+            break;
+          case "transition": {
+            const on = optionsOf(args[1])?.on;
+            addNames(events, on ?? optionsOf(args[0])?.on);
+            addRequirements(
+              states,
+              args[0],
+              on ? CONDITION_KEYS : [...EVENT_KEYS, ...CONDITION_KEYS],
+            );
+            break;
+          }
+          case "beforeTransition":
+          case "afterTransition":
+          case "aroundTransition":
+            for (const arg of args) addRequirements(states, arg, CALLBACK_KEYS);
+        }
+      }
+
+      const isSpread = ((options?.[UNKNOWN] ?? []) as Args[]).some((value) => value.length === 0);
+      const named = (key: string): string | false | undefined => {
+        const value = options?.[key];
+        if (isSpread) return false;
+        if (typeof value === "string") return value;
+        return value == null || value === false ? undefined : false;
+      };
+      const [attribute, namespace, action] = ["attribute", "namespace", "action"].map(named);
+      const integration = options?.integration;
+      const isActiveRecord = integration === undefined || integration === "active-record";
+      const isSaved = !isSpread && options?.action === undefined && isActiveRecord;
+      return {
+        states,
+        events,
+        integerStates,
+        name: name === undefined || typeof name === "string" ? name : ANY,
+        attribute: attribute || undefined,
+        namespace: namespace || undefined,
+        action: action || (isSaved ? "save" : undefined),
+        plural: named("plural"),
+        isActiveRecord: isRead && isActiveRecord,
+        isUnread:
+          (name !== undefined && typeof name !== "string") ||
+          !isRead ||
+          attribute === false ||
+          namespace === false,
+      };
+    });
     const written = writtenMachines(klass);
     const unnamed = [...written.values()].filter(
       (line) => line.name !== ANY && !calls.some((call) => call.name === line.name),
