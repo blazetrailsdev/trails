@@ -5,7 +5,7 @@ import {
   type SchemaScopes,
 } from "../type-virtualization/virtualize.js";
 import { classKey, classKeyFile } from "../type-virtualization/transitive-extends-walker.js";
-import type { InheritedStateMachines } from "../type-virtualization/state-machines.js";
+import type { InheritedDeclarations } from "../type-virtualization/inherited-declarations.js";
 import type { WalkOptions } from "../type-virtualization/walker.js";
 import {
   computeRelativeImport,
@@ -39,7 +39,7 @@ export interface ArModelsPluginOptions {
   schemaColumnsByTable?: Readonly<Record<string, Readonly<Record<string, SchemaColumnValue>>>>;
   schemaScopes?: SchemaScopes;
   modelSuperKeys?: ReadonlyMap<string, string>;
-  inheritedStateMachines?: ReadonlyMap<string, InheritedStateMachines>;
+  inheritedDeclarations?: ReadonlyMap<string, InheritedDeclarations>;
   onModel?: (missing: ModelTable) => void;
   timeZoneAwareAttributes?: boolean;
   tableNamePrefixes?: Readonly<Record<string, string>>;
@@ -56,13 +56,13 @@ export function associationTargetsOf(
   source: string,
   isModelClass: WalkOptions["isModelClass"],
   modelKeys: { has(key: string): boolean },
-  inheritedStateMachines: ReadonlyMap<string, InheritedStateMachines> | undefined,
+  inheritedDeclarations: ReadonlyMap<string, InheritedDeclarations> | undefined,
   modelRegistry: ReadonlySet<string>,
   defaultModels?: ReadonlySet<string>,
   root?: string,
 ): Map<string, string> {
   using retained = ts.tsParser().createSourceFile(filePath, source);
-  const classes = walk(retained.sourceFile, { isModelClass, inheritedStateMachines });
+  const classes = walk(retained.sourceFile, { isModelClass, inheritedDeclarations });
   if (constantTable === undefined) {
     return selfNamedTargets(classes, filePath, modelRegistry, defaultModels, { root });
   }
@@ -72,7 +72,7 @@ export function associationTargetsOf(
     classes,
     computeRelativeImport,
     (file, name) => modelKeys.has(classKey(file, name)),
-    (file, name) => inheritedStateMachines?.get(classKey(file, name))?.reflections,
+    (file, name) => inheritedDeclarations?.get(classKey(file, name))?.reflections,
   );
 }
 
@@ -86,7 +86,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
     schemaColumnsByTable,
     schemaScopes,
     modelSuperKeys,
-    inheritedStateMachines,
+    inheritedDeclarations,
     onModel,
     timeZoneAwareAttributes,
     tableNamePrefixes,
@@ -99,7 +99,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
   if (modelFiles === undefined) for (const key of modelKeys) files.add(classKeyFile(key));
   const mailerFiles = new Set([...mailerKeys].map(classKeyFile));
   const includedFiles = new Set(
-    [...(inheritedStateMachines ?? [])]
+    [...(inheritedDeclarations ?? [])]
       .filter(([, { includedCalls }]) => includedCalls)
       .map(([key]) => classKeyFile(key)),
   );
@@ -132,7 +132,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
         source,
         isModelClass,
         modelKeys,
-        inheritedStateMachines,
+        inheritedDeclarations,
         modelRegistry,
         defaultModels,
         root,
@@ -141,7 +141,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
         source,
         filePath,
         modelRegistry,
-        { isModelClass, inheritedStateMachines },
+        { isModelClass, inheritedDeclarations },
         defaultModels,
         associationTargets,
         { constantTable, root },
@@ -153,7 +153,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
         schemaColumnsByTable,
         schemaScopes,
         modelSuperKeys,
-        inheritedStateMachines,
+        inheritedDeclarations,
         onModel,
         timeZoneAwareAttributes,
         tableNamePrefixes,

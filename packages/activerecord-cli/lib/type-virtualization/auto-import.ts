@@ -4,7 +4,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { walk, type ClassInfo, type WalkOptions } from "./walker.js";
 import type { ConstantTableRows } from "./constant-table.js";
 import { resolveAssociationTarget } from "./resolve-target.js";
-import { isAssociationCall } from "./state-machines.js";
+import { isAssociationCall } from "./inherited-declarations.js";
 import { classKeyFile, classKeyName, shortestClassKey } from "./transitive-extends-walker.js";
 
 export interface Namespaces {

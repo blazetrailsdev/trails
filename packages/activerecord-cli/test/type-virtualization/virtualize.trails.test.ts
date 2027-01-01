@@ -14,9 +14,9 @@ import {
   type VirtualizeResult,
 } from "../../lib/type-virtualization/virtualize.js";
 import {
-  inheritedStateMachines,
-  stateMachineClasses,
-} from "../../lib/type-virtualization/state-machines.js";
+  inheritedDeclarations,
+  declaringClasses,
+} from "../../lib/type-virtualization/inherited-declarations.js";
 import * as aasm from "../../../aasm/lib/model-macros.js";
 import * as actionText from "../../../actiontext/lib/model-macros.js";
 import * as activeStorage from "../../../activestorage/lib/model-macros.js";
@@ -156,13 +156,13 @@ describe("virtualize — state machines", () => {
 
   const inheritedFrom = (text: string, fileName = "vehicle.ts"): Partial<VirtualizeOptions> => {
     using retained = tsApi().createSourceFile(fileName, text);
-    const classes = stateMachineClasses(retained.sourceFile);
+    const classes = declaringClasses(retained.sourceFile);
     const superKeys = new Map([
       ["car.ts#Car", `${fileName}#Vehicle`],
       [`${fileName}#Vehicle`, "base.ts#Base"],
     ]);
     return {
-      inheritedStateMachines: inheritedStateMachines(
+      inheritedDeclarations: inheritedDeclarations(
         superKeys,
         () => classes,
         undefined,
@@ -2358,8 +2358,8 @@ describe("virtualize — aasm", () => {
     using retained = tsApi().createSourceFile("job.ts", parent);
     using retainedChild = tsApi().createSourceFile("night.ts", child);
     const classes = new Map([
-      ["job.ts", stateMachineClasses(retained.sourceFile)],
-      ["night.ts", stateMachineClasses(retainedChild.sourceFile)],
+      ["job.ts", declaringClasses(retained.sourceFile)],
+      ["night.ts", declaringClasses(retainedChild.sourceFile)],
     ]);
     const superKeys = new Map([
       ["night.ts#NightJob", "job.ts#Job"],
@@ -2368,7 +2368,7 @@ describe("virtualize — aasm", () => {
     const macros = modelMacros([aasm]);
     const apart = virtualize(child, "night.ts", {
       baseNames: ["Job"],
-      inheritedStateMachines: inheritedStateMachines(
+      inheritedDeclarations: inheritedDeclarations(
         superKeys,
         (file) => classes.get(file),
         undefined,

@@ -11,7 +11,7 @@ import {
   type SkippedAttributes,
 } from "./walker.js";
 
-export interface InheritedStateMachines {
+export interface InheritedDeclarations {
   superclasses?: readonly CallingClass[];
   writtenStatics?: readonly string[];
   reflections?: readonly Reflection[];
@@ -31,10 +31,10 @@ export interface Reflection {
   call: AssociationCall;
 }
 
-export function inheritStateMachines(
-  inherited: InheritedStateMachines | undefined,
+export function inheritDeclarations(
+  inherited: InheritedDeclarations | undefined,
   info: ClassInfo,
-): InheritedStateMachines {
+): InheritedDeclarations {
   return {
     ancestors: [
       {
@@ -73,15 +73,15 @@ export function declaresInherited(text: string, macros: ModelMacros | undefined)
   );
 }
 
-export type StateMachineClasses = ReadonlyMap<string, InheritedStateMachines>;
+export type DeclaringClasses = ReadonlyMap<string, InheritedDeclarations>;
 
-export function stateMachineClasses(sf: ts.SourceFile, link?: Link): StateMachineClasses {
-  const classes = new Map<string, InheritedStateMachines>();
+export function declaringClasses(sf: ts.SourceFile, link?: Link): DeclaringClasses {
+  const classes = new Map<string, InheritedDeclarations>();
   for (const info of walk(sf, { isModelClass: () => true, link })) {
     if (classes.has(info.name)) continue;
     const { fileName } = sf;
     const declared = {
-      ...inheritStateMachines(undefined, info),
+      ...inheritDeclarations(undefined, info),
       includedCalls: info.includedCalls,
       reflections: info.calls
         .filter(isAssociationCall)
@@ -95,16 +95,16 @@ export function stateMachineClasses(sf: ts.SourceFile, link?: Link): StateMachin
   return classes;
 }
 
-export function inheritedStateMachines(
+export function inheritedDeclarations(
   superKeys: ReadonlyMap<string, string>,
-  classesOf: (fileName: string) => StateMachineClasses | undefined,
+  classesOf: (fileName: string) => DeclaringClasses | undefined,
   skipListWrites: ReadonlyMap<string, boolean> = new Map(),
   link?: Link,
   macros?: ModelMacros,
-): Map<string, InheritedStateMachines> {
-  const files = new Map<string, StateMachineClasses | undefined>();
-  const chains = new Map<string, InheritedStateMachines>();
-  const rewritten = (key: string): Pick<InheritedStateMachines, "ancestors"> => ({
+): Map<string, InheritedDeclarations> {
+  const files = new Map<string, DeclaringClasses | undefined>();
+  const chains = new Map<string, InheritedDeclarations>();
+  const rewritten = (key: string): Pick<InheritedDeclarations, "ancestors"> => ({
     ancestors: [
       {
         name: superKeys.has(key) ? key.slice(key.lastIndexOf("#") + 1) : "ActiveRecord.Base",
@@ -113,7 +113,7 @@ export function inheritedStateMachines(
     ],
   });
   const flagged = new Set(skipListWrites.keys());
-  const declaredBy = (key: string): InheritedStateMachines | undefined => {
+  const declaredBy = (key: string): InheritedDeclarations | undefined => {
     const hash = key.lastIndexOf("#");
     const file = key.slice(0, hash);
     if (!files.has(file)) files.set(file, classesOf(file));
@@ -138,23 +138,23 @@ export function inheritedStateMachines(
   for (const key of superKeys.keys()) {
     if (listOf(key)?.constants?.some((constant) => changed.has(constant))) flagged.add(key);
   }
-  const ownOf = (key: string): InheritedStateMachines | undefined => {
+  const ownOf = (key: string): InheritedDeclarations | undefined => {
     const own = declaredBy(key);
     return flagged.has(key) ? { ...own, ...rewritten(key) } : own;
   };
-  const registered = (own: InheritedStateMachines | undefined): CallingClass[] =>
+  const registered = (own: InheritedDeclarations | undefined): CallingClass[] =>
     (own?.superclasses ?? []).map((klass) => ({
       ...klass,
       calls: klass.calls.filter((call) => call.kind === "macro" && macros?.has(call.name)),
     }));
   const isCalling = ({ calls, writtenInterfaces }: CallingClass): boolean =>
     calls.length + writtenInterfaces.length > 0;
-  const chainOf = (key: string): InheritedStateMachines => {
+  const chainOf = (key: string): InheritedDeclarations => {
     const cached = chains.get(key);
     if (cached) return cached;
     const superKey = superKeys.get(key);
     const root = superKey !== undefined && flagged.has(superKey) && !superKeys.has(superKey);
-    const none: InheritedStateMachines = {
+    const none: InheritedDeclarations = {
       ...(root && rewritten(superKey)),
     };
     chains.set(key, none);
@@ -170,7 +170,7 @@ export function inheritedStateMachines(
     chains.set(key, chain);
     return chain;
   };
-  const inherited = new Map<string, InheritedStateMachines>();
+  const inherited = new Map<string, InheritedDeclarations>();
   for (const key of superKeys.keys()) {
     const chain = chainOf(key);
     const reflections = [...(ownOf(key)?.reflections ?? []), ...(chain.reflections ?? [])];
