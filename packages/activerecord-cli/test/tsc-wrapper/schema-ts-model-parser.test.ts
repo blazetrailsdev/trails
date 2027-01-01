@@ -235,6 +235,7 @@ describe("parseSchemaForModels", () => {
       await Schema.get(8.1).define${adapter}({ version: 1 }, async (ctx) => {
         await ctx.createTable("authors", { force: "cascade" }, (t) => {});
         await ctx.createTable("profiles", { primaryKey: "author_id", force: "cascade" }, (t) => {});
+        await ctx.createTable("books", { id: "primary_key", force: "cascade" }, (t) => {});
         await ctx.createTable("tokens", { id: "ulid", force: "cascade" }, (t) => {});
         await ctx.createTable("logs", { id: "serial", force: "cascade" }, (t) => {});
         await ctx.createTable("events", { id: "bigserial", force: "cascade" }, (t) => {});
@@ -243,10 +244,26 @@ describe("parseSchemaForModels", () => {
     expect(parseSchemaForModels(source, FILE).map(({ columns }) => columns[0].type)).toEqual([
       expected,
       expected,
+      expected,
       "ulid",
       "integer",
       "bigint",
     ]);
+  });
+
+  it("reads the serial columns of a composite primary key as the integers they are", () => {
+    const shops = tableNamed(
+      `
+      export default async function defineSchema(ctx) {
+        await ctx.createTable("shops", { primaryKey: ["region_id", "id"] }, (t) => {
+          t.serial("region_id", { null: false });
+          t.bigserial("id", { null: false });
+        });
+      }
+    `,
+      "shops",
+    );
+    expect(shops.columns.map(({ type }) => type)).toEqual(["integer", "bigint"]);
   });
 
   it("reads the columns of a composite foreign key", () => {

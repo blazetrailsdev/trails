@@ -1,5 +1,4 @@
 import * as ts from "../type-virtualization/ts-ast.js";
-import { ATTRIBUTE_TYPE_MAP } from "../type-virtualization/type-registry.js";
 
 export interface DumpColumnSchema {
   type: string;
@@ -10,6 +9,12 @@ export interface DumpColumnSchema {
 export type SchemaColumnsByTable = Record<string, Record<string, DumpColumnSchema>>;
 
 const DEFAULT_PK_TYPE = "bigint";
+
+const SERIAL_TYPES: Readonly<Record<string, string>> = { serial: "integer", bigserial: "bigint" };
+
+function columnTypeOf(schemaType: string): string {
+  return Object.hasOwn(SERIAL_TYPES, schemaType) ? SERIAL_TYPES[schemaType] : schemaType;
+}
 
 export function strLiteral(node: ts.Node | undefined): string | undefined {
   if (!node) return undefined;
@@ -67,8 +72,7 @@ export function parseCreateTable(
   return { name, opts, arrowBody };
 }
 
-/** @internal */
-export function idTypeOf(opts: ts.ObjectLiteralExpression | undefined): string | undefined {
+function idTypeOf(opts: ts.ObjectLiteralExpression | undefined): string | undefined {
   const idVal = opts && objPropValue(opts, "id");
   return strLiteral(
     idVal && ts.isObjectLiteralExpression(idVal) ? objPropValue(idVal, "type") : idVal,
@@ -78,21 +82,20 @@ export function idTypeOf(opts: ts.ObjectLiteralExpression | undefined): string |
 /** @internal */
 export function synthesizePk(
   opts: ts.ObjectLiteralExpression | undefined,
+  defaultIdType: string = DEFAULT_PK_TYPE,
 ): { name: string; col: DumpColumnSchema } | null {
-  if (!opts) return { name: "id", col: { type: DEFAULT_PK_TYPE, null: false, primaryKey: 0 } };
+  if (!opts) return { name: "id", col: { type: defaultIdType, null: false, primaryKey: 0 } };
 
   const idVal = objPropValue(opts, "id");
   const pkVal = objPropValue(opts, "primaryKey");
 
   if (isArrayLiteral(pkVal) || isFalse(idVal)) return null;
-  const idType = idTypeOf(opts)?.replace(/^serial$/, "integer");
+  const id = idTypeOf(opts) ?? "primary_key";
+  const idType = id === "primary_key" ? defaultIdType : id;
   return {
     name: strLiteral(pkVal) ?? "id",
     col: {
-      type:
-        idType !== undefined && Object.hasOwn(ATTRIBUTE_TYPE_MAP, idType)
-          ? idType
-          : DEFAULT_PK_TYPE,
+      type: columnTypeOf(idType),
       null: false,
       primaryKey: 0,
     },
@@ -142,7 +145,7 @@ function parseColumnStatement(stmt: ts.Statement): { colName: string; col: DumpC
     if (isArray) {
       return [{ colName, col: { type: "array", null: !nullFalse, arrayElementType: sqlType } }];
     }
-    const col: DumpColumnSchema = { type: sqlType, null: !nullFalse };
+    const col: DumpColumnSchema = { type: columnTypeOf(sqlType), null: !nullFalse };
     return [{ colName, col }];
   }
 
@@ -161,7 +164,7 @@ function parseColumnStatement(stmt: ts.Statement): { colName: string; col: DumpC
     return [{ colName, col }];
   }
 
-  const col: DumpColumnSchema = { type: method, null: !nullFalse };
+  const col: DumpColumnSchema = { type: columnTypeOf(method), null: !nullFalse };
   return [{ colName, col }];
 }
 

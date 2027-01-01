@@ -5,6 +5,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Base } from "@blazetrails/activerecord";
 import { CLASS_METHODS } from "../../lib/type-virtualization/synthesize.js";
+import { parseSchemaTs } from "../../lib/tsc-wrapper/schema-ts-parser.js";
 import {
   virtualize as virtualizeModels,
   remapLine,
@@ -904,6 +905,44 @@ describe("virtualize — deltas", () => {
       schemaColumnsByTable: { tokens: { id: { type: "uuid", null: false, primaryKey: 0 } } },
     });
     expect(text).toMatch(/declare id: string;/);
+  });
+
+  const scalar = `import("@blazetrails/activerecord").PrimaryKeyScalar`;
+  test.each([
+    ['createTable("tokens", { id: "ulid" }, (t) => {})', scalar],
+    ['createTable("tokens", { id: { type: "enum", enumType: "kind" } }, (t) => {})', scalar],
+    ['createTable("tokens", { id: "serial" }, (t) => {})', "number"],
+    ['createTable("tokens", { id: "bigserial" }, (t) => {})', "number"],
+    ['createTable("tokens", { id: "bigint" }, (t) => {})', "number"],
+    ['createTable("tokens", {}, (t) => {})', "number"],
+    [
+      'createTable("tokens", { primaryKey: ["key", "shop_id"] }, (t) => { t.column("key", "ulid"); t.integer("shop_id"); })',
+      `[${scalar}, number]`,
+    ],
+    [
+      'createTable("tokens", { primaryKey: ["shop_id", "id"] }, (t) => { t.bigint("shop_id"); t.bigserial("id"); })',
+      "[number, number]",
+    ],
+    [
+      'createTable("tokens", { primaryKey: ["shop_id", "id"] }, (t) => { t.serial("shop_id"); t.column("id", "bigserial"); })',
+      "[number, number]",
+    ],
+  ])("types `id` from ctx.%s", (call, expected) => {
+    const { text } = virtualize("export class Token extends Base {}\n", "token.ts", {
+      schemaColumnsByTable: parseSchemaTs(`ctx.${call};`, "schema.ts"),
+    });
+    expect(text).toContain(`declare id: ${expected};`);
+  });
+
+  test("a primary key of an unmapped type reads under its own name as any column of that type", () => {
+    const { text } = virtualize("export class Token extends Base {}\n", "token.ts", {
+      schemaColumnsByTable: parseSchemaTs(
+        'ctx.createTable("tokens", { primaryKey: "key", id: "ulid" }, (t) => { t.column("other", "ulid", { null: false }); });',
+        "schema.ts",
+      ),
+    });
+    expect(text).toContain("get key(): unknown;");
+    expect(text).toContain("get other(): unknown;");
   });
 
   test("schemaColumnsByTable types `id` as a tuple for a composite primary key", () => {

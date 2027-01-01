@@ -144,16 +144,24 @@ describe("parseSchemaTs", () => {
     expect(result["settings"]["key"]).toEqual({ type: "string", null: false, primaryKey: 0 });
   });
 
-  it("id: 'integer' keeps its type; an id type the registry does not map stays the default", () => {
-    const source = `
-      export default async function defineSchema(ctx: MigrationContext) {
-        await ctx.createTable("counters", { id: "integer", force: "cascade" }, (t) => {});
-        await ctx.createTable("events", { id: "bigserial", force: "cascade" }, (t) => {});
-      }
-    `;
-    const result = parseSchemaTs(source, FILE);
-    expect(result["counters"]["id"]).toEqual({ type: "integer", null: false, primaryKey: 0 });
-    expect(result["events"]["id"]).toEqual({ type: "bigint", null: false, primaryKey: 0 });
+  it.each([
+    ["{}", "bigint"],
+    ['{ force: "cascade" }', "bigint"],
+    ['{ id: "primary_key" }', "bigint"],
+    ['{ id: { type: "primary_key" } }', "bigint"],
+    ['{ id: "bigint" }', "bigint"],
+    ['{ id: "bigserial" }', "bigint"],
+    ['{ id: "serial" }', "integer"],
+    ['{ id: "integer" }', "integer"],
+    ['{ id: "ulid" }', "ulid"],
+    ['{ id: { type: "enum", enumType: "author_kind" } }', "enum"],
+  ])("createTable options %s give a %s primary key", (options, type) => {
+    const source = `await ctx.createTable("authors", ${options}, (t) => {});`;
+    expect(parseSchemaTs(source, FILE)["authors"]["id"]).toEqual({
+      type,
+      null: false,
+      primaryKey: 0,
+    });
   });
 
   it("id: 'serial' is an integer, and an id with options keeps its type", () => {

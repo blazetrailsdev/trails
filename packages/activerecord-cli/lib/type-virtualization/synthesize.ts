@@ -441,9 +441,9 @@ function skipTimeZoneConversionForAttributes(
 }
 
 function primaryKeyTsType(type: string): string {
-  return type === "integer" || type === "bigint" || type === "big_integer"
-    ? "number"
-    : tsTypeFor(type);
+  if (type === "integer" || type === "bigint" || type === "big_integer") return "number";
+  const tsType = tsTypeFor(type);
+  return tsType === "unknown" ? `${AR_IMPORT}.PrimaryKeyScalar` : tsType;
 }
 
 export function defaultTableName(className: string, prefix = ""): string {
