@@ -1002,6 +1002,10 @@ ${logs}(o).s = new S(); o.s.f(Post); ## ${logs}Reflect.set(o, "s", new S()); o.s
 ${hidden}
 (await new Promise<any>((r) => r(new S()))).f(Post); ## const o: any = new Object(new S()); o.f(Post);
 const p = new Promise<any>((r) => r(new S())); p.then((s: any) => s.f(Post));
+class K { model(k: any) { k.x = []; } } class R { private as: Map<string, any> = new Map(); add() { this.as.get("a").fill(new K(), Post); } } new R().add();
+class K { model(k: any) { k.x = []; } } class R { private as: App[] = []; add() { this.as[0].fill(new K(), Post); } } new R().add();
+class K { model(k: any) { k.x = []; } } const as = Array.from(make()); as[0].fill(new K(), Post);
+class K { model(k: any) { k.x = []; } } const fs: any[] = make(); fs[0](new K(), Post);
 class K { set model(k: any) { k.x = []; } } app.fill(new K(), Post); ## app.fill(Post, new S());
 class K { model(k: any) { k.x = []; } } app.fill(new K(), Post); ## app.fill(new Resets(), Post);
 class H { constructor(private s: any = new Logs()) {} go() { this.s.f(Post); } } new H(make()).go();

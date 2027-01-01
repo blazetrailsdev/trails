@@ -417,12 +417,12 @@ function valuesIn(
     items.flatMap((item) => (isSpread(item) ? itemsIn([item]) : through([item])));
   const itemsIn = (holders: readonly ts.Node[], at?: number): ts.Node[] =>
     holders.flatMap((held): ts.Node[] => {
-      if (held.kind === ts.SyntaxKind.TypeReference) return [held];
+      if (ts.isTypeReferenceNode(held)) return itemOf(held, link);
       if (isSpread(held)) return itemsIn(through([held.expression]));
       const made = ts.isNewExpression(held) ? held.expression.getText() : "";
       const isKnown = COLLECTION.test(made);
       const isList = isKnown || ts.isArrayLiteralExpression(held);
-      if (!isList && isUnread(held, link)) return [held];
+      if (!isList && isUnread(held, link)) return itemOf(held, link);
       const added = isKnown ? opened(itemsAdded(held, link)) : [];
       if (ts.isNewExpression(held) && isKnown) {
         const listed = itemsIn(through(held.arguments ?? []));
@@ -512,7 +512,7 @@ function valuesIn(
       const isStaticHeld = around ? isStatic(around) : isClass(held);
       const cls = (around?.parent ?? held) as ClassNode;
       const classes = isStaticHeld ? [cls] : instanceClasses([held], link);
-      if (classes.length === 0 && isUnread(held, link)) return [held];
+      if (classes.length === 0 && isUnread(held, link)) return itemOf(held, link);
       const isExact = ts.isNewExpression(held) || isStaticHeld;
       return classes.flatMap((from) => {
         const all = [...ancestorsOf(from, link)];
@@ -1421,13 +1421,25 @@ function isCollectionType(type: ts.Node | undefined): boolean {
 }
 
 function isCollection(value: ts.Node): boolean {
-  for (let type = value; /Type/.test(ts.SyntaxKind[type.kind]); type = type.parent)
-    if (isCollectionType(type)) return true;
+  if (isCollectionType(value)) return true;
+  if (ts.isTypeReferenceNode(value))
+    for (let type: ts.Node = value; /Type/.test(ts.SyntaxKind[type.kind]); type = type.parent)
+      if (isCollectionType(type)) return true;
   if (ts.isNewExpression(value)) return isBuiltIn(value.expression, COLLECTION, LIST);
   if (!ts.isCallExpression(value)) return false;
   const callee = unwrapped(value.expression);
   const isMade = isAccess(callee) && /^(from|of)$/.test(accessName(callee) ?? "");
   return isMade && isBuiltIn(callee.expression, LIST);
+}
+
+function itemOf(held: ts.Node, link: Link): ts.Node[] {
+  if (!ts.isTypeReferenceNode(held))
+    return [isCollection(held) ? (held as Called).expression : held];
+  if (!isCollectionType(held))
+    return [instanceClasses([held], link).length > 0 ? held : held.typeName];
+  const item = held.typeArguments?.at(-1);
+  const isRead = item && ts.isTypeReferenceNode(item) && !isCollectionType(item);
+  return isRead ? [] : [item ?? held.typeName];
 }
 
 function isCollectionHeld(node: ts.Node, link: Link): boolean {
@@ -1455,9 +1467,10 @@ function isUnreadCall({ expression }: Called, link: Link): boolean {
   if (isBuiltIn(root, BUILT_IN, BUILT_IN_HOLDER)) return false;
   const values = valuesOf(link)(callee);
   if (values.some((value) => isFunction(value) || isClass(value) || isSelf(value))) return false;
-  if (isAccess(callee) && isCollectionHeld(callee.expression, link)) return false;
+  const isNamed = isAccess(callee) && /^\D/.test(accessName(callee) ?? "");
+  if (isNamed && isCollectionHeld(callee.expression, link)) return false;
   const holder = isAccess(callee) ? valuesOf(link)(callee.expression) : values;
-  return holder.some((value) => !isCollection(value) && isUnread(value, link));
+  return holder.some((value) => !(isNamed && isCollection(value)) && isUnread(value, link));
 }
 
 type Called = ts.CallExpression | ts.NewExpression;
