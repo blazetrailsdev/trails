@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from "node:crypto";
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type AddressInfo, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -62,6 +63,7 @@ async function serve(
   {
     offersTls = false,
     requestCert = true,
+    sslReply = "",
     maxVersion = undefined as SecureVersion | undefined,
   } = {},
 ): Promise<{ port: number; received: string[]; clientCerts: (string | undefined)[] }> {
@@ -80,6 +82,7 @@ async function serve(
     socket.on("error", () => {});
     const first = (data: Buffer) => {
       if (data.readUInt32BE(4) !== SSL_REQUEST) return startup(socket);
+      if (sslReply !== "") return void socket.write(sslReply);
       if (!offersTls) {
         socket.write("N");
         socket.once("data", first);
@@ -163,6 +166,57 @@ describe("PG::ConnectionBad from a failed connect", () => {
     );
   });
 
+  it.each(["allow", "prefer"])(
+    "sslmode=%s reports a server that is starting up once, then tries the next address",
+    async (sslmode) => {
+      const up = await serve(TRUST);
+      for (const offersTls of [false, true]) {
+        const { port } = await serve(fatal("57P03", "Mstarting up"), { offersTls });
+        const options = { hostaddr: "127.0.0.1,127.0.0.1", sslmode };
+        await connect({ ...options, port: `${port},${up.port}` });
+        const error = await failure({ ...options, port: `${port},1` });
+        expect(error.message).toBe(
+          `${at("127.0.0.1", port)}FATAL:  starting up\n` +
+            `${at("127.0.0.1", 1)}Connection refused${IS_RUNNING}`,
+        );
+      }
+    },
+  );
+
+  it.each([
+    ["E", "server sent an error response during SSL exchange"],
+    ["H", "received invalid response to SSL negotiation: H"],
+  ])("does not fall back to plaintext on an SSL reply of %s", async (sslReply, expected) => {
+    const { port, received } = await serve(TRUST, { sslReply });
+    const error = await failure({ hostaddr: "127.0.0.1", port, sslmode: "prefer" });
+    expect(error.message).toBe(`${at("127.0.0.1", port)}${expected}\n`);
+    expect(received).toEqual([]);
+  });
+
+  it.each([false, true])("names a reply that is not PostgreSQL's (TLS: %s)", async (offersTls) => {
+    const { port } = await serve(Buffer.from("HTTP/1.1 400\r\n\r\n"), { offersTls });
+    const sslmode = offersTls ? "require" : "disable";
+    expect((await failure({ hostaddr: "127.0.0.1", port, sslmode })).message).toBe(
+      `${at("127.0.0.1", port)}expected authentication request from server, but received H\n`,
+    );
+  });
+
+  it("raises for host and port lists of different lengths", async () => {
+    const hostaddr = "127.0.0.1,127.0.0.2";
+    expect((await failure({ hostaddr, port: "1,2,3" })).message).toBe(
+      "could not match 3 port numbers to 2 hosts\n",
+    );
+    expect((await failure({ hostaddr, host: "a", port: 1 })).message).toBe(
+      "could not match 1 host names to 2 hostaddr values\n",
+    );
+  });
+
+  it.each(["nothost", "localhost", "1.2.3.4.5"])("hostaddr %s is no address", async (hostaddr) => {
+    expect((await failure({ hostaddr, port: 1 })).message).toBe(
+      `could not parse network address "${hostaddr}": Name or service not known\n`,
+    );
+  });
+
   it("holds both attempts of sslmode=allow", async () => {
     const { port } = await serve(REFUSED);
     const error = await failure({ hostaddr: "127.0.0.1", port, sslmode: "allow" });
@@ -174,7 +228,9 @@ describe("PG::ConnectionBad from a failed connect", () => {
 
   it("names a host that does not resolve", async () => {
     const error = await failure({ host: "nope.invalid,127.0.0.2", port: 1 });
-    expect(error.message).toMatch(/^could not translate host name "nope.invalid" to address: /);
+    expect(error.message).toMatch(
+      /^could not translate host name "nope.invalid" to address: (Name or service not known|Temporary failure in name resolution)\n/,
+    );
     expect(error.message).toContain(`\n${at("127.0.0.2", 1)}Connection refused`);
   });
 
@@ -288,6 +344,11 @@ describe("PG::Connection TLS files", () => {
     await mkdir(join(dir, "locked"), { mode: 0o000 });
     await writeFile(join(dir, "open.key"), await readFile(SERVER_KEY));
     await chmod(join(dir, "open.key"), 0o644);
+    const pem = { type: "pkcs8", format: "pem" } as const;
+    const rsa = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export(pem);
+    const other = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export(pem);
+    await writeFile(join(dir, "rsa.key"), rsa, { mode: 0o600 });
+    await writeFile(join(dir, "other.key"), other, { mode: 0o600 });
   });
   afterAll(() => rm(dir, { recursive: true }));
 
@@ -315,6 +376,17 @@ describe("PG::Connection TLS files", () => {
     const sslrootcert = join(dir, "junk");
     expect((await failure({ ...verified, port, sslrootcert })).message).toContain(
       `could not read root certificate file "${sslrootcert}"`,
+    );
+  });
+
+  it("raises for a root certificate file with a broken certificate", async () => {
+    const { port } = await serve(TRUST, { offersTls: true });
+    const sslrootcert = join(dir, "broken.crt");
+    const [begin, body, ...rest] = (await readFile(SERVER_CRT, "utf8")).split("\n");
+    const broken = [begin, `AAAA${body.slice(4)}`, ...rest].join("\n");
+    await writeFile(sslrootcert, (await readFile(SERVER_CRT, "utf8")) + broken);
+    expect((await failure({ ...verified, port, sslrootcert })).message).toBe(
+      `${at("127.0.0.1", port)}could not read root certificate file "${sslrootcert}": wrong tag\n`,
     );
   });
 
@@ -397,6 +469,12 @@ describe("PG::Connection TLS files", () => {
 
   it.each([
     ["missing.key", (key: string) => `certificate present, but not private key file "${key}"`],
+    [
+      "rsa.key",
+      (key: string) =>
+        `certificate does not match private key file "${key}": no certificate assigned`,
+    ],
+    ["other.key", (key: string) => `could not load private key file "${key}": key values mismatch`],
     ["junk", (key: string) => `could not load private key file "${key}"`],
     ["open.key", (key: string) => `private key file "${key}" has group or world access`],
     ["", (key: string) => `private key file "${key}" is not a regular file`],

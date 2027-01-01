@@ -2,6 +2,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { Errno } from "@blazetrails/ruby-compat/errno";
 import { File } from "@blazetrails/ruby-compat/file";
+import { createPrivateKey, X509Certificate } from "node:crypto";
 import {
   checkServerIdentity,
   type ConnectionOptions,
@@ -72,7 +73,14 @@ export function _sslTries(connParams: Record<string, unknown>, whichhost: number
 
 /** @noRailsEquivalent PERMANENT */
 export function _connectOptions2(connParams: Record<string, unknown>): string | null {
-  const { channelBinding, sslmode, sslcertmode, sslrootcert } = connParams;
+  const { channelBinding, host, hostaddr, port, sslmode, sslcertmode, sslrootcert } = connParams;
+  const count = (value: unknown): number =>
+    value == null || value === "" ? 0 : String(value).split(",").length;
+  const nconnhost = count(hostaddr) || count(host) || 1;
+  if (count(host) > 0 && count(host) !== nconnhost)
+    return `could not match ${count(host)} host names to ${nconnhost} hostaddr values\n`;
+  if (count(port) > 1 && count(port) !== nconnhost)
+    return `could not match ${count(port)} port numbers to ${nconnhost} hosts\n`;
   if (channelBinding != null && !CHANNEL_BINDINGS.includes(String(channelBinding)))
     return `invalid channel_binding value: "${channelBinding}"\n`;
   if (sslmode != null && !SSLMODES.includes(String(sslmode)))
@@ -86,6 +94,7 @@ export function _connectOptions2(connParams: Record<string, unknown>): string | 
 
 const CHANNEL_BINDINGS = ["disable", "prefer", "require"];
 const SSLMODES = ["disable", "allow", "prefer", "require", "verify-ca", "verify-full"];
+const CERTIFICATE_BLOCK = /-----BEGIN (?:X509 |TRUSTED )?CERTIFICATE-----/;
 const SSLCERTMODES = ["disable", "allow", "require"];
 
 function _strerror(error: unknown): string {
@@ -121,10 +130,20 @@ async function _initializeSsl(connParams: Record<string, unknown>): Promise<Secu
         cause: error,
       });
     });
-    if (!/-----BEGIN (?:X509 |TRUSTED )?CERTIFICATE-----/.test(ca))
+    if (!CERTIFICATE_BLOCK.test(ca))
       throw new Error(
         `could not read root certificate file "${rootcert}": no certificate or crl found`,
       );
+    for (const block of ca.split(/(?=-----BEGIN )/)) {
+      if (!CERTIFICATE_BLOCK.test(block)) continue;
+      try {
+        new X509Certificate(block);
+      } catch (error) {
+        throw new Error(`could not read root certificate file "${rootcert}": ${reason(error)}`, {
+          cause: error,
+        });
+      }
+    }
     options.ca = ca;
   } else if (String(connParams.sslmode).startsWith("verify")) {
     throw new Error(
@@ -185,6 +204,11 @@ async function _initializeSsl(connParams: Record<string, unknown>): Promise<Secu
         cause: error,
       });
     }
+    const pkey = createPrivateKey({ key: options.key, passphrase: options.passphrase });
+    if (!new X509Certificate(options.cert).checkPrivateKey(pkey))
+      throw new Error(
+        `certificate does not match private key file "${key}": no certificate assigned`,
+      );
   }
 
   return {
@@ -313,12 +337,16 @@ export async function _connect(
 } | null> {
   const { connection } = client;
   const { channelBinding } = connParams;
-  const { port } = _connhost(connParams)[whichhost];
+  const { host, hostaddr, port } = _connhost(connParams)[whichhost];
+  const isParsed = hostaddr === "" || /^[\d.]+$|:/.test(hostaddr);
   const isInteger = port === "" || /^\s*[-+]?\d+\s*$/.test(port);
-  if (!isInteger || (port !== "" && (Number(port) < 1 || Number(port) > 65535))) {
-    const message = isInteger
-      ? `invalid port number: "${port}"\n`
-      : `invalid integer value "${port}" for connection option "port"\n`;
+  const isPort = isInteger && (port === "" || (Number(port) >= 1 && Number(port) <= 65535));
+  if (!isPort || !isParsed) {
+    const message = !isInteger
+      ? `invalid integer value "${port}" for connection option "port"\n`
+      : !isPort
+        ? `invalid port number: "${port}"\n`
+        : `could not parse network address "${hostaddr}": Name or service not known\n`;
     return {
       error: new Error(message),
       message,
@@ -329,7 +357,7 @@ export async function _connect(
   }
   let sslError: unknown = null;
   let connected = false;
-  let reply: Uint8Array | null = null;
+  let reply: string | null = null;
   let secured = false;
   let authenticated = false;
   let identity = _hostIdentityInfo(client, connParams, whichhost);
@@ -337,17 +365,29 @@ export async function _connect(
     connected = true;
     identity = _hostIdentityInfo(client, connParams, whichhost);
   });
+  const refuse = (error: unknown): void => {
+    connection!.emit("error", error);
+    connection!.stream.destroy();
+  };
+  const expectAuthentication = (chunk: Uint8Array): void => {
+    const beresp = String.fromCharCode(chunk[0]);
+    if (!["R", "v", "E"].includes(beresp))
+      refuse(new Error(`expected authentication request from server, but received ${beresp}`));
+  };
   connection?.stream?.once?.("data", (chunk: Uint8Array) => {
-    reply = chunk;
-    if (sslError === null || Buffer.from(chunk).toString() !== "S") return;
-    connection.emit("error", sslError);
-    connection.stream.destroy();
+    if (!useSsl) return expectAuthentication(chunk);
+    reply = String.fromCharCode(chunk[0]);
+    if (reply === "E") refuse(new Error("server sent an error response during SSL exchange"));
+    else if (reply !== "S" && reply !== "N")
+      refuse(new Error(`received invalid response to SSL negotiation: ${reply}`));
+    else if (reply === "S" && sslError !== null) refuse(sslError);
   });
   connection?.once?.("sslconnect", () => {
     const stream = connection.stream as { getPeerCertificate?: unknown };
     client.enableChannelBinding =
       channelBinding !== "disable" && typeof stream.getPeerCertificate === "function";
     connection.stream.once("secureConnect", () => (secured = true));
+    connection.stream.once("data", expectAuthentication);
   });
   connection?.once?.("authenticationOk", () => (authenticated = true));
   if (channelBinding === "require" && connection != null)
@@ -364,15 +404,21 @@ export async function _connect(
     await client.connect();
     return null;
   } catch (error) {
-    const isHandshake = useSsl && reply !== null && !secured;
+    const isHandshake = (reply === "S" || reply === "N") && !secured;
     const isServerError = error instanceof pg.DatabaseError && !authenticated;
-    const { host, hostaddr } = _connhost(connParams)[whichhost];
+    const isStartingUp = isServerError && error.code === "57P03";
     const { authorizationError } = (connection?.stream ?? {}) as { authorizationError?: unknown };
     const isUntranslated = (error as { syscall?: string } | null)?.syscall === "getaddrinfo";
+    const gaiStrerror =
+      (error as { code?: string } | null)?.code === "EAI_AGAIN"
+        ? "Temporary failure in name resolution"
+        : "Name or service not known";
     return {
       error,
       message: isUntranslated
-        ? `could not translate host name "${host}" to address: ${(error as Error).message}\n`
+        ? hostaddr !== ""
+          ? `could not parse network address "${hostaddr}": ${gaiStrerror}\n`
+          : `could not translate host name "${host}" to address: ${gaiStrerror}\n`
         : identity +
           _connectFailureReason(
             error,
@@ -381,9 +427,9 @@ export async function _connect(
             authorizationError != null,
             hostaddr === "" && host.startsWith("/"),
           ),
-      isSslRetried: isHandshake || isServerError,
-      isSslRefused: isHandshake && Buffer.from(reply!).toString() === "N",
-      isNextHostTried: !connected || (isServerError && error.code === "57P03"),
+      isSslRetried: isHandshake || (isServerError && !isStartingUp),
+      isSslRefused: isHandshake && reply === "N",
+      isNextHostTried: !connected || isStartingUp,
     };
   }
 }
