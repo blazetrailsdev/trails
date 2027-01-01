@@ -44,11 +44,11 @@ export class Memory {
   );
 
   /** @internal */
-  private _source: Record<string, GatesHash>;
+  protected _source: Record<string, GatesHash>;
   /** @internal */
   private _lock?: Mutex;
   /** @internal */
-  private _syncVersion: SyncVersion | null;
+  protected _syncVersion: SyncVersion | null;
   /** @internal */
   private _features: Set<string> | null = null;
 
@@ -254,7 +254,7 @@ export class Memory {
   }
 
   /** @internal */
-  private async synchronize<T>(block: () => T | Promise<T>): Promise<T> {
+  protected async synchronize<T>(block: () => T | Promise<T>): Promise<T> {
     if (this._lock) {
       return await this._lock.synchronize(block);
     } else {

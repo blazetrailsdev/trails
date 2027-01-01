@@ -191,6 +191,19 @@ more than an interval ago. In JS it counts from the start of the process, so `ru
 The worker does not hold the process open while it sleeps (`holdsProcess = false`), and
 the `at_exit` hook calls the async `stop` on a `Thread`.
 
+## Memory reads fill on a `Thread` (`Cloud::Configuration#memory_adapter`)
+
+`memory_adapter` fills the shared memory from the local adapter, and
+`MemoryAdapter.new` refreshes it once, before `Flipper.instance` returns. Both are
+async here (RFC 0407, Open question 3). So the fill runs on a `Thread` that `Poll`'s
+first sync joins (its `after` option), and every read and write joins that. `sync`
+joins it too: otherwise a fill still in flight could put the flags it read back over
+the ones `sync` wrote. `memory_adapter` builds its adapter with a plain
+`new MemoryAdapter(...)`, whose refresh runs on the first read. Elsewhere it is
+`await MemoryAdapter.new(...)`, as `Sync` is.
+
+`poller` starts the poller on a `Thread`, because `Poller#start` is async.
+
 ## The HTTP client names its own host (`client-language`)
 
 Upstream sends `client-language: ruby`, the Ruby version and `RUBY_ENGINE`. The port
