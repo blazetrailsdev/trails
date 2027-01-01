@@ -119,18 +119,22 @@ const RANGES: Record<string, string> = {
   ...{ daterange: "date", tsrange: "timestamp", tstzrange: "timestamptz" },
 };
 const RANGE = /^([[(])("(?:[^"\\]|""|\\.)*"|[^,"]*),("(?:[^"\\]|""|\\.)*"|[^,"]*)([\])])$/s;
+const INFINITE = /^(-?)infinity$/i;
 
 function rangeDefault(value: string, subtype: string): unknown {
   if (["empty", ""].includes(value)) return null;
   const [, start, from, to, end] = RANGE.exec(value) ?? [];
   if (start === undefined) return value;
-  const [begin, finish] = [from, to].map((quoted, i) => {
+  const bounds = [from, to].map((quoted, i) => {
     const [, unquoted] = /^"(.*)"$/s.exec(quoted) ?? [];
     const bound = unquoted?.replaceAll('""', '"').replaceAll("\\\\", "\\") ?? quoted;
-    const [, sign] = /^(-?)infinity$/i.exec(bound || ["-infinity", "infinity"][i]) ?? [];
+    return bound || ["-infinity", "infinity"][i];
+  });
+  const [begin, finish] = bounds.map((bound) => {
+    const [, sign] = INFINITE.exec(bound) ?? [];
     return sign === undefined ? castDefault(bound, subtype, {}) : { $code: `${sign}Infinity` };
   });
-  if (start === "(" && typeof begin !== "object") return value;
+  if (start === "(" && !INFINITE.test(bounds[0])) return value;
   return { $range: [begin, finish, end === ")"] };
 }
 

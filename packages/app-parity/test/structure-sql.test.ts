@@ -81,11 +81,15 @@ it.each([
 it("reads each range of an array default, and leaves one Ruby has no Range for", () => {
   const sql = String.raw`CREATE TABLE public.a (
     b int4range[] DEFAULT '{"[1,10)",empty}'::int4range[],
-    c numrange DEFAULT '(1.5,2)'::numrange);`;
+    c numrange DEFAULT '(1.5,2)'::numrange,
+    d int8range DEFAULT '(9007199254740993,9007199254740999)'::int8range);`;
   const items = schemaItems(parseStructureSql(sql, "postgresql"), UNINFLECTED);
   expect(items.find((i) => i.name === "a.b")?.options.default).toEqual([
     { $range: [1, 10, true] },
     null,
   ]);
   expect(items.find((i) => i.name === "a.c")?.options.default).toBe("(1.5,2)");
+  expect(items.find((i) => i.name === "a.d")?.options.default).toBe(
+    "(9007199254740993,9007199254740999)",
+  );
 });
