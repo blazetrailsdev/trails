@@ -4,7 +4,8 @@ import { toI } from "@blazetrails/ruby-compat/numeric";
 import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { Dalli, MarshalError } from "../dalli.js";
 import { ValueMarshaller } from "./value-marshaller.js";
-import type { RequestOptions } from "./value-serializer.js";
+import type { WriteOptions } from "./value-serializer.js";
+import type { ClientOptions } from "../client.js";
 
 type Bytes = Uint8Array;
 const encoder = new TextEncoder();
@@ -17,7 +18,7 @@ export class StringMarshaller {
   readonly valueMaxBytes: number;
   readonly maxResponseBytes: number;
 
-  constructor(clientOptions: { [key: string]: unknown }) {
+  constructor(clientOptions: ClientOptions) {
     this.valueMaxBytes = Number(
       toI(
         Object.hasOwn(clientOptions, "valueMaxBytes")
@@ -36,7 +37,7 @@ export class StringMarshaller {
       throw new ArgumentError("max_response_bytes must be positive");
   }
 
-  store(key: string, value: unknown, _options: RequestOptions = null): [Bytes, number] {
+  store(key: string, value: unknown, _options: WriteOptions | null = null): [Bytes, number] {
     if (!(typeof value === "string" || value instanceof Uint8Array)) {
       throw new MarshalError(
         `Dalli in :raw mode only supports strings, got: ${rbObjClassname(value)}`,

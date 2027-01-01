@@ -7,12 +7,11 @@ import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 type DigestClass = { hexdigest(data: string): string };
 type Namespace = string | (() => unknown);
 
-export interface KeyManagerOptions {
+export type KeyManagerOptions = {
   digestClass?: DigestClass;
-  namespace?: unknown;
+  namespace?: string | (() => unknown) | false | null;
   namespaceSeparator?: string;
-  [key: string]: unknown;
-}
+};
 
 const encoder = new TextEncoder();
 
@@ -50,9 +49,10 @@ export class KeyManager {
   private _namespaceRegexp?: RegExp;
 
   constructor(clientOptions: KeyManagerOptions) {
-    const sliced: KeyManagerOptions = {};
+    const sliced: Record<string, unknown> = {};
     for (const name of KeyManager.OPTIONS) {
-      if (Object.hasOwn(clientOptions, name)) sliced[name] = clientOptions[name];
+      if (Object.hasOwn(clientOptions, name))
+        sliced[name] = (clientOptions as Record<string, unknown>)[name];
     }
     this._keyOptions = { ...KeyManager.DEFAULTS, ...sliced };
     this.validateDigestClassOption(this._keyOptions);
@@ -134,7 +134,7 @@ export class KeyManager {
     if (rawNamespace == null || rawNamespace === false) return null;
     if (typeof rawNamespace !== "function") return String(rawNamespace);
 
-    return rawNamespace as () => unknown;
+    return rawNamespace;
   }
 
   evaluateNamespace(): string | null {

@@ -46,6 +46,7 @@ import {
   formTagWithBody,
   htmlOptionsForForm,
   type FormTagHelperHost,
+  type FormTagOptions,
   FormTagHelper,
 } from "./form-tag-helper.js";
 import { CheckBox } from "./tags/check-box.js";
@@ -70,7 +71,7 @@ import { RangeField } from "./tags/range-field.js";
 import { SearchField } from "./tags/search-field.js";
 import { TextField } from "./tags/text-field.js";
 import type { HtmlAttributes } from "./tag-helper.js";
-import { UrlHelper } from "./url-helper.js";
+import { UrlHelper, type HttpMethod, type UrlForTarget } from "./url-helper.js";
 
 const __FILE__ = import.meta.url;
 const __LINE__ = 0;
@@ -136,13 +137,46 @@ export type DatetimeFieldOptions = DateFieldOptions & {
   includeSeconds?: boolean | null;
 };
 
-interface FormWithOptions {
+export type FormBuilderOptions = {
+  builder?: typeof FormBuilder | false | null;
+  namespace?: unknown;
+  index?: unknown;
+  skipDefaultIds?: boolean | null;
+  allowMethodNamesOutsideObject?: boolean | null;
+  childIndex?: unknown;
+  includeId?: boolean | null;
+  skipId?: boolean | null;
+} & Record<string, unknown>;
+
+type FormOptions = FormBuilderOptions & {
+  url?: UrlForTarget;
+  format?: string | null;
+  skipEnforcingUtf8?: boolean | null;
+  enforceUtf8?: boolean | null;
+  multipart?: boolean | null;
+  method?: HttpMethod | null;
+  data?: unknown;
+  authenticityToken?: string | boolean | null;
+};
+
+export type FormWithOptions = FormOptions & {
+  html?: FormTagOptions;
   model?: unknown;
   scope?: string | null;
-  url?: unknown;
-  format?: string | null;
-  [key: string]: unknown;
-}
+  local?: boolean | null;
+  id?: unknown;
+  class?: unknown;
+};
+
+export type FormForOptions = FormOptions & {
+  html?: FormTagOptions | false | null;
+  as?: string | false | null;
+  remote?: boolean | null;
+};
+
+export type FieldsForOptions = FormBuilderOptions & {
+  model?: unknown;
+};
 
 export let formWithGeneratesRemoteForms: boolean = true;
 
@@ -165,7 +199,7 @@ export function setMultipleFileFieldIncludeHidden(value: boolean): void {
 export async function formFor(
   this: FormHelperHost,
   record: unknown,
-  options: Record<string, unknown> = {},
+  options: FormForOptions = {},
   block?: (builder: FormBuilder) => unknown,
 ): Promise<SafeBuffer> {
   if (block === undefined) throw new ArgumentError("Missing block");
@@ -208,7 +242,7 @@ export async function formFor(
     ? options.allowMethodNamesOutsideObject
     : false;
 
-  return await formWith.call(this, options, block);
+  return await formWith.call(this, options as FormWithOptions, block);
 }
 
 /** @internal */
@@ -287,7 +321,7 @@ export function fieldsFor(
   this: FormHelperHost,
   recordName: unknown,
   recordObject: unknown = null,
-  options: Record<string, unknown> = {},
+  options: FieldsForOptions = {},
   block?: (builder: FormBuilder) => unknown,
 ): Promise<SafeBuffer | null> {
   options = Object.assign(
@@ -301,7 +335,7 @@ export function fieldsFor(
 export function fields(
   this: FormHelperHost,
   scope: unknown = null,
-  options: { model?: unknown; [key: string]: unknown } | ((builder: FormBuilder) => unknown) = {},
+  options: FieldsForOptions | ((builder: FormBuilder) => unknown) = {},
   block?: (builder: FormBuilder) => unknown,
 ): Promise<SafeBuffer | null> {
   if (isPlainObject(scope))
@@ -685,7 +719,7 @@ export class FormBuilder {
   declare private static __toPartialPath: string | undefined;
   objectName: string | null;
   object: unknown;
-  options: Record<string, unknown>;
+  options: FormBuilderOptions;
   private _multipart: unknown;
   readonly index: unknown;
   private _nestedChildIndex: Record<string, number>;
@@ -732,7 +766,7 @@ export class FormBuilder {
     objectName: string | null,
     object: unknown,
     template: unknown,
-    options: Record<string, unknown>,
+    options: FormBuilderOptions,
   ) {
     this._nestedChildIndex = {};
     this.objectName = objectName;
@@ -846,7 +880,7 @@ export class FormBuilder {
   fieldsFor(
     recordName: unknown,
     recordObject: unknown = null,
-    fieldsOptions: Record<string, unknown> | null = null,
+    fieldsOptions: FieldsForOptions | null = null,
     block?: (builder: FormBuilder) => unknown,
   ): unknown {
     if (
@@ -896,7 +930,7 @@ export class FormBuilder {
 
   fields(
     scope: unknown = null,
-    options: { model?: unknown; [key: string]: unknown } | ((builder: FormBuilder) => unknown) = {},
+    options: FieldsForOptions | ((builder: FormBuilder) => unknown) = {},
     block?: (builder: FormBuilder) => unknown,
   ): unknown {
     if (isPlainObject(scope))
@@ -970,10 +1004,7 @@ export class FormBuilder {
     return (this._emittedHiddenId ??= null);
   }
 
-  submit(
-    value: unknown = null,
-    options: Record<string, unknown> | Hash<string, unknown> = {},
-  ): SafeBuffer {
+  submit(value: unknown = null, options: HtmlAttributes | Hash<string, unknown> = {}): SafeBuffer {
     if (isPlainObject(value) || value instanceof Hash) {
       [value, options] = [null, value as Record<string, unknown> | Hash<string, unknown>];
     }
@@ -983,7 +1014,7 @@ export class FormBuilder {
 
   async button(
     value: unknown = null,
-    options: Record<string, unknown> | ((value: unknown) => unknown) = {},
+    options: HtmlAttributes | ((value: unknown) => unknown) = {},
     block?: (value: unknown) => unknown,
   ): Promise<SafeBuffer> {
     if (typeof value === "function") {

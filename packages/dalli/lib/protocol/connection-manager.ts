@@ -8,6 +8,7 @@ import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import { Dalli, DeadlineExceededError, NetworkError, RetryableNetworkError } from "../dalli.js";
 import type { Deadline } from "../deadline.js";
 import type { SocketType } from "./server-config-parser.js";
+import type { ClientOptions } from "../client.js";
 
 export interface MemjsResponse {
   header: { opcode: number; opaque: number; status: number; totalBodyLength: number; cas: Buffer };
@@ -49,6 +50,8 @@ export function nextOpaque(): number {
   return seq;
 }
 
+type ConnectionOptions = ClientOptions & { deadlineKey?: string };
+
 export class ConnectionManager {
   static readonly DEFAULTS = {
     downRetryDelay: 30,
@@ -68,7 +71,7 @@ export class ConnectionManager {
   hostname: string;
   port: number | null;
   socketType: SocketType;
-  options: { [key: string]: unknown };
+  options: ConnectionOptions;
   sock: MemjsServer | null = null;
   /** @internal */
   private _requestSent = false;
@@ -104,13 +107,13 @@ export class ConnectionManager {
     hostname: string,
     port: number | null,
     socketType: SocketType,
-    clientOptions: { [key: string]: unknown },
+    clientOptions: ConnectionOptions,
   ) {
     this.hostname = hostname;
     this.port = port;
     this.socketType = socketType;
     this.options = { ...ConnectionManager.DEFAULTS, ...clientOptions };
-    this._deadlineKey = this.options.deadlineKey as string | undefined;
+    this._deadlineKey = this.options.deadlineKey;
   }
 
   get name(): string {
@@ -124,7 +127,7 @@ export class ConnectionManager {
 
     try {
       this.sock = await this.memcachedSocket();
-      this._lastUsedAt = Process.clockGettime(Process.CLOCK_MONOTONIC, ":millisecond") as number;
+      this._lastUsedAt = Process.clockGettime(Process.CLOCK_MONOTONIC, ":millisecond");
       this._requestInProgress = false;
       this._quietResponsesPending = false;
     } catch (e) {
@@ -173,7 +176,7 @@ export class ConnectionManager {
     if (this.isRequestInProgress()) this.close();
     if (this.sock === null || this._quietResponsesPending) return;
 
-    const now = Process.clockGettime(Process.CLOCK_MONOTONIC, ":millisecond") as number;
+    const now = Process.clockGettime(Process.CLOCK_MONOTONIC, ":millisecond");
     const idle = now - this._lastUsedAt;
     this._lastUsedAt = now;
     if (idle >= ConnectionManager.IDLE_CHECK_MS) this.closeIfClosedByPeerBang();
@@ -250,7 +253,7 @@ export class ConnectionManager {
       (Thread.current().get(this._deadlineKey) as Deadline | null);
     if (!deadline) return await block();
 
-    const timeout = (this.options.connectTimeout ?? this.socketTimeout ?? Infinity) as number;
+    const timeout = this.options.connectTimeout ?? this.socketTimeout ?? Infinity;
     const limit = deadline.clamp(timeout);
     if (limit === timeout) return await block();
 

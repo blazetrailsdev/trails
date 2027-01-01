@@ -341,7 +341,7 @@ describe("FormOptionsHelperTest", () => {
         dummyPosts(),
         "author_name",
         "author_name",
-        { includeBlank: true, name: "post[author_name][]" },
+        { includeBlank: true, ...{ name: "post[author_name][]" } },
         { multiple: true },
       ),
     );

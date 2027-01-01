@@ -480,6 +480,28 @@ export const SOURCES: readonly UpstreamSource[] = [
     packages: [{ name: "rackup", libPath: "lib/rackup", testPath: "test" }],
   },
   {
+    name: "puma",
+    origin: {
+      type: "git",
+      url: "https://github.com/puma/puma.git",
+      ref: "v8.0.2",
+    },
+    packages: [
+      {
+        name: "puma",
+        libPath: "lib/puma",
+        libEntryFile: "lib/puma.rb",
+        testPath: "test",
+        compareApi: false,
+        apiExcludedReason:
+          "not ported as a gem: packages/rackup ports parts of its cluster, DSL and plugin loader onto Node's cluster module, each with a @noRailsEquivalent receipt, and node:http is the server.",
+        compareTests: false,
+        testsExcludedReason:
+          "not ported as a suite: test/test_integration_cluster.rb boots the puma binary and reads its output, so packages/rackup/test/cluster.trails.test.ts and dsl.trails.test.ts cover the ported settings in-process.",
+      },
+    ],
+  },
+  {
     name: "did_you_mean",
     origin: {
       type: "git",

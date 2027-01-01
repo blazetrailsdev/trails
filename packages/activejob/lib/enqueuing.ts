@@ -3,6 +3,7 @@ import { type block, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { classModule, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { toF } from "@blazetrails/ruby-compat/numeric";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import type { SetOptions } from "./core.js";
 import type { Execution } from "./execution.js";
 import { ActiveJob } from "./namespaces.js";
 
@@ -21,9 +22,9 @@ export interface EnqueuingJob {
   successfullyEnqueued: unknown;
   enqueueError: unknown;
   isSuccessfullyEnqueued(): unknown;
-  set(options: Record<string, unknown>): unknown;
+  set(options: SetOptions): unknown;
   runCallbacks(kind: string, block?: () => unknown): unknown;
-  enqueue(options?: Record<string, unknown>): Promise<unknown>;
+  enqueue(options?: SetOptions): Promise<unknown>;
 }
 
 type PerformLaterBlock<T> = ReturnType<typeof block<(job: T) => unknown>>;
@@ -66,10 +67,7 @@ export class Enqueuing {
   static readonly [classModule] = true;
   declare static ClassMethods: typeof ClassMethods;
 
-  async enqueue(
-    this: Enqueuing & EnqueuingJob,
-    options: Record<string, unknown> = {},
-  ): Promise<unknown> {
+  async enqueue(this: Enqueuing & EnqueuingJob, options: SetOptions = {}): Promise<unknown> {
     this.set(options);
     this.successfullyEnqueued = false;
     this.enqueueError = null;

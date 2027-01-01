@@ -140,6 +140,8 @@ import type {
   ForeignKeyLookupOptions,
   RemoveForeignKeyOptions,
   AddIndexOptions,
+  ColumnExistsOptions,
+  IndexExistsOptions,
   RemoveIndexOptions,
   ColumnType,
   ColumnOptions,
@@ -255,6 +257,7 @@ export interface AbstractAdapter<RawResult = unknown>
           ((t: TableDefinition) => void) | undefined,
         ]
   ): Promise<unknown>;
+  /** @openOptions options PERMANENT */
   renameTable(tableName: string, newName: string, options?: Record<string, unknown>): Promise<void>;
   /** @internal */
   fetchTypeMetadata(
@@ -390,7 +393,7 @@ export interface AbstractAdapter<RawResult = unknown>
   indexExists(
     tableName: string,
     columnName: string | string[] | null | undefined,
-    options?: RemoveIndexOptions,
+    options?: IndexExistsOptions,
   ): Promise<boolean>;
   indexNameExists(
     tableName: string,
@@ -417,15 +420,7 @@ export interface AbstractAdapter<RawResult = unknown>
     tableName: string,
     columnName: string,
     type?: string | null,
-    options?: {
-      limit?: unknown;
-      precision?: unknown;
-      scale?: unknown;
-      default?: unknown;
-      null?: unknown;
-      collation?: unknown;
-      comment?: unknown;
-    },
+    options?: ColumnExistsOptions,
   ): Promise<boolean>;
   tables(): Promise<string[]>;
   views(): Promise<string[]>;

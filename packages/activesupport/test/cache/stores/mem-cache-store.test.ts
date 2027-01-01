@@ -13,7 +13,7 @@ import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { getEnv } from "../../../lib/environment.js";
 import { lookupStore as cacheLookupStore } from "../../../lib/cache.js";
 import { MemCacheStore } from "../../../lib/cache/mem-cache-store.js";
-import type { StoreOptions } from "../../../lib/cache/store.js";
+import type { CacheOptions } from "../../../lib/cache/index.js";
 import { cacheStoreBehavior } from "../behaviors/cache-store-behavior.js";
 import { cacheStoreVersionBehavior } from "../behaviors/cache-store-version-behavior.js";
 import { cacheStoreCoderBehavior } from "../behaviors/cache-store-coder-behavior.js";
@@ -34,8 +34,8 @@ const logger = { log() {} };
 type PoolPrivate = { size: number; _timeout: unknown };
 type Private = {
   _data: Client | ConnectionPool<Client>;
-  normalizeKey(key: unknown, options?: StoreOptions): Promise<string>;
-  readMultiEntries(names: unknown[], options?: StoreOptions): Promise<Map<unknown, unknown>>;
+  normalizeKey(key: unknown, options?: CacheOptions): Promise<string>;
+  readMultiEntries(names: unknown[], options?: CacheOptions): Promise<Map<unknown, unknown>>;
 };
 
 function client(cache: MemCacheStore): Client {
@@ -77,7 +77,7 @@ describe("MemCacheStoreTest", () => {
   const lookupStore = (...args: unknown[]): MemCacheStore => {
     const options = (
       typeof args.at(-1) === "object" && args.at(-1) !== null ? args.pop() : {}
-    ) as StoreOptions;
+    ) as CacheOptions;
     const addresses = args.length > 0 ? args : [MEMCACHE_SERVERS];
     const store = cacheLookupStore(":mem_cache_store", ...addresses, {
       namespace,
@@ -88,9 +88,9 @@ describe("MemCacheStoreTest", () => {
     stores.push(store);
     return store;
   };
-  const normalizeKey = (key: unknown, options?: StoreOptions): Promise<string> =>
+  const normalizeKey = (key: unknown, options?: CacheOptions): Promise<string> =>
     (cache as unknown as Private).normalizeKey(key, options);
-  const host = { lookupStore: (options?: StoreOptions) => lookupStore(options ?? {}) };
+  const host = { lookupStore: (options?: CacheOptions) => lookupStore(options ?? {}) };
 
   beforeEach(async ({ task }) => {
     namespace = `test-${SecureRandom.hex()}`;

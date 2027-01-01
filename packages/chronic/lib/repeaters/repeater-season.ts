@@ -5,6 +5,7 @@ import { Repeater } from "../repeater.js";
 import { Season } from "../season.js";
 import { Span } from "../span.js";
 import { RepeaterDay } from "./repeater-day.js";
+import type { ParseOptions } from "../parser.js";
 
 export class RepeaterSeason extends Repeater<string> {
   static SEASON_SECONDS = 7_862_400;
@@ -20,7 +21,7 @@ export class RepeaterSeason extends Repeater<string> {
   /** @internal */
   nextSeasonEnd: RubyTime | null;
 
-  constructor(type: string, options: Record<string, unknown> = {}) {
+  constructor(type: string, options: ParseOptions = {}) {
     super(type, options);
     this.nextSeasonStart = null;
     this.nextSeasonEnd = null;

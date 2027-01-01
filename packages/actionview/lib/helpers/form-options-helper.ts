@@ -22,7 +22,7 @@ import { rbEql } from "@blazetrails/ruby-compat/rb-equal";
 import { include, defineModule } from "@blazetrails/ruby-compat/include";
 import { filterMap } from "@blazetrails/ruby-compat/enumerable";
 
-import { contentTag, tagBuilder, type TagHelperHost } from "./tag-helper.js";
+import { contentTag, tagBuilder, type HtmlAttributes, type TagHelperHost } from "./tag-helper.js";
 import { TextHelper } from "./text-helper.js";
 import { Tags } from "../namespaces.js";
 import { FormBuilder, type FormHelperHost } from "./form-helper.js";
@@ -30,13 +30,64 @@ import type { Builder } from "./tags/collection-helpers.js";
 
 export type FormOptionsHelperHost = TagHelperHost;
 
+export type SelectPrompt = string | boolean | Record<string, unknown> | null;
+
+export type SelectOptions = {
+  object?: unknown;
+  skipDefaultIds?: boolean | null;
+  allowMethodNamesOutsideObject?: boolean | null;
+  includeBlank?: string | boolean | null;
+  prompt?: SelectPrompt;
+  selected?: unknown;
+  disabled?: unknown;
+  includeHidden?: boolean | null;
+  required?: unknown;
+  multiple?: unknown;
+  size?: unknown;
+};
+
+type Zone = { name: string; isMatch?(pattern: RegExp): unknown };
+
+export type TimeZoneSelectOptions = SelectOptions & {
+  default?: unknown;
+  model?: { all(): readonly Zone[] } | false | null;
+};
+
+export type WeekdaySelectOptions = SelectOptions & {
+  indexAsValue?: boolean | null;
+  dayFormat?: string;
+  beginningOfWeek?: string;
+};
+
+export type CollectionOptions = {
+  object?: unknown;
+  skipDefaultIds?: boolean | null;
+  allowMethodNamesOutsideObject?: boolean | null;
+  includeHidden?: boolean | null;
+  index?: unknown;
+  checked?: unknown;
+  selected?: unknown;
+  disabled?: unknown;
+  readonly?: unknown;
+};
+
+export type GroupedOptionsForSelectOptions = {
+  prompt?: SelectPrompt;
+  divider?: unknown;
+};
+
+export type SelectHtmlOptions = {
+  index?: unknown;
+  namespace?: unknown;
+} & HtmlAttributes;
+
 export function select(
   this: FormOptionsHelperHost,
   object: unknown,
   method: unknown,
   choices: unknown = null,
-  options: Record<string, unknown> = {},
-  htmlOptions: Record<string, unknown> = {},
+  options: SelectOptions = {},
+  htmlOptions: SelectHtmlOptions = {},
   block?: () => unknown,
 ): unknown {
   return new Tags.Select(object, method, this, choices, options, htmlOptions, block).render();
@@ -49,8 +100,8 @@ export function collectionSelect(
   collection: unknown,
   valueMethod: unknown,
   textMethod: unknown,
-  options: Record<string, unknown> = {},
-  htmlOptions: Record<string, unknown> = {},
+  options: SelectOptions = {},
+  htmlOptions: SelectHtmlOptions = {},
 ): unknown {
   return new Tags.CollectionSelect(
     object,
@@ -73,8 +124,8 @@ export function groupedCollectionSelect(
   groupLabelMethod: unknown,
   optionKeyMethod: unknown,
   optionValueMethod: unknown,
-  options: Record<string, unknown> = {},
-  htmlOptions: Record<string, unknown> = {},
+  options: SelectOptions = {},
+  htmlOptions: SelectHtmlOptions = {},
 ): unknown {
   return new Tags.GroupedCollectionSelect(
     object,
@@ -95,8 +146,8 @@ export function timeZoneSelect(
   object: unknown,
   method: unknown,
   priorityZones: unknown = null,
-  options: Record<string, unknown> = {},
-  htmlOptions: Record<string, unknown> = {},
+  options: TimeZoneSelectOptions = {},
+  htmlOptions: SelectHtmlOptions = {},
 ): unknown {
   return new Tags.TimeZoneSelect(
     object,
@@ -112,8 +163,8 @@ export function weekdaySelect(
   this: FormOptionsHelperHost,
   object: unknown,
   method: unknown,
-  options: Record<string, unknown> = {},
-  htmlOptions: Record<string, unknown> = {},
+  options: WeekdaySelectOptions = {},
+  htmlOptions: SelectHtmlOptions = {},
   block?: () => unknown,
 ): unknown {
   return new Tags.WeekdaySelect(object, method, this, options, htmlOptions, block).render();
@@ -197,11 +248,12 @@ export function optionGroupsFromCollectionForSelect(
   );
 }
 
+/** @openOptions groupedOptions PERMANENT */
 export function groupedOptionsForSelect(
   this: FormOptionsHelperHost,
   groupedOptions: unknown,
   selectedKey: unknown = null,
-  options: Record<string, unknown> = {},
+  options: GroupedOptionsForSelectOptions = {},
 ): SafeBuffer {
   const prompt = options["prompt"];
   const divider = options["divider"];
@@ -242,20 +294,20 @@ export function timeZoneOptionsForSelect(
   this: FormOptionsHelperHost,
   selected: unknown = null,
   priorityZones: unknown = null,
-  model: { all(): TimeZone[] } = TimeZone,
+  model: { all(): readonly Zone[] } = TimeZone,
 ): SafeBuffer {
   const zoneOptions = htmlSafe("");
 
   let zones = model.all();
-  const convertZones = (list: TimeZone[]) => list.map((z) => [z.toString(), z.name]);
+  const convertZones = (list: readonly Zone[]) => list.map((z) => [z.toString(), z.name]);
 
   if (rtest(priorityZones)) {
     if (priorityZones instanceof RegExp) {
       const pattern = priorityZones;
-      priorityZones = zones.filter((z) => z.isMatch(pattern));
+      priorityZones = zones.filter((z) => z.isMatch!(pattern));
     }
 
-    const priority = priorityZones as TimeZone[];
+    const priority = priorityZones as Zone[];
     zoneOptions.safeConcat(optionsForSelect.call(this, convertZones(priority), selected));
     zoneOptions.safeConcat(
       contentTag.call(this, "option", "-------------", { value: "", disabled: true }),
@@ -295,8 +347,8 @@ export function collectionRadioButtons(
   collection: unknown,
   valueMethod: unknown,
   textMethod: unknown,
-  options: Record<string, unknown> = {},
-  htmlOptions: Record<string, unknown> = {},
+  options: CollectionOptions = {},
+  htmlOptions: SelectHtmlOptions = {},
   block?: (builder: Builder) => unknown,
 ): SafeBuffer {
   return new Tags.CollectionRadioButtons(
@@ -318,8 +370,8 @@ export function collectionCheckboxes(
   collection: unknown,
   valueMethod: unknown,
   textMethod: unknown,
-  options: Record<string, unknown> = {},
-  htmlOptions: Record<string, unknown> = {},
+  options: CollectionOptions = {},
+  htmlOptions: SelectHtmlOptions = {},
   block?: (builder: Builder) => unknown,
 ): SafeBuffer {
   return new Tags.CollectionCheckBoxes(
@@ -433,8 +485,8 @@ declare module "./form-helper.js" {
     select(
       method: unknown,
       choices?: unknown,
-      options?: Record<string, unknown>,
-      htmlOptions?: Record<string, unknown>,
+      options?: SelectOptions,
+      htmlOptions?: SelectHtmlOptions,
       block?: () => unknown,
     ): unknown;
     collectionSelect(
@@ -442,8 +494,8 @@ declare module "./form-helper.js" {
       collection: unknown,
       valueMethod: unknown,
       textMethod: unknown,
-      options?: Record<string, unknown>,
-      htmlOptions?: Record<string, unknown>,
+      options?: SelectOptions,
+      htmlOptions?: SelectHtmlOptions,
     ): unknown;
     groupedCollectionSelect(
       method: unknown,
@@ -452,27 +504,27 @@ declare module "./form-helper.js" {
       groupLabelMethod: unknown,
       optionKeyMethod: unknown,
       optionValueMethod: unknown,
-      options?: Record<string, unknown>,
-      htmlOptions?: Record<string, unknown>,
+      options?: SelectOptions,
+      htmlOptions?: SelectHtmlOptions,
     ): unknown;
     timeZoneSelect(
       method: unknown,
       priorityZones?: unknown,
-      options?: Record<string, unknown>,
-      htmlOptions?: Record<string, unknown>,
+      options?: TimeZoneSelectOptions,
+      htmlOptions?: SelectHtmlOptions,
     ): unknown;
     weekdaySelect(
       method: unknown,
-      options?: Record<string, unknown>,
-      htmlOptions?: Record<string, unknown>,
+      options?: WeekdaySelectOptions,
+      htmlOptions?: SelectHtmlOptions,
     ): unknown;
     collectionCheckboxes(
       method: unknown,
       collection: unknown,
       valueMethod: unknown,
       textMethod: unknown,
-      options?: Record<string, unknown>,
-      htmlOptions?: Record<string, unknown>,
+      options?: CollectionOptions,
+      htmlOptions?: SelectHtmlOptions,
       block?: (builder: Builder) => unknown,
     ): SafeBuffer;
     collectionCheckBoxes: FormBuilder["collectionCheckboxes"];
@@ -481,8 +533,8 @@ declare module "./form-helper.js" {
       collection: unknown,
       valueMethod: unknown,
       textMethod: unknown,
-      options?: Record<string, unknown>,
-      htmlOptions?: Record<string, unknown>,
+      options?: CollectionOptions,
+      htmlOptions?: SelectHtmlOptions,
       block?: (builder: Builder) => unknown,
     ): SafeBuffer;
   }

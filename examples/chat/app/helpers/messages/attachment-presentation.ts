@@ -1,6 +1,7 @@
 import { type SafeBuffer } from "@blazetrails/activesupport";
 import { safeJoin } from "@blazetrails/actionview";
 import type { TagElement } from "@blazetrails/actionview/helpers/tag-helper";
+import type { ViewHost } from "../../../lib/trails-ext/view-host.ts";
 import type { Message } from "../../models/message.ts";
 import { THUMBNAIL_MAX_HEIGHT, THUMBNAIL_MAX_WIDTH } from "../../models/message/attachment.ts";
 
@@ -8,7 +9,7 @@ type Processable = { isProcessed(): Promise<boolean> };
 
 export interface Context {
   tag(): Record<string, TagElement>;
-  linkTo: TagElement;
+  linkTo: ViewHost["linkTo"];
   broadcastImageTag(image: unknown, options: Record<string, unknown>): Promise<SafeBuffer>;
   trailsBlobPath(blob: unknown, options?: Record<string, unknown>): string;
   urlFor(options: unknown): string;

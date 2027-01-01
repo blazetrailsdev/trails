@@ -29,7 +29,7 @@ export interface I18nConfig extends OrderedOptions {
   locale?: string | null;
   defaultSeparator?: string | null;
   exceptionHandler?: unknown;
-  raiseOnMissingTranslations?: boolean | string | null;
+  raiseOnMissingTranslations?: boolean | ":strict" | null;
 }
 
 const I18N_WRITERS: Record<string, { writer(value: unknown): void }["writer"] | undefined> = {

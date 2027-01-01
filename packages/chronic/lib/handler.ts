@@ -4,7 +4,7 @@ import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Chronic } from "./namespaces.js";
-import type { Parser } from "./parser.js";
+import type { HandlerOptions, Parser } from "./parser.js";
 import type { Tag } from "./tag.js";
 import type { Token } from "./token.js";
 
@@ -69,7 +69,7 @@ export class Handler {
     return true;
   }
 
-  invoke(type: string, tokens: Token[], parser: Parser, options: Record<string, unknown>): unknown {
+  invoke(type: string, tokens: Token[], parser: Parser, options: HandlerOptions): unknown {
     if (Chronic.debug()) {
       STDOUT.puts(`-${type}`);
       STDOUT.puts(`Handler: ${String(this.handlerMethod)}`);

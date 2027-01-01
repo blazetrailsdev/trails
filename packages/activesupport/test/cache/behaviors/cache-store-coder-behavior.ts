@@ -3,7 +3,8 @@ import { travelTo } from "../../../lib/testing/time-helpers.js";
 import { expect, it } from "vitest";
 import { Entry } from "../../../lib/cache/entry.js";
 import { coder } from "../../../lib/cache/marshal-coder.js";
-import type { Store, StoreOptions } from "../../../lib/cache/store.js";
+import type { Store } from "../../../lib/cache/store.js";
+import type { CacheOptions } from "../../../lib/cache/index.js";
 import { assertSame } from "../../../lib/testing/assertions.js";
 
 class SpyCoder {
@@ -38,7 +39,7 @@ function serializeEntry(store: Store, entry: Entry): unknown {
 
 /** @internal */
 export interface CacheStoreCoderBehaviorHost {
-  lookupStore(options?: StoreOptions): Store;
+  lookupStore(options?: CacheOptions): Store;
 }
 
 export function cacheStoreCoderBehavior(host: CacheStoreCoderBehaviorHost): void {

@@ -2,7 +2,8 @@ import { beforeEach, expect, it as vitestIt } from "vitest";
 import { Time } from "@blazetrails/date";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbModName } from "@blazetrails/ruby-compat/object";
-import type { Store, StoreOptions } from "../../../lib/cache/store.js";
+import type { Store } from "../../../lib/cache/store.js";
+import type { CacheOptions } from "../../../lib/cache/index.js";
 import type { LocalStore } from "../../../lib/cache/strategy/local-cache.js";
 import type { Middleware } from "../../../lib/cache/strategy/local-cache-middleware.js";
 import { plusWithDuration } from "../../../lib/core-ext/time/calculations.js";
@@ -12,7 +13,7 @@ import { travelTo } from "../../../lib/testing/time-helpers.js";
 
 /** @internal */
 export interface LocalCacheBehaviorHost {
-  lookupStore(options?: StoreOptions): Store;
+  lookupStore(options?: CacheOptions): Store;
   overriddenTests?: string[];
 }
 

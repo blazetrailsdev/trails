@@ -1,8 +1,10 @@
 import type {
   AddIndexOptions,
   AddReferenceOptions,
+  ColumnExistsOptions,
   ColumnOptions,
   ColumnType,
+  IndexExistsOptions,
   RemoveIndexOptions,
 } from "./schema-definitions.js";
 
@@ -42,12 +44,12 @@ export interface SchemaStatementsLike {
     tableName: string,
     columnName: string,
     type?: ColumnType,
-    options?: Record<string, unknown>,
+    options?: ColumnExistsOptions,
   ): Promise<boolean>;
   indexExists(
     tableName: string,
     columnName: string | string[],
-    options?: Record<string, unknown>,
+    options?: IndexExistsOptions,
   ): Promise<boolean>;
   renameIndex(tableName: string, oldName: string, newName: string): Promise<void>;
   enableIndex(tableName: string, indexName: string): Promise<unknown>;

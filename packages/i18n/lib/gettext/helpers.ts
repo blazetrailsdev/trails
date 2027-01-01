@@ -55,7 +55,7 @@ export const Helpers = {
     const default_ = new Hash<unknown, unknown>()
       .set(Symbol.for("one"), msgid)
       .set(Symbol.for("other"), msgidPlural);
-    return t(msgid, { default: default_, count: n, scope, separator });
+    return t(msgid, { default: default_, count: n, scope, separator: separator as string });
   },
   ns_: undefined as unknown as (
     msgid: string | string[] | undefined,

@@ -38,7 +38,9 @@ describe("Dalli::Client", () => {
   });
 
   it("raises ArgumentError for an expires_in that has no to_i", () => {
+    // @ts-expect-error raises ArgumentError
     expect(() => new Client("127.0.0.1:11211", { expiresIn: true })).toThrow(ArgumentError);
+    // @ts-expect-error raises ArgumentError
     expect(() => new Client("127.0.0.1:11211", { expiresIn: [] })).toThrow(ArgumentError);
     expect(() => new Client("127.0.0.1:11211", { expiresIn: 60n })).not.toThrow();
   });
@@ -51,6 +53,7 @@ describe("Dalli::Client", () => {
 
   it("rejects bad delete options before it reaches a server", async () => {
     const client = new Client("127.0.0.1:1");
+    // @ts-expect-error raises ArgumentError
     await expect(client.delete("k", { tombstoneTtl: 30 })).rejects.toThrow(
       "tombstone_ttl requires invalidate: true",
     );
@@ -188,7 +191,11 @@ describe("Dalli::Client#get_with_metadata", () => {
     const found = { value: null, cas: 0, wonRecache: false, stale: false, lostRecache: false };
 
     expect(await dc.getWithMetadata("k")).toEqual({ ...found, miss: true });
-    const options = { returnHitStatus: 0, returnLastAccess: "", returnTtlRemaining: true };
+    const options: Record<string, unknown> = {
+      returnHitStatus: 0,
+      returnLastAccess: "",
+      returnTtlRemaining: true,
+    };
     const fields = { hitBefore: null, lastAccess: null, ttlRemaining: null };
     expect(await dc.getWithMetadata("k", options)).toEqual({ ...found, miss: true, ...fields });
     await expect(dc.getWithMetadata("k", { recacheTtl: "x" })).rejects.toThrow(ArgumentError);

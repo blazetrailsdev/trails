@@ -33,6 +33,7 @@ import {
 } from "@blazetrails/ruby-compat";
 
 import { Base } from "../../../lib/base.js";
+import type { UrlForTarget } from "../../../lib/helpers/url-helper.js";
 import { LookupContext } from "../../../lib/lookup-context.js";
 import {
   formWithGeneratesIds,
@@ -63,7 +64,7 @@ async function withDefaultEnforceUtf8(value: boolean, block: () => unknown): Pro
 
 function buildView(): Base {
   const view = new (Base.withEmptyTemplateCache())(new LookupContext(null, {}, []), {}, null);
-  view.urlFor = function (this: Base, options: unknown): string {
+  view.urlFor = function (this: Base, options: UrlForTarget): string {
     if (options != null && typeof options === "object" && !Array.isArray(options)) {
       return "http://www.example.com";
     }
@@ -426,7 +427,7 @@ describe("FormWithActsLikeFormForTest", () => {
 
   beforeEach(() => {
     view = buildView();
-    view.urlFor = function (this: Base, object: unknown): string {
+    view.urlFor = function (this: Base, object: UrlForTarget): string {
       urlForOptions = object as Record<string, unknown>;
 
       if (isPlainObject(object) && isBlank(object["useRoute"]) && isBlank(object["controller"])) {

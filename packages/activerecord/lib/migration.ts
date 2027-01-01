@@ -60,7 +60,9 @@ import {
   type AddIndexOptions,
   type AddReferenceOptions,
   type IdHashOptions,
+  type ColumnExistsOptions,
   type IndexDefinition,
+  type IndexExistsOptions,
   type RemoveIndexOptions,
 } from "./connection-adapters/abstract/schema-definitions.js";
 import {
@@ -100,17 +102,6 @@ import {
   timestampedMigrations,
   validateMigrationTimestamps,
 } from "./active-record.js";
-
-/** @internal */
-export interface ColumnExistsOptions {
-  limit?: unknown;
-  precision?: unknown;
-  scale?: unknown;
-  default?: unknown;
-  null?: unknown;
-  collation?: unknown;
-  comment?: unknown;
-}
 
 export class MigrationError extends ActiveRecordError {
   constructor(message?: string) {
@@ -635,6 +626,7 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
     await this.methodMissing("createVirtualTable", tableName, moduleName, values);
   }
 
+  /** @openOptions options PERMANENT */
   async enableExtension(name: string, options?: Record<string, unknown>): Promise<void> {
     if (options !== undefined) {
       await this.methodMissing("enableExtension", name, options);
@@ -651,6 +643,7 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
     }
   }
 
+  /** @openOptions options PERMANENT */
   async createEnum(
     name: string,
     values: string[],
@@ -971,7 +964,7 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
   async indexExists(
     tableName: string,
     columnName: string | string[],
-    options?: { unique?: boolean; name?: string; valid?: boolean },
+    options?: IndexExistsOptions,
   ): Promise<boolean> {
     if (options !== undefined) {
       return (await this.methodMissing("indexExists", tableName, columnName, options)) as boolean;

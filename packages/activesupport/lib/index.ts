@@ -565,6 +565,7 @@ export { caseEquals, isInclude } from "./core-ext/range/compare-range.js";
 export { overlap, overlaps } from "./core-ext/range/overlap.js";
 
 export { I18n } from "./i18n.js";
+export type { LocalizeOptions, TranslateOptions } from "./i18n.js";
 export { Scalar } from "./duration.js";
 export { NumberHelper } from "./number-helper.js";
 export { NumberConverter } from "./number-helper/number-converter.js";

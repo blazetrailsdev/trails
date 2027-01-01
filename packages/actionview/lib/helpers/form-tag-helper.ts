@@ -28,9 +28,16 @@ import {
   preventContentExfiltration,
 } from "./content-exfiltration-prevention-helper.js";
 import { safeJoin } from "./output-safety-helper.js";
-import { contentTag, tag, type TagHelperHost } from "./tag-helper.js";
+import { contentTag, tag, type HtmlAttributes, type TagHelperHost } from "./tag-helper.js";
 import { TextHelper } from "./text-helper.js";
-import { UrlHelper, methodTag, tokenTag, type UrlHelperHost } from "./url-helper.js";
+import {
+  UrlHelper,
+  methodTag,
+  tokenTag,
+  type HttpMethod,
+  type UrlForTarget,
+  type UrlHelperHost,
+} from "./url-helper.js";
 
 export interface FormTagHelperHost extends UrlHelperHost, TagHelperHost {
   urlFor(options: unknown): string;
@@ -38,12 +45,43 @@ export interface FormTagHelperHost extends UrlHelperHost, TagHelperHost {
   fieldName: typeof fieldName;
   contentTag: typeof contentTag;
   capture: typeof capture;
-  submitTag(value?: unknown, options?: Record<string, unknown> | Hash<string, unknown>): SafeBuffer;
+  submitTag(value?: unknown, options?: HtmlAttributes | Hash<string, unknown>): SafeBuffer;
   pathToImage(source: unknown, options?: Record<string, unknown>): string;
   safeJoin(array: unknown[], sep?: string | SafeBuffer | null): SafeBuffer;
   trailsDirectUploadsUrl?(): unknown;
   readonly mainApp?: { trailsDirectUploadsUrl(): unknown };
 }
+
+export type FormTagOptions = {
+  multipart?: boolean | null;
+  method?: HttpMethod | null;
+  remote?: boolean | null;
+  authenticityToken?: string | boolean | null;
+  enforceUtf8?: boolean | null;
+} & HtmlAttributes;
+
+export type SelectTagOptions = {
+  includeBlank?: string | SafeBuffer | boolean | null;
+  prompt?: unknown;
+} & HtmlAttributes;
+
+export type ImageSubmitTagOptions = {
+  skipPipeline?: boolean | null;
+} & HtmlAttributes;
+
+export type NumberFieldTagOptions = {
+  in?: Range | false | null;
+  within?: Range | false | null;
+} & HtmlAttributes;
+
+export type FileFieldTagOptions = {
+  directUpload?: boolean | null;
+} & HtmlAttributes;
+
+export type TextareaTagOptions = {
+  size?: string | number | null;
+  escape?: boolean | null;
+} & HtmlAttributes;
 
 export let embedAuthenticityTokenInRemoteForms: boolean | null = null;
 
@@ -59,8 +97,8 @@ export function setDefaultEnforceUtf8(value: boolean): void {
 
 export async function formTag(
   this: FormTagHelperHost,
-  urlForOptions: unknown = {},
-  options: Record<string, unknown> = {},
+  urlForOptions: UrlForTarget = {},
+  options: FormTagOptions = {},
   block?: ((...args: unknown[]) => unknown) | null,
 ): Promise<SafeBuffer> {
   const htmlOptions = htmlOptionsForForm.call(this, urlForOptions, options);
@@ -124,7 +162,7 @@ export function selectTag(
   this: FormTagHelperHost,
   name: string,
   optionTags: unknown = null,
-  options: Record<string, unknown> = {},
+  options: SelectTagOptions = {},
 ): SafeBuffer {
   if (optionTags == null || optionTags === false) optionTags = "";
   const htmlName =
@@ -167,7 +205,7 @@ export function textFieldTag(
   this: FormTagHelperHost,
   name: unknown,
   value: unknown = null,
-  options: Record<string, unknown> = {},
+  options: HtmlAttributes = {},
 ): SafeBuffer {
   return tag.call(
     this,
@@ -183,7 +221,7 @@ export function labelTag(
   this: FormTagHelperHost,
   name: unknown = null,
   contentOrOptions: unknown = null,
-  options: Record<string, unknown> | null = null,
+  options: HtmlAttributes | null = null,
   block?: () => unknown,
 ): unknown {
   if (block !== undefined && isPlainObject(contentOrOptions)) {
@@ -207,7 +245,7 @@ export function labelTag(
 export function buttonTag(
   this: FormTagHelperHost,
   contentOrOptions: unknown = null,
-  options: Record<string, unknown> | (() => unknown) | null = null,
+  options: HtmlAttributes | (() => unknown) | null = null,
   block?: () => unknown,
 ): SafeBuffer | Promise<SafeBuffer> {
   if (typeof contentOrOptions === "function") {
@@ -237,7 +275,7 @@ export function buttonTag(
 export function imageSubmitTag(
   this: FormTagHelperHost,
   source: unknown,
-  options: Record<string, unknown> = {},
+  options: ImageSubmitTagOptions = {},
 ): SafeBuffer {
   options = stringifyKeys(options);
   const src = this.pathToImage(source, { skipPipeline: hashDelete(options, "skipPipeline") });
@@ -247,7 +285,7 @@ export function imageSubmitTag(
 export async function fieldSetTag(
   this: FormTagHelperHost,
   legend: unknown = null,
-  options: Record<string, unknown> | null = null,
+  options: HtmlAttributes | null = null,
   block?: () => unknown,
 ): Promise<SafeBuffer> {
   const content: unknown[] = [];
@@ -261,7 +299,7 @@ export function colorFieldTag(
   this: FormTagHelperHost,
   name: unknown,
   value: unknown = null,
-  options: Record<string, unknown> = {},
+  options: HtmlAttributes = {},
 ): SafeBuffer {
   return textFieldTag.call(this, name, value, { ...options, type: "color" });
 }
@@ -270,7 +308,7 @@ export function searchFieldTag(
   this: FormTagHelperHost,
   name: unknown,
   value: unknown = null,
-  options: Record<string, unknown> = {},
+  options: HtmlAttributes = {},
 ): SafeBuffer {
   return textFieldTag.call(this, name, value, { ...options, type: "search" });
 }
@@ -279,7 +317,7 @@ export function telephoneFieldTag(
   this: FormTagHelperHost,
   name: unknown,
   value: unknown = null,
-  options: Record<string, unknown> = {},
+  options: HtmlAttributes = {},
 ): SafeBuffer {
   return textFieldTag.call(this, name, value, { ...options, type: "tel" });
 }
@@ -289,7 +327,7 @@ export function dateFieldTag(
   this: FormTagHelperHost,
   name: unknown,
   value: unknown = null,
-  options: Record<string, unknown> = {},
+  options: HtmlAttributes = {},
 ): SafeBuffer {
   return textFieldTag.call(this, name, value, { ...options, type: "date" });
 }
@@ -298,7 +336,7 @@ export function timeFieldTag(
   this: FormTagHelperHost,
   name: unknown,
   value: unknown = null,
-  options: Record<string, unknown> = {},
+  options: HtmlAttributes = {},
 ): SafeBuffer {
   return textFieldTag.call(this, name, value, { ...options, type: "time" });
 }
@@ -307,7 +345,7 @@ export function datetimeFieldTag(
   this: FormTagHelperHost,
   name: unknown,
   value: unknown = null,
-  options: Record<string, unknown> = {},
+  options: HtmlAttributes = {},
 ): SafeBuffer {
   return textFieldTag.call(this, name, value, { ...options, type: "datetime-local" });
 }
@@ -317,7 +355,7 @@ export function monthFieldTag(
   this: FormTagHelperHost,
   name: unknown,
   value: unknown = null,
-  options: Record<string, unknown> = {},
+  options: HtmlAttributes = {},
 ): SafeBuffer {
   return textFieldTag.call(this, name, value, { ...options, type: "month" });
 }
@@ -326,7 +364,7 @@ export function weekFieldTag(
   this: FormTagHelperHost,
   name: unknown,
   value: unknown = null,
-  options: Record<string, unknown> = {},
+  options: HtmlAttributes = {},
 ): SafeBuffer {
   return textFieldTag.call(this, name, value, { ...options, type: "week" });
 }
@@ -335,7 +373,7 @@ export function urlFieldTag(
   this: FormTagHelperHost,
   name: unknown,
   value: unknown = null,
-  options: Record<string, unknown> = {},
+  options: HtmlAttributes = {},
 ): SafeBuffer {
   return textFieldTag.call(this, name, value, { ...options, type: "url" });
 }
@@ -344,7 +382,7 @@ export function emailFieldTag(
   this: FormTagHelperHost,
   name: unknown,
   value: unknown = null,
-  options: Record<string, unknown> = {},
+  options: HtmlAttributes = {},
 ): SafeBuffer {
   return textFieldTag.call(this, name, value, { ...options, type: "email" });
 }
@@ -353,7 +391,7 @@ export function numberFieldTag(
   this: FormTagHelperHost,
   name: unknown,
   value: unknown = null,
-  options: Record<string, unknown> = {},
+  options: NumberFieldTagOptions = {},
 ): SafeBuffer {
   options = stringifyKeys(options);
   if (options["type"] == null || options["type"] === false) options["type"] = "number";
@@ -369,7 +407,7 @@ export function rangeFieldTag(
   this: FormTagHelperHost,
   name: unknown,
   value: unknown = null,
-  options: Record<string, unknown> = {},
+  options: NumberFieldTagOptions = {},
 ): SafeBuffer {
   return numberFieldTag.call(this, name, value, { ...options, type: "range" });
 }
@@ -390,7 +428,7 @@ export function hiddenFieldTag(
   this: FormTagHelperHost,
   name: unknown,
   value: unknown = null,
-  options: Record<string, unknown> = {},
+  options: HtmlAttributes = {},
 ): SafeBuffer {
   const htmlOptions: Record<string, unknown> = { ...options, type: "hidden" };
   if (!ActionView.Base.removeHiddenFieldAutocomplete) {
@@ -402,7 +440,7 @@ export function hiddenFieldTag(
 export function fileFieldTag(
   this: FormTagHelperHost,
   name: unknown,
-  options: Record<string, unknown> = {},
+  options: FileFieldTagOptions = {},
 ): SafeBuffer {
   return textFieldTag.call(
     this,
@@ -416,7 +454,7 @@ export function passwordFieldTag(
   this: FormTagHelperHost,
   name: unknown = "password",
   value: unknown = null,
-  options: Record<string, unknown> = {},
+  options: HtmlAttributes = {},
 ): SafeBuffer {
   return textFieldTag.call(this, name, value, { ...options, type: "password" });
 }
@@ -425,7 +463,7 @@ export function textareaTag(
   this: FormTagHelperHost,
   name: unknown,
   content: unknown = null,
-  options: Record<string, unknown> = {},
+  options: TextareaTagOptions = {},
 ): SafeBuffer {
   options = stringifyKeys(options);
 
@@ -494,7 +532,7 @@ export function radioButtonTag(
 export function submitTag(
   this: FormTagHelperHost,
   value: unknown = "Save changes",
-  options: Record<string, unknown> | Hash<string, unknown> = {},
+  options: HtmlAttributes | Hash<string, unknown> = {},
 ): SafeBuffer {
   options = deepStringifyKeys(options) as Record<string, unknown> | Hash<string, unknown>;
   const tagOptions = update<unknown>({ type: "submit", name: "commit", value: value }, options);

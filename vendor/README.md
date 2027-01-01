@@ -147,6 +147,15 @@ the `.gem` ships no `test/`. Two gems its `Gemfile` names have no other port:
   neither compare flag is on: `packages/rack-contrib/lib/ruby-prof.ts` holds the
   `Profile` and the printers `Rack::Profiler` can pick.
 
+## `vendor/puma/` — the Puma anchor
+
+`puma` (**8.0.2**) is vendored so that the code ported from it can cite a pinned file. The
+gem is not ported: `packages/rackup` carries parts of `lib/puma/cluster.rb`,
+`cluster/worker.rb`, `cluster/worker_handle.rb`, `configuration.rb`, `dsl.rb`, `plugin.rb` and `plugin/tmp_restart.rb`, and `node:http` is the
+server. Both comparisons are off. Puma's cluster tests (`test/test_integration_cluster.rb`)
+boot the `puma` binary and read its output, so `cluster.trails.test.ts` and
+`dsl.trails.test.ts` in `packages/rackup/test/` cover the ported settings in-process.
+
 ## `vendor/dalli/` — the Dalli anchor
 
 Dalli is the memcached client `ActiveSupport::Cache::MemCacheStore` builds

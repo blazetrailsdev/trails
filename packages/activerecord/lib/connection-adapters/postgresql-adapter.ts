@@ -1618,6 +1618,7 @@ export interface PostgreSQLAdapter {
     ...constraints: (string | undefined)[]
   ): Promise<void>;
 
+  /** @openOptions options PERMANENT */
   renameTable(tableName: string, newName: string, options?: Record<string, unknown>): Promise<void>;
   addIndex(
     tableName: string,

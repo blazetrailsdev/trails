@@ -4,6 +4,7 @@ import {
   isPlainObject,
   isPresent,
   slice,
+  type CacheOptions,
   type SafeBuffer,
 } from "@blazetrails/activesupport";
 
@@ -43,10 +44,12 @@ export interface CacheFragmentNameOptions {
   digestPath?: string | null;
 }
 
+export type CacheHelperOptions = CacheOptions & { skipDigest?: unknown };
+
 export async function cache(
   this: CacheHelperHost,
   name: unknown = {},
-  options: Record<string, unknown> = {},
+  options: CacheHelperOptions = {},
   block?: () => unknown,
 ): Promise<null> {
   if ("performCaching" in this.controller && this.controller.performCaching) {
@@ -75,7 +78,7 @@ export async function cacheIf(
   this: CacheHelperHost,
   condition: unknown,
   name: unknown = {},
-  options: Record<string, unknown> = {},
+  options: CacheHelperOptions = {},
   block?: () => unknown,
 ): Promise<null> {
   if (condition != null && condition !== false) {
@@ -91,7 +94,7 @@ export async function cacheUnless(
   this: CacheHelperHost,
   condition: unknown,
   name: unknown = {},
-  options: Record<string, unknown> = {},
+  options: CacheHelperOptions = {},
   block?: () => unknown,
 ): Promise<null> {
   return await cacheIf.call(

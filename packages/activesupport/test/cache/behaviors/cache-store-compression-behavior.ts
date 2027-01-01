@@ -7,7 +7,8 @@ import "../../../lib/cache.js";
 import { ActiveSupport } from "../../../lib/namespaces.js";
 import { with as with_ } from "../../../lib/core-ext/object/with.js";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
-import type { Store, StoreOptions } from "../../../lib/cache/store.js";
+import type { Store } from "../../../lib/cache/store.js";
+import type { CacheOptions } from "../../../lib/cache/index.js";
 
 const SMALL_STRING = "0".repeat(100);
 const LARGE_STRING = "0".repeat(2 * 1024);
@@ -22,7 +23,7 @@ const MARSHAL_CODER = {
 
 /** @internal */
 export interface CompressionBehaviorHost {
-  lookupStore(options?: StoreOptions): Store;
+  lookupStore(options?: CacheOptions): Store;
   compressionAlwaysDisabledByDefault?: boolean;
 }
 
@@ -41,11 +42,11 @@ export function cacheStoreCompressionBehavior(host: CompressionBehaviorHost): vo
     return with_(ActiveSupport.Cache, { formatVersion }, block);
   }
 
-  function computeEntrySizeReduction(value: unknown, withOptions: StoreOptions = {}): number {
+  function computeEntrySizeReduction(value: unknown, withOptions: CacheOptions = {}): number {
     const entry = new Entry(value);
 
     const send = cache as unknown as {
-      serializeEntry(entry: Entry, options: StoreOptions): unknown;
+      serializeEntry(entry: Entry, options: CacheOptions): unknown;
     };
     const uncompressed = send.serializeEntry(entry, { ...withOptions, compress: false });
     const actual = send.serializeEntry(entry, withOptions);
@@ -60,15 +61,15 @@ export function cacheStoreCompressionBehavior(host: CompressionBehaviorHost): vo
     return sizeOf(uncompressed) - sizeOf(actual, actual !== uncompressed);
   }
 
-  function assertCompress(value: unknown, withOptions?: StoreOptions): void {
+  function assertCompress(value: unknown, withOptions?: CacheOptions): void {
     expect(computeEntrySizeReduction(value, withOptions)).toBeGreaterThan(0);
   }
 
-  function assertNotCompress(value: unknown, withOptions?: StoreOptions): void {
+  function assertNotCompress(value: unknown, withOptions?: CacheOptions): void {
     expect(computeEntrySizeReduction(value, withOptions)).toBe(0);
   }
 
-  function assertCompression(compress: boolean | ":all", withOptions?: StoreOptions): void {
+  function assertCompression(compress: boolean | ":all", withOptions?: CacheOptions): void {
     if (compress === ":all") {
       assertCompress(SMALL_STRING, withOptions);
       assertCompress(SMALL_OBJECT, withOptions);

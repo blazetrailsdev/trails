@@ -8,6 +8,8 @@ import {
   isPresent,
   mattrAccessor,
   titleize,
+  type LocalizeOptions,
+  type TranslateOptions,
 } from "@blazetrails/activesupport";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
@@ -38,7 +40,7 @@ type TranslateBlock = (translation: unknown, key: unknown) => unknown;
 export function translate(
   this: TranslationHelperHost,
   key: unknown,
-  { ...options }: Record<string, unknown> = {},
+  { ...options }: TranslateOptions = {},
   block?: TranslateBlock,
 ): unknown {
   if (Array.isArray(key)) return key.map((k) => translate.call(this, k, options));
@@ -96,7 +98,7 @@ export function translate(
 
 export const t = translate;
 
-export function localize(object: unknown, { ...options }: Record<string, unknown> = {}): unknown {
+export function localize(object: unknown, { ...options }: LocalizeOptions = {}): unknown {
   return I18n.localize(object, options);
 }
 
@@ -131,7 +133,7 @@ function scopeKeyByPartial(
 function missingTranslation(
   this: TranslationHelperHost,
   key: string,
-  options: Record<string, unknown>,
+  options: TranslateOptions,
 ): unknown {
   const locale = (
     options.locale != null && options.locale !== false ? options.locale : I18n.locale()

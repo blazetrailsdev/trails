@@ -21,13 +21,19 @@ import { hashDelete, Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjAsString, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 
 import { ActionView } from "../namespaces.js";
-import { RoutingUrlFor } from "../routing-url-for.js";
+import { RoutingUrlFor, type UrlForOptions } from "../routing-url-for.js";
 import { capture, type CaptureHelperHost } from "./capture-helper.js";
 import {
   ContentExfiltrationPreventionHelper,
   preventContentExfiltration,
 } from "./content-exfiltration-prevention-helper.js";
-import { TagHelper, contentTag, tag, type TagHelperHost } from "./tag-helper.js";
+import {
+  TagHelper,
+  contentTag,
+  tag,
+  type HtmlAttributes,
+  type TagHelperHost,
+} from "./tag-helper.js";
 
 export interface UrlHelperHost {
   controller: unknown;
@@ -55,6 +61,41 @@ interface UrlHelperRequest {
   hostWithPort(): string;
 }
 
+export type HttpMethod = "get" | "post" | "put" | "patch" | "delete" | (string & {});
+
+export type UrlForTarget = UrlForOptions | symbol | false;
+
+export type LinkToOptions = {
+  method?: HttpMethod | null;
+  remote?: boolean | null;
+} & HtmlAttributes;
+
+export type ButtonToOptions = {
+  method?: HttpMethod | null;
+  remote?: boolean | null;
+  params?: unknown;
+  authenticityToken?: string | boolean | null;
+  form?: HtmlAttributes | null;
+  formClass?: unknown;
+} & HtmlAttributes;
+
+export type MailToOptions = {
+  cc?: unknown;
+  bcc?: unknown;
+  body?: unknown;
+  subject?: unknown;
+  replyTo?: unknown;
+} & HtmlAttributes;
+
+export type SmsToOptions = {
+  countryCode?: unknown;
+  body?: unknown;
+} & HtmlAttributes;
+
+export type PhoneToOptions = {
+  countryCode?: unknown;
+} & HtmlAttributes;
+
 type HtmlOptions = Record<string, unknown>;
 type UrlForHost = UrlHelperHost &
   CaptureHelperHost & { urlFor(options: unknown): string; contentTag: typeof contentTag };
@@ -74,7 +115,7 @@ export function setButtonToGeneratesButtonTag(value: boolean): void {
   buttonToGeneratesButtonTag = value;
 }
 
-export function urlFor(this: UrlHelperHost, options: unknown = null): string {
+export function urlFor(this: UrlHelperHost, options: UrlForTarget = null): string {
   if (typeof options === "string") {
     return options;
   } else if (options === Symbol.for("back")) {
@@ -110,6 +151,20 @@ export function _filteredReferrer(this: UrlHelperHost): string | null {
 
 export function linkTo(
   this: UrlForHost,
+  name: UrlForTarget,
+  options: LinkToOptions | null | undefined,
+  htmlOptions: null | undefined,
+  block: Block,
+): SafeBuffer | Promise<SafeBuffer>;
+export function linkTo(
+  this: UrlForHost,
+  name?: unknown,
+  options?: UrlForTarget,
+  htmlOptions?: LinkToOptions | null,
+  block?: Block,
+): SafeBuffer | Promise<SafeBuffer>;
+export function linkTo(
+  this: UrlForHost,
   name: unknown = null,
   options: unknown = null,
   htmlOptions: HtmlOptions | null = null,
@@ -126,6 +181,20 @@ export function linkTo(
   return this.contentTag("a", rtest(name) ? name : url, htmlOptions, undefined, block);
 }
 
+export function buttonTo(
+  this: UrlForHost,
+  name: UrlForTarget,
+  options: ButtonToOptions | null | undefined,
+  htmlOptions: null | undefined,
+  block: Block,
+): Promise<SafeBuffer>;
+export function buttonTo(
+  this: UrlForHost,
+  name?: unknown,
+  options?: UrlForTarget,
+  htmlOptions?: ButtonToOptions | null,
+  block?: Block,
+): Promise<SafeBuffer>;
 export async function buttonTo(
   this: UrlForHost,
   name: unknown = null,
@@ -202,8 +271,8 @@ export async function buttonTo(
 export function linkToUnlessCurrent(
   this: UrlForHost,
   name: unknown,
-  options: unknown = {},
-  htmlOptions: HtmlOptions | null = {},
+  options: UrlForTarget = {},
+  htmlOptions: LinkToOptions | null = {},
   block?: Block,
 ): SafeBuffer | null | Promise<SafeBuffer | null> {
   return linkToUnless.call(
@@ -220,8 +289,8 @@ export function linkToUnless(
   this: UrlForHost,
   condition: unknown,
   name: unknown,
-  options: unknown = {},
-  htmlOptions: HtmlOptions | null = {},
+  options: UrlForTarget = {},
+  htmlOptions: LinkToOptions | null = {},
   block?: Block,
 ): SafeBuffer | null | Promise<SafeBuffer | null> {
   return linkToIf.call(this, !rtest(condition), name, options, htmlOptions, block);
@@ -231,8 +300,8 @@ export function linkToIf(
   this: UrlForHost,
   condition: unknown,
   name: unknown,
-  options: unknown = {},
-  htmlOptions: HtmlOptions | null = {},
+  options: UrlForTarget = {},
+  htmlOptions: LinkToOptions | null = {},
   block?: Block,
 ): SafeBuffer | null | Promise<SafeBuffer | null> {
   if (rtest(condition)) {
@@ -251,8 +320,22 @@ export function linkToIf(
 export function mailTo(
   this: UrlForHost,
   emailAddress: unknown,
+  name: MailToOptions,
+  htmlOptions?: null,
+  block?: Block,
+): SafeBuffer | Promise<SafeBuffer>;
+export function mailTo(
+  this: UrlForHost,
+  emailAddress: unknown,
+  name?: unknown,
+  htmlOptions?: MailToOptions | null,
+  block?: Block,
+): SafeBuffer | Promise<SafeBuffer>;
+export function mailTo(
+  this: UrlForHost,
+  emailAddress: unknown,
   name: unknown = null,
-  htmlOptions: HtmlOptions | null = {},
+  htmlOptions: MailToOptions | null = {},
   block?: Block,
 ): SafeBuffer | Promise<SafeBuffer> {
   if (isPlainObject(name)) [htmlOptions, name] = [name, null];
@@ -275,7 +358,7 @@ export function mailTo(
 
 export function isCurrentPage(
   this: UrlForHost,
-  options: unknown = null,
+  options: UrlForTarget = null,
   {
     checkParameters = false,
     method = "get",
@@ -334,8 +417,22 @@ export function isCurrentPage(
 export function smsTo(
   this: UrlForHost,
   phoneNumber: unknown,
+  name: SmsToOptions,
+  htmlOptions?: null,
+  block?: Block,
+): SafeBuffer | Promise<SafeBuffer>;
+export function smsTo(
+  this: UrlForHost,
+  phoneNumber: unknown,
+  name?: unknown,
+  htmlOptions?: SmsToOptions | null,
+  block?: Block,
+): SafeBuffer | Promise<SafeBuffer>;
+export function smsTo(
+  this: UrlForHost,
+  phoneNumber: unknown,
   name: unknown = null,
-  htmlOptions: HtmlOptions | null = {},
+  htmlOptions: SmsToOptions | null = {},
   block?: Block,
 ): SafeBuffer | Promise<SafeBuffer> {
   if (isPlainObject(name)) [htmlOptions, name] = [name, null];
@@ -356,8 +453,22 @@ export function smsTo(
 export function phoneTo(
   this: UrlForHost,
   phoneNumber: unknown,
+  name: PhoneToOptions,
+  htmlOptions?: null,
+  block?: Block,
+): SafeBuffer | Promise<SafeBuffer>;
+export function phoneTo(
+  this: UrlForHost,
+  phoneNumber: unknown,
+  name?: unknown,
+  htmlOptions?: PhoneToOptions | null,
+  block?: Block,
+): SafeBuffer | Promise<SafeBuffer>;
+export function phoneTo(
+  this: UrlForHost,
+  phoneNumber: unknown,
   name: unknown = null,
-  htmlOptions: HtmlOptions | null = {},
+  htmlOptions: PhoneToOptions | null = {},
   block?: Block,
 ): SafeBuffer | Promise<SafeBuffer> {
   if (isPlainObject(name)) [htmlOptions, name] = [name, null];

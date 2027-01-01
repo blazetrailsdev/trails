@@ -3,10 +3,47 @@ import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import { Dalli, MarshalError, UnmarshalError } from "../dalli.js";
 import { Flags } from "../flags.js";
+import type { ClientOptions } from "../client.js";
 
 type Bytes = Uint8Array;
 export type Serializer = { dump(value: unknown): unknown; load(value: Bytes): unknown };
-export type RequestOptions = { [key: string]: unknown } | null | undefined;
+
+type Ttl = number | bigint | string | { toI(): unknown };
+
+export type RoutingOptions = {
+  pToken?: string | null;
+  lToken?: string | null;
+};
+
+export type ReadOptions = RoutingOptions & {
+  raw?: boolean | null;
+  cacheNils?: boolean | null;
+};
+
+export type WriteOptions = RoutingOptions & {
+  raw?: boolean | null;
+  compress?: boolean | null;
+  stringFastpath?: boolean | null;
+};
+
+export type DeleteOptions = RoutingOptions & {
+  dropValue?: boolean | null;
+} & (
+    | { invalidate?: boolean | null; tombstoneTtl?: false | null }
+    | { invalidate: true; tombstoneTtl: Ttl }
+  );
+
+export type MetadataOptions = ReadOptions & {
+  returnCas?: boolean | null;
+  returnHitStatus?: boolean | null;
+  returnLastAccess?: boolean | null;
+  returnTtlRemaining?: boolean | null;
+  skipLruBump?: boolean | null;
+  vivifyTtl?: Ttl | false | null;
+  recacheTtl?: number | bigint | string | null;
+};
+
+export type RequestOptions = ReadOptions & WriteOptions & MetadataOptions;
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -29,16 +66,21 @@ export class ValueSerializer {
 
   serializationOptions: { serializer: Serializer; stringFastpath: boolean };
 
-  constructor(protocolOptions: { [key: string]: unknown }) {
+  constructor(protocolOptions: ClientOptions) {
     const sliced: { [key: string]: unknown } = {};
     for (const name of ValueSerializer.OPTIONS) {
-      if (Object.hasOwn(protocolOptions, name)) sliced[name] = protocolOptions[name];
+      if (Object.hasOwn(protocolOptions, name))
+        sliced[name] = (protocolOptions as Record<string, unknown>)[name];
     }
     this.serializationOptions = { ...ValueSerializer.DEFAULTS, ...sliced };
     if (!protocolOptions.silenceMarshalWarning) this.warnIfMarshalDefault(protocolOptions);
   }
 
-  store(value: unknown, reqOptions: RequestOptions, bitflags: number): [Bytes, number] {
+  store(
+    value: unknown,
+    reqOptions: WriteOptions | null | undefined,
+    bitflags: number,
+  ): [Bytes, number] {
     if (reqOptions?.raw) return this.storeRaw(value, bitflags);
     if (this.isUseStringFastpath(value, reqOptions))
       return this.storeStringFastpath(value as string, bitflags);
@@ -101,14 +143,17 @@ export class ValueSerializer {
   }
 
   /** @internal */
-  private isUseStringFastpath(value: unknown, reqOptions: RequestOptions): boolean {
+  private isUseStringFastpath(
+    value: unknown,
+    reqOptions: WriteOptions | null | undefined,
+  ): boolean {
     let fastpath = reqOptions?.stringFastpath;
     if (fastpath == null) fastpath = this.serializationOptions.stringFastpath;
     return !!fastpath && (typeof value === "string" || value instanceof Uint8Array);
   }
 
   /** @internal */
-  private warnIfMarshalDefault(protocolOptions: { [key: string]: unknown }): void {
+  private warnIfMarshalDefault(protocolOptions: ClientOptions): void {
     if (Object.hasOwn(protocolOptions, "serializer")) return;
     if (_marshalWarningLogged) return;
 
