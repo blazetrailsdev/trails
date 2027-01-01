@@ -264,6 +264,7 @@ async function smokePasskeys({ page, app, device, visit, flash }) {
   await flash("Your passkey doesn't exist or is not valid.");
 
   const signInWithPassword = async () => {
+    await open("/passkeys", "h1:text-is('Passkeys')");
     await open("/passkey-users/sign-in", "form#new_passkey_user");
     await form.locator("input[name='passkey_user[email]']").fill(email);
     await form.locator("input[name='passkey_user[password]']").fill("analytical");
