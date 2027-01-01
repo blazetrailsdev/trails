@@ -1,7 +1,9 @@
 import { Set } from "@blazetrails/ruby-compat/set";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Adapter } from "../lib/adapter.js";
+import { Cloud } from "../lib/cloud.js";
 import { Flipper } from "../lib/flipper.js";
+import { stubRequest } from "./support/webmock.js";
 
 type Group = InstanceType<typeof Flipper.Types.Group>;
 type Memoizable = InstanceType<typeof Flipper.Adapters.Memoizable>;
@@ -261,6 +263,26 @@ describe("Flipper", () => {
     it("delegates sync stuff to instance and does nothing", async () => {
       expect(await Flipper.sync()).toBeNull();
       expect(Flipper.syncSecret).toBeNull();
+    });
+
+    it("delegates sync stuff to instance for Flipper::Cloud", async () => {
+      const stub = stubRequest(
+        "GET",
+        "https://www.flippercloud.io/adapter/features?exclude_gate_names=true",
+        { body: '{"features": {}}' },
+      );
+      const cloudConfiguration = new Cloud.Configuration({
+        token: "asdf",
+        syncSecret: "tasty",
+      });
+
+      Flipper.configure((config) => config.default(() => new Cloud.DSL(cloudConfiguration)));
+      await Flipper.sync();
+      expect(Flipper.syncSecret).toEqual("tasty");
+      expect(stub).toHaveBeenCalledWith(
+        expect.objectContaining({ "flipper-cloud-token": "asdf" }),
+        null,
+      );
     });
   });
 

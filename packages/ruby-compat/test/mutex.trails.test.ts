@@ -47,6 +47,23 @@ describe("Mutex", () => {
     expect(order).toEqual(["block", "thread"]);
   });
 
+  it("reports a Thread waiting for the mutex as asleep", async () => {
+    const mutex = new Mutex();
+    await mutex.lock();
+    const synchronizing = new Thread(async () => await mutex.synchronize(() => null));
+    const locking = new Thread(async () => {
+      await mutex.lock();
+      const { status } = Thread.current();
+      mutex.unlock();
+      return status;
+    });
+    await Thread.pass();
+    expect([synchronizing.status, locking.status]).toEqual(["sleep", "sleep"]);
+    mutex.unlock();
+    expect(await locking.value()).toBe("run");
+    await synchronizing.join();
+  });
+
   it("raises ThreadError on recursive locking in a lazy block and in its frame", async () => {
     const mutex = new Mutex();
     const lock = () => mutex.synchronize(() => null);

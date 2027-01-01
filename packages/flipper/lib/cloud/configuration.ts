@@ -41,7 +41,7 @@ export interface ConfigurationOptions {
   instrumenter?: Instrumenter;
   localAdapter?: Adapter;
   syncInterval?: number | string;
-  syncSecret?: string | null;
+  syncSecret?: string | false | null;
   logger?: Pick<Logger, LogLevel>;
   loggingEnabled?: boolean | string;
   telemetry?: Telemetry;
@@ -66,7 +66,7 @@ export class Configuration {
   debugOutput!: HttpDebugOutput | null;
   instrumenter!: Instrumenter;
   localAdapter!: Adapter;
-  syncSecret!: string | null;
+  syncSecret!: string | false | null;
   logger!: Pick<Logger, LogLevel>;
   loggingEnabled!: boolean;
   telemetry!: Telemetry;
@@ -142,7 +142,7 @@ export class Configuration {
   }
 
   syncMethod(): "poll" | "webhook" {
-    if (this.syncSecret == null || this.syncSecret === "") {
+    if (this.syncSecret == null || this.syncSecret === false || this.syncSecret === "") {
       return "poll";
     } else {
       return "webhook";

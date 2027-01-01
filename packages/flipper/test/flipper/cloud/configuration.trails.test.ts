@@ -105,9 +105,10 @@ describe("Flipper::Cloud::Configuration", () => {
     const instance = new Configuration({ token: "asdf" });
     expect(await instance.sync()).toBeNull();
 
-    expect(stub).toHaveBeenCalledWith(
-      expect.objectContaining({ "flipper-cloud-token": "asdf", "accept-encoding": "gzip" }),
-    );
+    expect(stub.mock.calls[0][0]).toMatchObject({
+      "flipper-cloud-token": "asdf",
+      "accept-encoding": "gzip",
+    });
     expect(await Flipper.new(instance.localAdapter).isEnabled("search")).toBe(true);
     expect((await instance.localAdapter.syncVersion())!.number).toBe(3);
     expect([...(await instance["poller"]().adapter.features())]).toEqual(["search"]);

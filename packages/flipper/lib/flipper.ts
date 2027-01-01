@@ -27,6 +27,7 @@ import { Memory as MemoryAdapter } from "./adapters/memory.js";
 import { Strict } from "./adapters/strict.js";
 import { Sync } from "./adapters/sync.js";
 import { Wrapper } from "./adapters/wrapper.js";
+import type { DSL as CloudDSL } from "./cloud/dsl.js";
 import { Configuration } from "./configuration.js";
 import { DSL, type DSLOptions, type InstanceOwner } from "./dsl.js";
 import {
@@ -408,11 +409,11 @@ export class Flipper {
     return this.instance.isReadOnly();
   }
 
-  static async sync(): Promise<null> {
-    return await this.instance.sync();
+  static async sync(kwargs?: { cacheBust?: boolean }): Promise<null> {
+    return await (this.instance as CloudDSL).sync(kwargs);
   }
 
-  static get syncSecret(): string | null {
+  static get syncSecret(): string | false | null {
     return this.instance.syncSecret;
   }
 

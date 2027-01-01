@@ -1,6 +1,7 @@
 import "../constants.telemetry.generated.js";
 import { Map } from "@blazetrails/ruby-compat/concurrent/map";
 import { TimerTask } from "@blazetrails/ruby-compat/concurrent/timer-task";
+import { Exception } from "@blazetrails/ruby-compat/exception";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { Mutex } from "@blazetrails/ruby-compat/mutex";
 import type { Net } from "@blazetrails/ruby-compat/net/protocol";
@@ -8,6 +9,7 @@ import { toF } from "@blazetrails/ruby-compat/numeric";
 import { rbInspect, rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { atExit, env as ENV } from "@blazetrails/ruby-compat/process-adapter";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { FixedThreadPool } from "@blazetrails/ruby-compat/thread-pool-executor";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import type { Client } from "../adapters/http/client.js";
@@ -239,6 +241,7 @@ export class Telemetry {
       });
       if (!posted) queued.delete(drained);
     } catch (error) {
+      if (error instanceof Exception && !(error instanceof StandardError)) throw error;
       this.error(`action=post_to_pool error=${rbInspect(error)}`);
     }
   }
@@ -277,6 +280,7 @@ export class Telemetry {
       }
     } catch (error) {
       if (Thread.current().toKill) throw error;
+      if (error instanceof Exception && !(error instanceof StandardError)) throw error;
       this.error(`action=post_to_cloud error=${rbInspect(error)}`);
     }
   }

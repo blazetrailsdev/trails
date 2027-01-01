@@ -4,6 +4,7 @@ import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { expect, it } from "vitest";
 import { Http } from "../../../lib/adapters/http.js";
 import { Flipper } from "../../../lib/flipper.js";
+import { stubRequest } from "../../support/webmock.js";
 
 it("redacts credentials in debug_output, names its host and escapes a key by code point", async () => {
   let request!: IncomingMessage;
@@ -31,4 +32,13 @@ it("redacts credentials in debug_output, names its host and escapes a key by cod
   expect(output).toContain("Flipper-Cloud-Token: [REDACTED]\\r\\n");
   expect(output).toContain("Authorization: [REDACTED]\\r\\n");
   expect(output).not.toMatch(/secret|dXNlcjpwYXNz/);
+});
+
+it("reads an empty features object as no features", async () => {
+  stubRequest("GET", /^http:\/\/app\.com\/flipper\/features/, { body: '{"features": {}}' });
+  const adapter = new Http({ url: "http://app.com/flipper" });
+  expect(await adapter.getAll()).toEqual({});
+  expect(await adapter.getMulti([new Flipper.Feature("search", adapter)])).toEqual({
+    search: adapter.defaultConfig(),
+  });
 });
