@@ -12,8 +12,8 @@ let mysqlVersionStr = "";
 async function checkMysql(): Promise<{ isMariaDb: boolean; version: string }> {
   let conn: Awaited<ReturnType<typeof mysql.createConnection>> | undefined;
   try {
-    const { host, port, user, database, socket: socketPath } = mysqlSettings();
-    conn = await mysql.createConnection({ host, port, user, database, socketPath });
+    const { host, port, user, password, database, socket: socketPath } = mysqlSettings();
+    conn = await mysql.createConnection({ host, port, user, password, database, socketPath });
     const [rows] = await conn.query("SELECT VERSION() AS v");
     const ver = (rows as Array<{ v: string }>)[0]?.v ?? "";
     return { isMariaDb: /mariadb/i.test(ver), version: ver };

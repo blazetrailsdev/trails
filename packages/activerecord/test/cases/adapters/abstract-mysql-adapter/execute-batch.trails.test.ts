@@ -30,7 +30,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter#executeBatch", ()
     it("batches even when the connection config disables multiple statements", async () => {
       const testAdapter = new Mysql2Adapter({
         ...MYSQL_TEST_CONFIG,
-        flags: 0,
+        flags: ["-MULTI_STATEMENTS"],
       });
       try {
         await testAdapter.executeBatch(["SELECT 1 AS v", "SELECT 2 AS v"], "Batch");
