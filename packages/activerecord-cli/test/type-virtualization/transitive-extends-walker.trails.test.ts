@@ -1903,7 +1903,7 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         ["class L { static a: any = 1; }\nreturn L.a();", "any"],
         ["class L { constructor(public q: any) {} }\nreturn new L(1).q.go();", "any"],
         ["class L { m(): any {} }\nreturn new L().m().go();", "any"],
-        ["return Page.any().zz();", "any"],
+        ["class L extends Page.any() {}\nreturn L.zz();", "any"],
         ["class L { a: any = 1; }\nreturn new L().a;", "any"],
         ["class L { static a?: any; }\nreturn L.a;", "any"],
         ["class L { constructor(public q: any) {} }\nreturn new L().q;", "any"],

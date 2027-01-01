@@ -1609,6 +1609,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
   const kinds = ts.SyntaxKind;
   const reading = new Set<ts.Node>();
   let isPartial = false;
+  let isClassRead = false;
   const typesRead = [
     new Map<ts.Node, string | undefined>(),
     new Map<ts.Node, string | undefined>(),
@@ -2095,6 +2096,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     node: ts.ClassDeclaration,
     made?: Partial<Pick<ts.NewExpression, "typeArguments" | "arguments">>,
   ): Text => {
+    isClassRead = true;
     const base = baseOf(node);
     const { statements } = node.parent as Partial<ts.Block>;
     const isMerged = statements?.some(
@@ -2393,9 +2395,10 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       const holder = name && holderType(callee as ts.PropertyAccessExpression, isThrough);
       if (!holdsRelation(type) || !holder) {
         const from = isAccess(callee) ? kinds[unwrapped(callee.expression).kind] : "Call";
-        const result = type
-          ? `(${type} extends infer __F ? 0 extends 1 & __F ? any : ${returnOf("__F")} : never)`
-          : undefined;
+        const result =
+          type && (isOfClass(type) || isInClass(node) || (isClassRead && !holdsRelation(type)))
+            ? `(${type} extends infer __F ? 0 extends 1 & __F ? any : ${returnOf("__F")} : never)`
+            : returnOf(type);
         return relationOf(/^(Call|This)/.test(from) ? undefined : holder, result);
       }
       const signature = isEarlierOverload(name, node.arguments)
