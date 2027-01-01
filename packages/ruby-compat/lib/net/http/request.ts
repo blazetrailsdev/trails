@@ -263,7 +263,7 @@ export class HTTPRequest {
     this._header["authorization"] = [this.basicEncode(account, password)];
   }
 
-  /** @noRailsEquivalent PERMANENT — `HTTPHeader#proxy_basic_auth` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:956-958`). */
+  /** @noRailsEquivalent PERMANENT */
   proxyBasicAuth(account: string, password: string | null): void {
     this._header["proxy-authorization"] = [this.basicEncode(account, password ?? "")];
   }
