@@ -1,12 +1,14 @@
 import { FormBuilder } from "@blazetrails/actionview";
 import type {
   CheckboxOptions,
+  DateFieldOptions,
   DatetimeFieldOptions,
   FieldOptions,
   FileFieldOptions,
   HtmlAttributes,
   LabelOptions,
   NumberFieldOptions,
+  SearchFieldOptions,
   TextFieldOptions,
   textField,
 } from "@blazetrails/actionview";
@@ -31,6 +33,8 @@ describe("the options of a form field helper", () => {
     f.fileField("cover", { accept: ["image/png"], directUpload: true, "hx-get": "/search" });
     f.checkbox("secret", { includeHidden: false, form: "other", "hx-get": "/search" });
     f.numberField("price", { in: new Range(1, 10), step: 2, "hx-get": "/search" });
+    f.searchField("query", { autosave: true, results: 5, "hx-get": "/search" });
+    f.dateField("writtenOn", { min: "2027-01-01", "hx-get": "/search" });
     f.timeField("startsAt", { includeSeconds: false, min: "10:00", "hx-get": "/search" });
   });
 
@@ -75,6 +79,8 @@ describe("the options of a form field helper", () => {
       | CheckboxOptions
       | FileFieldOptions
       | NumberFieldOptions
+      | SearchFieldOptions
+      | DateFieldOptions
       | DatetimeFieldOptions
     >().toExtend<Record<string, unknown>>();
   });
