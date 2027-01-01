@@ -510,6 +510,13 @@ describe("virtualizeTse", () => {
           ["<% async function f() { %><%= a(await b, await(take(nope))) %><% } %>", "nope"],
           ["<% async function f() { %><%= a(await(b), await(c), nope) %><% } %>", "nope"],
           ["<% async function* f() { return await(take(nope)) %>x<% } %>", "nope"],
+          ["<% async function f() { %>x<% return await(nope) } %>", "nope"],
+          ["<% async function f() { const q = await(nope); %>x<% } %>", "nope"],
+          ["<% async function f() { %><%= b || await(nope) %><% } %>", "nope"],
+          [
+            "<% async function f() { %><%= await a(async () => { await(b); return await(nope) }) %><% } %>",
+            "nope",
+          ],
           ["<%= await(T(1, () => { %>x<% }, nope)) %>", "nope"],
           ["<%= await(T(nope, () => { %>x<% })) %>", "nope"],
           ["<% async function f() { await(take(nope)) %>x<% } %>", "nope"],
