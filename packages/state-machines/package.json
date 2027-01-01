@@ -25,6 +25,9 @@
       "default": "./dist/*.js"
     }
   },
+  "trails": {
+    "modelMacros": "./dist/model-macros.js"
+  },
   "files": [
     "dist",
     "NOTICE",
@@ -46,6 +49,7 @@
     }
   },
   "devDependencies": {
+    "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
     "@types/node": "26.6.12"
   },
