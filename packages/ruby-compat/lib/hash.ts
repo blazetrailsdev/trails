@@ -2401,13 +2401,13 @@ export class Hash<K, V> extends Map<K, V> {
 
   /**
    * `Hash#rassoc` (`vendor/ruby/v3.3.11/hash.c:4254` `rb_hash_rassoc`): the
-   * first pair whose value is `==` to `obj` (`rassoc_i`), else `nil`.
+   * first pair whose value `obj` is `==` to (`rassoc_i`, `:4229`), else `nil`.
    *
    * @noRailsEquivalent PERMANENT
    */
   rassoc(obj: unknown): [K, V] | null {
     for (const [key, value] of this) {
-      const result: unknown = rbEqual(value, obj);
+      const result: unknown = rbEqual(obj, value);
       /** @inventedArm if — PERMANENT */
       if (result instanceof Promise) {
         throw new TypeError("== answered a promise for a Hash value: await its equals", {

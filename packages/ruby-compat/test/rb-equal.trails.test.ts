@@ -344,6 +344,42 @@ describe("rbEqual over an element whose equals is async", () => {
     const message = "== answered a promise for a Hash value";
     expect(() => hash.hasValue(1)).toThrow(message);
     expect(() => hash.key(1)).toThrow(message);
-    expect(() => hash.rassoc(1)).toThrow(message);
+    hash.set("a", "x");
+    expect(() => hash.rassoc(element())).toThrow(message);
+  });
+
+  it("asks the argument of Hash#rassoc for its ==, not the stored value", () => {
+    const anything = { __proto__: { equals: () => true } };
+    const hash = new Hash<string, unknown>();
+    hash.set("a", "x");
+    expect(hash.rassoc(anything)).toEqual(["a", "x"]);
+    hash.set("a", anything);
+    expect(hash.rassoc("x")).toBeNull();
+  });
+
+  it("walks Array#rindex back from the new end when the array shrinks", () => {
+    const ary: unknown[] = [1, 2, 3, 4, 5];
+    const yielded: unknown[] = [];
+    const block = (e: unknown) => {
+      yielded.push(e);
+      ary.length = 2;
+      return false;
+    };
+    expect(ARRAY_METHOD_TABLE.rindex(ary, block)).toBeNull();
+    expect(yielded).toEqual([5, 2, 1]);
+
+    let compared = 0;
+    const shrinking = {
+      __proto__: {
+        equals: () => {
+          compared++;
+          elements.length = 2;
+          return false;
+        },
+      },
+    };
+    const elements: unknown[] = [shrinking, shrinking, shrinking, shrinking, shrinking];
+    expect(ARRAY_METHOD_TABLE.rindex(elements, 9)).toBeNull();
+    expect(compared).toBe(1);
   });
 });

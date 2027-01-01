@@ -1984,6 +1984,8 @@ export const ARRAY_METHOD_TABLE: Record<string, ArrayMethod> = Object.assign(Obj
     if (rbObjIsProc(val)) {
       for (let i = self.length; i--;) {
         if (rtest(val(self[i]))) return i;
+        const len = self.length;
+        if (i > len) i = len;
       }
       return null;
     }
@@ -1996,6 +1998,7 @@ export const ARRAY_METHOD_TABLE: Record<string, ArrayMethod> = Object.assign(Obj
         });
       }
       if (result) return i;
+      if (i > self.length) break;
     }
     return null;
   },
