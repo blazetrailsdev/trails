@@ -646,6 +646,13 @@ describe("registered packages", () => {
         "export default Audit;\n",
       "barrel.ts": `export { Audit } from "./billing/audit.js";\n`,
       "plain.ts": "export class Audit {}\n",
+      "entry.ts":
+        BASE +
+        klass("Inner", `this.belongsTo("owner", { className: "Robot" });`).replace("export ", "") +
+        "export { Inner as Entry };\n",
+      "aliased.ts":
+        `${BASE}import { Entry } from "./entry.js";\n` +
+        klass("Aliased", AUDITED.replace("Audit", "Entry")),
       "named.ts": `${BASE}import { Audit } from "./billing/audit.js";\n` + klass("Named", AUDITED),
       "top.ts": `${BASE}import { Audit } from "./audit.js";\n` + klass("Top", AUDITED),
       "renamed.ts":
@@ -678,6 +685,8 @@ describe("registered packages", () => {
       Barreled: "barreled",
       Sub: "sub",
       Concerned: "concerned",
+      Entry: "entry",
+      Aliased: "aliased",
       Unmodeled: "unmodeled",
     };
 
@@ -756,6 +765,7 @@ export const audited = (args, { calls, partialCalls }) => {
       for (const file of ["named", "renamed", "defaulted", "barreled", "concerned"])
         expect([file, ...targets(`${file}.ts`)]).toEqual([file, ...billing]);
       expect(targets("sub.ts")).toEqual([undefined, billing[1]]);
+      expect(targets("aliased.ts")).toEqual(['import("./entry.js").Entry', billing[1]]);
       expect(targets("unmodeled.ts")[0]).toBeUndefined();
     });
 
@@ -875,6 +885,94 @@ export const audited = (args, { calls, partialCalls }) => {
       expect(typed(AUDITED)).toContain('import("./audit.js").Audit');
       expect(typed(`${AUDITED} ${local}`)).toContain('import("./audit.js").Audit');
     });
+  });
+
+  test.each(["a program", "the editor"])("type what an include adds, in %s", (where) => {
+    const { app } = writeApp();
+    write(
+      path.join(app, "node_modules/own/macros.js"),
+      `export const include = (args, { calls, partialCalls }) => {
+        const [module] = partialCalls[calls.indexOf(args)];
+        const name = module[Symbol.for("@blazetrails/constant")];
+        return {
+          interfaces: [{ from: "own", name: "Model", included: true }],
+          members: [{ name, type: "string", static: true }],
+        };
+      };\n`,
+    );
+    const activerecord = path.join(app, "node_modules/@blazetrails/activerecord");
+    const exported = { name: "@blazetrails/activerecord", types: "dist/index.d.ts" };
+    write(path.join(activerecord, "package.json"), JSON.stringify(exported));
+    write(path.join(activerecord, "dist/base.d.ts"), "export declare class Base {}\n");
+    write(path.join(activerecord, "dist/index.d.ts"), 'export { Base } from "./base.js";\n');
+    const imports =
+      'import { Base } from "@blazetrails/activerecord";\n' +
+      'import { include } from "@blazetrails/activesupport";\n';
+    const sources: Record<string, string> = {
+      "namespaced.ts": model(`include(this, Own.Model);`, `${imports}import { Own } from "own";\n`),
+      "renamed.ts": model(
+        `include(this, Renamed);`,
+        `${imports}import { Model as Renamed } from "own/model.js";\n`,
+      ),
+      "starred.ts": model(
+        `include(this, All.Own.Model);`,
+        `${imports}import * as All from "own";\n`,
+      ),
+      "concern.ts":
+        'import { Own } from "own";\n' +
+        'import { defineModule, include, included } from "@blazetrails/activesupport";\n' +
+        "export const Concern = defineModule({ [included](base) { include(base, Own.Model); } });\n",
+      "concerned.ts": model(
+        `include(this, Concern);`,
+        `${imports}import { Concern } from "./concern.js";\n`,
+      ),
+      "outside.ts":
+        model("", `${imports}import { Own } from "own";\n`) + "include(Post, Own.Model);\n",
+      "shadowed.ts": model(
+        `const Own = { Model: {} }; include(this, Own.Model);`,
+        `${imports}import { Own } from "own";\n`,
+      ),
+      "written.ts": model(
+        `include(this, Own.Model);`,
+        `${imports}import { Own, type Model } from "own";\nexport interface Post extends Included<Model> {}\n`,
+      ),
+    };
+    const files = new Map(
+      Object.entries(sources).map(([file, text]) => [path.join(app, "app/models", file), text]),
+    );
+    for (const [file, text] of files) write(file, text);
+    write(
+      path.join(app, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: { module: "nodenext", noEmit: true, types: [] },
+        include: ["app"],
+      }),
+    );
+    const macros = registeredMacros(app);
+    const inProgram = () => {
+      const collected = collectBaseDescendants(path.join(app, "tsconfig.json"), macros);
+      const modelKeys = new Set(collected.superKeys.keys());
+      return createArModelsPlugin({ ...collected, modelKeys, modelMacros: macros, root: app });
+    };
+    const plugin =
+      where === "the editor"
+        ? appModelsPlugin(ts5, files, undefined, undefined, { root: app })
+        : inProgram();
+    const typed = (file: string): string => {
+      const from = path.join(app, "app/models", file);
+      return plugin.virtualize(from, files.get(from)!)?.ts ?? "";
+    };
+    const added = (file: string): string[] =>
+      [...typed(file).matchAll(/declare static "(own.*)": string;/g)].map(([, name]) => name);
+    expect(added("namespaced.ts")).toEqual(["own#Own.Model"]);
+    expect(added("renamed.ts")).toEqual(["own/model.js#Model"]);
+    expect(added("starred.ts")).toEqual(["own#Own.Model"]);
+    expect(added("concerned.ts")).toEqual(["own#Own.Model"]);
+    expect(added("outside.ts")).toEqual(["own#Own.Model"]);
+    expect(added("shadowed.ts")).toEqual([]);
+    const heritage = 'Omit<import("@blazetrails/activesupport").Included<__TrailsModel>, ';
+    expect(typed("namespaced.ts")).toContain(`interface Post extends ${heritage}`);
+    expect(typed("written.ts")).not.toContain("__TrailsModel>");
   });
 
   test("type a model in the editor", () => {

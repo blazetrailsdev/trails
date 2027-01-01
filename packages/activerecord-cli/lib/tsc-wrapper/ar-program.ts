@@ -60,6 +60,7 @@ export function createArTrailsProgram(
   const {
     modelRegistry,
     defaultModels,
+    renamedModels,
     modelFiles,
     superKeys,
     mailerKeys,
@@ -72,6 +73,7 @@ export function createArTrailsProgram(
     mailerKeys,
     modelRegistry,
     defaultModels,
+    renamedModels,
     modelFiles,
     schemaColumnsByTable: opts.schemaColumnsByTable,
     schemaScopes: opts.schemaScopes,
@@ -284,6 +286,7 @@ export function createArSolutionBuilder(
       const {
         modelRegistry,
         defaultModels,
+        renamedModels,
         modelFiles,
         superKeys,
         mailerKeys,
@@ -298,6 +301,7 @@ export function createArSolutionBuilder(
             mailerKeys,
             modelRegistry,
             defaultModels,
+            renamedModels,
             modelFiles,
             schemaColumnsByTable: opts.schemaColumnsByTable,
             schemaScopes: opts.schemaScopes,

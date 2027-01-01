@@ -18,7 +18,7 @@ import type { PP } from "@blazetrails/ruby-compat/pp";
 import type { Set } from "@blazetrails/ruby-compat/set";
 import { relationClassFor } from "../relation/delegation.js";
 
-import { stripThenable } from "@blazetrails/activesupport";
+import { stripThenable, type Thenless } from "@blazetrails/activesupport";
 import {
   findNthFromLast as baseFindNthFromLast,
   findNthWithLimit as baseFindNthWithLimit,
@@ -236,7 +236,7 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
     return this._association.isEmpty();
   }
 
-  push(...records: T[]): Promise<Omit<this, "then"> | false> {
+  push(...records: T[]): Promise<Thenless<this> | false> {
     if (this.reflection.options.through) {
       return this._pushThrough(records).then(() => stripThenable(this));
     }
@@ -258,7 +258,7 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
     this.resetScope();
   }
 
-  async concat(...records: T[]): Promise<Omit<this, "then"> | false> {
+  async concat(...records: T[]): Promise<Thenless<this> | false> {
     return this.push(...records);
   }
 
@@ -280,7 +280,7 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
     return removed;
   }
 
-  async clear(): Promise<Omit<this, "then">> {
+  async clear(): Promise<Thenless<this>> {
     await this.deleteAll();
     return stripThenable(this);
   }
@@ -356,7 +356,7 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
     return this.isNullScope() ? this.scope().pluck(...columnNames) : super.pluck(...columnNames);
   }
 
-  async reload(): Promise<Omit<this, "then">> {
+  async reload(): Promise<Thenless<this>> {
     await this.proxyAssociation.reload(true);
     this.resetScope();
     return stripThenable(this);
@@ -471,7 +471,7 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
     return false;
   }
 
-  async append(...records: T[]): Promise<Omit<this, "then"> | false> {
+  async append(...records: T[]): Promise<Thenless<this> | false> {
     return this.push(...records);
   }
 

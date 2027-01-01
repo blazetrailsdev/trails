@@ -10,12 +10,14 @@ import {
   holderOf,
   importsOf,
   isImported,
+  isShadowed,
   ownerOf,
   scopeOf,
   usersOf,
   type Link,
   type Linked,
 } from "./module-links.js";
+import { readIncludeCall } from "./model-macros.js";
 import {
   accessName,
   isAccess,
@@ -80,6 +82,17 @@ function linkedModule(module: ts.Expression, link: Link): Linked | undefined {
   const name = ts.isPropertyAccessExpression(node) ? node.name : node;
   if (!ts.isIdentifier(name)) return undefined;
   return isImported(name) ? link(name) : { sourceFile: name.getSourceFile(), name: name.text };
+}
+
+function packageModule(module: ts.Expression): string | undefined {
+  const names: string[] = [];
+  let node = unwrapped(module);
+  for (; ts.isPropertyAccessExpression(node); node = unwrapped(node.expression))
+    names.unshift(node.name.text);
+  if (!ts.isIdentifier(node) || isShadowed(node)) return undefined;
+  const [specifier = "", exported] = importsOf(node.getSourceFile()).get(node.text) ?? [];
+  if (!/^(@[\w-][\w.-]*\/)?[\w-]/.test(specifier)) return undefined;
+  return `${specifier}#${[exported, ...names].filter((name) => name !== undefined).join(".")}`;
 }
 
 function expressionsOf(body: ts.Node | undefined): ts.Expression[] {
@@ -480,6 +493,13 @@ export function readIncludedCalls(
         include(module, from?.at ?? at, isKnown);
       });
   const include = (module: ts.Expression, at: number, isCertain: boolean): void => {
+    const constant = packageModule(module);
+    if (constant !== undefined && !seen.has(constant)) {
+      const call = readIncludeCall(constant);
+      calls.push(call);
+      calledAt.set(call, at);
+      seen.add(constant);
+    }
     const linked = linkedModule(module, link);
     const key = linked && keyOf(linked);
     const hooks = linked ? hooksIn(linked.sourceFile).filter((hook) => hook.key === key) : [];

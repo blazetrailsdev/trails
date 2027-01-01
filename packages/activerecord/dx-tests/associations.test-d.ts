@@ -1,5 +1,6 @@
 import { describe, it, expectTypeOf, assertType } from "vitest";
 import { Base, CollectionProxy, AssociationProxy } from "@blazetrails/activerecord";
+import { presence } from "@blazetrails/activesupport";
 
 class Author extends Base {
   declare name: string;
@@ -46,6 +47,8 @@ class Profile extends Base {
     this.belongsTo("author");
   }
 }
+
+declare const posts: AssociationProxy<Post>;
 
 describe("associations DX", () => {
   it("belongsTo / hasMany / hasOne are statically typed on typeof Base", () => {
@@ -114,6 +117,29 @@ describe("associations DX", () => {
     }
     const blog = new Blog({ name: "dean's blog" });
     expectTypeOf(blog.posts).toEqualTypeOf<AssociationProxy<Post>>();
+  });
+
+  it("a method that answers the proxy keeps its members once it is awaited", async () => {
+    const post = new Post();
+    for (const answered of [
+      await posts.load(),
+      await posts.reload(),
+      await posts.clear(),
+      (await posts.push(post)) || null,
+      (await posts.concat(post)) || null,
+      (await posts.append(post)) || null,
+      await presence(posts),
+    ]) {
+      expectTypeOf(answered!.isLoaded).toEqualTypeOf<boolean>();
+      expectTypeOf(answered!.target).toEqualTypeOf<Post[]>();
+      expectTypeOf(answered!.first()).toEqualTypeOf<Promise<Post | null>>();
+      expectTypeOf(answered![0]).toEqualTypeOf<Post | undefined>();
+      expectTypeOf(answered!).not.toExtend<PromiseLike<unknown>>();
+    }
+    expectTypeOf((await posts.load()).isLoaded).toEqualTypeOf<boolean>();
+    expectTypeOf((await posts.reload()).isLoaded).toEqualTypeOf<boolean>();
+    expectTypeOf((await posts.clear()).isLoaded).toEqualTypeOf<boolean>();
+    expectTypeOf((await presence(posts))!.isLoaded).toEqualTypeOf<boolean>();
   });
 
   it("without a `declare`, an association accessor read is a compile error", () => {

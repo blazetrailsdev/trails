@@ -12,6 +12,7 @@ import {
   writtenIn,
 } from "./walker.js";
 import { skipListFlags } from "./included-calls.js";
+import { classKey, isExportedName } from "./transitive-extends-walker.js";
 import {
   assignmentsTo,
   bindingOf,
@@ -229,6 +230,7 @@ export interface ImportWalkerResult {
   superKeys: Map<string, string>;
   modelRegistry: Set<string>;
   defaultModels: Set<string>;
+  renamedModels: Map<string, string>;
   modelFiles: Set<string>;
   mailerKeys: Set<string>;
   skipListWrites: Map<string, boolean>;
@@ -272,6 +274,7 @@ export function collectImportedBaseDescendants(
   const ambiguous = new Set<string>();
   const modelRegistry = new Set<string>();
   const defaultModels = new Set<string>();
+  const renamedModels = new Map<string, string>();
   const modelFiles = new Set<string>();
   for (let grew = true; grew;) {
     grew = false;
@@ -296,6 +299,9 @@ export function collectImportedBaseDescendants(
         const { exports } = modules.get(p)!;
         const isDefault = exports.get("default") === name;
         if (isDefault) defaultModels.add(key);
+        for (const [exported, local] of exports)
+          if (local === name && exported !== name && isExportedName(exported))
+            renamedModels.set(classKey(p, exported), key);
         if (isDefault || exports.get(name) === name) modelRegistry.add(key);
       }
       grew = true;
@@ -396,5 +402,14 @@ export function collectImportedBaseDescendants(
     }
     return skipListFlags(listWrites, superKeys, link);
   });
-  return { superKeys, modelRegistry, defaultModels, modelFiles, mailerKeys, skipListWrites, link };
+  return {
+    superKeys,
+    modelRegistry,
+    defaultModels,
+    renamedModels,
+    modelFiles,
+    mailerKeys,
+    skipListWrites,
+    link,
+  };
 }

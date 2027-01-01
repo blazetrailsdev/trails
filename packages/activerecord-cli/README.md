@@ -382,7 +382,8 @@ export const hasPaperTrail: ModelMacro = ([options]) => {
   interface that computes its members from one, such as
   `AASMMethods<{ state: "on"; event: "flip" }>`. Members the model or its
   superclass has are then left out, and the interface is not added to a model that
-  extends the one from that package by hand. With `repeatable: true` it is added all the
+  extends the one from that package by hand. Give `included: true` for a concern, whose
+  instance methods are added as `Included<…>` of it, in the same way. With `repeatable: true` it is added all the
   same, for a macro that adds the interface once per call and checks `writtenInterfaces`.
   Its `members` function takes the interface's type and returns members that the model
   declares over it.
@@ -397,8 +398,7 @@ export const hasPaperTrail: ModelMacro = ([options]) => {
   `"hasMany"`, its `name` and its `className`. They are typed as the model's own are. One
   that the model declares or inherits is left as it is, and so is one whose class is not a
   model. For a class the call was given, pass on the argument itself as the `className`
-  (see `partialCalls` below), so that it is found by its file and not by its name. A model
-  that its file exports only under another name, as `export { Inner as Audit }` does, is left out.
+  (see `partialCalls` below), so that it is found by its file and not by its name.
 - `stringAttributes` names attributes that read a string though their column is an integer.
 - `unlessDefined: true` also leaves out a scope or static member when the model or a
   superclass writes a `scope` or static member of that name, for a macro that checks
@@ -407,6 +407,12 @@ export const hasPaperTrail: ModelMacro = ([options]) => {
   augments another's module.
 
 A macro can also return a list of these, which are declared in order.
+
+A macro named `include` is called for each module of a package that a model includes, in
+its static block, after the class or through a concern of the app. Its one argument is the
+module, which `partialCalls` has as the name of the package and the module's name in it, such as
+`"@blazetrails/discard#Discard.Model"`, under `Symbol.for("@blazetrails/constant")`. A module that
+the app re-exports from a file of its own is not found.
 
 Strings, numbers, booleans, `null`, `undefined`, arrays and options objects are read
 from the source. Anything else, such as a variable, arrives as the symbol
