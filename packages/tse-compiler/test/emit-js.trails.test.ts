@@ -1616,6 +1616,21 @@ describe("a layout yield in an output tag", () => {
         "new (class { @a.b(1) static yield() {} })()",
         "new (class { @a.b(1) static yield() {} })()",
       ],
+      ["take({ yield<T>(a: T) { return a } })", "take({ yield<T>(a: T) { return a } })"],
+      [
+        "take({ async yield<T>(a: T) { return a } })",
+        "take({ async yield<T>(a: T) { return a } })",
+      ],
+      [
+        "new (class { yield<T>(a: T) { return a } })()",
+        "new (class { yield<T>(a: T) { return a } })()",
+      ],
+      ["new (class { @dec(f(1)) yield() {} })()", "new (class { @dec(f(1)) yield() {} })()"],
+      ["new (class { @(dec) yield() {} })()", "new (class { @(dec) yield() {} })()"],
+      [
+        "new (class { @dec(f(1)) contentFor(a) {} })()",
+        "new (class { @dec(f(1)) contentFor(a) {} })()",
+      ],
       ["class { abstract yield(): string }", "class { abstract yield(): string }"],
       ["new (class { a() {} static yield = 1 })()", "new (class { a() {} static yield = 1 })()"],
       [

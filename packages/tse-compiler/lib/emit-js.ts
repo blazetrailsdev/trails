@@ -294,8 +294,18 @@ function ownYieldBodies(code: string, prior: string): Set<number> {
   return bodies;
 }
 
-const MEMBER_START_RE =
-  /[{},;]\s*(?:(?:(?:get|set|async|static|readonly|public|private|protected|override|accessor|abstract|declare)(?![\w$])|@[\w$.]+(?:\([^()]*\))?)\s*)*\*?\s*$/;
+const MEMBER_MODIFIERS_RE =
+  /^\s*(?:(?:(?:get|set|async|static|readonly|public|private|protected|override|accessor|abstract|declare)(?![\w$])|@(?:[\w$.]|\(\))+)\s*)*\*?\s*$/;
+
+function memberHead(head: string, opened: Map<number, number>): string {
+  let text = "";
+  for (let at = head.length - 1; at >= 0 && !/[{}([,;]/.test(head[at]); at--) {
+    const open = opened.get(at);
+    text = (open === undefined ? head[at] : "()") + text;
+    at = open ?? at;
+  }
+  return text;
+}
 
 function isPropertyName(read: Scanned, prior: string, at: number): boolean {
   const { closed, code, whole, groups, substitutions } = read;
@@ -304,10 +314,13 @@ function isPropertyName(read: Scanned, prior: string, at: number): boolean {
   const close = open === null ? undefined : closed.get(at + open[0].length - 1);
   const body = close === undefined ? "" : code.slice(close + 1);
   const isField = /^[\w$]+\s*(?:\??\s*:|=(?![=>]))/.test(rest);
-  if (!isField && !/^[\w$]+\s*[,}]/.test(rest) && !/^\s*[:{]/.test(body)) return false;
+  const isGeneric = /^[\w$]+\s*</.test(rest);
+  const isNamed = isField || isGeneric || /^[\w$]+\s*[,}]/.test(rest);
+  if (!isNamed && !/^\s*[:{]/.test(body)) return false;
   const head = whole.slice(0, prior.length + at);
-  const startsLine = /\n\s*$/.test(head) && !CONTINUES_AFTER_RE.test(head.trimEnd());
-  if (!startsLine && !MEMBER_START_RE.test(head)) return false;
+  const before = memberHead(head, groups);
+  const startsLine = /\n\s*$/.test(before) && !CONTINUES_AFTER_RE.test(before.trimEnd());
+  if (!startsLine && !MEMBER_MODIFIERS_RE.test(before)) return false;
   const brace = enclosing(head, groups);
   const isSubstituted = [...substitutions].some(
     ([open, close]) => open < at && at < close && prior.length + open > brace,
@@ -315,7 +328,7 @@ function isPropertyName(read: Scanned, prior: string, at: number): boolean {
   if (whole[brace] !== "{" || isSubstituted) return false;
   if (isField || isObject(whole, groups, brace)) return true;
   if (/^\s*:|^[^\S\n]*\{/.test(body)) return true;
-  return body !== "" && classStart(whole, groups, brace) !== null;
+  return (isGeneric || body !== "") && classStart(whole, groups, brace) !== null;
 }
 
 export function awaitFlowReads(

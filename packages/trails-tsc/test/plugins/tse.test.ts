@@ -404,6 +404,9 @@ describe("virtualizeTse", () => {
         "new (class { yield() { return 1 } })()",
         "new (class { contentFor(a) { return 1 } })()",
         "new (class { @dec contentFor(a) { return 1 } })()",
+        "new (class { @dec(f(1)) contentFor(a) { return 1 } })()",
+        "new (class { @(dec) contentFor(a) { return 1 } })()",
+        "take({ yield<T>(a: T) { return a } })",
         "new (class { contentFor(a)\n { return 1 } })()",
       ]) {
         expectAppended(`${tag} `, tag);
