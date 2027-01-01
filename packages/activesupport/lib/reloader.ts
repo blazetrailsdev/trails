@@ -3,6 +3,7 @@ import { classAttribute } from "./class-attribute.js";
 import type { FilterListEntry } from "./callbacks.js";
 import { ExecutionWrapper } from "./execution-wrapper.js";
 import type { CompletableExecution } from "./execution-wrapper.js";
+import { Dependencies } from "./dependencies.js";
 import { Executor } from "./executor.js";
 
 function isThenable(value: unknown): value is PromiseLike<unknown> {
@@ -119,31 +120,34 @@ export class Reloader extends ExecutionWrapper {
     return new this().runCallbacks("prepare") as void | Promise<void>;
   }
 
-  requireUnloadLockBang(): void {
+  async requireUnloadLockBang(): Promise<void> {
     if (!this.#locked) {
+      await Dependencies.interlock.startUnloading();
       this.#locked = true;
     }
   }
 
-  releaseUnloadLockBang(): void {
+  releaseUnloadLockBang(): void | Promise<void> {
     if (this.#locked) {
       this.#locked = false;
+      return Dependencies.interlock.doneUnloading();
     }
   }
 
   runBang(): unknown {
     const ran = super.runBang();
     if (isThenable(ran)) return Promise.resolve(ran).then(() => this.releaseUnloadLockBang());
-    this.releaseUnloadLockBang();
+    return this.releaseUnloadLockBang();
   }
 
-  classUnloadBang(block?: () => unknown): unknown {
-    this.requireUnloadLockBang();
+  async classUnloadBang(block?: () => unknown): Promise<unknown> {
+    await this.requireUnloadLockBang();
     return this.runCallbacks("class_unload", block);
   }
 
   completeBang(): unknown {
     let completed: unknown;
+    let released: void | Promise<void> = undefined;
     try {
       completed = super.completeBang();
       if (isThenable(completed)) {
@@ -153,8 +157,9 @@ export class Reloader extends ExecutionWrapper {
       }
       (this.constructor as typeof Reloader).reloadedBang();
     } finally {
-      if (!isThenable(completed)) this.releaseUnloadLockBang();
+      if (!isThenable(completed)) released = this.releaseUnloadLockBang();
     }
+    return released;
   }
 }
 

@@ -112,7 +112,7 @@ describe("ReloaderTest", () => {
     reloader.beforeClassUnload(() => called.push("before_unload"));
     reloader.afterClassUnload(() => called.push("after_unload"));
     reloader.toRun(function (this: Reloader) {
-      this.classUnloadBang(() => called.push("unload"));
+      return this.classUnloadBang(() => called.push("unload"));
     });
     await reloader.wrap(() => called.push("body"));
 

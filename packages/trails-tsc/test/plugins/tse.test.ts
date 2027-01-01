@@ -400,6 +400,12 @@ describe("virtualizeTse", () => {
       expectAppended("take({ yield(a) { return a } }) ", "take({ yield(a) { return a } })");
       for (const tag of [
         "nope as { yield(): string }",
+        "nope as { yield<T>(): T }",
+        "nope as { yield() }",
+        "nope as { yield }",
+        "nope as { contentFor(a) }",
+        "new (class { @dec<string>() contentFor(a) {} })()",
+        "new (class { @dec<string>() yield() {} })()",
         "nope as { readonly yield: string }",
         "new (class { yield() { return 1 } })()",
         "new (class { contentFor(a) { return 1 } })()",
@@ -412,6 +418,19 @@ describe("virtualizeTse", () => {
         expectAppended(`${tag} `, tag);
       }
       expectAppended("a ? yield : b ", "a ? context.yield() : b");
+    });
+
+    it("keeps a flow read in a synchronous method as written", () => {
+      for (const tag of [
+        'take({ foo() { return contentFor("x") } })',
+        'new (class { foo() { return contentFor("x") } })()',
+      ]) {
+        expectAppended(`${tag} `, tag);
+      }
+      expectAppended(
+        'take({ foo() {}, a: contentFor("x") }) ',
+        'take({ foo() {}, a: (await contentFor("x")) })',
+      );
     });
 
     it("keeps the yield of an author's generator in an output tag", () => {
@@ -667,6 +686,42 @@ describe("virtualizeTse", () => {
       expectColumn("<%= yield(e) %>", "e");
       expectColumn("<% async function* f() { %><%= take(yield 1, nope) %><% } %>", "nope");
       expectColumn(`${waits}<% async function* f() { %><%= take(yield 1, nope) %><% } %>`, "nope");
+    });
+
+    it("maps a shorthand yield's key and its call to the name", () => {
+      for (const tag of [
+        "take({ yield })",
+        "take({ yield, a })",
+        "take({ a, yield })",
+        "take(b,\n  { yield })",
+      ]) {
+        const source = `<%= ${tag} %>`;
+        const { ts: out, mappings } = virtualizeTseWithDeltas(source, scope);
+        const sf = ts.createSourceFile("t.ts", out, ts.ScriptTarget.ESNext, true);
+        const lines = tseLines(mappings);
+        const name = source.split("\n").at(-1)!.indexOf("yield");
+        const spans: number[][] = [];
+        const visit = (node: ts.Node): void => {
+          if (ts.isPropertyAssignment(node) && node.initializer.getText(sf) === "context.yield()") {
+            for (const part of [node.name, node.initializer]) {
+              spans.push(
+                [part.getStart(sf), part.getEnd()].map(
+                  (pos) => tsePosition(lines, sf.getLineAndCharacterOfPosition(pos))!.character,
+                ),
+              );
+            }
+          }
+          ts.forEachChild(node, visit);
+        };
+        visit(sf);
+        expect([tag, spans]).toEqual([
+          tag,
+          [
+            [name, name + 5],
+            [name, name + 5],
+          ],
+        ]);
+      }
     });
 
     it("ends a layout yield's span at the end of its section", () => {

@@ -121,9 +121,23 @@ function insertionRuns(source: string, emitted: string): [srcCol: number, genCol
     ];
   }
   const runs: [number, number][] = [];
+  const shorthand = "yield: context.yield()";
   let i = 0;
   let inRun = false;
   for (let j = 0; j < emitted.length;) {
+    YIELD_RE.lastIndex = i;
+    if (
+      emitted.startsWith(shorthand, j) &&
+      YIELD_RE.test(source) &&
+      !source.startsWith("yield:", i)
+    ) {
+      const end = i + "yield".length;
+      runs.push([i, j], [end, j + "yield".length], [i, j + "yield: ".length]);
+      inRun = false;
+      i = end;
+      j += shorthand.length;
+      continue;
+    }
     const yielded = rewrittenYield(source, i, emitted, j);
     if (yielded !== null) {
       runs.push([i, j]);

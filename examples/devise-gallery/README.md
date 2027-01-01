@@ -238,7 +238,7 @@ security question and answer.
   button therefore sets that note as well as the date.
 - **The unlock form checks two things.** `securityQuestionForUnlock` adds `checkSecurityQuestion` and
   `checkCaptcha` to `Devise::UnlocksController`, and both must pass. It does so for every account
-  type, so `Users::UnlocksController` replaces them with methods that do nothing. `User` and
+  type, so `Users::UnlocksController` skips both with `skipBeforeAction`. `User` and
   `TwoFactorUser` both use it.
 - **The captcha is the app's own.** devise-security calls `isValidCaptcha` if the app has one, and
   refuses every request if not. Here the form shows a sum, its answer waits in the session, and

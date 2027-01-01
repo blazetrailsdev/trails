@@ -553,8 +553,9 @@ export default {
 export class Reload {
   static readonly [classModule] = true;
 
-  reload(): Promise<void> {
-    return Dependencies.clear();
+  async reload(): Promise<void> {
+    await Dependencies.clear();
+    await Trails.autoloaders.main.eagerLoad();
   }
 }
 

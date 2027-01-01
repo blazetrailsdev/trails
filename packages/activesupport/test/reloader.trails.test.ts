@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import { Thread } from "@blazetrails/ruby-compat/thread";
+import { Dependencies } from "../lib/dependencies.js";
 import { Executor } from "../lib/executor.js";
 import { Reloader } from "../lib/reloader.js";
 
@@ -93,5 +95,56 @@ describe("Reloader (trails)", () => {
       called.push("body");
     });
     expect(called).toEqual(["run", "body", "complete"]);
+  });
+});
+
+describe("Reloader#requireUnloadLock", () => {
+  it("holds the unload lock until the to_prepare blocks have run", async () => {
+    const order: string[] = [];
+    class LockExecutor extends Executor {}
+    LockExecutor.registerHook(
+      {
+        run: () => Dependencies.interlock.startRunning(),
+        complete: () => Dependencies.interlock.doneRunning(),
+      },
+      { outer: true },
+    );
+    class AppReloader extends Reloader {}
+    AppReloader.executor = LockExecutor;
+    let updated = true;
+    AppReloader.check = () => updated;
+    AppReloader.toRun(function (this: Reloader) {
+      return this.classUnloadBang(() => {
+        updated = false;
+        order.push("unload");
+      });
+    });
+    AppReloader.toPrepare(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      order.push("prepare");
+    });
+
+    const first = new Thread(() => AppReloader.wrap(() => void order.push("first")));
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    const second = new Thread(() => AppReloader.wrap(() => void order.push("second")));
+    await first.join();
+    await second.join();
+
+    expect(order.slice(0, 2)).toEqual(["unload", "prepare"]);
+    expect(order.slice(2).sort()).toEqual(["first", "second"]);
+  });
+
+  it("releases the unload lock when a to_prepare block raises", async () => {
+    class AppReloader extends Reloader {}
+    AppReloader.check = () => true;
+    AppReloader.toRun(function (this: Reloader) {
+      return this.classUnloadBang();
+    });
+    AppReloader.toPrepare(() => {
+      throw new Error("bad");
+    });
+    await expect(AppReloader.wrap(() => {})).rejects.toThrow("bad");
+    const held = await Dependencies.interlock.rawState((data) => data.size);
+    expect(held).toBe(0);
   });
 });

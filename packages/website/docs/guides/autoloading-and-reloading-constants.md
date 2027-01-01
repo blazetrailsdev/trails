@@ -143,6 +143,20 @@ Trails.application!.configure(function () {
 });
 ```
 
+A `toPrepare` block runs before the application's own files are loaded, so it
+can add a callback to an engine's class before one of your classes extends it.
+A block that needs one of your constants awaits its load first:
+
+```ts
+import { constGet, rbAutoloadLoad } from "@blazetrails/ruby-compat/variable";
+import { Trails } from "@blazetrails/trailties";
+
+Trails.application!.config.toPrepare(async () => {
+  await rbAutoloadLoad(Object, "User");
+  Registry.userClass = constGet(Object, "User");
+});
+```
+
 ### Reloading and Stale Objects
 
 Reloading replaces classes; it does not reach into objects that already exist.
@@ -177,9 +191,10 @@ boot loads every file under the eager load paths before the first request, so
 nothing is loaded lazily while serving traffic and a broken file fails the
 deploy instead of a request.
 
-Under the hood each loader runs an awaited eager load during setup whatever
+Under the hood each loader runs an awaited eager load during boot whatever
 `config.eagerLoad` says, because a trails lookup is synchronous and a load is
-not. `config.eagerLoad` keeps its Rails meaning for the eager load initializer.
+not. The main loader's runs after the `toPrepare` blocks. `config.eagerLoad`
+keeps its Rails meaning for the rest of the eager load initializer.
 A path you exclude with `loader.doNotEagerLoad(...)` is not loaded at boot, and
 reading a constant under it raises `NameError` until
 `await loader.loadFile(path)` has run.

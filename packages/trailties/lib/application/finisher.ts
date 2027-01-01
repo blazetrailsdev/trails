@@ -46,15 +46,19 @@ export interface FinisherRoutes {
 }
 
 export interface FinisherReloaderInstance {
-  requireUnloadLockBang(): void;
+  requireUnloadLockBang(): Promise<void>;
   classUnloadBang(block?: () => unknown): unknown;
 }
 
 export interface FinisherReloader {
   check: () => boolean;
   toPrepare(block: ConfigurationBlock): void;
-  afterClassUnload(block: () => unknown): void;
   toRun(block: (this: FinisherReloaderInstance) => unknown, options?: { prepend?: boolean }): void;
+  toRun(
+    kind: "after",
+    block: (this: FinisherReloaderInstance) => unknown,
+    options?: { prepend?: boolean },
+  ): void;
   toComplete(block: (this: FinisherReloaderInstance) => unknown): void;
   prepareBang(): void | Promise<void>;
 }
@@ -108,7 +112,6 @@ Finisher.initializer("add_generator_templates", async function (this: FinisherHo
   await this.ensureGeneratorTemplatesAdded();
 });
 
-/** @inventedArm eagerLoad — PERMANENT */
 Finisher.initializer("setup_main_autoloader", async function (this: FinisherHost) {
   const autoloader = this.autoloaders.main;
   autoloader.manifestRoot ??= this.config.root?.toString() ?? null;
@@ -137,7 +140,6 @@ Finisher.initializer("setup_main_autoloader", async function (this: FinisherHost
 
   autoloader.onLoad(_registerAutoloaded);
   await autoloader.setup();
-  if (!this.config.deferBootEagerLoad) await autoloader.eagerLoad();
 });
 
 Finisher.initializer(
@@ -179,8 +181,13 @@ Finisher.initializer("run_prepare_callbacks", async function (this: FinisherHost
   await this.reloader.prepareBang();
 });
 
-/** @inventedArm if — PERMANENT */
+/**
+ * @inventedArm if — PERMANENT
+ * @inventedArm eagerLoad — PERMANENT
+ * @inventedArm toPrepare — PERMANENT
+ */
 Finisher.initializer("eager_load!", async function (this: FinisherHost) {
+  if (!this.config.deferBootEagerLoad) await this.autoloaders.main.eagerLoad();
   if (this.config.eagerLoad === true) {
     await runLoadHooks("before_eager_load", this);
     await Loader.eagerLoadAll();
@@ -198,9 +205,7 @@ Finisher.initializer("eager_load!", async function (this: FinisherHost) {
   }
 
   if (this.config.isReloadingEnabled()) {
-    this.reloader.afterClassUnload(() => {
-      return this.autoloaders.main.eagerLoad();
-    });
+    this.reloader.toPrepare(() => this.autoloaders.main.eagerLoad());
   }
 });
 
@@ -272,13 +277,16 @@ Finisher.initializer("set_routes_reloader_hook", async function (this: FinisherH
   reloader.eagerLoad = this.config.eagerLoad === true;
   this.reloaders.push(reloader);
 
-  this.reloader.toRun(function (this: FinisherReloaderInstance) {
-    this.requireUnloadLockBang();
-    return reloader.prefetchBang().then(() => {
+  this.reloader.toRun(
+    "after",
+    async function (this: FinisherReloaderInstance) {
+      await this.requireUnloadLockBang();
+      await reloader.prefetchBang();
       reloader.execute();
-      runLoadHooks("after_routes_loaded", this);
-    });
-  });
+      await runLoadHooks("after_routes_loaded", this);
+    },
+    { prepend: true },
+  );
 
   await reloader.prefetchBang();
   if (!(this.routes() instanceof LazyRouteSet) || this.config.eagerLoad === true) {

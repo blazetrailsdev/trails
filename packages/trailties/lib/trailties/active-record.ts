@@ -454,6 +454,15 @@ To keep using the current cache store, you can turn off cache versioning entirel
       if (Trails.env.isTest() || activeRecord === undefined) return;
       await warmSchemaCache(activeRecord.connectionHandler.connectionPoolList("all"), true);
     });
+    /** @noRailsEquivalent PERMANENT */
+    this.config.afterInitialize(async (app) => {
+      const warmColdPools = async (): Promise<void> => {
+        if (Trails.env.isTest() || activeRecord === undefined) return;
+        await warmSchemaCache(coldPools(activeRecord), false);
+      };
+      await warmColdPools();
+      if (app.config.isReloadingEnabled()) app.reloader.toPrepare(warmColdPools);
+    });
 
     this.initializer("active_record.set_reloader_hooks", () => {
       onLoad("active_record", (base: typeof Base) => {

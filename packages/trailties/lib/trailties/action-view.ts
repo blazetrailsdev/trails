@@ -226,8 +226,8 @@ export class Trailtie extends Engine {
         });
 
         app.reloaders.push(viewReloader);
-        app.reloader.toRun(function (this: Reloader) {
-          this.requireUnloadLockBang();
+        app.reloader.toRun(async function (this: Reloader) {
+          await this.requireUnloadLockBang();
           return viewReloader.execute();
         });
       }

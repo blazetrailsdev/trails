@@ -89,13 +89,19 @@ export class Engine extends TrailsEngine {
       await app.autoloaders.main.onSetup(async () => {
         await rbFRequire(ActionText.loadPath, "action_text/rich_text");
       });
+      const ActiveRecordBase = TopLevel.ActiveRecord!.Base as typeof Base;
+      const requireEncryptedRichText = async (model: typeof Base): Promise<void> => {
+        const isEncrypted = model
+          .reflectOnAllAssociations("hasOne")
+          .some(({ options }) => options.className === "ActionText::EncryptedRichText");
+        if (isEncrypted) await rbFRequire(ActionText.loadPath, "action_text/encrypted_rich_text");
+      };
       app.config.toPrepare(async () => {
-        const isEncrypted = (model: typeof Base): boolean =>
-          model
-            .reflectOnAllAssociations("hasOne")
-            .some(({ options }) => options.className === "ActionText::EncryptedRichText");
-        if ((TopLevel.ActiveRecord!.Base as typeof Base).descendants.some(isEncrypted)) {
-          await rbFRequire(ActionText.loadPath, "action_text/encrypted_rich_text");
+        for (const model of ActiveRecordBase.descendants) await requireEncryptedRichText(model);
+      });
+      app.autoloaders.main.onLoad(async (_cpath: unknown, value: unknown) => {
+        if (typeof value === "function" && value.prototype instanceof ActiveRecordBase) {
+          await requireEncryptedRichText(value as typeof Base);
         }
       });
     });

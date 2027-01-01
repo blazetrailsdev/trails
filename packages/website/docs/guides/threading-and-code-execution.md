@@ -156,15 +156,17 @@ reload cannot happen.
 The Reloader adds three hooks around the reload itself:
 
 - `toPrepare`, which runs before the first unit of work after a reload (and
-  once at boot). Use it to rebuild anything derived from application code.
+  once at boot), before the application's files are loaded. A block that needs
+  an application constant awaits its load with `rbAutoloadLoad` first.
 - `beforeClassUnload`, which runs before the old constants are unloaded.
-- `afterClassUnload`, which runs after they have been unloaded.
+- `afterClassUnload`, which runs after they have been unloaded. The
+  application's files are loaded again only after the `toPrepare` blocks.
 
 ```ts
 import { Trails } from "@blazetrails/trailties";
 
-Trails.application!.reloader.toPrepare(() => {
-  // Rebuild a registry that lists classes under app/.
+Trails.application!.config.toPrepare(() => {
+  // Patch an engine's class, or reset a registry of application classes.
 });
 ```
 
