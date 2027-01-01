@@ -201,7 +201,25 @@ export function _hostIdentityInfo(
   return `connection to server at "${displayed}"${resolved}, port ${client.port} failed: `;
 }
 
-function _connectFailureReason(error: unknown, isHandshake: boolean, isSocket: boolean): string {
+function _verifyPeerNameMatchesCertificate(host: string, cert: PeerCertificate): Error | undefined {
+  if (host === "") return new Error("host name must be specified for a verified SSL connection");
+  if (checkServerIdentity(host, cert) === undefined) return undefined;
+  const names = (cert.subjectaltname ?? `CN:${String(cert.subject?.CN)}`)
+    .split(", ")
+    .map((name) => name.replace(/^[^:]*:/, ""));
+  const others = names.length - 1;
+  const more = others === 0 ? "" : ` (and ${others} other name${others === 1 ? "" : "s"})`;
+  return new Error(
+    `server certificate for "${names[0]}"${more} does not match host name "${host}"`,
+  );
+}
+
+function _connectFailureReason(
+  error: unknown,
+  isHandshake: boolean,
+  isUnverified: boolean,
+  isSocket: boolean,
+): string {
   if (error instanceof pg.DatabaseError) return emptyResult(error).errorMessage();
   const { code, message } = error as { code?: string; message: string };
   if (message === "The server does not support SSL connections")
@@ -212,8 +230,8 @@ function _connectFailureReason(error: unknown, isHandshake: boolean, isSocket: b
       "\tThis probably means the server terminated abnormally\n" +
       "\tbefore or while processing the request.\n"
     );
-  if (isHandshake && code != null && code !== "ERR_TLS_CERT_ALTNAME_INVALID")
-    return `SSL error: ${message}\n`;
+  if (isHandshake && code != null)
+    return `SSL error: ${isUnverified ? "certificate verify failed" : message}\n`;
   if (code == null || !Object.hasOwn(Errno, code)) return `${message}\n`;
   const strerror = new Errno[code as keyof typeof Errno]().message;
   if (code !== "ECONNREFUSED" && code !== "ENOENT") return `${strerror}\n`;
@@ -276,13 +294,19 @@ export async function _connect(
     const isHandshake = useSsl && reply !== null && !secured;
     const isServerError = error instanceof pg.DatabaseError && !authenticated;
     const { host, hostaddr } = _connhost(connParams)[whichhost];
+    const { authorizationError } = (connection?.stream ?? {}) as { authorizationError?: unknown };
     const isUntranslated = (error as { syscall?: string } | null)?.syscall === "getaddrinfo";
     return {
       error,
       message: isUntranslated
         ? `could not translate host name "${host}" to address: ${(error as Error).message}\n`
         : identity +
-          _connectFailureReason(error, isHandshake, hostaddr === "" && host.startsWith("/")),
+          _connectFailureReason(
+            error,
+            isHandshake,
+            authorizationError != null,
+            hostaddr === "" && host.startsWith("/"),
+          ),
       isSslRetried: isHandshake || isServerError,
       isSslRefused: isHandshake && Buffer.from(reply!).toString() === "N",
       isNextHostTried: !connected || (isServerError && error.code === "57P03"),
@@ -475,9 +499,7 @@ export function _clientConfig(
   else if (sslmode === "verify-full") {
     ssl = {
       checkServerIdentity: (_host: string, cert: PeerCertificate) =>
-        ch.host === ""
-          ? new Error("host name must be specified for a verified SSL connection")
-          : checkServerIdentity(ch.host, cert),
+        _verifyPeerNameMatchesCertificate(ch.host, cert),
       ...sni,
     };
   } else {

@@ -208,8 +208,8 @@ describe("PG::Connection TLS files", () => {
   it("verify-full trusts a server only sslrootcert vouches for", async () => {
     const { port } = await serve(TRUST, { offersTls: true });
     await connect({ ...verified, port, sslrootcert: SERVER_CRT });
-    expect((await failure({ ...verified, port, sslrootcert: "system" })).message).toContain(
-      `${at("127.0.0.1", port)}SSL error: self-signed certificate`,
+    expect((await failure({ ...verified, port, sslrootcert: "system" })).message).toBe(
+      `${at("127.0.0.1", port)}SSL error: certificate verify failed\n`,
     );
   });
 
@@ -239,6 +239,15 @@ describe("PG::Connection TLS files", () => {
       `${at("127.0.0.1", port)}host name must be specified for a verified SSL connection\n`,
     );
     await connect({ ...options, sslmode: "verify-ca" });
+  });
+
+  it("verify-full names the certificate's host when it is another", async () => {
+    const { port } = await serve(TRUST, { offersTls: true });
+    const options = { ...verified, host: "other.test", port, sslrootcert: SERVER_CRT };
+    expect((await failure(options)).message).toBe(
+      `${at("127.0.0.1", port)}server certificate for "db.example.test" does not match host ` +
+        'name "other.test"\n',
+    );
   });
 
   it("sslrootcert=system refuses a weaker sslmode", async () => {
