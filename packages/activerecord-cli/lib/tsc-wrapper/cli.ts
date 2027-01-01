@@ -34,7 +34,7 @@ import { tseLines } from "@blazetrails/tsc-core";
 import type { SchemaColumnValue } from "../type-virtualization/synthesize.js";
 import { readTimeZoneAwareAttributes } from "../type-virtualization/time-zone-aware-attributes.js";
 import { registeredMacros } from "./registered-macros.js";
-import { associationTargetsOf } from "./ar-models-plugin.js";
+import { associationTargetsOf, macroAssociationsOf } from "./ar-models-plugin.js";
 import { promiseConditionDiagnostics } from "./promise-conditions.js";
 import { parseSchemaTs } from "./schema-ts-parser.js";
 import type { FixtureFile } from "./fixture-sets-plugin.js";
@@ -352,6 +352,16 @@ function handlePrintVirtualized(args: string[]): void {
     ) ?? resolved;
   const isModelClass = (cls: ts.ClassDeclaration): boolean =>
     cls.name !== undefined && superKeys.has(classKey(fileName, cls.name.text));
+  const root = configPath && path.dirname(configPath);
+  const macroAssociations = macroAssociationsOf(fileName, text, {
+    isModelClass,
+    modelKeys: superKeys,
+    inheritedDeclarations,
+    modelRegistry,
+    modelMacros,
+    constantTable,
+    root,
+  });
   const associationTargets = associationTargetsOf(
     constantTable,
     fileName,
@@ -361,13 +371,17 @@ function handlePrintVirtualized(args: string[]): void {
     inheritedDeclarations,
     modelRegistry,
     defaultModels,
-    configPath && path.dirname(configPath),
+    root,
+    macroAssociations,
+    modelMacros,
   );
   const { text: virtualized } = virtualize(text, fileName, {
     isModelClass,
     isMailerClass: (cls) =>
       cls.name !== undefined && mailerKeys.has(classKey(fileName, cls.name.text)),
     associationTargets,
+    macroAssociations,
+    constantTable,
     modelSuperKeys: superKeys,
     inheritedDeclarations,
     schemaColumnsByTable,

@@ -66,6 +66,13 @@ export function computeType(
 }
 
 /** @noRailsEquivalent PERMANENT */
+export function cpathOf(rows: ConstantTableRows, file: string, name: string): string | undefined {
+  return [...rows]
+    .filter(([, row]) => row?.fileName === file && row.exportName === name)
+    .at(-1)?.[0];
+}
+
+/** @noRailsEquivalent PERMANENT */
 function _klass(
   rows: ConstantTableRows,
   owner: string,
@@ -88,15 +95,13 @@ function deriveClassName(name: string, collection: boolean): string {
 export function constantTableTargets(
   rows: ConstantTableRows,
   fileName: string,
-  classes: readonly ClassInfo[],
+  classes: readonly Pick<ClassInfo, "name" | "calls">[],
   relativeImport: (from: string, to: string) => string,
   isModel: (fileName: string, exportName: string) => boolean,
   reflections?: (fileName: string, exportName: string) => readonly Reflection[] | undefined,
 ): Map<string, string> {
   const targets = new Map<string, string>();
   const throughs: { name: string; through: string; source: string }[] = [];
-  const cpathOf = (file: string, name: string): string | undefined =>
-    [...rows].filter(([, row]) => row?.fileName === file && row.exportName === name).at(-1)?.[0];
   const reflectOnAssociation = (owner: string, name: string): Reflection | undefined => {
     const row = rows.get(owner)!;
     return reflections?.(row.fileName, row.exportName)?.find(({ call }) => call.name === name);
@@ -120,25 +125,29 @@ export function constantTableTargets(
     const names = source ? [stripQuotes(source)] : [singularize(call.name), call.name];
     const name = names.find((n) => reflectOnAssociation(klass, n));
     const found = name && reflectOnAssociation(klass, name);
-    const from = found && cpathOf(found.fileName, found.className);
+    const from = found && cpathOf(rows, found.fileName, found.className);
     return from ? classNameOf(from, found.call, [...seen, call]) : undefined;
   };
   const klassOf = (
     { fileName, className, call }: Reflection,
     seen: readonly AssociationCall[] = [],
   ): string | undefined => {
-    const owner = cpathOf(fileName, className);
+    const owner = cpathOf(rows, fileName, className);
     const name = owner && classNameOf(owner, call, seen);
     const cpath = owner && name ? _klass(rows, owner, name, isModel) : undefined;
     const row = cpath === undefined ? null : rows.get(cpath);
     return row != null && isModel(row.fileName, row.exportName) ? cpath : undefined;
   };
   for (const info of classes) {
-    if (cpathOf(fileName, info.name) === undefined) continue;
+    if (cpathOf(rows, fileName, info.name) === undefined) continue;
     for (const call of info.calls) {
       if (!isAssociationCall(call)) continue;
       const name = `${info.name}#${call.name}`;
       const { through, source, className, sourceType } = call.options;
+      if (call.inScope) {
+        targets.set(name, stripQuotes(className));
+        continue;
+      }
       const cpath = klassOf({ fileName, className: info.name, call });
       if (cpath !== undefined) {
         const row = rows.get(cpath)!;

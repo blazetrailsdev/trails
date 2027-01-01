@@ -6,6 +6,7 @@ import ts5 from "typescript-5";
 import { appModelsPlugin, init } from "../../lib/ts-plugin.js";
 import { registeredMacros } from "../../lib/tsc-wrapper/registered-macros.js";
 import {
+  CONSTANT,
   METHOD_CALL,
   modelMacros,
   UNKNOWN,
@@ -13,6 +14,8 @@ import {
   type MacroModel,
   type ModelMacro,
 } from "../../lib/type-virtualization/model-macros.js";
+import { createArModelsPlugin } from "../../lib/tsc-wrapper/ar-models-plugin.js";
+import type { InheritedDeclarations } from "../../lib/type-virtualization/inherited-declarations.js";
 import { virtualize } from "../../lib/type-virtualization/virtualize.js";
 
 const hasPaperTrail: ModelMacro = ([options]) => {
@@ -146,6 +149,274 @@ describe("a registered class macro", () => {
     expect(seen!.writtenInterfaces).toEqual([
       { name: "Methods", shape: { name: "a", state: UNKNOWN } },
     ]);
+  });
+
+  test("is given the name of a class the file declares or imports", () => {
+    let seen: MacroModel | undefined;
+    const machine: ModelMacro = (_args, given) => {
+      seen = given;
+      return {};
+    };
+    const imports = `import Log, { Audit, Trail as Renamed } from "./audit.js";\n`;
+    generated(model(`this.machine(Post, Log, Audit, Renamed, other);`, imports), { machine });
+    expect(seen!.calls).toEqual([[UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN]]);
+    expect(seen!.partialCalls).toEqual([
+      [{ [CONSTANT]: "Post" }, UNKNOWN, { [CONSTANT]: "Audit" }, UNKNOWN, UNKNOWN],
+    ]);
+  });
+
+  test("is given the base class, below the last abstract one", () => {
+    const seen: string[] = [];
+    const machine: ModelMacro = (_args, { baseClass }) => {
+      seen.push(baseClass);
+      return {};
+    };
+    const below = (name: string, superName: string, body = ""): string =>
+      `class ${name} extends ${superName} { static { ${body} this.machine(); } }\n`;
+    const post = model("this.abstractClass = true;");
+    const text =
+      post + below("Draft", "Post") + below("Late", "Draft", "this.abstractClass = true;");
+    generated(text + below("Later", "Late"), { machine });
+    expect([...new Set(seen)]).toEqual(["Draft", "Later"]);
+  });
+
+  describe("that adds associations", () => {
+    const BILLING = "/app/models/billing/invoice.ts";
+    const constantTable = new Map(
+      [
+        ["Billing::Invoice", BILLING],
+        ["Billing::InvoiceAudit", "/app/models/billing/invoice-audit.ts"],
+        ["InvoiceAudit", "/app/models/invoice-audit.ts"],
+        ["Post", "/app/models/post.ts"],
+        ["Audit", "/app/models/audit.ts"],
+      ].map(([cpath, fileName]) => [
+        cpath,
+        { fileName, exportName: cpath.slice(cpath.lastIndexOf(":") + 1) },
+      ]),
+    );
+    const registry = new Set(
+      [...constantTable.values()].map((r) => `${r.fileName}#${r.exportName}`),
+    );
+    const given = (className: string, inScope = false): ModelMacro => {
+      return () => ({ associations: [{ kind: "hasMany", name: "audits", className, inScope }] });
+    };
+
+    function typed(
+      text: string,
+      audited: ModelMacro,
+      inherited: InheritedDeclarations = {},
+      table: typeof constantTable | undefined = constantTable,
+      others: Record<string, InheritedDeclarations> = {},
+    ): string {
+      const plugin = createArModelsPlugin({
+        modelKeys: registry,
+        modelRegistry: registry,
+        constantTable: table,
+        modelMacros: modelMacros([{ audited }]),
+        inheritedDeclarations: new Map([
+          ["/app/models/post.ts#Post", inherited],
+          ...Object.entries(others),
+        ]),
+      });
+      return plugin.virtualize("/app/models/post.ts", text)!.ts;
+    }
+
+    test("types one whose class is a model, and leaves out the others", () => {
+      const text = model(`this.audited();`);
+      for (const table of [constantTable, undefined]) {
+        expect(typed(text, given("Audit"), {}, table)).toMatch(/declare audits: .*Audit/);
+        expect(typed(text, given("Missing"), {}, table)).not.toContain("declare audits");
+      }
+      expect(typed(text, given("Audit", true))).toContain("AssociationProxy<Audit>");
+      expect(typed(text, given("AUDIT", true))).not.toContain("declare audits");
+    });
+
+    test("leaves one the model declares or inherits to that", () => {
+      const own = model(`this.audited(); this.hasMany("audits", { className: "InvoiceAudit" });`);
+      expect(typed(own, given("Audit", true))).toMatch(/declare audits: .*InvoiceAudit/);
+      const call = { kind: "hasMany" as const, name: "audits", options: {} };
+      const reflections = [{ fileName: BILLING, className: "Invoice", call }];
+      expect(typed(model(`this.audited();`), given("Audit", true), { reflections })).not.toContain(
+        "declare audits",
+      );
+    });
+
+    test("leaves one the model writes a declare for to that", () => {
+      const own = model(`this.audited();`, "", "declare audits: 1;\n  ");
+      expect(typed(own, given("Audit", true))).not.toContain("AssociationProxy");
+    });
+
+    test("types one a concern's included hook adds", () => {
+      const call = { kind: "macro" as const, name: "audited", args: [], partialArgs: [] };
+      const included = { includedCalls: [{ ...call, extended: false }] };
+      const text = (audited: ModelMacro): string => typed(model(""), audited, included);
+      expect(text(given("Audit"))).toContain('import("./audit.js").Audit');
+      expect(text(given("Audit", true))).toContain('import("./audit.js").Audit');
+      expect(text(given("InvoiceAudit", true))).not.toContain("declare audits");
+    });
+
+    test("imports the class of a concern's beside a call of the model's own", () => {
+      const call = { kind: "macro" as const, name: "audited", args: ["concern"], partialArgs: [] };
+      const included = { includedCalls: [{ ...call, extended: false }] };
+      const audited: ModelMacro = ([from]) => {
+        const name = from === "concern" ? "trails" : "audits";
+        return { associations: [{ kind: "hasMany", name, className: "Audit", inScope: true }] };
+      };
+      const text = typed(model(`this.audited();`), audited, included);
+      expect(text).toContain("AssociationProxy<Audit>");
+      expect(text).toMatch(/declare trails: .*import\("\.\/audit\.js"\)\.Audit/);
+    });
+
+    test("is a target that a subclass goes through", () => {
+      const call = { kind: "macro" as const, name: "audited", args: [], partialArgs: [] };
+      const invoice = {
+        name: "Invoice",
+        fileName: BILLING,
+        calls: [{ ...call, extended: false }],
+        writtenInterfaces: [],
+        abstract: false,
+      };
+      const through = `this.hasMany("writers", { through: "audits", source: "owner" });`;
+      const owner = {
+        kind: "belongsTo" as const,
+        name: "owner",
+        options: { className: '"::Post"' },
+      };
+      const reflections = [{ fileName: "/app/models/audit.ts", className: "Audit", call: owner }];
+      const text = typed(
+        model(through),
+        given("Audit", true),
+        { superclasses: [invoice] },
+        constantTable,
+        {
+          "/app/models/audit.ts#Audit": { reflections },
+        },
+      );
+      expect(text).toMatch(/declare writers: .*AssociationProxy<(import\(".*"\)\.)?Post>/);
+    });
+
+    test("is a target that hasMany goes through without a source", () => {
+      const owner = {
+        kind: "belongsTo" as const,
+        name: "owner",
+        options: { className: '"::Post"' },
+      };
+      const reflections = [{ fileName: "/app/models/audit.ts", className: "Audit", call: owner }];
+      const own = model(`this.audited(); this.hasMany("owners", { through: "audits" });`);
+      const declared = {
+        superclasses: [],
+        declaring: [
+          {
+            name: "Post",
+            fileName: "/app/models/post.ts",
+            calls: [
+              {
+                kind: "macro" as const,
+                name: "audited",
+                args: [],
+                partialArgs: [],
+                extended: false,
+              },
+            ],
+            writtenInterfaces: [],
+            abstract: false,
+          },
+        ],
+      };
+      const text = typed(own, given("Audit", true), declared, constantTable, {
+        "/app/models/audit.ts#Audit": { reflections },
+      });
+      expect(text).toMatch(/declare owners: .*AssociationProxy<(import\(".*"\)\.)?Post>/);
+    });
+
+    describe("whose class shares its name with another model", () => {
+      const AUDIT = "/app/models/audit.ts";
+      const BILLING_AUDIT = "/app/models/billing/audit.ts";
+      const two = new Map([
+        ["Post", { fileName: "/app/models/post.ts", exportName: "Post" }],
+        ["Audit", { fileName: AUDIT, exportName: "Audit" }],
+        ["Billing::Audit", { fileName: BILLING_AUDIT, exportName: "Audit" }],
+        ["User", { fileName: "/app/models/user.ts", exportName: "User" }],
+        ["Robot", { fileName: "/app/models/robot.ts", exportName: "Robot" }],
+      ]);
+      const keys = new Set([...two.values()].map((r) => `${r.fileName}#${r.exportName}`));
+      const call = { kind: "macro" as const, name: "audited", partialArgs: [], extended: false };
+      const calling = (name: string, fileName: string, from: string) => ({
+        name,
+        fileName,
+        calls: [{ ...call, args: [from] }],
+        writtenInterfaces: [],
+        abstract: false,
+      });
+      const owner = (fileName: string, className: string) => ({
+        reflections: [
+          {
+            fileName,
+            className: "Audit",
+            call: {
+              kind: "belongsTo" as const,
+              name: "owner",
+              options: { className: `"::${className}"` },
+            },
+          },
+        ],
+      });
+      const owners = (audited: ModelMacro, declared: InheritedDeclarations, text: string): string =>
+        createArModelsPlugin({
+          modelKeys: keys,
+          modelRegistry: keys,
+          constantTable: two,
+          modelMacros: modelMacros([{ audited }]),
+          inheritedDeclarations: new Map([
+            ["/app/models/post.ts#Post", declared],
+            [`${AUDIT}#Audit`, owner(AUDIT, "User")],
+            [`${BILLING_AUDIT}#Audit`, owner(BILLING_AUDIT, "Robot")],
+          ]),
+        }).virtualize("/app/models/post.ts", text)!.ts;
+      const through = `this.hasMany("owners", { through: "audits", source: "owner" });`;
+
+      test("goes through the class the file imports", () => {
+        const imported = `import { Audit } from "./billing/audit.js";\n`;
+        const declaring = [calling("Post", "/app/models/post.ts", "")];
+        const text = owners(
+          given("Audit", true),
+          { superclasses: [], declaring },
+          model(`this.audited(); ${through}`, imported),
+        );
+        expect(text).toMatch(/declare owners: .*Audit\["owner"\]/);
+        expect(text).not.toContain("user.js");
+      });
+
+      test("goes through the one the superclass adds first", () => {
+        const audited: ModelMacro = (args, macroModel) =>
+          given(args[0] === "top" ? "Billing::Audit" : "::Audit")(args, macroModel);
+        const text = owners(
+          audited,
+          {
+            superclasses: [calling("User", "/app/models/user.ts", "top")],
+            declaring: [calling("Post", "/app/models/post.ts", "own")],
+          },
+          model(through),
+        );
+        expect(text).toMatch(/declare owners: .*Robot>/);
+      });
+    });
+
+    test("is a target that hasMany goes through", () => {
+      const through = `this.hasMany("authors", { through: "audits", source: "author" });`;
+      const text = typed(model(`this.audited(); ${through}`), given("Audit", true));
+      expect(text).toMatch(/declare authors: .*Audit\["author"\]/);
+    });
+
+    test("finds the class in the namespace of the base class", () => {
+      const ofBase: ModelMacro = (args, macroModel) =>
+        given(`${macroModel.baseClass}Audit`)(args, macroModel);
+      const invoice = { name: "Invoice", fileName: BILLING, calls: [], writtenInterfaces: [] };
+      const text = typed(model(`this.audited();`), ofBase, {
+        superclasses: [{ ...invoice, abstract: false }],
+      });
+      expect(text).toContain('import("./billing/invoice-audit.js").InvoiceAudit');
+    });
   });
 
   test("leaves out the static member that extend(this, …) types", () => {
@@ -324,6 +595,29 @@ describe("registered packages", () => {
       expect(snapshot.getText(0, snapshot.getLength())).toContain(`declare ${name}: string;`);
     }
     expect(seen.size).toBe(5);
+  });
+
+  test("have the models of their associations imported", () => {
+    const { app } = writeApp();
+    write(
+      path.join(app, "node_modules/own/macros.js"),
+      `export const audited = () => ({
+        associations: [{ kind: "hasMany", name: "audits", className: "PostAudit" }],
+      });\n`,
+    );
+    const base = 'import { Base } from "@blazetrails/activerecord";\n';
+    const post = path.join(app, "app/models/post.ts");
+    const files = new Map([
+      [post, model(`this.audited();`, base)],
+      [
+        path.join(app, "app/models/post-audit.ts"),
+        `${base}export class PostAudit extends Base {}\n`,
+      ],
+    ]);
+    const plugin = appModelsPlugin(ts5, files, undefined, undefined, { root: app });
+    const text = plugin.virtualize(post, files.get(post)!)!.ts;
+    expect(text).toContain('import type { PostAudit } from "./post-audit.js";');
+    expect(text).toContain(".AssociationProxy<PostAudit>;");
   });
 
   test("type a model in the editor", () => {

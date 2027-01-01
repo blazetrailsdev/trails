@@ -9,6 +9,7 @@ import { generateManifest } from "../../../activerecord-cli/lib/generate-manifes
 import { generateModelFiles, generateModels } from "../../../activerecord-cli/lib/model-codegen.js";
 import type { Base } from "../../lib/base.js";
 import { ForeignKeyDefinition } from "../../lib/connection-adapters/abstract/schema-definitions.js";
+import { categoriesPostsFixtureData } from "../fixtures/categories-posts.js";
 import { fixtures } from "../support/use-fixtures.js";
 
 function table(name: string, foreignKeys: Record<string, string> = {}) {
@@ -25,7 +26,14 @@ function table(name: string, foreignKeys: Record<string, string> = {}) {
 }
 
 describe("models that ar models:dump writes", () => {
-  fixtures(["authorAddresses", "authors", "authorFavorites"]);
+  fixtures([
+    "authorAddresses",
+    "authors",
+    "authorFavorites",
+    "categories",
+    "posts",
+    "categoriesPosts",
+  ]);
 
   const constants = TopLevel as Record<string, unknown>;
   const joined = {
@@ -47,7 +55,7 @@ describe("models that ar models:dump writes", () => {
   });
 
   afterEach(async () => {
-    for (const name of Object.keys(joined)) {
+    for (const name of [...Object.keys(joined), "Category", "Post"]) {
       if (Object.hasOwn(previous, name)) constants[name] = previous[name];
       else delete constants[name];
     }
@@ -101,6 +109,30 @@ describe("models that ar models:dump writes", () => {
     expect(name).toBe("transactionAuthor");
     expect((await AuthorFavorite.joins(`:${name}`).toSql()).replace(/[`"]/g, "")).toContain(
       "INNER JOIN authors ON authors.id = author_favorites.transaction_id",
+    );
+  });
+
+  it("have a hasAndBelongsToMany that loads and joins", async () => {
+    const column = (name: string) => ({ name, type: "integer", null: false });
+    const joinTable = {
+      ...table("categories_posts", { category_id: "categories", post_id: "posts" }),
+      primaryKey: null,
+      columns: [column("category_id"), column("post_id")],
+    };
+    const source = generateModels([table("categories"), table("posts"), joinTable]);
+    await writeFile(join(dir, "models.ts"), source);
+    const models = (await import(pathToFileURL(join(dir, "models.ts")).href)) as Record<
+      string,
+      typeof Base
+    >;
+    Object.assign(constants, models);
+    const { Category, Post } = models;
+    const rows = Object.values(categoriesPostsFixtureData);
+    expect(await Category.joins(":posts").count()).toBe(rows.length);
+    expect(await Post.joins(":categories").count()).toBe(rows.length);
+    const post = (await Post.find(8)) as Base & { categories: Promise<Base[]> };
+    expect((await post.categories).map((category) => category.id).sort()).toEqual(
+      rows.filter((row) => row.post_id === 8).map((row) => row.category_id),
     );
   });
 

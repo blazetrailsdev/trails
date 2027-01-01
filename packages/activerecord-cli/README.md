@@ -155,11 +155,11 @@ then falls back to `development`.
 
 ### Tooling
 
-| Command                | Description                                                                                                                                                                                                            |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ar typecheck`         | Type-check models via `trails-tsc`                                                                                                                                                                                     |
-| `ar models:dump`       | Emit one model class per table in `db/schema.ts`, with `belongsTo` / `hasOne` / `hasMany` from foreign keys. `--schema`, `--out`, `--force`, `--only`, `--ignore`, `--strip-prefix`, `--strip-suffix`, `--inflections` |
-| `ar generate:manifest` | Regenerate `.trails/models/index.ts` (also listed under Scaffolding)                                                                                                                                                   |
+| Command                | Description                                                                                                                                                                                                                                               |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ar typecheck`         | Type-check models via `trails-tsc`                                                                                                                                                                                                                        |
+| `ar models:dump`       | Emit one model class per table in `db/schema.ts`, with `belongsTo` / `hasOne` / `hasMany` / `hasAndBelongsToMany` from foreign keys. `--schema`, `--out`, `--force`, `--only`, `--ignore`, `--strip-prefix`, `--strip-suffix`, `--inflections`, `--infer` |
+| `ar generate:manifest` | Regenerate `.trails/models/index.ts` (also listed under Scaffolding)                                                                                                                                                                                      |
 
 Pass `--help` to any command for its full option set.
 
@@ -173,7 +173,7 @@ table that has no primary key, `ar models:dump` prints:
 // Do not edit by hand — re-run trails-models-dump to regenerate.
 //
 // 2 models, 4 associations from 2 of 3 foreign keys.
-// SKIPPED archives: no primary key (likely a view)
+// SKIPPED archives: no primary key
 // NO ASSOCIATION archives.author_id -> authors: archives is skipped
 
 import { Base } from "@blazetrails/activerecord";
@@ -200,6 +200,19 @@ no association. A table that `--only` or `--ignore` leaves out is not counted.
 A foreign key with a unique index of its own, or that is also the primary key,
 gives `hasOne` in place of `hasMany`. A foreign key that may be null gives
 `optional: true`.
+
+A table with no primary key whose only columns are two foreign keys is a join table.
+It gives no model, but `hasAndBelongsToMany` on the two models it joins, with `joinTable`
+when its name is not the one Rails derives. Any other table with no primary key is skipped.
+
+`--infer` also writes the associations that only column names show. Each line it adds ends
+in `// inferred from the column name`, so that you can check it:
+
+- A join table whose `_id` columns name a table, with no foreign key, gives
+  `hasAndBelongsToMany` too.
+- A pair `subject_type` and `subject_id` gives
+  `belongsTo("subject", { polymorphic: true })`. Write the `hasMany(…, { as: "subject" })`
+  of the other side by hand.
 
 `--out models.ts` writes that one module. `--out app/models/`, a directory (one
 that exists, or a path that ends in `/`), writes one file per model at the path
@@ -373,6 +386,13 @@ export const hasPaperTrail: ModelMacro = ([options]) => {
 - `scopes` names scopes declared on the class and its relations. One that takes arguments
   is `{ name, params }`, such as `{ name: "withState", params: ["...states: string[]"] }`.
   One named like a class method of `Base` is left out.
+- `associations` names associations the macro declares, each with its `kind`, such as
+  `"hasMany"`, its `name` and its `className`. They are typed as the model's own are. One
+  that the model declares or inherits is left as it is, and so is one whose class is not a
+  model. `inScope: true` says the `className` is a name the file itself can use.
+  When two models share the class's name, give a `hasMany` that goes `through` the
+  association a `className`. Without one it is typed right only with a `source`, on the
+  class that calls the macro.
 - `stringAttributes` names attributes that read a string though their column is an integer.
 - `unlessDefined: true` also leaves out a scope or static member when the model or a
   superclass writes a `scope` or static member of that name, for a macro that checks
@@ -396,13 +416,17 @@ macro's `calls` on the class, and the `inheritedCalls` of its superclasses, topm
 first. A macro whose calls build on each other, as when `aasm` reopens a machine,
 can return everything for the first (`args === calls[0]`) and nothing for the rest.
 
-It also has the class's `superName`, and what a macro needs to read more of its source:
+It also has the class's `superName`, the name of its `baseClass`, which is the topmost
+class above it that is not abstract or the class itself, with its namespace
+(`"Billing::Invoice"`) when the constant table has it, and what a macro needs to read more of its source:
 
 - `partialCalls` are the same calls, where an argument that can be read in part is not the
   unknown symbol. An options object has the entries that were read, and under the unknown
   symbol a list with `[value]` for each computed key and `[]` for each spread. A method call,
   such as `any.except("on")`, is an object with its `name` and `args` under
   `Symbol.for("@blazetrails/method-call")`, and so is `new Map([…])`, whose name is `Map`.
+  The name of a class that the file declares, or imports by its own name, is under
+  `Symbol.for("@blazetrails/constant")`.
 - `writtenInterfaces` are the types the model's own `interface` lines extend, each with its
   `name` and the string literals in its type argument, its `shape`.
 - `superclasses` has the `partialCalls` and `writtenInterfaces` of each superclass, topmost
