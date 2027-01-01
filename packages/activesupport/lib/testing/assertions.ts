@@ -1305,8 +1305,7 @@ interface ReflectionLike {
   scopeFor(relation: AsyncRelation): AsyncRelation;
 }
 
-/** @noRailsEquivalent PERMANENT */
-export interface AsyncAssociation {
+interface AssociationLike {
   isViolatesStrictLoading(): boolean;
   loadTarget(): unknown;
   mergeTargetLists(persisted: unknown[], memory: unknown[]): unknown[];
@@ -1345,16 +1344,16 @@ export interface AsyncRelation {
   hasLimitOrOffset: boolean;
   whereClause: { predicates: DeferredIds[] };
   target?: RecordLike[];
-  proxyAssociation?: AsyncAssociation;
+  proxyAssociation?: AssociationLike;
   scope?(): AsyncRelation;
   clone(): AsyncRelation;
   skipPreloadingBang(): AsyncRelation;
   toAry(): unknown[] | null;
-  load(): Promise<unknown>;
+  load(): Promise<object>;
   records(): Promise<unknown[]>;
   execQueries(): Promise<unknown[]>;
+  withConnection<T>(block: () => Promise<T>): Promise<T>;
   preloadAssociations(records: unknown[]): Promise<void>;
-  reset(): unknown;
   inspect(): string | Promise<string>;
 }
 

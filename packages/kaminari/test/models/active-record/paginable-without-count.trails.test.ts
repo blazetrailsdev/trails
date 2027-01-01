@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { assertCalledWith } from "@blazetrails/activesupport/testing/method-call-assertions";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import "../../test-helper.js";
 import { User } from "../../fake-app/active-record/models.js";
@@ -39,6 +40,18 @@ describe("PaginatableWithoutCount", () => {
     expect((await spawned.records()).length).toBe(10);
     await loading;
     expect((await users.records()).length).toBe(10);
+  });
+
+  it("knows its last page after a mocked call compares it", async () => {
+    const object = { foo: (..._args: unknown[]): unknown => null };
+    const expected = [...(await User.page(1).withoutCount().toArray())];
+    const users = User.page(1).withoutCount();
+    await assertCalledWith(object, "foo", [expected], {}, async () => {
+      object.foo(users);
+      await User.where({ id: (await User.last())!.id }).updateAll({ name: "last" });
+    });
+    expect(await users.isLastPage()).toBe(false);
+    expect((await users.records()).length).toBe(25);
   });
 
   it("loads again after a query that failed", async () => {

@@ -6,14 +6,7 @@ import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { Set as RbSet } from "@blazetrails/ruby-compat/set";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import {
-  assert,
-  asyncInspects,
-  equal,
-  muPp,
-  type AsyncAssociation,
-  type AsyncRelation,
-} from "./assertions.js";
+import { assert, asyncInspects, equal, muPp, type AsyncRelation } from "./assertions.js";
 
 /** @noRailsEquivalent PERMANENT */
 export class MockExpectationError extends Error {
@@ -40,9 +33,11 @@ interface RelationLoad {
   rows: Promise<unknown[]>;
   records: Promise<unknown[]>;
   inspected: Promise<string>;
-  settle: (() => Promise<unknown>) | null;
+  read: Promise<unknown>;
+  settle: (() => Promise<PromiseSettledResult<unknown>[]>) | null;
 }
 
+type AsyncAssociation = NonNullable<AsyncRelation["proxyAssociation"]>;
 type Loads = Map<object, RelationLoad>;
 
 type Predicate = AsyncRelation["whereClause"]["predicates"][number];
@@ -129,17 +124,15 @@ function pluckAtCall(pluck: DeferredPluck): Promise<unknown[]> {
     return withLock(relation, () => pluck.ids()).result;
   }
   const names = pluck.columnNames.flat();
-  const rows = filterAtCall(relation);
   let ids!: Promise<unknown[]>;
   const plucked = async () =>
-    ((await rows) as NonNullable<AsyncRelation["target"]>).map((record) => {
+    ((await filterAtCall(relation)) as NonNullable<AsyncRelation["target"]>).map((record) => {
       const values = names.map((name) => record._readAttribute(name));
       return values.length === 1 ? values[0] : values;
     });
   stub(relation as AsyncRelation & { pluck: unknown }, "pluck", plucked, [], () => {
     ids = pluck.ids();
   });
-  rows.catch(() => {});
   return ids;
 }
 
@@ -188,12 +181,25 @@ function queryAtCall(copy: AsyncRelation): { locked: boolean; result: Promise<un
   return { locked: false, result: loadWith(copy, () => rows).then(() => copy.records()) };
 }
 
-function loadWith(relation: AsyncRelation, rows: () => Promise<unknown[]>): Promise<unknown> {
-  let loading!: Promise<unknown>;
-  stub(relation as AsyncRelation & { withConnection: unknown }, "withConnection", rows, [], () => {
-    loading = relation.load();
+function loadWith(
+  relation: AsyncRelation,
+  rows: () => Promise<unknown[]>,
+  locked = false,
+): Promise<unknown> {
+  Object.defineProperty(relation, "withConnection", {
+    configurable: true,
+    value(this: AsyncRelation, block: () => Promise<unknown[]>) {
+      if (this === relation) return rows();
+      Reflect.deleteProperty(this, "withConnection");
+      const load = () => this.withConnection(block);
+      return locked ? withLock(this, load).result : load();
+    },
   });
-  return loading;
+  try {
+    return relation.load();
+  } finally {
+    Reflect.deleteProperty(relation, "withConnection");
+  }
 }
 
 function associationOf(relation: AsyncRelation): AsyncAssociation | null {
@@ -219,8 +225,7 @@ function readAtCall(relation: AsyncRelation): RelationLoad {
     return association ? [...association.mergeTargetLists(rows, persisted), ...built] : [...rows];
   })();
   load.inspected = load.records.then((records) => withRecords(relation, records).inspect());
-  load.records.catch(() => {});
-  load.inspected.catch(() => {});
+  load.read = Promise.allSettled([load.records, load.inspected]);
   return load;
 }
 
@@ -272,7 +277,7 @@ function seat(
     await copy!.preloadAssociations(await load.rows);
     return [...records];
   };
-  const start = (records: () => Promise<unknown[]>): Promise<unknown> => {
+  const start = (records: () => Promise<unknown[]>, locked = false): Promise<unknown> => {
     let loading!: Promise<unknown>;
     if (association) {
       stub(
@@ -286,22 +291,22 @@ function seat(
       );
       inFlight.set(loading, load);
     } else {
-      loading = loadWith(relation, records);
+      loading = loadWith(relation, records, locked);
       if (relation._loadResult) inFlight.set(relation._loadResult, load);
     }
-    loading.catch(() => {});
     return loading;
   };
 
   if (!copy || !isPreloading(copy)) {
-    const loading = start(async () => [...(await load.records)]);
-    load.settle = () => loading;
+    const settled = Promise.allSettled([start(async () => [...(await load.records)], load.locked)]);
+    load.settle = () => settled;
   } else if (load.locked && isPreloadedByPool(copy, copy.model.connectionPool())) {
     const records = withLock(copy, preload).result;
-    const loading = start(() => records);
-    load.settle = () => loading;
+    const settled = Promise.allSettled([start(() => records, true)]);
+    load.settle = () => settled;
   } else if (association) {
-    load.settle = deferTarget(relation, association, load, () => start(preload));
+    const settle = deferTarget(relation, association, load, () => start(preload));
+    load.settle = () => Promise.allSettled([settle()]);
   } else {
     let loading: Promise<unknown> | undefined;
     const settle = () => {
@@ -316,7 +321,7 @@ function seat(
     } as Promise<unknown[]>;
     relation._loadResult = deferred;
     inFlight.set(deferred, load);
-    load.settle = settle;
+    load.settle = () => Promise.allSettled([settle()]);
   }
 }
 
@@ -544,8 +549,12 @@ export class Mock {
   /** @noRailsEquivalent PERMANENT */
   async awaitComparisons(): Promise<void> {
     const loads = new Set(this.#comparisons.flatMap(({ loads }) => [...loads.values()]));
-    await Promise.allSettled([...loads].map(({ records }) => records));
-    const settled = await Promise.allSettled([...loads].map(({ settle }) => settle?.()));
+    const settled = await Promise.all(
+      [...loads].map(async ({ read, settle }) => {
+        await read;
+        return settle ? settle() : [];
+      }),
+    );
     for (const { answer, message, relations, loads } of this.#comparisons.splice(0)) {
       if (rtest(await answer.value())) continue;
       let error = message;
@@ -557,7 +566,7 @@ export class Mock {
       }
       throw new MockExpectationError(error);
     }
-    for (const result of settled) if (result.status === "rejected") throw result.reason;
+    for (const result of settled.flat()) if (result.status === "rejected") throw result.reason;
   }
 }
 
