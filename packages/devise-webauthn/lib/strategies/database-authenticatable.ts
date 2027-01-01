@@ -2,10 +2,11 @@ import type { ActionDispatch } from "@blazetrails/actionpack";
 import { ActiveSupportJSON, I18n, Tryable, camelize, isPresent } from "@blazetrails/activesupport";
 import "@blazetrails/devise";
 import { Authenticatable } from "@blazetrails/devise/strategies/authenticatable.js";
+import { DatabaseAuthenticatable as DeviseDatabaseAuthenticatable } from "@blazetrails/devise/strategies/database-authenticatable.js";
 import type { Mapping } from "@blazetrails/devise/mapping.js";
 import { Response } from "@blazetrails/rack";
 import { constSet, include } from "@blazetrails/ruby-compat/include";
-import { rbFSend, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbModRemoveMethod, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 import { Trails } from "@blazetrails/trailties";
 import { Strategies } from "@blazetrails/warden";
 import { Devise } from "../namespaces.js";
@@ -137,5 +138,8 @@ export class DatabaseAuthenticatable extends Authenticatable {
 }
 
 constSet(Devise.Strategies, "DatabaseAuthenticatable", DatabaseAuthenticatable);
+rbModRemoveMethod(DeviseDatabaseAuthenticatable, "authenticateBang");
+Object.setPrototypeOf(DeviseDatabaseAuthenticatable, DatabaseAuthenticatable);
+Object.setPrototypeOf(DeviseDatabaseAuthenticatable.prototype, DatabaseAuthenticatable.prototype);
 
 Strategies.add("databaseAuthenticatable", DatabaseAuthenticatable);

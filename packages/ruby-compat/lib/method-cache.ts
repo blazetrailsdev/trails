@@ -342,18 +342,16 @@ export function rbModDefineMethod(
   const descriptors: PropertyDescriptorMap = Object.create(null) as PropertyDescriptorMap;
   descriptors[mid] = isPlainModule ? { ...descriptor, enumerable: true } : descriptor;
   if (!isPlainModule) {
-    const included = (table as Record<symbol, Set<string | symbol> | undefined>)[INCLUDED_KEYS];
-    let displaced = Object.hasOwn(table, DISPLACED_INCLUDED)
+    _ownHalves(
+      table,
+      mid,
+      "value" in descriptor
+        ? ["get", "set"]
+        : (["get", "set"] as const).filter((half) => descriptor[half] !== undefined),
+    );
+    const displaced = Object.hasOwn(table, DISPLACED_INCLUDED)
       ? (table as Record<symbol, object>)[DISPLACED_INCLUDED]
       : undefined;
-    if (Object.hasOwn(table, INCLUDED_KEYS) && included!.has(mid)) {
-      if (displaced === undefined) {
-        displaced = Object.create(null) as object;
-        Object.defineProperty(table, DISPLACED_INCLUDED, { value: displaced });
-      }
-      Object.defineProperty(displaced, mid, previous!);
-      included!.delete(mid);
-    }
     let above = displaced !== undefined && Object.hasOwn(displaced, mid) ? displaced : null;
     const extended = Object.hasOwn(table, EXTENDED_KEYS)
       ? (table as Record<symbol, Set<string>>)[EXTENDED_KEYS]
@@ -663,6 +661,48 @@ export function _writeThroughIncluders(
  * @noRailsEquivalent PERMANENT
  */
 export const ABSENT_HALVES = new WeakSet<object>();
+
+/**
+ * The accessor halves a class took from a module under a name whose other half
+ * is its own. `x` and `x=` are two method entries (`rb_add_method`,
+ * `vendor/ruby/v3.3.11/vm_method.c:1224`), so a module included later replaces
+ * such a half and leaves the class's own.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export const FILLED_HALVES = new WeakMap<object, Map<string, Set<string>>>();
+
+/**
+ * Marks `halves` of `mid` as `table`'s own entries (`rb_add_method`,
+ * `vendor/ruby/v3.3.11/vm_method.c:1224`), before they are defined. Where `mid`
+ * was a module's, the other half stays the module's ({@link FILLED_HALVES}), and
+ * the module's accessor is kept for `rbModRemoveMethod` to restore.
+ *
+ * @nativeForm none
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function _ownHalves(table: object, mid: string, halves: readonly ("get" | "set")[]): void {
+  const included = Object.hasOwn(table, INCLUDED_KEYS)
+    ? (table as Record<symbol, Set<string | symbol>>)[INCLUDED_KEYS]
+    : undefined;
+  if (included?.delete(mid)) {
+    if (!Object.hasOwn(table, DISPLACED_INCLUDED)) {
+      Object.defineProperty(table, DISPLACED_INCLUDED, { value: Object.create(null) as object });
+    }
+    Object.defineProperty(
+      (table as Record<symbol, object>)[DISPLACED_INCLUDED],
+      mid,
+      Object.getOwnPropertyDescriptor(table, mid)!,
+    );
+    let keys = FILLED_HALVES.get(table);
+    if (!keys) FILLED_HALVES.set(table, (keys = new Map()));
+    keys.set(mid, new Set(["get", "set"]));
+  }
+  const filled = FILLED_HALVES.get(table)?.get(mid);
+  for (const half of halves) filled?.delete(half);
+}
 
 /**
  * Whether `half` is the getter or setter `defineAccessorHalf` seats for
