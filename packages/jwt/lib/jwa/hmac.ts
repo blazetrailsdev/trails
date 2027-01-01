@@ -1,6 +1,7 @@
 import { JWA as JWTJWASeat, JWT as JWTSeat } from "../namespaces.js";
 import { include } from "@blazetrails/ruby-compat/include";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import { b } from "@blazetrails/ruby-compat/string/b";
 import { rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 import type { DigestClass } from "@blazetrails/ruby-compat/digest";
 import type { Container } from "../configuration/container.js";
@@ -11,6 +12,13 @@ const MIN_KEY_LENGTHS: Readonly<Record<string, number>> = Object.freeze({
   HS384: 48,
   HS512: 64,
 });
+
+/** @internal */
+const PUBLIC_KEY_BANNER =
+  /-----BEGIN (?:RSA |EC |DSA )?PUBLIC KEY-----|-----BEGIN (?:X509 |TRUSTED )?CERTIFICATE-----|---- BEGIN SSH2 PUBLIC KEY ----/;
+/** @internal */
+const OPENSSH_PUBLIC_KEY =
+  /(?:^|[ \t\r\n\f\v])(?:ssh-(?:rsa|dss|ed25519|ed448)|ecdsa-sha2-nistp(?:256|384|521)|sk-(?:ssh-ed25519|ecdsa-sha2-nistp256))(?:-cert-v01)?(?:@openssh\.com)?[ \t\r\n\f\v]+AAAA/;
 
 export class Hmac {
   static readonly MIN_KEY_LENGTHS = MIN_KEY_LENGTHS;
@@ -56,6 +64,7 @@ export class Hmac {
       block("HMAC key expected to be a String");
     }
     if (key.length === 0) block("HMAC key cannot be empty");
+    if (this.isPublicKeyMaterial(key)) block("HMAC key cannot be a public key or certificate");
 
     if (
       !(JWTSeat as unknown as { configuration(): Container }).configuration().decode
@@ -69,6 +78,12 @@ export class Hmac {
       return block(`HMAC key must be at least ${minLength} bytes for ${this.alg} algorithm`);
     }
     return null;
+  }
+
+  /** @internal */
+  private isPublicKeyMaterial(key: string | Uint8Array): boolean {
+    const binary = new TextDecoder("latin1").decode(b(key));
+    return PUBLIC_KEY_BANNER.test(binary) || OPENSSH_PUBLIC_KEY.test(binary);
   }
 }
 

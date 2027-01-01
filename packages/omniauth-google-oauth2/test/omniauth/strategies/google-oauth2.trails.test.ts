@@ -11,7 +11,7 @@ import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { useProvider } from "../../../../omniauth-oauth2/test/support/provider.js";
 import { GoogleOauth2 } from "../../../lib/omniauth-google-oauth2.js";
-import "../../helper.js";
+import { signUnchecked } from "../../helper.js";
 
 type Params = Record<string, unknown>;
 type ConnectionBuild = NonNullable<
@@ -514,7 +514,7 @@ describe("OmniAuth::Strategies::GoogleOauth2", () => {
       ["signed with HS256", () => sign(claims(), "guessed", "HS256")],
       [
         "signed with Google's public key as an HMAC secret",
-        () => sign(claims(), signingKey.publicKey.toPem(), "HS256"),
+        () => signUnchecked(claims(), signingKey.publicKey.toPem(), "current"),
       ],
       ["signed with RS512", () => sign(claims(), signingKey, "RS512")],
       ["altered after signing", () => alter(sign(claims()))],

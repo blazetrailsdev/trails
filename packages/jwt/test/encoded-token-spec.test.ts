@@ -143,6 +143,55 @@ describe("JWT::EncodedToken", () => {
       });
     });
 
+    describe("when the payload is not encoded", () => {
+      const verifiedToken = (
+        payload: Payload,
+        unencodedHeader: Payload = { alg: "HS256", b64: false, crit: ["b64"] },
+      ) => {
+        const signingInput = `${Base64.urlEncode(JSON.stringify(unencodedHeader))}.${JSON.stringify(payload)}`;
+        const signature = OpenSSL.HMAC.digest("SHA256", "secret", signingInput);
+        const token = subject(`${signingInput}.${Base64.urlEncode(signature)}`);
+        token.verifySignatureBang({ algorithm: "HS256", key: "secret" });
+        return token;
+      };
+      const claimsError = new TokenError("Verify the token claims before accessing the payload");
+
+      describe("when only the signature is verified", () => {
+        const payload = { exp: now() - 60 };
+
+        it("raises an error after the unverified payload is read", () => {
+          const token = verifiedToken(payload);
+          expect(token.unverifiedPayload).toEqual(payload);
+          expect(() => token.payload).toThrow(claimsError);
+        });
+
+        it("still verifies the claims", () => {
+          const token = verifiedToken(payload);
+          void token.unverifiedPayload;
+          expect(() => token.verifyClaimsBang()).toThrow(ExpiredSignature);
+          expect(() => token.payload).toThrow(claimsError);
+        });
+      });
+
+      describe("when the signature and the claims are verified", () => {
+        it("returns the payload", () => {
+          const payload = { exp: now() + 60 };
+          const token = verifiedToken(payload);
+          token.verifyClaimsBang();
+          expect(token.payload).toEqual(payload);
+        });
+      });
+
+      describe("when the b64 crit header is missing", () => {
+        it("raises JWT::InvalidCritError", () => {
+          const token = verifiedToken(PAYLOAD, { alg: "HS256", b64: false });
+          expect(() => token.unverifiedPayload).toThrow(
+            new InvalidCritError("Crit header missing"),
+          );
+        });
+      });
+    });
+
     describe("when token is verified using #valid_signature? but is not valid", () => {
       it("raises an error", () => {
         const token = subject();

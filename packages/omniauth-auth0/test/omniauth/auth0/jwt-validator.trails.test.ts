@@ -50,8 +50,12 @@ describe("OmniAuth::Auth0::JWTValidator", () => {
   });
   const segment = (value: object) =>
     Base64.urlsafeEncode64(JSON.stringify(value), { padding: false });
-  const hs256 = (overrides: object = {}, secret = clientSecret) => {
-    const input = `${segment({ alg: "HS256" })}.${segment(claims(overrides))}`;
+  const hs256 = (
+    overrides: object = {},
+    secret: string | Uint8Array = clientSecret,
+    header: object = {},
+  ) => {
+    const input = `${segment({ alg: "HS256", ...header })}.${segment(claims(overrides))}`;
     const signature = OpenSSL.HMAC.digest(OpenSSL.Digest.SHA256.new(), secret, input);
     return `${input}.${Base64.urlsafeEncode64(signature, { padding: false })}`;
   };
@@ -117,7 +121,7 @@ describe("OmniAuth::Auth0::JWTValidator", () => {
     it("refuses an HS256 token signed with the RSA public key as the secret", async () => {
       const publicKey = key.publicKey as unknown as { toPem(): string; toDer(): Uint8Array };
       for (const secret of [publicKey.toPem(), publicKey.toDer()]) {
-        const token = JWT.encode(claims(), secret, "HS256", { kid: validJwksKid });
+        const token = hs256({}, secret, { kid: validJwksKid });
         await refuses(token, VerificationError);
       }
     });

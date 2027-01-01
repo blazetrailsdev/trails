@@ -50,5 +50,33 @@ describe("JWT::Claims::Audience", () => {
         verifyBang(arrayAud, { aud: scalarAud });
       });
     });
+
+    describe("when payload is not a Hash", () => {
+      it("raises JWT::InvalidAudError", () => {
+        expect(() => verifyBang(scalarAud, [scalarAud])).toThrow(
+          new InvalidAudError("Invalid audience. Expected ruby-jwt-aud, received <none>"),
+        );
+      });
+    });
+
+    describe("when nil is one of the expected audiences and the payload audience is [nil]", () => {
+      it("raises JWT::InvalidAudError", () => {
+        expect(() => verifyBang([null], { aud: [null] })).toThrow(InvalidAudError);
+      });
+    });
+
+    describe("when the audience is a number that is one of the expected audiences", () => {
+      it("passes validation", () => {
+        verifyBang([42, "other"], { aud: 42 });
+      });
+    });
+
+    describe("when payload is a String containing the expected audience", () => {
+      it("raises JWT::InvalidAudError", () => {
+        expect(() => verifyBang("aud", "aud")).toThrow(
+          new InvalidAudError("Invalid audience. Expected aud, received <none>"),
+        );
+      });
+    });
   });
 });

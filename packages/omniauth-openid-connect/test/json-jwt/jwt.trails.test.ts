@@ -81,12 +81,12 @@ describe("JSON::JWT", () => {
   it("rejects an HMAC token signed with the RSA public key", () => {
     const publicKey = publicOf(rsa);
     for (const forged of [publicKey.toPem(), publicKey.toDer()]) {
-      const jwt = sign(claims, forged, "HS256");
+      const jwt = signUnchecked(claims, forged);
       for (const key of [publicKey, new JWK(publicKey), rsa]) {
         expect(caught(() => JsonJWT.decode(jwt, key))).toBeInstanceOf(VerificationFailed);
       }
       const { kid } = new JWK(publicKey);
-      const withKid = sign(claims, forged, "HS256", { kid });
+      const withKid = signUnchecked(claims, forged, { kid });
       expect(caught(() => JsonJWT.decode(withKid, new JWKSet([publicKey])))).toBeInstanceOf(
         VerificationFailed,
       );
