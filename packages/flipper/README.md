@@ -101,8 +101,11 @@ To answer checks from memory and fetch the flags in the background, give a polle
 Http adapter and read through the Poll adapter:
 
 ```ts
+import { Flipper } from "@blazetrails/flipper";
+import { Http } from "@blazetrails/flipper/adapters/http";
 import { Poll } from "@blazetrails/flipper/adapters/poll";
 
+const http = new Http({ url: "https://flags.example.com/flipper/api" });
 const poller = Flipper.Poller.get("flags", { remoteAdapter: http, interval: 30 });
 const flipper = Flipper.new(new Poll(poller, new Flipper.Adapters.Memory()));
 ```

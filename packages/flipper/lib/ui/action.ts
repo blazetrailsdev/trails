@@ -150,7 +150,7 @@ export class Action {
       }
 
       try {
-        return await (this as unknown as Record<string, RequestMethod>)[this.requestMethodName()]();
+        return await (this as this & Record<string, RequestMethod>)[this.requestMethodName()]();
       } catch (error) {
         if (!(error instanceof ReservedKeyError)) throw error;
         this.redirectTo(
