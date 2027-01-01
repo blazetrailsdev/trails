@@ -39,7 +39,7 @@ export const SetBookLeaf = defineModule(
     async setLeafable(this: SetBookLeafHost): Promise<void> {
       const leafable = await this.leaf.leafable;
       leafable.association("leaf").target = this.leaf;
-      (this as unknown as Record<string, unknown>)[this.instanceName()] = leafable;
+      Reflect.set(this, this.instanceName(), leafable);
     },
 
     async ensureEditable(this: SetBookLeafHost): Promise<void> {

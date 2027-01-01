@@ -10,11 +10,6 @@ type MessageClass = typeof Base & {
   sanitizeSql(statement: unknown[]): string;
 };
 
-type SearchRelation = Relation<Message> & {
-  withPresentation(): SearchRelation;
-  lastPageOfMatches(size: number): Promise<Page>;
-};
-
 export const ClassMethods = {
   matchTerms(query: string): string {
     return stringSplit(query)
@@ -28,10 +23,7 @@ export const ClassMethods = {
     query: string,
     { size = 100 }: { size?: number } = {},
   ): Promise<Page> {
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
-    const relation = (user.reachableMessages as unknown as { search(q: string): SearchRelation })
-      .search(query)
-      .withPresentation() as SearchRelation;
+    const relation = user.reachableMessages.search(query).withPresentation();
     const connection = await this.leaseConnection();
     const probe = (await connection.selectRows(
       this.sanitizeSql([
@@ -52,18 +44,18 @@ WHERE idx.body MATCH ? ORDER BY idx.rowid DESC LIMIT 1000
     if (ids.length < size && probe.length === 1000) {
       return await relation.lastPageOfMatches(size);
     } else {
-      return await Page.load(relation.where({ id: ids }).reorder(":id") as never, "last", size);
+      return await Page.load(relation.where({ id: ids }).reorder(":id"), "last", size);
     }
   },
 
   async lastPageOfMatches(this: Relation<Message>, size: number): Promise<Page> {
-    return await Page.load(this.reorder("idx.rowid") as never, "last", size);
+    return await Page.load(this.reorder("idx.rowid"), "last", size);
   },
 };
 
 export const Searchable = defineModule(
   {
-    [included](base: typeof Base): void {
+    [included](base: typeof Message): void {
       base.afterCreateCommit(":createInIndex");
       base.beforeUpdate(function (
         this: Message & {
@@ -77,12 +69,9 @@ export const Searchable = defineModule(
       base.afterDestroyCommit(":removeFromIndex");
 
       base.scope("search", function (query: string) {
-        return (
-          this.joins("join message_search_index idx on messages.id = idx.rowid").where(
-            "idx.body match ?",
-            (base as unknown as MessageClass).matchTerms(query),
-          ) as unknown as { ordered(): unknown }
-        ).ordered();
+        return this.joins("join message_search_index idx on messages.id = idx.rowid")
+          .where("idx.body match ?", base.matchTerms(query))
+          .ordered();
       });
       extend(base, ClassMethods);
     },
@@ -122,8 +111,10 @@ export const Searchable = defineModule(
 
     /** @internal */
     async executeSqlWithBinds(this: Message, ...statement: unknown[]): Promise<void> {
-      const klass = this.constructor as unknown as MessageClass;
-      await (await klass.leaseConnection()).execute(klass.sanitizeSql(statement));
+      const klass = this.constructor;
+      await (
+        await klass.leaseConnection()
+      ).execute(klass.sanitizeSql(statement as [string, ...unknown[]]));
     },
   },
 );

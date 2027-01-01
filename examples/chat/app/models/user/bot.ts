@@ -49,11 +49,9 @@ export const ClassMethods = {
 
 export const Bot = defineModule(
   {
-    [included](base: typeof Base): void {
+    [included](base: typeof User): void {
       base.scope("activeBots", function () {
-        return (this as unknown as { active(): { where(a: object): unknown } })
-          .active()
-          .where({ role: "bot" });
+        return this.active().where({ role: "bot" });
       });
       base.scope("withoutBots", function () {
         return this.where().not({ role: "bot" });

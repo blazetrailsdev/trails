@@ -6,7 +6,7 @@ import { THUMBNAIL_MAX_HEIGHT, THUMBNAIL_MAX_WIDTH } from "../../models/message/
 
 type Processable = { isProcessed(): Promise<boolean> };
 
-interface Context {
+export interface Context {
   tag(): Record<string, TagElement>;
   linkTo: TagElement;
   broadcastImageTag(image: unknown, options: Record<string, unknown>): Promise<SafeBuffer>;
@@ -115,11 +115,9 @@ export class AttachmentPresentation {
   }
 
   private previewDimensions(): [number | null, number | null] {
-    const metadata = this.message.attachment.metadata as unknown as {
-      get(key: string): number | undefined;
-    };
-    const width = metadata.get("width");
-    const height = metadata.get("height");
+    const metadata = this.message.attachment.metadata!;
+    const width = metadata.get("width") as number | undefined;
+    const height = metadata.get("height") as number | undefined;
 
     if (width == null || height == null) {
       return [null, null];

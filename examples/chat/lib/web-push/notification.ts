@@ -2,7 +2,7 @@ import { Trails } from "@blazetrails/trailties";
 import { WebPush } from "@blazetrails/web-push";
 
 export interface NotificationOptions {
-  title: string;
+  title: string | null;
   body: string;
   path: string;
   badge: number;
@@ -13,7 +13,7 @@ export interface NotificationOptions {
 }
 
 export class Notification {
-  private title: string;
+  private title: string | null;
   private body: string;
   private path: string;
   private badge: number;
@@ -60,7 +60,7 @@ export class Notification {
   }
 
   private vapidIdentification(): Record<string, unknown> {
-    const vapid = (Trails.configuration!.x as unknown as { vapid: Record<string, unknown> }).vapid;
+    const vapid = Trails.configuration!.x.vapid;
     return { subject: "mailto:support@37signals.com", ...vapid };
   }
 
@@ -76,8 +76,6 @@ export class Notification {
   }
 
   private iconPath(): string {
-    return (
-      Trails.application.routes().urlHelpers() as unknown as { accountLogoPath(): string }
-    ).accountLogoPath();
+    return Trails.application.routes().urlHelpers().accountLogoPath();
   }
 }

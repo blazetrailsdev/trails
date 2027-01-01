@@ -892,9 +892,13 @@ export const isRunBy = bySource((link: Link) =>
   memo((call: ts.Node) =>
     memo((member: ts.ClassElement): boolean => {
       if (!isMethod(member)) return true;
-      const holders = ts.isNewExpression(call)
-        ? classesMade(call.expression, link).map((from): Holder => ({ from, isSuper: false }))
-        : receiversOf(ts.isCallExpression(call) ? unwrapped(call.expression) : call, link);
+      const callee = ts.isCallExpression(call) ? unwrapped(call.expression) : call;
+      const isSuperCall = callee !== call && callee.kind === ts.SyntaxKind.SuperKeyword;
+      const around = isSuperCall ? memberAround(call) : undefined;
+      const made = ts.isNewExpression(call) ? classesMade(call.expression, link) : undefined;
+      const classes = around ? [around.parent as ClassNode] : made;
+      const holders =
+        classes?.map((from): Holder => ({ from, isSuper: false })) ?? receiversOf(callee, link);
       if (holders.includes(undefined)) return true;
       return holders.length === 0 || holders.some((h) => isRunOn(h!.from, member, link));
     }),

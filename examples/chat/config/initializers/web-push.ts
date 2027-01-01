@@ -5,7 +5,7 @@ import { Request } from "@blazetrails/web-push";
 import { Subscription } from "../../app/models/push/subscription.ts";
 import { Pool } from "../../lib/web-push/pool.ts";
 
-const x = Trails.application.config.x as unknown as { webPushPool: Pool };
+const { x } = Trails.application.config;
 
 x.webPushPool = new Pool({
   invalidSubscriptionHandler: async (subscriptionId: unknown) => {

@@ -11,9 +11,7 @@ export class TransfersController extends ApplicationController {
 
   async update(): Promise<void> {
     try {
-      const user = await (
-        User.active() as unknown as { findByTransferId(id: unknown): Promise<User | null> }
-      ).findByTransferId(this.params.get("id"));
+      const user = await User.active().findByTransferId(this.params.get("id") as string);
       if (user) {
         await this.startNewSessionFor(user);
         await this.redirectTo(await this.postAuthenticatingUrl());

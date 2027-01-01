@@ -4,6 +4,7 @@ import type { TagElement } from "@blazetrails/actionview/helpers/tag-helper";
 /** The view-context methods Chat's helpers call, typed for these modules. */
 export interface ViewHost {
   tag(): Record<string, TagElement>;
+  tag(name: string, options?: Record<string, unknown>): SafeBuffer;
   linkTo: TagElement;
   buttonTo(
     name?: unknown,

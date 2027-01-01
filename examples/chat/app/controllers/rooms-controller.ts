@@ -61,7 +61,7 @@ export class RoomsController extends ApplicationController {
   }
 
   private async findMessages(): Promise<Page> {
-    const messages = (this.room.messages as unknown as MessagesScope).withPresentation();
+    const messages = this.room.messages.withPresentation();
 
     const messageId = this.params.get("message_id");
     let showFirstMessage: Message | null;
@@ -79,11 +79,4 @@ export class RoomsController extends ApplicationController {
   private async broadcastRemoveRoom(): Promise<void> {
     await this.broadcastRemoveTo("rooms", { target: [this.room, "list"] });
   }
-}
-
-interface MessagesScope {
-  withPresentation(): MessagesScope;
-  findBy(attrs: Record<string, unknown>): Promise<Message | null>;
-  pageAround(message: Message): Promise<Page>;
-  lastPage(): Promise<Page>;
 }

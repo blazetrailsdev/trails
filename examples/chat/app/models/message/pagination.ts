@@ -6,13 +6,7 @@ import type { Message } from "../message.ts";
 
 export const PAGE_SIZE = 40;
 
-type MessageRelation = Relation<Message> & {
-  ordered(): MessageRelation;
-  pageBefore(message: Message): Promise<Page>;
-  pageAfter(message: Message): Promise<Page>;
-  preloadAssociations(records: Message[]): Promise<unknown>;
-  skipPreloadingBang(): MessageRelation;
-};
+type MessageRelation = Relation<Message>;
 
 export class Page extends Array<Message> {
   static get [Symbol.species](): ArrayConstructor {
@@ -53,8 +47,7 @@ export const ClassMethods = {
   async pageAround(this: MessageRelation, message: Message): Promise<Page> {
     return new Page(
       [...(await this.pageBefore(message)), message, ...(await this.pageAfter(message))],
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
-      this.ordered() as MessageRelation,
+      this.ordered(),
     );
   },
 
@@ -67,22 +60,14 @@ export const Pagination = defineModule({
   PAGE_SIZE,
   Page,
 
-  [included](base: typeof Base): void {
+  [included](base: typeof Message): void {
     extend(base, ClassMethods);
 
     base.scope("lastPage", function () {
-      return (this as unknown as typeof ClassMethods).lastPageOf.call(
-        this as never,
-        Pagination.PAGE_SIZE,
-      );
+      return ClassMethods.lastPageOf.call(this, Pagination.PAGE_SIZE);
     });
     base.scope("firstPage", function () {
-      return Page.load(
-        // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
-        (this as unknown as MessageRelation).ordered() as MessageRelation,
-        "first",
-        Pagination.PAGE_SIZE,
-      );
+      return Page.load(this.ordered(), "first", Pagination.PAGE_SIZE);
     });
 
     base.scope("before", function (message: Message) {
@@ -93,26 +78,18 @@ export const Pagination = defineModule({
     });
 
     base.scope("pageBefore", function (message: Message) {
-      return (this as unknown as { before(m: Message): { lastPage(): unknown } })
-        .before(message)
-        .lastPage();
+      return this.before(message).lastPage();
     });
     base.scope("pageAfter", function (message: Message) {
-      return (this as unknown as { after(m: Message): { firstPage(): unknown } })
-        .after(message)
-        .firstPage();
+      return this.after(message).firstPage();
     });
 
     base.scope("pageCreatedSince", function (time: Time | TimeWithZone) {
-      return (
-        this.where("created_at > ?", time) as unknown as { firstPage(): unknown }
-      ).firstPage();
+      return this.where("created_at > ?", time).firstPage();
     });
     base.scope("pageUpdatedSince", function (time: Time | TimeWithZone) {
       return Page.load(
-        this.where("updated_at > ?", time).reorder(
-          sql("+messages.created_at"),
-        ) as unknown as MessageRelation,
+        this.where("updated_at > ?", time).reorder(sql("+messages.created_at")),
         "last",
         Pagination.PAGE_SIZE,
       );

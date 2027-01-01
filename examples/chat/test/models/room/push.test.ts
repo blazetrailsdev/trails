@@ -18,8 +18,7 @@ import type { Pool } from "../../../lib/web-push/pool.ts";
 const rooms = (label: string) => fixture<Room>("rooms", label);
 const users = (label: string) => fixture<User>("users", label);
 const memberships = (label: string) => fixture<Membership>("memberships", label);
-const webPushPool = () =>
-  (Trails.application.config.x as unknown as { webPushPool: Pool }).webPushPool;
+const webPushPool = () => Trails.application.config.x.webPushPool;
 
 async function waitForPoolTasks(pool: Pool["deliveryPool"], count: number): Promise<void> {
   const start = Date.now();

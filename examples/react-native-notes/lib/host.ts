@@ -4,7 +4,6 @@ import {
   registerFsAdapter,
   registerProcessAdapter,
   type FsAdapter,
-  type PathAdapter,
   type ProcessAdapter,
 } from "@blazetrails/ruby-compat";
 
@@ -75,7 +74,7 @@ const noFilesystem = {
   existsSync: (path: string) => CWD.has(path),
   exists: async (path: string) => CWD.has(path),
   cwd: () => "/",
-} as unknown as FsAdapter;
+} as FsAdapter;
 
-registerFsAdapter("react-native", noFilesystem, path as PathAdapter);
+registerFsAdapter("react-native", noFilesystem, path);
 fsAdapterConfig.adapter = "react-native";

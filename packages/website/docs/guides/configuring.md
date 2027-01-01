@@ -249,6 +249,28 @@ class Blog extends Application {
 }
 ```
 
+An undeclared name has the type `any`. To have your settings type-checked,
+declare them where you register the application: the ones under `config.x` in
+`CustomRegistry`, and the ones you set on `config` itself in
+`ConfigurationRegistry`. Every read through `Trails.application.config` or
+`Trails.configuration` then sees them, in views too:
+
+```ts
+import { Trails } from "@blazetrails/trailties";
+
+declare module "@blazetrails/trailties" {
+  interface ConfigurationRegistry {
+    appVersion: string;
+  }
+  interface CustomRegistry {
+    payment: { retries: number };
+  }
+}
+
+Trails.configuration!.appVersion = "1.0";
+Trails.configuration!.x.payment.retries = 3;
+```
+
 For settings that differ by environment, `configFor` reads a file under
 `config/`, picks the current environment's section and merges in any `shared`
 section:

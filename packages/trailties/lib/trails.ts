@@ -38,6 +38,12 @@ let _application: Application | null = null;
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface ApplicationRegistry {}
 
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface ConfigurationRegistry {}
+
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface CustomRegistry {}
+
 type RegisteredApplication = ApplicationRegistry extends { application: infer A }
   ? A
   : Application | null;

@@ -40,9 +40,15 @@ import { LogSubscriber, reverseMergeBang, wrap } from "@blazetrails/activesuppor
 import type { DatabaseConfigModule } from "../database.js";
 import { Configuration as EngineConfiguration } from "../engine/configuration.js";
 import { SourceAnnotationExtractor, type Annotation } from "../source-annotation-extractor.js";
-import { Trails } from "../trails.js";
+import { Trails, type ConfigurationRegistry, type CustomRegistry } from "../trails.js";
 import type { Root } from "../paths.js";
 import { DummyConfig } from "./dummy-config.js";
+
+declare module "@blazetrails/ruby-compat/object" {
+  interface TrailsConfiguration extends ConfigurationRegistry {
+    x: Custom;
+  }
+}
 
 export interface PublicFileServer {
   enabled: boolean;
@@ -68,6 +74,9 @@ function _toPlainObject(object: unknown): unknown {
   if (!(object instanceof Map)) return object;
   return Object.fromEntries([...object].map(([k, v]) => [rbObjAsString(k), _toPlainObject(v)]));
 }
+
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface Configuration extends ConfigurationRegistry {}
 
 export class Configuration extends EngineConfiguration {
   constructor(root: Pathname | null = null) {
@@ -793,6 +802,9 @@ export class Configuration extends EngineConfiguration {
     return new TextDecoder().decode(File.binread(keyFile));
   }
 }
+
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface Custom extends CustomRegistry {}
 
 export class Custom {
   [configuration: string]: any;

@@ -1,7 +1,7 @@
 import { HTTP } from "@blazetrails/ruby-compat/uri/http";
 import { ActionText } from "@blazetrails/actiontext";
 import { Model } from "@blazetrails/activemodel";
-import { include, stringSplit } from "@blazetrails/ruby-compat";
+import { constSet, include, stringSplit } from "@blazetrails/ruby-compat";
 import { isBlank, isPresent } from "@blazetrails/activesupport";
 import { Nokogiri } from "@blazetrails/nokogiri";
 import { InvalidURIError, URI } from "@blazetrails/ruby-compat/uri";
@@ -123,5 +123,4 @@ export class OpengraphEmbed {
   }
 }
 
-(ActionText.Attachment as unknown as { OpengraphEmbed: typeof OpengraphEmbed }).OpengraphEmbed =
-  OpengraphEmbed;
+constSet(ActionText.Attachment!, "OpengraphEmbed", OpengraphEmbed);

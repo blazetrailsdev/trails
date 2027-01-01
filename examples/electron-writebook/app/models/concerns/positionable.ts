@@ -49,13 +49,9 @@ export const ClassMethods = {
       },
       allPositionedSiblings: {
         value: async function (this: Positioned) {
-          const owner = (await this.positioningParent()) as unknown as Record<
-            string,
-            Relation<Base>
-          >;
-          const filtered = (owner[association] as unknown as Record<string, () => Scoped>)[
-            filter
-          ]();
+          const owner = (await this.positioningParent()) as Base &
+            Record<string, Record<string, () => Scoped>>;
+          const filtered = owner[association][filter]();
           return stripThenable(filtered.positioned());
         },
         writable: true,

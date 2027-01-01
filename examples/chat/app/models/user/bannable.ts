@@ -1,15 +1,14 @@
 import { defineModule, included } from "@blazetrails/activesupport";
-import type { Base } from "@blazetrails/activerecord";
 import type { User } from "../user.ts";
 import { RemoveBannedContentJob } from "../../jobs/remove-banned-content-job.ts";
 
 export const Bannable = defineModule(
   {
-    [included](base: typeof Base): void {
+    [included](base: typeof User): void {
       base.scope("visibleTo", function (user: User) {
         return user.isCanAdminister()
           ? this.where({ status: ["active", "banned"] })
-          : (this as unknown as { active(): unknown }).active();
+          : this.active();
       });
     },
 

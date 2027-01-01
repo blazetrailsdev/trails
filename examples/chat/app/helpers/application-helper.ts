@@ -32,11 +32,11 @@ export const ApplicationHelper = {
   currentUserMetaTags(this: Host): SafeBuffer | null {
     if (Current.user != null) {
       return safeJoin([
-        (this.tag as unknown as (n: string, o: object) => SafeBuffer)("meta", {
+        this.tag("meta", {
           name: "current-user-id",
           content: Current.user.id,
         }),
-        (this.tag as unknown as (n: string, o: object) => SafeBuffer)("meta", {
+        this.tag("meta", {
           name: "current-user-name",
           content: Current.user.name,
         }),

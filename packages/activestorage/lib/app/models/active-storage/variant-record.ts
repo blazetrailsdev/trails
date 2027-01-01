@@ -5,11 +5,13 @@ import "../../../attached/model.js";
 import "../../../reflection.js";
 import { ActiveStorage } from "../../../active-storage.js";
 import type { One } from "../../../attached/one.js";
+import type { Blob } from "./blob.js";
 import { Record } from "./record.js";
 
 export class VariantRecord extends Record {
   declare variation_digest: string;
   declare image: One;
+  declare blob: Promise<Blob>;
 
   static {
     this.belongsTo("blob");

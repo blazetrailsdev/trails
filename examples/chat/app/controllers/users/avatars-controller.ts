@@ -1,6 +1,6 @@
 import { include, minutes, weeks } from "@blazetrails/activesupport";
 import { InvalidSignature } from "@blazetrails/activesupport/message-verifier";
-import { Blob, Streaming } from "@blazetrails/activestorage";
+import { Blob, type DiskService, Streaming } from "@blazetrails/activestorage";
 import { Trails } from "@blazetrails/trailties";
 import { ApplicationController } from "../application-controller.ts";
 import { Current } from "../../models/current.ts";
@@ -42,10 +42,10 @@ export class AvatarsController extends ApplicationController {
   }
 
   private async sendWebpBlobFile(key: string): Promise<void> {
-    await this.sendFile(
-      (Blob.service as unknown as { pathFor(key: string): string }).pathFor(key),
-      { contentType: "image/webp", disposition: ":inline" },
-    );
+    await this.sendFile((Blob.service as DiskService).pathFor(key), {
+      contentType: "image/webp",
+      disposition: ":inline",
+    });
   }
 
   /** @missingRailsArgs join — PERMANENT */

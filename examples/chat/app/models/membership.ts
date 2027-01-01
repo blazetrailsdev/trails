@@ -16,6 +16,8 @@ export interface MembershipScopes {
   unread(): MembershipRelation;
   connected(): MembershipRelation;
   disconnected(): MembershipRelation;
+  involvedInMentions(): MembershipRelation;
+  involvedInEverything(): MembershipRelation;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
@@ -39,6 +41,8 @@ export class Membership extends ApplicationRecord {
   declare static unread: () => MembershipRelation;
   declare static connected: () => MembershipRelation;
   declare static disconnected: () => MembershipRelation;
+  declare static involvedInMentions: () => MembershipRelation;
+  declare static involvedInEverything: () => MembershipRelation;
   declare static withOrderedRoom: () => MembershipRelation;
   declare static withDirectRooms: () => MembershipRelation;
   declare static withoutDirectRooms: () => MembershipRelation;
