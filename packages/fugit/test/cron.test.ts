@@ -820,7 +820,7 @@ describe("Fugit::Cron", () => {
       it("breaks if its loop stalls", () => {
         const c = Cron.parse("* * 1 * *")!;
 
-        expect(() => c.previousTime()).toThrow(
+        expect(() => c.previousTime(NOW)).toThrow(
           expect.objectContaining({
             constructor: RuntimeError,
             message:
