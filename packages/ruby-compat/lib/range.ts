@@ -93,6 +93,8 @@ function discreteObjectP(obj: unknown): boolean {
   return typeof obj === "string" || rbObjRespondTo(obj, "succ") || rbObjRespondTo(obj, "add");
 }
 
+type MixedBound<T> = number | bigint extends T ? number | bigint | null : never;
+
 /**
  * Ruby's core `Range`. Only the members Rails' reopenings and the framework
  * call are defined; `begin`, `end` and `exclude_end?` are the three readers
@@ -122,8 +124,10 @@ export class Range<T = unknown> {
    */
   declare readonly excludeEnd: boolean;
 
+  constructor(begin: T | null, end: T | null, excludeEnd?: boolean);
+  constructor(begin: MixedBound<T>, end: MixedBound<T>, excludeEnd?: boolean);
   /** `range_initialize` (`vendor/ruby/v3.3.11/range.c:101`). */
-  constructor(begin: T | null, end: T | null, excludeEnd: boolean = false) {
+  constructor(begin: unknown, end: unknown, excludeEnd: boolean = false) {
     rangeInit(this, begin, end, rtest(excludeEnd));
   }
 

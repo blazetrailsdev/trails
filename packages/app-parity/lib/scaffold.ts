@@ -16,7 +16,7 @@ import { plain, rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions
 import { DATABASE_YML, schemaLevelOf } from "./databases.js";
 import { loadGemRegistry, parseLockfile, type Lockfile } from "./deps.js";
 import { inheritedMembers, overrideKey } from "./inherited-members.js";
-import type { InheritedMember, Override, Setter } from "./inherited-members.js";
+import type { InheritedMember, Override, RefusedSignature, Setter } from "./inherited-members.js";
 import { disabledFor, isPathMatch, levelOf, roleOf, type ResolvedLevels } from "./levels.js";
 import { jsRegexp } from "./js-regexp.js";
 import type { App } from "./load-config.js";
@@ -351,6 +351,15 @@ class Ancestry {
   }
 }
 
+interface MethodOverride extends Override {
+  method: RubyMethod;
+}
+
+interface Inherited {
+  members: Map<string, InheritedMember>;
+  refused: readonly RefusedSignature<MethodOverride>[];
+}
+
 interface Form {
   isGetter: boolean;
   setter?: Setter | null;
@@ -359,6 +368,7 @@ interface Form {
   isRefusedWriter?: boolean;
   refusal?: string;
   isOnClass?: boolean;
+  isLoose?: boolean;
 }
 
 class ScaffoldedFile {
@@ -382,7 +392,7 @@ class ScaffoldedFile {
     private readonly ancestry: Ancestry,
     private readonly overrides: Map<string, [RubyMethod, RubyMethod[]][]>,
     private readonly ports: Ports,
-    private readonly inherited: Map<string, InheritedMember>,
+    private readonly inherited: Inherited,
     private readonly appMacros: object = {},
   ) {
     const info = (this.info = code[rubyFile]);
@@ -691,12 +701,17 @@ class ScaffoldedFile {
     return found;
   }
 
-  ownOverrides(info: RubyFile): Override[] {
-    return info.methods.flatMap((method) => {
-      const port = this.portedSuperclass(method.owner, info);
+  ownOverrides(): MethodOverride[] {
+    return this.info.methods.flatMap((method) => {
+      const port = this.portedSuperclass(method.owner, this.info);
       if (port === undefined || method.scope || method.name === "initialize") return [];
       const names = candidatesFor(method).filter((name) => /^[A-Za-z]\w*$/.test(name));
-      return names.map((name) => ({ base: port.base, isStatic: method.singleton, name }));
+      const { base } = port;
+      const parameters = this.parameters(method);
+      const looseParameters = this.parameters(method, true);
+      return names.map((name) => {
+        return { method, base, isStatic: method.singleton, name, parameters, looseParameters };
+      });
     });
   }
 
@@ -720,7 +735,9 @@ class ScaffoldedFile {
     const port = this.portedSuperclass(method.owner, info);
     if (port === undefined || name === "constructor") return isMethod;
     const { base, constant } = port;
-    const member = this.inherited.get(overrideKey({ base, isStatic: method.singleton, name }));
+    const member = this.inherited.members.get(
+      overrideKey({ base, isStatic: method.singleton, name }),
+    );
     if (member === undefined) return isMethod;
     if (method.name.endsWith("=")) return { isGetter: false, isRefusedWriter: true };
     const isAction = member.isController && method.action === true && !method.singleton;
@@ -753,6 +770,21 @@ class ScaffoldedFile {
     };
   }
 
+  private writtenForm(method: RubyMethod, name: string): Form {
+    const form = this.formOf(method, name);
+    if (form.isGetter || form.refusal) return form;
+    const isWritten = (other: string) =>
+      form.isRefusedWriter ? other.startsWith("set") : other === name;
+    const signature = this.inherited.refused.find(
+      ({ override }) => override.method === method && isWritten(override.name),
+    );
+    if (signature === undefined) return form;
+    const { constant } = this.portedSuperclass(method.owner, this.info)!;
+    const isRefused = signature.isLooseRefused && this.overridden(method).length === 0;
+    const refusal = isRefused ? `${name} has another signature in ${constant}` : undefined;
+    return { ...form, isLoose: !signature.isLooseRefused, refusal, isOnClass: method.singleton };
+  }
+
   private forwarding(name: string, { setter, described }: Form): string {
     const note = setter === "refusedSuper" ? `    // @ts-expect-error ${described}\n` : "";
     return `${note}    super.${name} = value;`;
@@ -761,7 +793,7 @@ class ScaffoldedFile {
   private classNote(owner: string): string {
     const refusals = [true, false].flatMap((isStatic) =>
       this.named(this.methodsOf(owner, isStatic)).flatMap(([name, method]) => {
-        const { refusal, isOnClass } = this.formOf(method, name);
+        const { refusal, isOnClass } = this.writtenForm(method, name);
         return refusal && isOnClass ? [refusal] : [];
       }),
     );
@@ -796,8 +828,9 @@ class ScaffoldedFile {
     );
   }
 
-  private parameters(method: RubyMethod): string {
+  private parameters(method: RubyMethod, isLoose = false): string {
     const { params = [], line } = method;
+    const typed = (type: string): string => (isLoose ? "any" : type);
     const seen = new Set<string>();
     const local = (name: string | null, fallback: string): string => {
       let written = snakeToCamel(name ?? fallback);
@@ -806,8 +839,12 @@ class ScaffoldedFile {
       return written;
     };
     const positional = ({ kind, name, names, default: value }: RubyParam): string => {
-      if (names) return `[${names.map((n) => local(n, "arg")).join(", ")}]: unknown[]`;
-      const written = `${local(name, "arg")}: unknown`;
+      if (names) {
+        const pattern = `[${names.map((n) => local(n, "arg")).join(", ")}]`;
+        return `${pattern}: ${typed("unknown[]")}${isLoose ? " = []" : ""}`;
+      }
+      const isOptional = isLoose && kind === "req";
+      const written = `${local(name, "arg")}${isOptional ? "?" : ""}: ${typed("unknown")}`;
       return kind === "opt" ? `${written} = ${this.value(value, "", line, [])}` : written;
     };
     const splat = params.findIndex((p) => p.kind === "rest");
@@ -815,7 +852,8 @@ class ScaffoldedFile {
     const isKeyword = (p: RubyParam) => /^key/.test(p.kind);
     const isPositional = (p: RubyParam) => p.kind === "req" || p.kind === "opt";
     const list = params.slice(0, end).filter(isPositional).map(positional);
-    const rest = splat === -1 ? null : `...${local(params[splat].name, "args")}: unknown[]`;
+    const rest =
+      splat === -1 ? null : `...${local(params[splat].name, "args")}: ${typed("unknown")}[]`;
     const last = params
       .slice(end + 1)
       .filter(isPositional)
@@ -835,22 +873,24 @@ class ScaffoldedFile {
       return { bound: `${binding} = ${written}`, type: `${key}?: unknown` };
     });
     if (keywords.length > 0) {
-      const isNeeded = params.some((p) => p.kind === "keyreq");
+      const isNeeded = !isLoose && params.some((p) => p.kind === "keyreq");
       const bound = keywords.map((k) => k.bound).join(", ");
       const own = keysOf(params);
       const added = withInherited(own, inherited.keys).slice(own.length);
       const types = [...keywords.map((k) => k.type), ...added.map((key) => `${key}?: unknown`)];
-      const type = types.join("; ");
-      last.push(`{ ${bound} }: { ${type} }${isNeeded ? "" : " = {}"}`);
+      const type = typed(`{ ${types.join("; ")} }`);
+      last.push(`{ ${bound} }: ${type}${isNeeded ? "" : " = {}"}`);
     }
     const block = params.find((p) => p.kind === "block");
     if (block) {
       const type = "(...args: unknown[]) => unknown";
       const written = this.isBlockAtOptions(method) ? `(${type}) | object` : type;
-      last.push(`${local(block.name, "block")}?: ${written}`);
+      last.push(`${local(block.name, "block")}?: ${typed(written)}`);
     }
     if (rest === null) {
-      const added = this.isOutgrown(method) ? [`...${local("_rest", "_rest")}: unknown[]`] : [];
+      const added = this.isOutgrown(method)
+        ? [`...${local("_rest", "_rest")}: ${typed("unknown")}[]`]
+        : [];
       return [...list, ...last, ...added].join(", ");
     }
     const left = last.length > 0 ? ` /* ${last.join(", ").replaceAll("*/", "* /")} */` : "";
@@ -883,13 +923,13 @@ class ScaffoldedFile {
       const lead = isConstructor && superCall !== "" ? `${superCall}\n    ` : "";
       const type = isConstructor ? "" : ": never";
       const body = (line: number) => `{\n    ${lead}${this.raise(line)}\n  }${end}`;
-      const form = this.formOf(method, name);
+      const form = this.writtenForm(method, name);
       const { isGetter, isRefusedWriter, refusal, isOnClass, writer } = form;
       const note = refusal && !isOnClass ? `  // @ts-expect-error ${refusal}\n` : "";
       if (!isGetter) {
         const setter = candidatesFor(method).find((c) => c.startsWith("set") && !isTaken(c));
         const written = (isRefusedWriter && setter) || name;
-        const signature = `${prefix}${written}(${this.parameters(method)})${type}`;
+        const signature = `${prefix}${written}(${this.parameters(method, form.isLoose)})${type}`;
         return { method, text: `${note}  ${signature} ${body(method.line)}` };
       }
       const getter = `${note}  ${prefix}get ${name}()${type} ${body(method.line)}`;
@@ -1210,10 +1250,10 @@ export async function scaffoldFiles(
   const overrides = new Map<string, [RubyMethod, RubyMethod[]][]>();
   const ports = await loadPorts();
   const { macros } = levels.models;
-  const inherited = new Map<string, InheritedMember>();
-  const stubs = planned.map((rubyFile) => {
-    return new ScaffoldedFile(rubyFile, code, homes, ancestry, overrides, ports, inherited, macros);
-  });
+  const inherited: Inherited = { members: new Map(), refused: [] };
+  const stubOf = (rubyFile: string) =>
+    new ScaffoldedFile(rubyFile, code, homes, ancestry, overrides, ports, inherited, macros);
+  const stubs = planned.map(stubOf);
   for (const info of stubs.length > 0 ? Object.values(code) : []) {
     for (const method of info.methods) {
       const row: [RubyMethod, RubyMethod[]] = [method, stubs[0].overridden(method, info)];
@@ -1221,8 +1261,8 @@ export async function scaffoldFiles(
         overrides.set(method.name, [...(overrides.get(method.name) ?? []), row]);
     }
   }
-  const overriding = planned.flatMap((rubyFile, i) => stubs[i].ownOverrides(code[rubyFile]));
-  for (const row of inheritedMembers(tsRoot, overriding)) inherited.set(...row);
+  const overriding = planned.flatMap((rubyFile) => stubOf(rubyFile).ownOverrides());
+  Object.assign(inherited, inheritedMembers(tsRoot, overriding));
   for (const [i, rubyFile] of planned.entries()) files[rubyFileToTs(rubyFile)] = stubs[i].render();
   const { databases } = rubyFiles[DATABASE_YML] ?? {};
   const gems = await readGems(rubyRoot);

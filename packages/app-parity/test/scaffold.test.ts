@@ -76,6 +76,7 @@ const RAILS = {
     t.datetime "sent_at", precision: nil
     t.bigint "serial", default: 9223372036854775807
     t.int8range "serials", default: 1..9223372036854775807
+    t.int8range "parts", default: 9223372036854775807...::Float::INFINITY
     t.daterange "season", default: "2024-01-01"...nil
     t.binary "seal", default: "\\xFF"
     t.check_constraint "serial >= 0", name: "serial_check"
@@ -958,7 +959,7 @@ end
     for (const source of [schema, migration]) {
       expect(source.match(/\bt\..*/g)).toEqual([
         't.int4range("i", { default: new Range(1, 10, true) });',
-        't.int8range("l", { default: new Range(1n, 9223372036854775807n) });',
+        't.int8range("l", { default: new Range(1, 9223372036854775807n) });',
         't.daterange("d", { default: new Range("2024-01-01", null, true) });',
         't.binary("b", { default: new Uint8Array([27, 0, 255]) });',
       ]);
@@ -1112,6 +1113,65 @@ try { PageMailer.deliveryMethod; } catch (e) { process.stdout.write(e.message); 
       stderr: "",
       stdout: "id51 leaves test TypeError app/mailers/page_mailer.rb:1",
     });
+    for (const level of Object.values((await report(app)).levels)) {
+      expect(level.items.filter((i) => i.status !== "matched")).toEqual([]);
+    }
+  });
+
+  it.runIf(isBuilt)("writes an override of a ported method with the Ruby parameters", async () => {
+    await write({
+      "rails/app/models/missing_page.rb": `class MissingPage < StandardError
+  def detailed_message(highlight: false) = "x"
+  def full_message(one, (two, three), four = 4, *) = "y"
+end
+class MissingCover < MissingPage; def detailed_message(page, highlight:, **rest, &block) = "z"; end
+class MissingLeaf < StandardError
+  def detailed_message(**) = "w"
+  def full_message = "v"
+  def self.exception(page, title = nil, *rest, last) = 1
+end
+`,
+      "rails/app/models/page.rb": `class Page < ActiveRecord::Base
+  def self.find_by(title, *rest) = 1
+  def self.transaction(a, b, c, d, e) = 1
+  def save(validate, touch:, &block) = 1
+  def reload(options = nil) = 1
+  def to_param = 1
+end
+`,
+      "rails/app/models/props.rb": `class Props < InertiaRails::PropsResolver
+  def self.serializer?(value, other) = 1
+end
+class DeferredProps < Props; def self.serializer?(value) = 2; end
+`,
+    });
+    const app = await appFor();
+    const cwd = await link();
+    await scaffold(app, []);
+    const signatures = async (file: string) =>
+      (await read(file)).match(/^ *(\/\/ @ts.*|(static )?\w+\(.*(?= \{$))/gm)!.map((l) => l.trim());
+    expect(await signatures("app/models/missing-page.ts")).toEqual([
+      "detailedMessage({ highlight = false }: any = {}, ..._rest: any[]): never",
+      "fullMessage(one: unknown, [two, three]: unknown[], four: unknown = 4, ...args: unknown[]): never",
+      "detailedMessage(page?: any, { highlight, ...rest }: any = {}, block?: any): never",
+      "static exception(page: unknown, title: unknown = null, ...rest: unknown[] /* last: unknown */): never",
+      "detailedMessage({ ...options }: { [key: string]: unknown } = {}): never",
+      "fullMessage(): never",
+    ]);
+    expect(await signatures("app/models/page.ts")).toEqual([
+      "static findBy(title: unknown, ...rest: unknown[]): never",
+      "static transaction(a?: any, b?: any, c?: any, d?: any, e?: any): never",
+      "save(validate?: any, { touch }: any = {}, block?: any): never",
+      "reload(options: unknown = null): never",
+      "toParam(): never",
+    ]);
+    expect(await signatures("app/models/props.ts")).toEqual([
+      "// @ts-expect-error isSerializer has another signature in InertiaRails::PropsResolver",
+      "static isSerializer(value: unknown, other: unknown): never",
+      "static isSerializer(value: unknown): never",
+    ]);
+    const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
+    expect(tsc).toMatchObject({ status: 0, stdout: "" });
     for (const level of Object.values((await report(app)).levels)) {
       expect(level.items.filter((i) => i.status !== "matched")).toEqual([]);
     }
