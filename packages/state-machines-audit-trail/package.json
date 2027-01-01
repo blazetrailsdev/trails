@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/state-machines-audit-trail",
-  "version": "0.1.0-alpha0.22",
+  "version": "0.1.0-alpha0.23",
   "description": "An audit trail of state machine transitions for Active Record models, mirroring the state_machines-audit_trail gem",
   "license": "MIT",
   "repository": {
