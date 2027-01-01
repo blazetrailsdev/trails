@@ -1012,6 +1012,10 @@ class K { model(k: any) { k.x = []; } } let w = new Map() as any; w = make(); w.
 class P { s: any = new Logs(); go() { this.s.f(Post); } } abstract class Q extends P { s = new S(); } class Z extends Q {} new Z().go();
 class P { s: any = new Logs(); go() { this.s.f(Post); } } class Q extends P { constructor(public s: any) { super(); } } new Q(new S()).go();
 class P { static s: any = new Logs(); static go() { this.s.f(Post); } } class Q extends P { static s: any = new S(); } Q.go();
+class P { s: any = new Logs(); go() { this.s.f(Post); } } class Q extends P { s: any = new Logs(); } class Z extends Q { constructor(public s: any) { super(); } } new Z(new S()).go();
+class P { s: any = new Logs(); } class Q extends P { constructor(public s: any) { super(); } run() { this.s.f(Post); } } new Q(new S()).run();
+function g(): Logs | App { return make(); } g().f(Post);
+class G { get s(): Logs | App { return make(); } } new G().s.f(Post);
 class K { set model(k: any) { k.x = []; } } app.fill(new K(), Post); ## app.fill(Post, new S());
 class K { model(k: any) { k.x = []; } } app.fill(new K(), Post); ## app.fill(new Resets(), Post);
 class H { constructor(private s: any = new Logs()) {} go() { this.s.f(Post); } } new H(make()).go();

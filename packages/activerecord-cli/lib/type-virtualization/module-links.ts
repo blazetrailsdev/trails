@@ -444,7 +444,8 @@ function valuesIn(
   const returned = (functions: readonly ts.Node[]): ts.Node[] =>
     functions.flatMap((fn) => {
       const { type } = fn as ts.FunctionDeclaration;
-      return trusted(through(returnsOf(fn as ts.FunctionDeclaration)), type, link);
+      const values = through(returnsOf(fn as ts.FunctionDeclaration));
+      return [...typesIn(type), ...trusted(values, type, link)];
     });
   const takenBy = (element: ts.BindingElement): ts.Node[] => {
     const { propertyName, name, initializer, dotDotDotToken } = element;
@@ -513,15 +514,11 @@ function valuesIn(
       const isExact = ts.isNewExpression(held) || isClass(held);
       return classes.flatMap((from) => {
         const all = [...ancestorsOf(from, link)];
-        const own = nearest(all, key, isStaticHeld);
-        const members: ts.Node[] =
-          own.length > 0 || isStaticHeld ? [...own] : all.flatMap((c) => propertiesIn(c, key));
+        const members = fieldsNamed(all, key, isStaticHeld);
         const heirs = isExact || key === undefined ? [] : heirsOf(link)(from).slice(1);
         for (const heir of heirs.filter(isUsed(link))) {
           const path = [...ancestorsOf(heir, link)].filter((cls) => !all.includes(cls));
-          const replaced = nearest(path, key, isStaticHeld);
-          const isOwn = replaced.length > 0 || isStaticHeld;
-          members.push(...(isOwn ? replaced : path.flatMap((cls) => propertiesIn(cls, key))));
+          members.push(...fieldsNamed(path, key, isStaticHeld));
         }
         const assigned = assignedTo(key, (holder) => mayHold(holder, from, isStaticHeld, link));
         return members.length > 0
@@ -825,6 +822,19 @@ function propertiesIn(cls: ClassNode, name: string | undefined): ts.Node[] {
     .filter(({ kind }) => kind === ts.SyntaxKind.Constructor)
     .flatMap((member) => [...(member as ts.ConstructorDeclaration).parameters])
     .filter(({ modifiers, name: own }) => modifiers?.length && lastName(own) === name);
+}
+
+function fieldsNamed(
+  classes: readonly ClassNode[],
+  name: string | undefined,
+  isStaticMember: boolean,
+): ts.Node[] {
+  for (const cls of classes) {
+    const own = nearest([cls], name, isStaticMember);
+    const fields = isStaticMember ? own : [...own, ...propertiesIn(cls, name)];
+    if (fields.length > 0) return [...fields];
+  }
+  return [];
 }
 
 function typesIn(type: ts.Node | undefined): ts.TypeReferenceNode[] {
@@ -1602,11 +1612,7 @@ function typeOfValue(node: ts.Node, link: Link): ts.Node | undefined {
   if (taken) return taken;
   const members = valuesOf(link)(node.expression).flatMap((value) => {
     const { classes, isStaticHeld } = classesHeld(value, link);
-    return classes.flatMap((cls) => {
-      const all = [...ancestorsOf(cls, link)];
-      const own: ts.Node[] = nearest(all, key, isStaticHeld);
-      return own.length > 0 || isStaticHeld ? own : all.flatMap((c) => propertiesIn(c, key));
-    });
+    return classes.flatMap((cls) => fieldsNamed([...ancestorsOf(cls, link)], key, isStaticHeld));
   });
   return agreedType([...new Set(members)].map(declared));
 }
