@@ -202,12 +202,14 @@ for (const { route, program, missing } of routes) {
         `
           console.log(f.flock(File.LOCK_SH), f.flock(${EXNB}), f.flock(File.LOCK_EX));
           console.log(await f.flockAsync(File.LOCK_SH), await f.flockAsync(File.LOCK_EX));
+          f.flock(File.LOCK_UN);
+          console.log(...(await Promise.all([f.flockAsync(File.LOCK_EX), f.flockAsync(File.LOCK_EX)])));
           f.close();
         `,
         env,
       );
 
-      expect(out).toBe("0 0 0\n0 0\n");
+      expect(out).toBe("0 0 0\n0 0\n0 0\n");
     });
 
     it("raises when the file is closed while it waits", async () => {
@@ -221,7 +223,7 @@ for (const { route, program, missing } of routes) {
           const reused = File.open(${JSON.stringify(path)}, "r");
           const error = await Promise.race([
             waiter,
-            new Promise((resolve) => setTimeout(resolve, 5000, { name: "still waiting" })),
+            new Promise((resolve) => setTimeout(resolve, 5000, { name: "still waiting" }).unref()),
           ]);
           console.log(error.name, error.message);
           f.close();

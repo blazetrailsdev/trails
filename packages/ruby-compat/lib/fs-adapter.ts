@@ -423,9 +423,9 @@ function withFlock<T extends FlockableFs>(
     }
 
     if (opened == null) return;
-    if (flockHeld.has(fd)) return true;
     const lockPath = `${opened.path}.lock`;
     for (;;) {
+      if (flockHeld.has(fd)) return true;
       try {
         await nodeAsyncFs.writeFile(lockPath, "", { flag: "wx" });
         if (flockPaths.get(fd) !== opened) return await nodeAsyncFs.unlink(lockPath);
