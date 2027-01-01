@@ -34,9 +34,11 @@ export type DeleteOptions = RoutingOptions & {
   );
 
 export type MetadataOptions = ReadOptions & {
+  returnCas?: boolean | null;
   returnHitStatus?: boolean | null;
   returnLastAccess?: boolean | null;
   returnTtlRemaining?: boolean | null;
+  skipLruBump?: boolean | null;
   vivifyTtl?: Ttl | false | null;
   recacheTtl?: number | bigint | string | null;
 };

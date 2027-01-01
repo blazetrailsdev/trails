@@ -20,6 +20,7 @@ describe("Client", () => {
     void client.get("abc", { raw: true, pToken: "proxy" });
     void client.delete("abc", { invalidate: true, tombstoneTtl: 30 });
     void client.getWithMetadata("abc", { returnHitStatus: true });
+    void client.getWithMetadata("abc", { returnCas: false, skipLruBump: true });
     // @ts-expect-error Ruby raises ArgumentError: tombstone_ttl requires invalidate: true
     void client.delete("abc", { tombstoneTtl: 30 });
     // @ts-expect-error `rwa` is misspelt
