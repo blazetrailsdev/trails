@@ -6,9 +6,6 @@
   },
   "include": ["test"],
   "references": [
-    {
-      "path": "../devise-passwordless"
-    },
     { "path": "./tsconfig.json" },
     { "path": "../actionmailer" },
     { "path": "../actionview" },

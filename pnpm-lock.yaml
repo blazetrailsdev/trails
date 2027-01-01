@@ -2404,9 +2404,6 @@ importers:
       '@blazetrails/controller-testing':
         specifier: workspace:*
         version: link:../controller-testing
-      '@blazetrails/devise-passwordless':
-        specifier: workspace:*
-        version: link:../devise-passwordless
       '@blazetrails/email-validator':
         specifier: workspace:*
         version: link:../email-validator

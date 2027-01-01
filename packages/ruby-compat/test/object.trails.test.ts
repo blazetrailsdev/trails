@@ -66,6 +66,7 @@ import {
 import {
   Kernel,
   include,
+  methodOwner,
   rbClassInheritedP,
   rbModAncestors,
   rbModInstanceMethod,
@@ -1082,26 +1083,64 @@ describe("rbModDefineMethod", () => {
 });
 
 describe("rbModAttrReader / rbModAttrWriter / rbModMethodDefined", () => {
-  it("defines the reader on the class, ahead of a module included later", () => {
-    class Writer {
-      static readonly [classModule] = true;
-      set title(value: string) {
-        (this as { _title?: string })._title = value;
-      }
-    }
-    class Reader {
-      static readonly [classModule] = true;
-      get title(): string {
-        return "module";
-      }
-    }
-    class Book {}
-    include(Book, Writer);
-    rbModAttrReader(Book, "title");
-    include(Book, Reader);
-    const book = new Book() as { title: string };
-    book.title = "own";
-    expect(book.title).toBe("own");
+  describe("between two modules with the same accessor", () => {
+    const accessor = (name: string) =>
+      class {
+        static readonly [classModule] = true;
+        get title(): string {
+          return name;
+        }
+        set title(value: string) {
+          (this as { _title?: string })._title = name + value;
+        }
+      };
+    const A = accessor("A");
+    const B = accessor("B");
+
+    it("keeps the class's reader, and takes the later module's writer", () => {
+      class Book {}
+      include(Book, A);
+      rbModAttrReader(Book, "title");
+      include(Book, B);
+      const book = new Book() as { title: string };
+      book.title = "x";
+      expect(book.title).toBe("Bx");
+      expect(methodOwner(Book.prototype, "title")).toBe(Book);
+      expect(methodOwner(Book.prototype, "title=")).toBe(B);
+    });
+
+    it("keeps the class's writer, and takes the later module's reader", () => {
+      class Book {}
+      include(Book, A);
+      rbModAttrWriter(Book, "title");
+      include(Book, B);
+      const book = new Book() as { title: string; _title?: string };
+      book.title = "x";
+      expect(book.title).toBe("B");
+      expect(book._title).toBe("x");
+    });
+
+    it("keeps both where the class defines both", () => {
+      class Book {}
+      include(Book, A);
+      rbModAttrReader(Book, "title");
+      rbModAttrWriter(Book, "title");
+      include(Book, B);
+      const book = new Book() as { title: string };
+      book.title = "x";
+      expect(book.title).toBe("x");
+    });
+
+    it("takes a module's writer where the class defines only the reader", () => {
+      class Book {}
+      rbModAttrReader(Book, "title");
+      include(Book, B);
+      const book = new Book() as { title: string };
+      book.title = "x";
+      expect(book.title).toBe("Bx");
+      expect(methodOwner(Book.prototype, "title")).toBe(Book);
+      expect(methodOwner(Book.prototype, "title=")).toBe(B);
+    });
   });
 
   it("defines a plain-object module's reader where include() copies it", () => {

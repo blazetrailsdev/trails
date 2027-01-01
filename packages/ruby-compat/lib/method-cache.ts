@@ -665,6 +665,17 @@ export function _writeThroughIncluders(
 export const ABSENT_HALVES = new WeakSet<object>();
 
 /**
+ * The accessor halves a class took from a module under a name whose other half
+ * is its own. `x` and `x=` are two method entries (`rb_add_method`,
+ * `vendor/ruby/v3.3.11/vm_method.c:1224`), so a module included later replaces
+ * such a half and leaves the class's own.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export const FILLED_HALVES = new WeakMap<object, Map<string, Set<string>>>();
+
+/**
  * Whether `half` is the getter or setter `defineAccessorHalf` seats for
  * a method the table does not define. Ruby keeps `x` and `x=` as two method
  * entries (`rb_add_method`, `vendor/ruby/v3.3.11/vm_method.c:1224`), so a table

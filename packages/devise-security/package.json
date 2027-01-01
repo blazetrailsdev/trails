@@ -54,7 +54,6 @@
   "devDependencies": {
     "@blazetrails/actionmailer": "workspace:*",
     "@blazetrails/controller-testing": "workspace:*",
-    "@blazetrails/devise-passwordless": "workspace:*",
     "@blazetrails/email-validator": "workspace:*",
     "@blazetrails/i18n": "workspace:*",
     "@blazetrails/rack-test": "workspace:*",

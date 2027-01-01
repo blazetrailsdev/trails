@@ -38,6 +38,7 @@ import {
   superSlots,
   ABSENT_HALVES,
   DEFINED_METHODS,
+  FILLED_HALVES,
   isAbsentHalf,
 } from "./method-cache.js";
 export { isAbsentHalf } from "./method-cache.js";
@@ -1682,9 +1683,18 @@ function rbAttr(klass: object, id: string, read: boolean, write: boolean): void 
     attriv,
   );
   const previous = Object.getOwnPropertyDescriptor(table, id);
-  if (table !== klass && Object.hasOwn(table, INCLUDED_KEYS)) {
-    (table as Record<symbol, Set<string>>)[INCLUDED_KEYS].delete(id);
+  const included =
+    table !== klass && Object.hasOwn(table, INCLUDED_KEYS)
+      ? (table as Record<symbol, Set<string>>)[INCLUDED_KEYS]
+      : undefined;
+  if (included?.delete(id)) {
+    let keys = FILLED_HALVES.get(table);
+    if (!keys) FILLED_HALVES.set(table, (keys = new Map()));
+    keys.set(id, new Set(["get", "set"]));
   }
+  FILLED_HALVES.get(table)
+    ?.get(id)
+    ?.delete(read ? "get" : "set");
   defineAccessorHalf(table, id, {
     enumerable: table.constructor?.prototype !== table,
     ...(read

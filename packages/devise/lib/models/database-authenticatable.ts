@@ -33,6 +33,7 @@ type DatabaseAuthenticatableRecord = Base &
   };
 
 interface DatabaseAuthenticatableClass {
+  prototype: object;
   pepper: string | null;
   stretches: number;
   sendEmailChangedNotification: boolean;
@@ -212,17 +213,15 @@ export class DatabaseAuthenticatable {
 extend(DatabaseAuthenticatable, Concern);
 Object.defineProperty(DatabaseAuthenticatable, "ClassMethods", { value: ClassMethods });
 Concern.included.call(DatabaseAuthenticatable, null, function (this: DatabaseAuthenticatableClass) {
-  const body = (this as unknown as typeof Base).prototype;
-  const readers = ["password", "currentPassword", "passwordConfirmation"].filter(
-    (mid) => methodOwner(body, mid) !== this,
-  );
-  const writers = ["passwordConfirmation"].filter((mid) => methodOwner(body, `${mid}=`) !== this);
-  rbModAttrReader(this, ...readers);
-  rbModAttrWriter(this, ...writers);
   this.afterUpdate(":sendEmailChangedNotification", { if: ":isSendEmailChangedNotification" });
   this.afterUpdate(":sendPasswordChangeNotification", {
     if: ":isSendPasswordChangeNotification",
   });
+
+  const isInherited = (mid: string) => methodOwner(this.prototype, mid) !== this;
+  rbModAttrReader(this, ...["password", "currentPassword"].filter(isInherited));
+  rbModAttrReader(this, ...["passwordConfirmation"].filter(isInherited));
+  rbModAttrWriter(this, ...["passwordConfirmation"].filter((mid) => isInherited(`${mid}=`)));
 });
 
 Devise.Models!.DatabaseAuthenticatable = DatabaseAuthenticatable;

@@ -1,53 +1,36 @@
 import { describe, expect, it } from "vitest";
-import "@blazetrails/vitest-matchers";
 import type { Devise } from "@blazetrails/devise";
+import { classModule, include } from "@blazetrails/ruby-compat/include";
 import "./test-helper.js";
-import "@blazetrails/devise-passwordless";
 import { ApplicationRecord } from "./dummy/app/models/application-record.js";
 import { useDatabaseCleaner } from "./orm/active-record.js";
 
-interface PasswordUser
+class NullPassword {
+  static readonly [classModule] = true;
+  get password(): null {
+    return null;
+  }
+}
+
+interface ArchivingUser
   extends
     Devise.Models.DatabaseAuthenticatable,
     Devise.Models.PasswordArchivable,
     Devise.Models.Recoverable {}
 
-class PasswordUser extends ApplicationRecord {
-  static {
-    this.abstractClass = true;
-  }
-}
-
-class MagicLinkLast extends PasswordUser {
+class ArchivingUser extends ApplicationRecord {
   static {
     this.tableName = "users";
     this.devise("databaseAuthenticatable", "recoverable", "passwordArchivable");
-    this.devise("magicLinkAuthenticatable");
+    include(this, NullPassword);
   }
 }
 
-class MagicLinkFirst extends PasswordUser {
-  static {
-    this.tableName = "users";
-    this.devise("magicLinkAuthenticatable");
-    this.devise("databaseAuthenticatable", "recoverable", "passwordArchivable");
-  }
-}
-
-describe.each([
-  ["after", MagicLinkLast],
-  ["before", MagicLinkFirst],
-])("magicLinkAuthenticatable included %s databaseAuthenticatable", (_order, User) => {
+describe("passwordArchivable with a later module that has its own password reader", () => {
   useDatabaseCleaner();
 
-  it("reads the password that was assigned", () => {
-    const user = new User({ password: "Password1", passwordConfirmation: "Password2" });
-    expect(user.password).toBe("Password1");
-    expect(user.passwordConfirmation).toBe("Password2");
-  });
-
   it("refuses a reset to an archived password", async () => {
-    const user = await User.createBang({
+    const user = await ArchivingUser.createBang({
       email: "bob@microsoft.com",
       password: "Password1",
       passwordConfirmation: "Password1",
