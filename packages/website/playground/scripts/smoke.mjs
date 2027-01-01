@@ -383,6 +383,35 @@ const see = (selector, hasText) =>
 let failed = true;
 try {
   await page.goto(url);
+  const splash = page.locator("#splash[open]");
+  await splash.waitFor();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await splash.waitFor();
+  await page.waitForLoadState("networkidle");
+  const appData =
+    /\/images\/\w+\.sqlite|\/runtime\.html|\/starter-|\/examples\/|\/templates\/|\/editor-|\/host\/main\.ts|monaco/;
+  const eager = [...requestedUrls].find((u) => appData.test(u));
+  if (eager) throw new Error(`the splash loaded an app's data: ${eager}`);
+  if (shots) await page.screenshot({ path: `${shots}/splash-editor-${colorScheme}.png` });
+  console.log("the bare URL shows the splash and loads no app's data");
+  await splash.locator("a", { hasText: "Blog" }).click();
+  await page.locator('[data-loading="window"] #loading .flame').waitFor();
+  if (shots) await page.screenshot({ path: `${shots}/loading-editor-${colorScheme}.png` });
+  await page.locator('[data-loading="preview"] #loading .flame').waitFor({ timeout: 120_000 });
+  if (!(await page.locator("#tree").isVisible()))
+    throw new Error("the files are hidden while the app boots");
+  if (shots) await page.screenshot({ path: `${shots}/booting-editor-${colorScheme}.png` });
+  await running(page);
+  await page.locator("#loading").waitFor({ state: "hidden" });
+  await see("h1", "Posts");
+  console.log("a chosen app shows the loading screen in the window, then in the preview");
+  await page.goBack();
+  await splash.waitFor();
+  console.log("Back returns to the splash");
+  url = `${url.split("#")[0]}#app=blog`;
+  await page.goto(url);
+  await running(page);
   await page.waitForFunction(() => globalThis.navigator.serviceWorker.controller !== null, null, {
     timeout: 30_000,
   });

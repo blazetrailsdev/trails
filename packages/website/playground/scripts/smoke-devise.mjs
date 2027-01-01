@@ -280,9 +280,7 @@ export async function smokeDevise({
   }
   console.log("the provider setup pages open, and fetch none of the packages");
 
-  const entry =
-    dist && (await page.locator("script[type=module][src]").first().getAttribute("src"));
-  const opener = entry || "/src/host/mail.ts";
+  const opener = dist ? /\/assets\/main-[\w-]+\.js$/ : /\/src\/host\/mail\.ts$/;
   const errors = consoleMessages
     .slice(logged)
     .filter(
@@ -291,7 +289,7 @@ export async function smokeDevise({
         !/\/(two-factor-users|passkey-users|admins)\/sign-in: Failed to load resource: .* 422 /.test(
           line,
         ) &&
-        !(line.includes(`${opener}: Failed to load resource:`) && line.includes(" 422 ")) &&
+        !(opener.test(line.split(": Failed to load resource:")[0]) && line.includes(" 422 ")) &&
         !(
           engine === "firefox" &&
           /\/sw\.js: \[JavaScript Error: "Failed to load ‘’\. A ServiceWorker intercepted/.test(

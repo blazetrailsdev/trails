@@ -73,7 +73,7 @@
 
   <section class="ground play">
     <div class="w">
-      <a class="shot" href={playground} aria-label="Open this blog app in the playground">
+      <a class="shot" href="{playground}#app=blog" aria-label="Open this blog app in the playground">
         <picture>
           <source media="(max-width: 640px)" srcset={blog} width="840" height="693" />
           <img src={playgroundShot} width="1440" height="900" alt="The trails playground running a blog app, with its list of posts" />
@@ -81,7 +81,7 @@
       </a>
       <div class="cap">
         <h2>A whole app, running in a browser tab.</h2>
-        <p class="lead">Edit a file and the app restarts. The framework, the SQLite database and the app’s requests stay on your machine unless you share it. <a href={playground}>Open it in the playground</a></p>
+        <p class="lead">Edit a file and the app restarts. The framework, the SQLite database and the app’s requests stay on your machine unless you share it. <a href="{playground}#app=blog">Open it in the playground</a></p>
       </div>
     </div>
   </section>

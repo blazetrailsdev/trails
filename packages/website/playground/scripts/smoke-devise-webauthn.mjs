@@ -243,8 +243,14 @@ async function smokePasskeys({ app, device, visit, flash }) {
   await app.locator(".passkeys span", { hasText: "Smoke laptop" }).waitFor();
 
   const signIn = app.locator("webauthn-get input[type=submit]");
+  const openSignIn = async () => {
+    await open("/passkey-users/sign-in", "webauthn-get");
+    await app.locator("body").evaluate(async () => {
+      await globalThis.customElements.whenDefined("webauthn-get");
+    });
+  };
   await signOut();
-  await open("/passkey-users/sign-in", "webauthn-get");
+  await openSignIn();
   await cancelled(signIn);
   await signIn.click();
   await flash("Signed in successfully");
@@ -253,7 +259,7 @@ async function smokePasskeys({ app, device, visit, flash }) {
   await app.locator(".passkeys button", { hasText: "Remove" }).click();
   await flash("Passkey deleted successfully.");
   await signOut();
-  await open("/passkey-users/sign-in", "webauthn-get");
+  await openSignIn();
   await signIn.click();
   await flash("Your passkey doesn't exist or is not valid.");
   console.log(
