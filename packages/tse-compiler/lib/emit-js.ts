@@ -498,7 +498,7 @@ export const INSERTIONS: readonly string[] = [
   `({ v: (_tseYield(_tseH).cause = `,
   `/*_tse*/)), w: ${suspended("0")} }).v`,
   ` _tseLeave(_tseH)(undefined`,
-  ` ${OPEN_ENTER}await${OPEN_LEAVE}(`,
+  ` ${OPEN_ENTER}await${OPEN_LEAVE}(/*_tseR*/`,
   "/*_tseR*/)))",
   `${DECLARE_FUNCTION} { void "${FINALLY_MARK}"; ${LEAVE_FUNCTION} } `,
   `, ${settledValue(TYPED_VALUE, awaiting)}`,
