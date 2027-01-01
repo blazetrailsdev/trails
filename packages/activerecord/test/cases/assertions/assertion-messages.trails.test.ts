@@ -10,6 +10,7 @@ import {
   assertNotEmpty,
   assertNotIncludes,
   assertPredicate,
+  assertRaises,
   assertSame,
   Minitest,
 } from "@blazetrails/activesupport/testing/assertions";
@@ -19,6 +20,7 @@ import {
 } from "@blazetrails/activesupport/testing/method-call-assertions";
 import { rbAnyToS, rbInspect } from "@blazetrails/ruby-compat/object";
 import { Struct } from "@blazetrails/ruby-compat/struct";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Author } from "../../models/author.js";
 import { Post } from "../../models/post.js";
@@ -230,7 +232,17 @@ describe("the message of an assertion that fails on a relation in a struct", () 
     await expect(assertEqual(new Feed(relation), Post.where({ id: -1 }))).rejects.toThrow(
       `#<Feed feed ${inspected}>`,
     );
-    expect(Object.hasOwn(relation, "inspect")).toBe(false);
+    expect(await relation.inspect()).toBe(inspected);
+  });
+
+  it("shows a frozen relation and leaves its class as it was", async () => {
+    const relation = Object.freeze(Post.all());
+    const proto = Object.getPrototypeOf(relation) as object;
+    const before = Object.getOwnPropertyDescriptor(proto, "inspect");
+    expect(() => assertNil(relation)).toThrow(
+      /^Expected #<Post::ActiveRecord_Relation:0x\w+> to be nil\.$/,
+    );
+    expect(Object.getOwnPropertyDescriptor(proto, "inspect")).toEqual(before);
   });
 });
 
@@ -401,6 +413,41 @@ describe("assertCalledWith on a relation", () => {
     );
   });
 
+  it("compares and shows an Array as it was when the method was called", async () => {
+    const post = (await Post.first())!;
+    const relation = () => Post.where({ id: post.id });
+
+    await expect(
+      assertCalledWith(object, "foo", [relation()], {}, async () => {
+        const called: unknown[] = [];
+        object.foo(called);
+        called.push(post);
+      }),
+    ).rejects.toThrow("called with unexpected arguments [[]]");
+    await assertCalledWith(object, "foo", [relation()], {}, async () => {
+      const called = [post];
+      object.foo(called);
+      called.length = 0;
+    });
+  });
+
+  it("calls an async matcher once", async () => {
+    let calls = 0;
+    const matcher = async (value: unknown) => {
+      calls += 1;
+      return value === 1;
+    };
+    await assertCalledWith(object, "foo", [matcher], {}, async () => {
+      object.foo(1);
+    });
+    expect(calls).toBe(1);
+    await expect(
+      assertCalledWith(object, "foo", [matcher], {}, async () => {
+        object.foo(2);
+      }),
+    ).rejects.toThrow("called with unexpected arguments [2]");
+  });
+
   it("awaits the comparison of a keyword", async () => {
     const post = (await Post.first())!;
     const posts = Post.where({ id: post.id });
@@ -419,20 +466,14 @@ describe("assertCalledWith on a relation", () => {
 
   it("raises where a synchronous block leaves no promise to await", async () => {
     const posts = Post.all();
-    expect(() =>
-      assertCalledWith(object, "foo", [posts], {}, () => {
-        object.foo([]);
-      }),
-    ).toThrow(TypeError);
-    expect(() =>
-      assertCalledWith(object, "foo", [], { posts }, () => {
-        object.foo({ posts: [] });
-      }),
-    ).toThrow(TypeError);
-    assertCalledWith(object, "foo", [posts], {}, () => {
-      object.foo(Post.all());
-    });
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    for (const failing of [
+      () => assertCalledWith(object, "foo", [posts], {}, () => void object.foo([])),
+      () => assertCalledWith(object, "foo", [], { posts }, () => void object.foo({ posts: [] })),
+    ]) {
+      const error = await assertRaises([TypeError], {}, failing);
+      await (error.cause as Thread).value();
+    }
+    assertCalledWith(object, "foo", [posts], {}, () => void object.foo(Post.all()));
   });
 
   it("starts no query for the message of a relation that was never passed", async () => {

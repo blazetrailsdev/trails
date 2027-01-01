@@ -1136,7 +1136,8 @@ function isObjInspected(obj: unknown): obj is Record<string, unknown> {
   );
 }
 
-function asyncInspects(
+/** @noRailsEquivalent PERMANENT */
+export function asyncInspects(
   obj: unknown,
   found = new Set<{ inspect(): Promise<string> }>(),
   seen = new Set<unknown>(),
@@ -1166,20 +1167,35 @@ async function awaitInspects(...objs: unknown[]): Promise<Map<unknown, string>> 
   return inspects;
 }
 
+const _inspects = new Map<unknown, string>();
+
 function withInspects<T>(
   objs: unknown[],
   inspects: Map<unknown, string> | undefined,
   block: () => T,
 ): T {
-  const shadowed = [...asyncInspects(objs)].filter((obj) => !Object.hasOwn(obj, "inspect"));
+  const shown = [...asyncInspects(objs)].filter((obj) => !_inspects.has(obj));
+  const protos = [...new Set(shown.map((obj) => Object.getPrototypeOf(obj) as object))];
+  const originals = protos.map((proto) => Object.getOwnPropertyDescriptor(proto, "inspect"));
   try {
-    for (const obj of shadowed) {
-      const str = inspects?.get(obj) ?? rbAnyToS(obj);
-      Object.defineProperty(obj, "inspect", { value: () => str, configurable: true });
+    for (const obj of shown) _inspects.set(obj, inspects?.get(obj) ?? rbAnyToS(obj));
+    for (const proto of protos) {
+      const { inspect } = proto as { inspect(): unknown };
+      Object.defineProperty(proto, "inspect", {
+        value(this: unknown) {
+          return _inspects.get(this) ?? inspect.call(this);
+        },
+        configurable: true,
+      });
     }
     return block();
   } finally {
-    for (const obj of shadowed) Reflect.deleteProperty(obj, "inspect");
+    protos.forEach((proto, i) => {
+      const original = originals[i];
+      if (original) Object.defineProperty(proto, "inspect", original);
+      else Reflect.deleteProperty(proto, "inspect");
+    });
+    for (const obj of shown) _inspects.delete(obj);
   }
 }
 
@@ -1188,8 +1204,7 @@ export function muPp(obj: unknown, inspects?: Map<unknown, string>): string {
   return withInspects([obj], inspects, () => rbInspect(obj));
 }
 
-/** @noRailsEquivalent PERMANENT */
-export async function muPpAsync(obj: unknown): Promise<string> {
+async function muPpAsync(obj: unknown): Promise<string> {
   return muPp(obj, await awaitInspects(obj));
 }
 
@@ -1228,16 +1243,20 @@ function refute(test: unknown, msg: string | (() => string) | null = null): true
 
 const E = "";
 
-/** @noRailsEquivalent PERMANENT */
-export function isRecords(obj: unknown): obj is AsyncEquals {
+function isRecords(obj: unknown): obj is AsyncEquals {
   return (
     typeof (obj as { _isRecordsSynchronous?: boolean } | null)?._isRecordsSynchronous === "boolean"
   );
 }
 
-function equal(exp: unknown, act: unknown): unknown {
+/** @noRailsEquivalent PERMANENT */
+export function equal(exp: unknown, act: unknown): unknown {
   if (Array.isArray(exp) && isRecords(act)) return equal(act, exp);
-  const result: unknown = rbEqual(exp, act);
+  return rbEqual(exp, isRecords(exp) && Array.isArray(act) ? [...act] : act);
+}
+
+function equalAsync(exp: unknown, act: unknown): unknown {
+  const result = equal(exp, act);
   return isRecords(exp) || isRecords(act) ? Promise.resolve(result) : result;
 }
 
@@ -1257,7 +1276,7 @@ export function assertEqual(
   act: unknown,
   msg: string | (() => string) | null = null,
 ): true | Promise<true> {
-  const equals = equal(exp, act);
+  const equals = equalAsync(exp, act);
   if (equals instanceof Promise) {
     return equals.then(async (result) => {
       const inspects = isFalsy(result) ? await awaitInspects(exp, act) : undefined;
@@ -1286,7 +1305,7 @@ function refuteEqual(
   act: unknown,
   msg: string | (() => string) | null = null,
 ): true | Promise<true> {
-  const equals = equal(exp, act);
+  const equals = equalAsync(exp, act);
   if (equals instanceof Promise) {
     return equals.then(async (result) => {
       const [expected, actual] = isFalsy(result)

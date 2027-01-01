@@ -1,10 +1,11 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
-import { rbModName, rtest } from "@blazetrails/ruby-compat/object";
+import { rbAnyToS, rbModName, rtest } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import { assert, isRecords, muPp, muPpAsync } from "./assertions.js";
+import { assert, asyncInspects, equal, muPp } from "./assertions.js";
 
 /** @noRailsEquivalent PERMANENT */
 export class MockExpectationError extends Error {
@@ -18,9 +19,10 @@ interface MockCall {
 }
 
 interface MockComparison {
-  answers: Promise<PromiseSettledResult<unknown>[]>;
-  unexpected: string;
-  shown: unknown[];
+  pair: readonly [unknown, unknown];
+  answer: Thread;
+  message: string;
+  relations: Set<{ inspect(): unknown }>;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -58,7 +60,8 @@ export class Mock {
   verify(): true {
     if (this.#comparisons.length > 0) {
       throw new TypeError(
-        "== answered a promise for an argument of the mocked method: pass assertCalledWith an async block",
+        "== answered a promise for an argument of the mocked method: pass assertCalledWith an async block, or await the mock's awaitComparisons before assertMock",
+        { cause: this.#comparisons[0].answer },
       );
     }
     for (const [name, expected] of this.#expectedCalls) {
@@ -113,10 +116,12 @@ export class Mock {
     }
 
     const zippedArgs = expectedArgs.map((mod, i) => [mod, args[i]] as const);
-    const unexpectedArgs = `mocked method ${muPp(sym)} called with unexpected arguments`;
-    const argsMatched = this.#isFullyMatched(zippedArgs, unexpectedArgs, [args]);
+    let fmt = `mocked method ${muPp(sym)} called with unexpected arguments`;
+    let fullyMatched = zippedArgs.every(
+      (pair) => this.#caseEqual(pair, fmt, [args]) || rbEqual(...pair),
+    );
 
-    if (!argsMatched) throw new MockExpectationError(`${unexpectedArgs} ${muPp(args)}`);
+    if (!fullyMatched) throw new MockExpectationError(`${fmt} ${muPp(args)}`);
 
     if (Object.keys(expectedKwargs).sort().join("\0") !== Object.keys(kwargs).sort().join("\0")) {
       throw new MockExpectationError(
@@ -125,60 +130,53 @@ export class Mock {
     }
 
     const zippedKwargs = Object.entries(expectedKwargs).map(
-      ([ek, ev]) => [ek, [ev, kwargs[ek]]] as const,
+      ([ek, ev]) => [ek, [ev, kwargs[ek]] as const] as const,
     );
-    const unexpectedKwargs = `mocked method ${muPp(sym)} called with unexpected keyword arguments`;
-    const kwargsMatched = this.#isFullyMatched(
-      zippedKwargs.map(([, pair]) => pair),
-      unexpectedKwargs,
-      [expectedKwargs, kwargs],
+    fmt = `mocked method ${muPp(sym)} called with unexpected keyword arguments`;
+    fullyMatched = zippedKwargs.every(
+      ([, pair]) => this.#caseEqual(pair, fmt, [expectedKwargs, kwargs]) || rbEqual(...pair),
     );
 
-    if (!kwargsMatched) {
-      throw new MockExpectationError(
-        `${unexpectedKwargs} ${muPp(expectedKwargs)} vs ${muPp(kwargs)}`,
-      );
+    if (!fullyMatched) {
+      throw new MockExpectationError(`${fmt} ${muPp(expectedKwargs)} vs ${muPp(kwargs)}`);
     }
 
-    const recorded = ([e, a]: readonly [unknown, unknown]) =>
-      isRecords(e) || isRecords(a) || rtest(caseEqual(e, a)) ? e : a;
     actualCalls.push({
       retval,
-      args: zippedArgs.map(recorded),
-      kwargs: Object.fromEntries(zippedKwargs.map(([k, pair]) => [k, recorded(pair)])),
+      args: zippedArgs.map((pair) => (this.#caseEqual(pair) ? pair[0] : pair[1])),
+      kwargs: Object.fromEntries(
+        zippedKwargs.map(([k, pair]) => [k, this.#caseEqual(pair) ? pair[0] : pair[1]]),
+      ),
     });
     this.#actualCalls.set("call", actualCalls);
 
     return retval;
   }
 
-  #isFullyMatched(
-    zipped: (readonly [unknown, unknown])[],
-    unexpected: string,
-    shown: unknown[],
-  ): boolean {
-    const answers: Promise<unknown>[] = [];
-    const fullyMatched = zipped.every(([mod, a]) => {
-      const answer = caseEqual(mod, a);
-      if (answer instanceof Promise) answers.push(answer);
-      return rtest(answer) || rbEqual(mod, a);
-    });
-    if (answers.length > 0) {
-      this.#comparisons.push({ answers: Promise.allSettled(answers), unexpected, shown });
+  #caseEqual(pair: readonly [unknown, unknown], fmt = "", shown: unknown[] = []): boolean {
+    if (this.#comparisons.some((comparison) => comparison.pair === pair)) return true;
+    const answer = caseEqual(...pair);
+    if (answer instanceof Promise) {
+      this.#comparisons.push({
+        pair,
+        answer: new Thread(() => answer),
+        message: `${fmt} ${shown.map((obj) => muPp(obj)).join(" vs ")}`,
+        relations: asyncInspects(shown),
+      });
     }
-    return fullyMatched;
+    return rtest(answer);
   }
 
   /** @noRailsEquivalent PERMANENT */
   async awaitComparisons(): Promise<void> {
-    for (const { answers, unexpected, shown } of this.#comparisons.splice(0)) {
-      for (const answer of await answers) {
-        if (answer.status === "rejected") throw answer.reason;
-        if (rtest(answer.value)) continue;
-        const inspected: string[] = [];
-        for (const obj of shown) inspected.push(await muPpAsync(obj));
-        throw new MockExpectationError(`${unexpected} ${inspected.join(" vs ")}`);
+    for (const { answer, message, relations } of this.#comparisons.splice(0)) {
+      if (rtest(await answer.value())) continue;
+      let error = message;
+      for (const relation of relations) {
+        const inspected = String(await relation.inspect());
+        error = error.replaceAll(rbAnyToS(relation), () => inspected);
       }
+      throw new MockExpectationError(error);
     }
   }
 }
@@ -455,8 +453,7 @@ function caseEqual(expected: unknown, actual: unknown): unknown {
     if (expected.prototype === undefined) return expected(actual) as unknown;
     return actual instanceof expected;
   }
-  if (Array.isArray(expected) && isRecords(actual)) return rbEqual(actual, expected);
-  return rbEqual(expected, actual);
+  return equal(expected, actual);
 }
 
 function assertEqual(expected: unknown, actual: unknown, message: string): void {
