@@ -94,11 +94,6 @@ export function buildRailsManifest(
   return { version, entities };
 }
 
-/**
- * The superclass a gem reads from its configuration, as the gem sets it:
- * vendor/devise/v5.0.4/lib/devise.rb:243 and :249, vendor/inertia_rails/v3.24.0/lib/inertia_rails/configuration.rb:59
- * and vendor/inertia_rails/v3.24.0/lib/inertia_rails/devtools/config.rb:15.
- */
 const CONFIGURED_SUPERCLASSES: Readonly<Record<string, string>> = {
   DeviseController: "ApplicationController",
   "Devise::Mailer": "ActionMailer::Base",
@@ -106,7 +101,12 @@ const CONFIGURED_SUPERCLASSES: Readonly<Record<string, string>> = {
   "InertiaRails::Devtools::EntriesController": "ActionController::API",
 };
 
-/** The public classes and modules of each gem that the units of `gems` port, with the names of their methods. */
+/**
+ * The public classes and modules of each gem that the units of `gems` port, with the names of their methods.
+ * `CONFIGURED_SUPERCLASSES` is what a gem reads from its configuration, as the gem sets it:
+ * vendor/devise/v5.0.4/lib/devise.rb:243 and :249, vendor/inertia_rails/v3.24.0/lib/inertia_rails/configuration.rb:59
+ * and vendor/inertia_rails/v3.24.0/lib/inertia_rails/devtools/config.rb:15.
+ */
 export function gemEntities(
   { packages }: Pick<ApiManifest, "packages">,
   gems: Readonly<Record<string, string>>,
