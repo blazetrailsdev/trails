@@ -1894,7 +1894,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
   const iterated = (type: Text): Text => taken("Iterable<infer __R>", type);
   const at = (type: Text, key: string | number): Text =>
     type &&
-    `([${key}, ${type}] extends [infer __K, infer __L] ? __K extends keyof __L ? __L[__K] : __K extends string ? unknown : __L extends Iterable<infer __R> ? __R : unknown : never)`;
+    `([${key}, ${type}] extends [infer __K, infer __L] ? ${isClassRead ? "0 extends 1 & __L ? any : " : ""}__K extends keyof __L ? __L[__K] : __K extends string ? unknown : __L extends Iterable<infer __R> ? __R : unknown : never)`;
   const landedIn = (target: ts.Node, isThrough: boolean): string | undefined => {
     const node = wrapping(target);
     const { parent } = node;
@@ -2287,7 +2287,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
   };
   const memberOfClass = (holder: string, name: string, type: string, absent = ""): string => {
     const key = JSON.stringify(name);
-    return `(${holder} extends infer __H ? 0 extends 1 & __H ? any : __H extends { ${key}: ${type} } ? __R : __H extends { ${key}?: ${type} } ? __R${absent} : unknown : never)`;
+    return `(${holder} extends infer __H ? 0 extends 1 & __H ? any : __H extends { ${key}?: infer __F } ? 0 extends 1 & __F ? any : __H extends { ${key}: ${type} } ? __R : __H extends { ${key}?: ${type} } ? __R${absent} : unknown : unknown : never)`;
   };
   const nativeProperty = (name: string, isStatic: boolean): Text => {
     const prototype = isStatic ? Function.prototype : Object.prototype;
@@ -2407,8 +2407,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       const signature = isEarlierOverload(name, node.arguments)
         ? "{ (...args: any): infer __R; (...args: any): any }"
         : "(...args: any) => infer __R";
-      if (!isOfClass(holder)) return member(holder, name, signature);
-      return unlessAny(type!, memberOfClass(holder, name, signature));
+      return (isOfClass(holder) ? memberOfClass : member)(holder, name, signature);
     }
     if (ts.isNewExpression(node)) {
       const cls = classNamed(node.expression);
