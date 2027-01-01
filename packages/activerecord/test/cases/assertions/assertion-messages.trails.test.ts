@@ -26,6 +26,10 @@ import { Data, Struct } from "@blazetrails/ruby-compat/struct";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import type { ConnectionPool } from "../../../lib/connection-adapters/abstract/connection-pool.js";
+import {
+  raiseOnAssignToAttrReadonly,
+  setRaiseOnAssignToAttrReadonly,
+} from "../../../lib/active-record.js";
 import { Rollback } from "../../../lib/errors.js";
 import { Author } from "../../models/author.js";
 import { College } from "../../models/college.js";
@@ -1429,6 +1433,38 @@ describe("assertCalledWith on a relation", () => {
           });
         }
       });
+    });
+
+    it("compares an association whose target holds a record with a readonly attribute", async () => {
+      const previousValue = raiseOnAssignToAttrReadonly();
+      setRaiseOnAssignToAttrReadonly(true);
+      try {
+        class ReadonlyEntrant extends Entrant {
+          static {
+            this.tableName = "entrants";
+            this.attrReadonly("name");
+          }
+        }
+        class CourseWithReadonly extends Course {
+          static {
+            this.tableName = "courses";
+            this.hasMany("entrants", { anonymousClass: ReadonlyEntrant, foreignKey: "course_id" });
+          }
+        }
+        const course = await CourseWithReadonly.find(1);
+        const association = (course as unknown as Record<string, Author["posts"]>).entrants;
+        const rows = await ReadonlyEntrant.where({ course_id: 1 }).order("id");
+        const record = (await ReadonlyEntrant.find(rows[0].id)) as unknown as Post;
+        association.target.push(record);
+        await assertCalledWith(object, "foo", [[...rows]], {}, async () => {
+          object.foo(association);
+          await Entrant.where({ id: record.id }).updateAll({ name: "changed" });
+          await record.reload();
+        });
+        expect((await association.records())[0]).toBe(record);
+      } finally {
+        setRaiseOnAssignToAttrReadonly(previousValue);
+      }
     });
 
     it("drops the rows of the call where the block resets before it preloads", async () => {

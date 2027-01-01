@@ -314,26 +314,21 @@ function mergeAtCall(
     (record.isPersisted() ? memory : destroyed).push(record);
     const row = rows.find((row) => rbEqual(row, record));
     if (!row) continue;
-    const names = Object.keys(row.attributes).filter((name) => Object.hasOwn(attributes, name));
-    const pick = (values: Record<string, unknown>, names: string[]) =>
-      Object.fromEntries(names.map((name) => [name, values[name]]));
-    shown.push([
-      row,
-      {
-        ...row.attributes,
-        ...pick(
-          attributes,
-          changed.filter((name) => names.includes(name)),
-        ),
-      },
-    ]);
-    const live = record.attributes;
+    const { attributes: queried } = row;
+    const klass = row.constructor as unknown as { isReadonlyAttribute(name: string): boolean };
+    const { attributes: live } = record;
+    const names = Object.keys(queried).filter(
+      (name) =>
+        Object.hasOwn(attributes, name) &&
+        !klass.isReadonlyAttribute(name) &&
+        (changed.includes(name) || !rbEqual(live[name], attributes[name])),
+    );
+    const pick = (value: (name: string) => unknown) =>
+      Object.fromEntries(names.map((name) => [name, value(name)]));
+    shown.push([row, pick((name) => (changed.includes(name) ? attributes : queried)[name])]);
     writeAttributes(
       row,
-      pick(
-        live,
-        names.filter((name) => changed.includes(name) || !rbEqual(live[name], attributes[name])),
-      ),
+      pick((name) => live[name]),
     );
   }
   const merged = association
