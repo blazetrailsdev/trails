@@ -1611,6 +1611,12 @@ describe("a layout yield in an output tag", () => {
       ["nope as {\n a: 1\n yield: string }", "nope as {\n a: 1\n yield: string }"],
       ["new (class { yield() { return 1 } })()", "new (class { yield() { return 1 } })()"],
       ["new (class { yield()\n { return 1 } })()", "new (class { yield()\n { return 1 } })()"],
+      ["new (class { @dec yield() {} })()", "new (class { @dec yield() {} })()"],
+      [
+        "new (class { @a.b(1) static yield() {} })()",
+        "new (class { @a.b(1) static yield() {} })()",
+      ],
+      ["class { abstract yield(): string }", "class { abstract yield(): string }"],
       ["new (class { a() {} static yield = 1 })()", "new (class { a() {} static yield = 1 })()"],
       [
         "new (class { contentFor(a) { return 1 } })()",

@@ -295,10 +295,16 @@ function ownYieldBodies(code: string, prior: string): Set<number> {
 }
 
 const MEMBER_START_RE =
-  /[{},;]\s*(?:(?:get|set|async|static|readonly|public|private|protected|override|accessor)(?![\w$])\s*)*\*?\s*$/;
+  /[{},;]\s*(?:(?:(?:get|set|async|static|readonly|public|private|protected|override|accessor|abstract|declare)(?![\w$])|@[\w$.]+(?:\([^()]*\))?)\s*)*\*?\s*$/;
 
-function isPropertyName(code: string, prior: string, at: number): boolean {
-  const { whole, groups, substitutions } = scanned(code, prior);
+function isPropertyName(read: Scanned, prior: string, at: number): boolean {
+  const { closed, code, whole, groups, substitutions } = read;
+  const rest = code.slice(at);
+  const open = /^[\w$]+\s*\??\s*\(/.exec(rest);
+  const close = open === null ? undefined : closed.get(at + open[0].length - 1);
+  const body = close === undefined ? "" : code.slice(close + 1);
+  const isField = /^[\w$]+\s*(?:\??\s*:|=(?![=>]))/.test(rest);
+  if (!isField && !/^[\w$]+\s*[,}]/.test(rest) && !/^\s*[:{]/.test(body)) return false;
   const head = whole.slice(0, prior.length + at);
   const startsLine = /\n\s*$/.test(head) && !CONTINUES_AFTER_RE.test(head.trimEnd());
   if (!startsLine && !MEMBER_START_RE.test(head)) return false;
@@ -307,25 +313,21 @@ function isPropertyName(code: string, prior: string, at: number): boolean {
     ([open, close]) => open < at && at < close && prior.length + open > brace,
   );
   if (whole[brace] !== "{" || isSubstituted) return false;
-  if (isObject(whole, groups, brace)) return true;
-  const rest = whole.slice(head.length);
-  if (/^[\w$]+\s*(?:\??\s*:|=(?![=>]))/.test(rest)) return true;
-  const open = /^[\w$]+\s*\??\s*\(/.exec(rest);
-  if (open === null) return false;
-  const close = closedBrackets(whole).get(head.length + open[0].length - 1);
-  const body = classStart(whole, groups, brace) === null ? /^\s*:|^[^\S\n]*\{/ : /^\s*[:{]/;
-  return close !== undefined && body.test(whole.slice(close + 1));
+  if (isField || isObject(whole, groups, brace)) return true;
+  if (/^\s*:|^[^\S\n]*\{/.test(body)) return true;
+  return body !== "" && classStart(whole, groups, brace) !== null;
 }
 
 export function awaitFlowReads(
   code: string,
   prior = "",
-  mask: boolean[] = codeMask(code, [], new Map(), prior),
+  read: Scanned = scanned(code, prior),
   start = 0,
   end = code.length,
   bodies: Set<number> = ownYieldBodies(code, prior),
   isOwnYield = /yield/.test(code) && isInGenerator(prior),
 ): string {
+  const { mask } = read;
   let out = "";
   let depth = 0;
   let functionDepth: number | null = null;
@@ -345,9 +347,9 @@ export function awaitFlowReads(
     FLOW_READ_RE.lastIndex = i;
     const isRead = functionDepth === null && !(isOwnYield && code.startsWith("yield", i));
     const m = isRead ? FLOW_READ_RE.exec(code) : null;
-    if (m !== null && isPropertyName(code, prior, i)) {
+    if (m !== null && isPropertyName(read, prior, i)) {
       const name = m[1] ?? m[0];
-      const isShorthand = /^\s*[,}]/.test(withoutComments(code).slice(i + name.length));
+      const isShorthand = /^\s*[,}]/.test(read.code.slice(i + name.length));
       out += isShorthand ? `${name}: (await ${name})` : name;
       i += name.length;
       continue;
@@ -366,7 +368,7 @@ export function awaitFlowReads(
       }
       if (close < end) {
         const from = i + m[0].length;
-        const args = awaitFlowReads(code, prior, mask, from, close, bodies, isOwnYield);
+        const args = awaitFlowReads(code, prior, read, from, close, bodies, isOwnYield);
         out += `(await ${m[1] === "yield" ? "_(" : m[0]}${args}))`;
         i = close + 1;
         continue;
@@ -2703,11 +2705,12 @@ function blockCall(value: string, prior = "§="): string {
 
 function sectionCalls(value: string, prior: string): string {
   if (!value.includes("yield")) return value;
-  const { mask, whole } = scanned(value, prior);
+  const read = scanned(value, prior);
+  const { mask, whole } = read;
   return value.replace(/(?<![\w$.])yield(?=\s*\()/g, (word, at: number) =>
     mask[at] &&
     !isInGenerator(whole.slice(0, prior.length + at)) &&
-    !isPropertyName(value, prior, at)
+    !isPropertyName(read, prior, at)
       ? "_"
       : word,
   );

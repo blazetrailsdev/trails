@@ -403,6 +403,7 @@ describe("virtualizeTse", () => {
         "nope as { readonly yield: string }",
         "new (class { yield() { return 1 } })()",
         "new (class { contentFor(a) { return 1 } })()",
+        "new (class { @dec contentFor(a) { return 1 } })()",
         "new (class { contentFor(a)\n { return 1 } })()",
       ]) {
         expectAppended(`${tag} `, tag);
