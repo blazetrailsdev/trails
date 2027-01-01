@@ -95,6 +95,8 @@ export const es = {
           "No ha pasado nada: se canceló la ventana del navegador o se agotó el tiempo. Puedes volver a intentarlo.",
         exists: "Este dispositivo ya tiene una clave de acceso para esta cuenta.",
         failed: "No ha funcionado. Recarga la página y vuelve a intentarlo.",
+        insecure:
+          "Las claves de acceso no funcionan en esta dirección. Necesitan HTTPS y un nombre de dominio, o localhost.",
         unsupported: "Este navegador no admite claves de acceso.",
       },
     },

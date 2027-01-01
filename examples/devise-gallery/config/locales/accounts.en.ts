@@ -51,6 +51,8 @@ export const en = {
           "Nothing happened: the browser's prompt was cancelled, or ran out of time. You can try again.",
         exists: "This device already has a passkey for this account.",
         failed: "That did not work. Reload the page and try again.",
+        insecure:
+          "Passkeys do not work at this address. They need HTTPS and a domain name, or localhost.",
         unsupported: "This browser does not support passkeys.",
       },
     },

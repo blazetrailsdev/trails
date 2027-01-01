@@ -7,13 +7,17 @@ function say(element, reason) {
 document.addEventListener("submit", ({ target }) => say(target));
 
 document.addEventListener("webauthn:unsupported", ({ target }) => {
-  say(target, "unsupported");
+  say(target, globalThis.isSecureContext ? "unsupported" : "insecure");
   for (const button of target.querySelectorAll("[type=submit]")) button.disabled = true;
 });
 
 document.addEventListener("webauthn:prompt:error", (event) => {
   const { error } = event.detail;
-  const reasons = { NotAllowedError: "cancelled", InvalidStateError: "exists" };
+  const reasons = {
+    NotAllowedError: "cancelled",
+    InvalidStateError: "exists",
+    SecurityError: "insecure",
+  };
   if (say(event.target, reasons[error.name] ?? "failed")) event.preventDefault();
   if (!(error.name in reasons)) console.warn(error);
 });

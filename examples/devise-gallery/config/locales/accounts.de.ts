@@ -82,6 +82,8 @@ export const de = {
           "Es ist nichts passiert: Die Abfrage des Browsers wurde abgebrochen oder ist abgelaufen. Sie können es erneut versuchen.",
         exists: "Dieses Gerät hat bereits einen Passkey für dieses Konto.",
         failed: "Das hat nicht funktioniert. Laden Sie die Seite neu und versuchen Sie es erneut.",
+        insecure:
+          "Passkeys funktionieren unter dieser Adresse nicht. Sie brauchen HTTPS und einen Domainnamen oder localhost.",
         unsupported: "Dieser Browser unterstützt keine Passkeys.",
       },
     },

@@ -166,7 +166,9 @@ async function tour(locale: string): Promise<Map<string, string[]>> {
   const prompt = page.nodes("[data-passkey-prompt]")[0];
   seen.set(
     "prompt",
-    ["cancelled", "exists", "failed", "unsupported"].map((reason) => prompt.get(`data-${reason}`)!),
+    ["cancelled", "exists", "failed", "insecure", "unsupported"].map((reason) =>
+      prompt.get(`data-${reason}`)!,
+    ),
   );
   const device = new FakeClient("http://www.example.com");
   const addPasskey = async (name: string) => {

@@ -1,4 +1,5 @@
 import { I18n } from "@blazetrails/activesupport";
+import { en } from "@blazetrails/devise-webauthn/config/locales/en.js";
 import { FakeAuthenticator } from "@blazetrails/webauthn/fake-authenticator.js";
 import { FakeClient } from "@blazetrails/webauthn/fake-client.js";
 import { WebAuthn } from "@blazetrails/webauthn";
@@ -49,10 +50,10 @@ describe("PasskeysTest", () => {
   const accountHandle = async () =>
     WebAuthn.configuration().encoder.decode(String((await account()).webauthn_id));
 
-  const answer = async (client = device) => {
+  const answer = async (client = device, signCount: number | null = null) => {
     const challenge = await challengeFrom("/passkey-users/passkey_authentication_options");
     const userHandle = await accountHandle();
-    return JSON.stringify(client.get({ challenge, userVerified: true, userHandle }));
+    return JSON.stringify(client.get({ challenge, userVerified: true, userHandle, signCount }));
   };
 
   const signInWith = async (publicKeyCredential: string, scope = "passkey-users") => {
@@ -137,7 +138,7 @@ describe("PasskeysTest", () => {
     await signUp();
     await addPasskey();
     await signOut();
-    const sent = await answer();
+    const sent = await answer(device, 0);
     const cookies = { ...t.cookies.toHash() };
     expect(await signInWith(sent)).toBe(`passkey_user: ${EMAIL}`);
 
@@ -236,21 +237,17 @@ describe("PasskeysTest", () => {
   });
 
   it("has every message of the gem in each language", () => {
-    const keys = (value: unknown, path = ""): string[] =>
-      typeof value === "object" && value != null
-        ? Object.entries(value).flatMap(([key, child]) => keys(child, `${path}.${key}`))
-        : [path];
-    const own = Object.entries({
-      passkeys: ["passkey_created", "passkey_deleted"],
-      failure: ["passkey_not_found", "passkey_verification_failed", "passkey_deletion_failed"],
-    }).flatMap(([group, names]) => names.map((name) => `devise.${group}.${name}`));
-    for (const locale of ["es", "fr", "de", "ja"]) {
-      const security = "devise.second_factor_webauthn_credentials";
-      expect(keys(I18n.t(security, { locale })).sort()).toEqual(
-        keys(I18n.t(security, { locale: "en" })).sort(),
+    const keys = (value: object, path: string): string[] =>
+      Object.entries(value).flatMap(([key, child]) =>
+        typeof child === "string" ? [`${path}.${key}`] : keys(child as object, `${path}.${key}`),
       );
-      for (const key of own) {
-        expect(I18n.t(key, { locale }), `${locale}.${key}`).not.toBe(I18n.t(key, { locale: "en" }));
+    const messages = keys(en.devise, "devise");
+    expect(messages).toHaveLength(14);
+    for (const locale of ["es", "fr", "de", "ja"]) {
+      for (const key of messages) {
+        const message = I18n.t(key, { locale, default: "" });
+        expect(message, `${locale}.${key}`).not.toBe("");
+        expect(message, `${locale}.${key}`).not.toBe(I18n.t(key, { locale: "en" }));
       }
     }
   });

@@ -88,6 +88,8 @@ export const fr = {
           "Rien ne s'est passé : la fenêtre du navigateur a été annulée, ou le délai a expiré. Vous pouvez réessayer.",
         exists: "Cet appareil a déjà une clé d'accès pour ce compte.",
         failed: "Cela n'a pas fonctionné. Rechargez la page et réessayez.",
+        insecure:
+          "Les clés d'accès ne fonctionnent pas à cette adresse. Il leur faut HTTPS et un nom de domaine, ou localhost.",
         unsupported: "Ce navigateur ne prend pas en charge les clés d'accès.",
       },
     },
