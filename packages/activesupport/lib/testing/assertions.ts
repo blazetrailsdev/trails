@@ -1311,46 +1311,66 @@ function nestedRecords(
   return found;
 }
 
+function isQueried(relation: Records, other: unknown): boolean {
+  return (
+    Array.isArray(other) ||
+    "proxyAssociation" in relation ||
+    (isRecords(other) && "proxyAssociation" in other)
+  );
+}
+
 /** @noRailsEquivalent PERMANENT */
 export function equal(
   exp: unknown,
   act: unknown,
   { atCall = false }: { atCall?: boolean } = {},
-): unknown {
-  const comparisons: (() => unknown)[] = [];
-  const relations = [...nestedRecords([exp, act])];
-  let result: unknown;
+): boolean | undefined | Promise<boolean | undefined> {
+  const comparisons: { compare: () => unknown; locked?: Records }[] = [];
+  let result = false;
   try {
     result = withMethod(
-      relations,
+      [...nestedRecords([exp, act])],
       "equals",
       (self, equals, [other]) => {
         const operand = Array.isArray(other) ? [...(other as unknown[])] : other;
-        comparisons.push(() => equals.call(self, operand));
+        const relation = self as Records;
+        comparisons.push({
+          compare: () => equals.call(relation, operand),
+          locked: atCall && isQueried(relation, operand) ? relation : undefined,
+        });
         return true;
       },
       () => rbEqual(exp, act),
     );
   } catch (error) {
     if (comparisons.length === 0) throw error;
-    comparisons.push(() => {
-      throw error;
+    comparisons.push({
+      compare: () => {
+        throw error;
+      },
     });
   }
-  const compare = (start = 0): unknown => {
-    for (let i = start; i < comparisons.length; i++) {
-      const answer = comparisons[i]();
-      if (answer instanceof Promise) {
-        return answer.then((equals) => (isFalsy(equals) ? equals : compare(i + 1)));
-      }
-      if (isFalsy(answer)) return answer;
+  comparisons.push({ compare: () => result });
+
+  let answer: unknown = true;
+  for (const { compare, locked } of comparisons) {
+    const previous = answer;
+    if (isFalsy(previous)) break;
+    const settled = previous instanceof Promise ? Promise.allSettled([previous]) : null;
+    const next = () =>
+      settled
+        ? settled.then(([outcome]) => {
+            if (outcome.status === "rejected") throw outcome.reason;
+            return isFalsy(outcome.value) ? outcome.value : compare();
+          })
+        : compare();
+    if (locked) {
+      answer = locked.model.connectionPool().withConnectionSync((c) => c.lock.synchronize(next));
+    } else {
+      answer = next();
     }
-    return result;
-  };
-  if (!atCall || comparisons.length === 0) return compare();
-  return relations[0].model
-    .connectionPool()
-    .withConnectionSync((c) => c.lock.synchronize(() => compare()));
+  }
+  return answer as boolean | undefined | Promise<boolean | undefined>;
 }
 
 function equalAsync(exp: unknown, act: unknown): unknown {

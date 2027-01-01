@@ -26,6 +26,7 @@ import { Data, Struct } from "@blazetrails/ruby-compat/struct";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Author } from "../../models/author.js";
+import { Course } from "../../models/course.js";
 import { Post } from "../../models/post.js";
 import { fixtures } from "../../support/use-fixtures.js";
 
@@ -735,15 +736,57 @@ describe("assertCalledWith on a relation", () => {
   });
 
   it("does not query a relation after the first unequal one", async () => {
-    const relation = await Post.where({ id: 1 }).load();
     const unqueried = Post.where({ id: 2 });
     const mock = new Mock();
-    mock.expect("call", null, [[[], []]]);
-    const sql = await self().captureSql({}, async () => {
-      mock.call([relation, unqueried]);
-      await expect(mock.awaitComparisons()).rejects.toThrow(MockExpectationError);
+    mock.expect("call", null, [[[], [await Post.find(2)]]]);
+    mock.call([Post.where({ id: 1 }), unqueried]);
+    await expect(mock.awaitComparisons()).rejects.toThrow(MockExpectationError);
+    expect(unqueried.loaded).toBe(false);
+  });
+
+  describe("relations of two databases", () => {
+    fixtures(["courses"]);
+
+    const posts = () => Post.where({ id: 1 });
+    const courses = () => Course.where({ id: 1 });
+
+    it("compares each with the rows as they were at the call", async () => {
+      const held = [[await Post.find(1)], [await Course.find(1)]];
+      await assertCalledWith(object, "foo", [held], {}, async () => {
+        object.foo([posts(), courses()]);
+        await Course.deleteAll();
+        await Post.deleteAll();
+      });
     });
-    expect(sql).toHaveLength(1);
+
+    it("compares arguments that hold them in opposite orders", async () => {
+      const post = [await Post.find(1)];
+      const course = [await Course.find(1)];
+      const expected = [
+        [post, course],
+        [course, post],
+      ];
+      await assertCalledWith(object, "foo", expected, {}, async () => {
+        object.foo([posts(), courses()], [courses(), posts()]);
+        await Course.deleteAll();
+      });
+    });
+  });
+
+  it("answers at once for two relations while a query holds the connection", async () => {
+    const loading = Post.where({ id: 1 }).loadAsync();
+    assertCalledWith(object, "foo", [Post.all()], {}, () => void object.foo(Post.all()));
+    await loading.load();
+
+    const expected = [[await Post.find(1)], Post.all()];
+    let returned = false;
+    await expect(
+      assertCalledWith(object, "foo", expected, {}, async () => {
+        object.foo(Post.where({ id: 1 }), Post.limit(1));
+        returned = true;
+      }),
+    ).rejects.toThrow(MockExpectationError);
+    expect(returned).toBe(false);
   });
 
   it("compares a container as it was when the method was called", async () => {
