@@ -1,3 +1,4 @@
+import * as path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import ts from "typescript-5";
 import { appModelsPlugin, init } from "../../lib/ts-plugin.js";
@@ -99,10 +100,11 @@ describe("activerecord-cli ts-plugin inputs", () => {
   });
 
   it("re-types a subclass after its parent's state machine changes in another file", () => {
-    const car = "/app/app/models/car.ts";
-    const vehicle = "/app/app/models/vehicle.ts";
+    const root = path.resolve(import.meta.dirname, "../..");
+    const car = `${root}/app/models/car.ts`;
+    const vehicle = `${root}/app/models/vehicle.ts`;
     const files: Record<string, string> = {
-      "/app/app/models/application-record.ts":
+      [`${root}/app/models/application-record.ts`]:
         'import { Base } from "@blazetrails/activerecord";\nexport class ApplicationRecord extends Base {}\n',
       [vehicle]:
         'import { ApplicationRecord } from "./application-record.js";\nexport default class Vehicle extends ApplicationRecord {\n  static {\n    this.stateMachine("status", { namespace: "n" }, (m) => { m.event("e"); });\n  }\n}\n',
@@ -122,7 +124,7 @@ describe("activerecord-cli ts-plugin inputs", () => {
     init({ typescript: ts }).create({
       languageService: {} as ts.LanguageService,
       languageServiceHost: host,
-      project: { getCurrentDirectory: () => "/app" },
+      project: { getCurrentDirectory: () => root },
       config: {},
     });
     const text = (): string => {
@@ -135,7 +137,7 @@ describe("activerecord-cli ts-plugin inputs", () => {
     versions[vehicle] = ++edits;
     expect(host.getScriptVersion(car)).not.toBe(before);
     expect(text()).toContain('name: "phase"; action: "save"; state: never');
-    files["/app/app/models/admin/vehicle.ts"] = files[vehicle].replace("./", "../");
+    files[`${root}/app/models/admin/vehicle.ts`] = files[vehicle].replace("./", "../");
     edits++;
     expect(text()).toContain("interface Car extends");
     expect(text()).not.toContain('name: "phase"');
@@ -465,7 +467,7 @@ describe("activerecord-cli ts-plugin inputs", () => {
       modelKeys,
       modelRegistry: modelKeys,
       schemaColumnsByTable: parseSchemaTs(schema.text, schema.path),
-      inheritedStateMachines: ts5.stateMachines,
+      inheritedDeclarations: ts5.inherited,
     });
     expect(ts5.models.size).toBe(11);
     for (const file of ts5.models) {

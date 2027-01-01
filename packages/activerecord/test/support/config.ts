@@ -143,7 +143,7 @@ export function settingsUrl(scheme: "postgres" | "mysql", settings: ServerSettin
   }
 
   const base = `mysql://${auth}${host}:${port}/${database}`;
-  return socket === undefined ? base : `${base}?socketPath=${encodeURIComponent(socket)}`;
+  return socket === undefined ? base : `${base}?socket=${encodeURIComponent(socket)}`;
 }
 
 export function postgresUrl(read: EnvReader = getEnv): string {

@@ -101,6 +101,21 @@ const FILES: Record<string, string> = {
     "async function* y() { const r: number = yield 'a'; take(yield 'a'); for await (const x of [r]) take(yield x) } void y; async function* z(): AsyncGenerator<number, void, 'p' | 'q'> { const r: 'p' | 'q' = yield 1; void r } void z;",
     "(await f('n', await h())).push(1); (await k()).length.nope %>",
   ].join("\n"),
+  "app/views/tags/finally.html.tse": [
+    "<% const later = async (n: number) => n; const times = (n: number, block: (i: number) => unknown): void => { block(n) }; const done = (): void => {};",
+    "const g = () => { times(1, (i) => { %><%= later(i) %><% }) };",
+    "async function f(n: 'a' | 'b'): Promise<string> { try { switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { done() } }",
+    "async function w(n: 'a' | 'b'): Promise<string> { try { switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { done(); await later(1); done() } }",
+    "async function s(n: 'a' | 'b'): Promise<string> { %>x<% try { switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { done(); %>y<%= n %><% done() } }",
+    "const k = { async m(n: 'a' | 'b'): Promise<string> { try { switch (n) { case 'a': return 'a'; case 'b': return 'b' } } catch { return 'c' } finally { g() } } };",
+    "function h(n: 'a' | 'b'): string { try { switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { g() } } void [f, w, s, k, h] %>",
+  ].join("\n"),
+  "app/views/tags/no-return.html.tse": [
+    "<% const later = async (n: number) => n; const times = (n: number, block: (i: number) => unknown): void => { block(n) }; const done = (): void => {};",
+    "const g = () => { times(1, (i) => { %><%= later(i) %><% }) }; g();",
+    "async function f(n: 'a' | 'b' | 'c'): Promise<string> { try { switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { done() } }",
+    "async function s(n: 'a' | 'b' | 'c'): Promise<string> { %>x<% try { switch (n) { case 'a': return 'a'; case 'b': return 'b' } } finally { done() } } void [f, s] %>",
+  ].join("\n"),
   "app/views/tags/answers.html.tse": [
     "<% const later = async <T,>(v: T): Promise<T> => v; const val = <T,>(block: () => T): T => block();",
     "const num = (block: (i: number) => number): number => block(1); const lit = (block: () => 'a' | 'b'): string => block();",
@@ -192,6 +207,18 @@ describe("buildViews typing against actionview", () => {
   it("types an async function's body as written where it waits for a function's block", () => {
     expect(reported("bodies")).toEqual([
       "bodies: Property 'nope' does not exist on type 'number'.",
+    ]);
+  });
+
+  it("reads an exhaustive switch in an author's own try/finally as the end of a function", () => {
+    expect(reported("finally")).toEqual([]);
+  });
+
+  it("reports a function that lacks a final return in an author's own try/finally", () => {
+    const message = "Function lacks ending return statement and return type does not include";
+    expect(reported("no-return")).toEqual([
+      `no-return: ${message} 'undefined'.`,
+      `no-return: ${message} 'undefined'.`,
     ]);
   });
 

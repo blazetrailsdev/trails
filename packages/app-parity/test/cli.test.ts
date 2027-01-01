@@ -1607,6 +1607,46 @@ INSERT INTO "schema_migrations" (version) VALUES ('20260102030405');`,
     ]);
   });
 
+  it.each([
+    ["int4range", "1...10", "new Range(1, 10, true)", "new Range(1, 10)"],
+    ["int4range", "1..10", "new Range(1, 10)", "new Range(1, 11)"],
+    ["int8range", "1...9223372036854775807", "new Range(1n, 9223372036854775807n, true)", "1"],
+    ["int4range", "nil...10", "new Range(null, 10, true)", "new Range(0, 10, true)"],
+    ["int4range", "1..nil", "new Range(1, null)", "new Range(null, 1)"],
+    ["numrange", '"1.5"...::Float::INFINITY', 'new Range("1.5", null, true)', '"1.5"'],
+    [
+      "numrange",
+      "-::Float::INFINITY..::Float::INFINITY",
+      "new Range(-Infinity, Infinity)",
+      "new Range(null, null)",
+    ],
+    [
+      "daterange",
+      '"2024-01-01"...::Float::INFINITY',
+      'new Range("2024-01-01", null, true)',
+      'new Range(null, "2024-01-01", true)',
+    ],
+    ["daterange", 'nil.."2024-01-01"', 'new Range(null, "2024-01-01")', "null"],
+    [
+      "tsrange",
+      '"2024-01-01 00:00:00"..."2025-01-01 00:00:00"',
+      'new Range("2024-01-01 00:00:00", "2025-01-01 00:00:00", true)',
+      'new Range("2024-01-01 00:00:00", "2025-01-01 00:00:01", true)',
+    ],
+    ["binary", String.raw`"\e\x00\xFF"`, "new Uint8Array([27, 0, 255])", "new Uint8Array([27, 0])"],
+    ["binary", String.raw`"\e\x00"`, "new Uint8Array([27, 0])", String.raw`"\\e"`],
+    ["binary", String.raw`"\xC3\xA9"`, "new Uint8Array([195, 169])", "new Uint8Array([233])"],
+    ["binary", '"aA"', '"aA"', '"Aa"'],
+  ])("matches a %s default of %s", async (type, rails, port, other) => {
+    const inTable = (ruby: string, ts: string) =>
+      compare(
+        `create_table("a", id: false) { |t| t.${type} "c", default: ${ruby} }`,
+        `await ctx.createTable("a", { id: false }, (t) => { t.${type}("c", { default: ${ts} }); });`,
+      );
+    expect(open(await inTable(rails, port))).toEqual([]);
+    expect(open(await inTable(rails, other))).toEqual([expect.stringMatching(/^a\.c: default: /)]);
+  });
+
   it("reads a datetime of a schema older than 7.0 as having no precision", async () => {
     const rails = `create_table "a" do |t|
          t.datetime "x", precision: 6

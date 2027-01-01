@@ -26,11 +26,11 @@ import type { MacroBlock } from "./type-virtualization/model-macros.js";
 import type { SchemaColumnValue } from "./type-virtualization/synthesize.js";
 import {
   declaresInherited,
-  inheritedStateMachines,
-  stateMachineClasses,
-  type InheritedStateMachines,
-  type StateMachineClasses,
-} from "./type-virtualization/state-machines.js";
+  inheritedDeclarations,
+  declaringClasses,
+  type InheritedDeclarations,
+  type DeclaringClasses,
+} from "./type-virtualization/inherited-declarations.js";
 import { includesOf } from "./type-virtualization/included-calls.js";
 import { readTimeZoneAwareAttributes } from "./type-virtualization/time-zone-aware-attributes.js";
 
@@ -59,7 +59,7 @@ type Columns = Record<string, Record<string, SchemaColumnValue>>;
 type AppModelsPlugin = TscPlugin & {
   mailers: ReadonlySet<string>;
   models: ReadonlySet<string>;
-  stateMachines: ReadonlyMap<string, InheritedStateMachines>;
+  inherited: ReadonlyMap<string, InheritedDeclarations>;
   fixtureCallers: ReadonlySet<string>;
   urlHelpersCallers: ReadonlySet<string>;
   macros: readonly string[];
@@ -144,16 +144,19 @@ function toVirtual(v: Virtualized, pos: number): number {
 interface Caches {
   extends: ModuleCache;
   schema?: { path: string; text: string; columns: Columns };
-  stateMachines?: Map<string, { text: string; classes: StateMachineClasses }>;
+  declaringClasses?: Map<string, { text: string; classes: DeclaringClasses }>;
   constantTables?: Map<string, { text: string; rows: ConstantTableRows }>;
   urlHelpers?: { text: string; included: UrlHelpersIncluded };
   modelMacros?: Parameters<typeof registeredMacros>[1];
 }
 
-function stateMachinesKey(stateMachines: AppModelsPlugin["stateMachines"] = new Map()): string {
-  return JSON.stringify([...stateMachines], (_key, value: unknown) => {
+function inheritedKey(inherited: AppModelsPlugin["inherited"] = new Map()): string {
+  return JSON.stringify([...inherited], (_key, value: unknown) => {
     if (typeof value === "function") return { block: (value as MacroBlock)() };
     if (value === undefined) return { undefined: true };
+    const [symbol] = Object.getOwnPropertySymbols(Object(value));
+    if (symbol !== undefined)
+      return [(value as Record<symbol, unknown>)[symbol], Object.entries(value as object)];
     return typeof value === "symbol" ? { symbol: value.description } : value;
   });
 }
@@ -215,7 +218,7 @@ export function appModelsPlugin(
   }
   const urlHelpersIncluded = caches.urlHelpers.included;
   const urlHelpersCallers = new Set([...urlHelpersIncluded.keys()].map(classKeyFile));
-  const parsed = (caches.stateMachines ??= new Map());
+  const parsed = (caches.declaringClasses ??= new Map());
   for (const p of parsed.keys()) if (!files.has(p)) parsed.delete(p);
   const modules = withTypeScript(typescript, () => includesOf(link));
   const included = new Set(
@@ -223,18 +226,18 @@ export function appModelsPlugin(
   );
   const modelMacros =
     root === undefined ? undefined : registeredMacros(root, (caches.modelMacros ??= new Map()));
-  const usesStateMachines =
+  const usesInherited =
     included.size > 0 ||
     skipListWrites.size > 0 ||
     [...models].some((p) => declaresInherited(files.get(p)!, modelMacros));
-  const classesOf = (p: string): StateMachineClasses | undefined => {
+  const classesOf = (p: string): DeclaringClasses | undefined => {
     const text = files.get(p);
     if (text === undefined) return undefined;
     let cached = parsed.get(p);
     if (cached?.text !== text || included.has(p)) {
       const classes = withTypeScript(typescript, () => {
         using retained = tsParser().createSourceFile(p, text);
-        return stateMachineClasses(retained.sourceFile, link);
+        return declaringClasses(retained.sourceFile, link);
       });
       cached = { text, classes };
       if (!included.has(p) && !/\binclude\(|skipTimeZoneConversionForAttributes/.test(text))
@@ -242,16 +245,16 @@ export function appModelsPlugin(
     }
     return cached.classes;
   };
-  const keys = usesStateMachines ? superKeys : new Map();
-  const stateMachines = withTypeScript(typescript, () =>
-    inheritedStateMachines(keys, classesOf, skipListWrites, link, modelMacros),
+  const keys = usesInherited ? superKeys : new Map();
+  const inherited = withTypeScript(typescript, () =>
+    inheritedDeclarations(keys, classesOf, skipListWrites, link, modelMacros),
   );
   const mailers = new Set([...mailerKeys].map(classKeyFile));
   const arModels = createArModelsPlugin({
     modelKeys: new Set(superKeys.keys()),
     mailerKeys,
     modelFiles: models,
-    inheritedStateMachines: stateMachines,
+    inheritedDeclarations: inherited,
     modelRegistry: registry,
     defaultModels,
     schemaColumnsByTable: schema === undefined ? {} : caches.schema!.columns,
@@ -283,7 +286,7 @@ export function appModelsPlugin(
     ...plugin,
     models,
     mailers,
-    stateMachines,
+    inherited,
     fixtureCallers,
     urlHelpersCallers,
     macros: [...(modelMacros?.entries() ?? [])].map(([name, found]) => `${name}*${found.length}`),
@@ -436,7 +439,7 @@ export function init(modules: { typescript: typeof ts }): {
         const versioned = (paths: readonly string[]): string =>
           paths.map((f) => `${f}@${origGetVersion(f)}`).join(",");
         const tables = host.getScriptFileNames().filter((f) => isInput(f) && !isSource(f));
-        const version = `${versioned([schemaPath, prefixesPath, ...tables, ...fixtures])}:${[...(plugin?.models ?? []), ...(plugin?.mailers ?? [])].join(",")}:${timeZone}:${stateMachinesKey(plugin?.stateMachines)}:${plugin?.macros.join(",")}`;
+        const version = `${versioned([schemaPath, prefixesPath, ...tables, ...fixtures])}:${[...(plugin?.models ?? []), ...(plugin?.mailers ?? [])].join(",")}:${timeZone}:${inheritedKey(plugin?.inherited)}:${plugin?.macros.join(",")}`;
         current = { key, plugin, version };
         return current;
       };

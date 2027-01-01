@@ -4,6 +4,7 @@ import { mysqlSettings } from "../../../support/config.js";
 import { Base } from "../../../../lib/base.js";
 
 export {
+  MYSQL_TEST_CONFIG,
   MYSQL_TEST_URL,
   isMariaDb,
   mysqlVersion,

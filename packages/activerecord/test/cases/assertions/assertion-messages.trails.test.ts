@@ -296,6 +296,15 @@ describe("an assertion that compares a relation", () => {
     expect(() => assertEqual({ posts: relation() }, { posts: [] })).toThrow(TypeError);
   });
 
+  it("raises where a comparison of Struct members cannot be awaited", () => {
+    const S = Struct.new("posts");
+    const failing = () => assertEqual(new S(Post.all()), new S([]));
+    expect(failing).toThrow(TypeError);
+    expect(failing).toThrow("== answered a promise for a Struct member");
+    assertEqual(new S(Post.all()), new S(Post.all()));
+    assertNotEqual(new S(Post.all()), new S(Post.limit(1)));
+  });
+
   it("compares before with to: only once the value did not change", async () => {
     const strict = (value: number) => ({
       equals(other: { value: number }) {

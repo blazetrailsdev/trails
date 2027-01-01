@@ -280,6 +280,9 @@ describe("parseSchemaDefinition", () => {
           t.integer("role", { default: -1, null: false });
           t.datetime("at", { default: () => "now()", precision: null });
           t.jsonb("j", { default: { ["__proto__"]: 1 } });
+          t.int8range("r", { default: new Range(-9007199254740993n, 10n, true) });
+          t.daterange("d", { default: new Range(null, "2025-01-01") });
+          t.binary("b", { default: new Uint8Array([27, 0, 255]) });
           t.index(["role"], { name: "i", order: { role: "desc" }, unique: true });
         });
         await ctx.addForeignKey("users", "books", { column: COLUMN });
@@ -297,6 +300,15 @@ describe("parseSchemaDefinition", () => {
             { call: "integer", args: ["role", { default: -1, null: false }] },
             { call: "datetime", args: ["at", { default: { $lambda: "now()" }, precision: null }] },
             { call: "jsonb", args: ["j", { default: { ["__proto__"]: 1 } }] },
+            {
+              call: "int8range",
+              args: ["r", { default: { $range: [{ $code: "-9007199254740993" }, 10, true] } }],
+            },
+            {
+              call: "daterange",
+              args: ["d", { default: { $range: [null, "2025-01-01", false] } }],
+            },
+            { call: "binary", args: ["b", { default: { $bytes: [27, 0, 255] } }] },
             {
               call: "index",
               args: [["role"], { name: "i", order: { role: "desc" }, unique: true }],

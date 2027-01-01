@@ -128,15 +128,15 @@ export class DatabaseConnectionError extends ConnectionNotEstablished {
     this.name = "ActiveRecord::DatabaseConnectionError";
   }
 
-  static hostnameError(hostname: string): DatabaseConnectionError {
+  static hostnameError(hostname: string | null | undefined): DatabaseConnectionError {
     return new DatabaseConnectionError(
-      `There is an issue connecting with your hostname: ${hostname}.\n\nPlease check your database configuration and ensure there is a valid connection to your database.`,
+      `There is an issue connecting with your hostname: ${hostname ?? ""}.\n\nPlease check your database configuration and ensure there is a valid connection to your database.`,
     );
   }
 
-  static usernameError(username: string): DatabaseConnectionError {
+  static usernameError(username: string | null | undefined): DatabaseConnectionError {
     return new DatabaseConnectionError(
-      `There is an issue connecting to your database with your username/password, username: ${username}.\n\nPlease check your database configuration to ensure the username/password are valid.`,
+      `There is an issue connecting to your database with your username/password, username: ${username ?? ""}.\n\nPlease check your database configuration to ensure the username/password are valid.`,
     );
   }
 }
@@ -492,9 +492,9 @@ export class NoDatabaseError extends StatementInvalid {
     this.name = "ActiveRecord::NoDatabaseError";
   }
 
-  static dbError(dbName: string): NoDatabaseError {
+  static dbError(dbName: string | null | undefined): NoDatabaseError {
     return new NoDatabaseError(
-      `Database not found: ${dbName}. Available database configurations can be found in config/database.yml.
+      `Database not found: ${dbName ?? ""}. Available database configurations can be found in config/database.yml.
 
 To resolve this error:
 

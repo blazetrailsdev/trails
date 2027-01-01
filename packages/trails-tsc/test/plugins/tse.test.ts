@@ -440,6 +440,21 @@ describe("virtualizeTse", () => {
       }
     });
 
+    it("maps a one-character expression past the emitted wait in an async function", () => {
+      const block = "<% const g = () => { times(1, (i) => { %><%= later(i) %><% }) }; %>";
+      for (const name of ["t", "s", "a"]) {
+        const line = `<% async function f(${name}: number) { %><%= ${name} %><% } %>`;
+        const { ts, mappings } = virtualizeTseWithDeltas(`${block}\n${line}`, scope);
+        const lines = ts.split("\n");
+        const m = mappings.find(
+          (x) => x.srcLine === 1 && x.srcCol === line.indexOf(`<%= ${name}`) + "<%= ".length,
+        )!;
+        expect(lines[m.genLine]).toContain("_tseQ().t = (");
+        expect(lines[m.genLine].slice(m.genCol)).toMatch(new RegExp(`^${name}\\W`));
+        expect(lines[m.genLine].slice(0, m.genCol)).toMatch(/_ob\.append\(\(_tseQ\(\)\.t = \(\s*$/);
+      }
+    });
+
     it("maps a rewritten statement's columns past the inserted await and async", () => {
       const src =
         '<% foo(bad) %>\n<% contentFor("s", (i) => { %>x<% }) %>\n<% assetPath(bad2) // c %>\n<% turboX(bad3) %>';

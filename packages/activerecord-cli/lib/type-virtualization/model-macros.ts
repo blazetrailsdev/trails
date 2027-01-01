@@ -5,7 +5,6 @@ import {
   isUndefined,
   unwrapped,
   type ClassInfo,
-  type RuntimeCall,
 } from "./walker.js";
 
 /** @noRailsEquivalent PERMANENT */
@@ -22,26 +21,68 @@ export type MacroArgument =
   | { readonly [option: string]: MacroArgument };
 
 /** @noRailsEquivalent PERMANENT */
-export type MacroBlock = () => readonly {
+export const METHOD_CALL: unique symbol = Symbol.for("@blazetrails/method-call");
+
+/** @noRailsEquivalent PERMANENT */
+export type PartialArgument =
+  | string
+  | number
+  | boolean
+  | null
+  | undefined
+  | typeof UNKNOWN
+  | readonly PartialArgument[]
+  | { readonly [METHOD_CALL]: { readonly name: string; readonly args: PartialArguments } }
+  | {
+      readonly [option: string]: PartialArgument;
+      readonly [UNKNOWN]?: readonly (readonly PartialArgument[])[];
+    };
+
+type Block<Argument> = () => readonly {
   readonly name: string;
-  readonly args: readonly (MacroArgument | MacroBlock)[];
+  readonly args: readonly (Argument | Block<Argument>)[];
 }[];
 
+/** @noRailsEquivalent PERMANENT */
+export type MacroBlock = Block<MacroArgument>;
+
+type PartialArguments = readonly (PartialArgument | Block<PartialArgument>)[];
+
+/** @noRailsEquivalent PERMANENT */
+export interface WrittenInterface {
+  readonly name: string;
+  readonly shape?: { readonly [key: string]: string | typeof UNKNOWN };
+}
+
 export interface MacroMembers {
-  interfaces?: readonly { from: string; name: string; typeArgument?: string }[];
+  interfaces?: readonly {
+    from: string;
+    name: string;
+    typeArgument?: string;
+    members?: (type: string) => readonly { name: string; type: string }[];
+    repeatable?: boolean;
+  }[];
   members?: readonly { name: string; type: string; static?: boolean; readonly?: boolean }[];
-  scopes?: readonly string[];
+  scopes?: readonly (string | { name: string; params: readonly string[] })[];
+  stringAttributes?: readonly string[];
   imports?: readonly string[];
   unlessDefined?: boolean;
 }
 
 type MacroArguments = readonly (MacroArgument | MacroBlock)[];
 
+interface MacroClass {
+  readonly partialCalls: readonly PartialArguments[];
+  readonly writtenInterfaces: readonly WrittenInterface[];
+}
+
 /** @noRailsEquivalent PERMANENT */
-export interface MacroModel {
+export interface MacroModel extends MacroClass {
   readonly className: string;
+  readonly superName?: string;
   readonly calls: readonly MacroArguments[];
   readonly inheritedCalls: readonly MacroArguments[];
+  readonly superclasses: readonly MacroClass[];
 }
 
 export type ModelMacro = (
@@ -55,7 +96,12 @@ export interface MacroCall {
   kind: "macro";
   name: string;
   args: MacroArguments;
+  partialArgs: PartialArguments;
+  extended: boolean;
 }
+
+/** @noRailsEquivalent PERMANENT */
+export type CallingClass = Pick<ClassInfo, "name" | "calls" | "writtenInterfaces">;
 
 /** @noRailsEquivalent PERMANENT */
 export function modelMacros(modules: Iterable<Readonly<Record<string, unknown>>>): ModelMacros {
@@ -74,29 +120,107 @@ export function modelMacros(modules: Iterable<Readonly<Record<string, unknown>>>
 /** @noRailsEquivalent PERMANENT */
 export function membersOf(
   call: MacroCall,
-  { name: className, calls }: Pick<ClassInfo, "name" | "calls">,
-  inherited: readonly MacroCall[] | undefined,
+  info: CallingClass,
+  superclasses: readonly CallingClass[],
   macros: ModelMacros | undefined,
+  superName?: string,
 ): MacroMembers[] {
-  const argsOf = (among: readonly RuntimeCall[] = []): MacroArguments[] =>
-    among.flatMap((c) => (c.kind === "macro" && c.name === call.name ? [c.args] : []));
-  const model = { className, calls: argsOf(calls), inheritedCalls: argsOf(inherited) };
-  return (macros?.get(call.name) ?? []).flatMap((macro) => macro(call.args, model));
+  const callsOf = ({ calls }: CallingClass): MacroCall[] =>
+    calls.filter((c): c is MacroCall => c.kind === "macro" && c.name === call.name);
+  const read = (klass: CallingClass) => ({
+    partialCalls: callsOf(klass).map((c) => c.partialArgs),
+    writtenInterfaces: klass.writtenInterfaces,
+  });
+  const own = callsOf(info);
+  const model = {
+    ...read(info),
+    className: info.name,
+    superName,
+    calls: own.map((c) => c.args),
+    inheritedCalls: superclasses.flatMap(callsOf).map((c) => c.args),
+    superclasses: superclasses.map(read),
+  };
+  const isTyped = own.every((c) => c.extended);
+  return (macros?.get(call.name) ?? [])
+    .flatMap((macro) => macro(call.args, model))
+    .map((added) => {
+      if (!isTyped) return added;
+      const isOther = (m: { name: string; static?: boolean }) => !m.static || m.name !== call.name;
+      return { ...added, members: added.members?.filter(isOther) };
+    });
 }
 
 /** @noRailsEquivalent PERMANENT */
-export function readMacroCall(name: string, call: ts.CallExpression): MacroCall {
-  return { kind: "macro", name, args: readArguments(call.arguments) };
+export function stringAttributes(
+  info: CallingClass,
+  superclasses: readonly CallingClass[],
+  macros: ModelMacros | undefined,
+): Set<string> {
+  const names = new Set<string>();
+  for (const name of macros?.keys() ?? []) {
+    const isCalled = ({ calls }: CallingClass): boolean =>
+      calls.some((c) => c.kind === "macro" && c.name === name);
+    const chain = [...superclasses, info];
+    const nearest = chain.map(isCalled).lastIndexOf(true);
+    for (const call of chain[nearest]?.calls ?? []) {
+      if (call.kind !== "macro" || call.name !== name) continue;
+      const above = chain.slice(0, nearest);
+      for (const added of membersOf(call, chain[nearest], above, macros))
+        for (const attribute of added.stringAttributes ?? []) names.add(attribute);
+    }
+  }
+  return names;
 }
 
-function readArguments(args: readonly ts.Expression[]): MacroArguments {
+/** @noRailsEquivalent PERMANENT */
+export function readMacroCall(name: string, call: ts.CallExpression, extended = false): MacroCall {
+  return {
+    kind: "macro",
+    name,
+    args: readArguments(call.arguments, readArgument),
+    partialArgs: readArguments(call.arguments, readPartialArgument),
+    extended,
+  };
+}
+
+function readArguments<Argument>(
+  args: readonly ts.Expression[],
+  read: (arg: ts.Expression) => Argument,
+): (Argument | Block<Argument>)[] {
   return args.map((arg) => {
     const block = unwrapped(arg);
-    if (!isFunctionLiteral(block)) return readArgument(block);
-    const calls: ReturnType<MacroBlock>[number][] = [];
-    eachMethodCall(block, (name, given) => calls.push({ name, args: readArguments(given) }));
+    if (!isFunctionLiteral(block)) return read(block);
+    const calls: ReturnType<Block<Argument>>[number][] = [];
+    eachMethodCall(block, (name, given) => calls.push({ name, args: readArguments(given, read) }));
     return () => calls;
   });
+}
+
+function readPartialArgument(expression: ts.Expression): PartialArgument {
+  const node = unwrapped(expression);
+  if (ts.isArrayLiteralExpression(node)) return node.elements.map(readPartialArgument);
+  if (ts.isNewExpression(node)) {
+    const args = readArguments(node.arguments ?? [], readPartialArgument);
+    return { [METHOD_CALL]: { name: node.expression.getText(), args } };
+  }
+  if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+    const { text } = node.expression.name;
+    const args = readArguments(node.arguments, readPartialArgument);
+    return { [METHOD_CALL]: { name: text, args } };
+  }
+  if (!ts.isObjectLiteralExpression(node)) return readArgument(node);
+  const options: Record<string, PartialArgument> = {};
+  const unnamed: PartialArgument[][] = [];
+  for (const property of node.properties) {
+    const { name } = property as Partial<ts.PropertyAssignment>;
+    const value = ts.isPropertyAssignment(property)
+      ? readPartialArgument(property.initializer)
+      : UNKNOWN;
+    if (name && (ts.isIdentifier(name) || ts.isStringLiteralLikeNode(name)))
+      options[name.text] = value;
+    else unnamed.push(name ? [value] : []);
+  }
+  return unnamed.length > 0 ? { ...options, [UNKNOWN]: unnamed } : options;
 }
 
 function readArgument(expression: ts.Expression): MacroArgument {

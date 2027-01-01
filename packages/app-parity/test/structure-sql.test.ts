@@ -13,6 +13,16 @@ it.each(STRUCTURE_SQL_DIALECTS)("reads a dump of %s", async (dialect) => {
   ).toMatchSnapshot();
 });
 
+it.each([
+  ["postgresql", String.raw`bytea DEFAULT '\x1b00ff'::bytea`],
+  ["mysql", "binary(3) DEFAULT 0x1B00FF"],
+  ["sqlite", "blob DEFAULT x'1b00ff'"],
+] as const)("reads the bytes of a binary default of %s", (dialect, column) => {
+  const definition = parseStructureSql(`CREATE TABLE a (b ${column});`, dialect);
+  const item = schemaItems(definition, UNINFLECTED).find((i) => i.name === "a.b");
+  expect(item?.options.default).toEqual({ $bytes: [27, 0, 255] });
+});
+
 it("gives a table the columns of the tables it inherits from", () => {
   const sql = `CREATE TABLE audit.a (x text); CREATE TABLE public.a (y text);
 CREATE TABLE audit.c (z text) INHERITS (audit.a);

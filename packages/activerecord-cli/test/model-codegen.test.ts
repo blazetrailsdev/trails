@@ -313,7 +313,7 @@ describe("generateModels", () => {
     const out = generateModels(tables, { noHeader: true });
     expect(out).toContain('this.belongsTo("author", { foreignKey: "edited_by" });');
     expect(out).toContain(
-      'this.belongsTo("writtenBy", { className: "Author", foreignKey: "written_by" });',
+      'this.belongsTo("writtenByAuthor", { className: "Author", foreignKey: "written_by" });',
     );
   });
 
@@ -560,6 +560,30 @@ export class Review extends Base {
       }),
     ]);
     expect(out).toContain('this.hasOne("userHomePage", { className: "HomePage" });');
+  });
+
+  it("names a belongsTo apart from Active Record's methods and the table's columns", () => {
+    const bigint = (name: string) => ({ name, type: "bigint", null: false });
+    const out = generateModels(
+      [
+        table("transactions"),
+        table("groups"),
+        table("refunds", {
+          columns: ["transaction_id", "association_id", "group", "group_id"].map(bigint),
+          foreignKeys: [
+            fk("refunds", "transactions", "transaction_id"),
+            fk("refunds", "groups", "association_id"),
+            fk("refunds", "groups", "group_id"),
+          ],
+        }),
+      ],
+      { noHeader: true },
+    );
+    expect(out.match(/this\.belongsTo.*/g)).toEqual([
+      'this.belongsTo("associationGroup", { className: "Group", foreignKey: "association_id" });',
+      'this.belongsTo("groupRecord", { className: "Group", foreignKey: "group_id" });',
+      'this.belongsTo("transactionRecord", { className: "Transaction", foreignKey: "transaction_id" });',
+    ]);
   });
 
   it("gives optional: true for a nullable foreign key only", () => {

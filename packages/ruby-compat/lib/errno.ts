@@ -80,8 +80,8 @@ class EINVAL extends SystemCallError {
   static readonly Errno = 22;
   readonly code = "EINVAL";
 
-  constructor(message?: string) {
-    super(`Invalid argument${message ? ` - ${message}` : ""}`);
+  constructor(message?: string, func?: string) {
+    super(`Invalid argument${func == null ? "" : ` @ ${func}`}${message ? ` - ${message}` : ""}`);
     this.name = "Errno::EINVAL";
     this.errno = EINVAL.Errno;
   }

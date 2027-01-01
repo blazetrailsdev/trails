@@ -23,26 +23,15 @@ describe("Mysql2Adapter socket key through buildAdapterArg", () => {
     expect(driverConfig).not.toHaveProperty("socket");
   });
 
-  it("passes an explicit socketPath through untouched", async () => {
-    const driverConfig = await poolConfigVia({ socketPath: "/driver.sock" });
-    expect(driverConfig.socketPath).toBe("/driver.sock");
-  });
-
-  it("lets socket overwrite an explicit socketPath", async () => {
-    const driverConfig = await poolConfigVia({ socket: "/rails.sock", socketPath: "/driver.sock" });
-    expect(driverConfig.socketPath).toBe("/rails.sock");
-    expect(driverConfig).not.toHaveProperty("socket");
-  });
-
   it("maps a blank socket, since Ruby treats an empty string as truthy", async () => {
-    const driverConfig = await poolConfigVia({ socket: "", socketPath: "/driver.sock" });
+    const driverConfig = await poolConfigVia({ socket: "" });
     expect(driverConfig.socketPath).toBe("");
     expect(driverConfig).not.toHaveProperty("socket");
   });
 
-  it("leaves an explicit socketPath alone when socket is false", async () => {
-    const driverConfig = await poolConfigVia({ socket: false, socketPath: "/driver.sock" });
-    expect(driverConfig.socketPath).toBe("/driver.sock");
+  it("does not read the driver's socketPath, which the gem has no option for", async () => {
+    const driverConfig = await poolConfigVia({ socketPath: "/driver.sock" });
+    expect(driverConfig).not.toHaveProperty("socketPath");
   });
 
   it("leaves socketPath absent when neither key is given", async () => {

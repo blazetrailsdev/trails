@@ -7,14 +7,12 @@ import {
   type WalkOptions,
   type ClassInfo,
 } from "./walker.js";
-import { defaultTableName, STATE_MACHINE_METHODS, synthesizeDeclares } from "./synthesize.js";
-import { inheritStateMachines, type InheritedStateMachines } from "./state-machines.js";
+import { defaultTableName, synthesizeDeclares } from "./synthesize.js";
+import { inheritDeclarations, type InheritedDeclarations } from "./inherited-declarations.js";
 import { classKey, classKeyFile, classKeyName } from "./transitive-extends-walker.js";
 
 const INCLUDED_ALIAS = "__TrailsIncluded";
 const INCLUDED_IMPORT_LINE = `import type { Included as ${INCLUDED_ALIAS} } from "@blazetrails/activesupport";`;
-
-const STATE_MACHINE_IMPORT_LINE = `import type { StateMachineMethods as ${STATE_MACHINE_METHODS} } from "@blazetrails/state-machines";`;
 
 export type SchemaScopes = ReadonlyMap<
   string,
@@ -39,7 +37,7 @@ export interface VirtualizeOptions extends WalkOptions {
   >;
   schemaScopes?: SchemaScopes;
   modelSuperKeys?: ReadonlyMap<string, string>;
-  inheritedStateMachines?: ReadonlyMap<string, InheritedStateMachines>;
+  inheritedDeclarations?: ReadonlyMap<string, InheritedDeclarations>;
   classNameAliases?: ReadonlyMap<string, string>;
   attributesNullable?: boolean;
   associationTargets?: ReadonlyMap<string, string>;
@@ -165,7 +163,6 @@ export function virtualize(
   const edits: Edit[] = [];
   const relationScopeLines: string[] = [];
   const classMethodLines: string[] = [];
-  let usesStateMachines = false;
   const macroImports = new Map<string, string>();
   const macroPackages = new Set<string>();
   const isModule = sf.statements.some(
@@ -230,26 +227,27 @@ export function virtualize(
       composedOfColumns: options.composedOfColumns,
       isKnownTarget: options.isKnownTarget,
       ancestors: ancestorsOf.get(info),
-      inheritedStateMachines: options.inheritedStateMachines
-        ? options.inheritedStateMachines.get(classKey(fileName, info.name))
+      inheritedDeclarations: options.inheritedDeclarations
+        ? options.inheritedDeclarations.get(classKey(fileName, info.name))
         : ancestorsOf
             .get(info)
-            ?.reduceRight<InheritedStateMachines | undefined>(inheritStateMachines, undefined),
+            ?.reduceRight<InheritedDeclarations | undefined>(inheritDeclarations, undefined),
       superNameOf,
       superName: directSuperName(info.classDecl),
       modelMacros: options.modelMacros,
     });
-    const { classLines, interfaceLines, heritage, macros } = synthesized;
-    if (heritage.some((type) => type.includes(STATE_MACHINE_METHODS))) usesStateMachines = true;
+    const { classLines, interfaceLines, macros } = synthesized;
     for (const name of macros.imports) macroPackages.add(name);
-    const interfaces = macros.interfaces.map(({ from, name, heritage }) => {
+    const interfaces = macros.interfaces.map(({ from, name, heritage, lines }) => {
       const [root, ...rest] = name.split(".");
       const imported = `${root}\0${from}`;
       const alias = macroImports.get(imported) ?? `__Trails${root}${macroImports.size || ""}`;
       macroImports.set(imported, alias);
-      return heritage([alias, ...rest].join("."));
+      const type = [alias, ...rest].join(".");
+      interfaceLines.push(...lines(type));
+      return heritage(type);
     });
-    heritage.push(...new Set(interfaces));
+    const heritage = [...new Set(interfaces)];
     if (isModule && info.classDecl.parent === sf && !typeParamsText(sf, info.classDecl)) {
       relationScopeLines.push(...synthesized.relationScopeLines);
       classMethodLines.unshift(...synthesized.classMethodLines);
@@ -347,7 +345,6 @@ export function virtualize(
   const includes = findIncludeCalls(sf);
   const effectivePrepends: string[] = [];
   if (options.prependImports) effectivePrepends.push(...options.prependImports);
-  if (usesStateMachines) effectivePrepends.push(STATE_MACHINE_IMPORT_LINE);
   for (const [imported, alias] of macroImports) {
     const [root, from] = imported.split("\0");
     effectivePrepends.push(`import type { ${root} as ${alias} } from ${JSON.stringify(from)};`);

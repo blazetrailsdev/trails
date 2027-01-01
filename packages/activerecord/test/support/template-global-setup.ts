@@ -263,7 +263,6 @@ const mysqlAdapter: DbTemplateAdapter = {
         const { adapter, pool } = await pooledTemplateAdapter({
           adapter: "mysql2",
           ...driverConfig(slotSettings),
-          connectionLimit: 1,
           flags: ["FOUND_ROWS"],
         });
         await buildTemplateSchema(adapter, pool, runToken, async () => {

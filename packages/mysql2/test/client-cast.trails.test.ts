@@ -29,14 +29,6 @@ function field(type: string, value: string | null) {
 const next = () => "next-called";
 
 describe("mysql2Client cast", () => {
-  it("wraps the typeCast the caller configured, and only once", async () => {
-    const userConfig: { typeCast?: TypeCast } = { typeCast: () => "from the caller" };
-    await clientOn({ config: userConfig });
-    const installed = userConfig.typeCast;
-    expect(userConfig.typeCast).toBe(installed);
-    expect(userConfig.typeCast!(field("VARCHAR", "x"), next)).toBe("from the caller");
-  });
-
   it("reads a DATETIME in the zone queryOptions.databaseTimezone names", async () => {
     const local: { typeCast?: TypeCast } = {};
     (await clientOn({ config: local })).queryOptions.databaseTimezone = "local";

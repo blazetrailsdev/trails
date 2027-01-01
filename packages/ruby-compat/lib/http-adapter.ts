@@ -448,14 +448,16 @@ function _nodeConnectSocket(
     });
     let timer: ReturnType<typeof setTimeout> | undefined;
     if (options.timeout != null) {
-      timer = setTimeout(() => {
+      const expired = () => {
         io.destroy();
         reject(
           Object.assign(new Error("Connection timed out - user specified timeout"), {
             code: "ETIMEDOUT",
           }),
         );
-      }, options.timeout * 1000);
+      };
+      const expire = () => (timer = setTimeout(expired, 0));
+      timer = setTimeout(expire, options.timeout * 1000);
     }
     const onError = (e?: Error): void => {
       clearTimeout(timer);

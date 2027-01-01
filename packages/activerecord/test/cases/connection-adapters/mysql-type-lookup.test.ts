@@ -4,7 +4,7 @@ import { currentAdapter } from "../../support/adapter-helper.js";
 
 class TestMysqlAdapter extends Mysql2Adapter {
   constructor() {
-    super({ uri: "mysql2://localhost/test" });
+    super({ host: "localhost", database: "test" });
   }
   override isWriteQuery(sql: string): boolean {
     return /^\s*(INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP|TRUNCATE)/i.test(sql);

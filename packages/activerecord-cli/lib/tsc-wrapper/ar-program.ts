@@ -65,7 +65,7 @@ export function createArTrailsProgram(
     mailerKeys,
     constantTable,
     urlHelpersIncluded,
-    inheritedStateMachines,
+    inheritedDeclarations,
   } = collectBaseDescendants(configPath, modelMacros);
   const plugin = createArModelsPlugin({
     modelKeys: new Set(superKeys.keys()),
@@ -76,7 +76,7 @@ export function createArTrailsProgram(
     schemaColumnsByTable: opts.schemaColumnsByTable,
     schemaScopes: opts.schemaScopes,
     modelSuperKeys: superKeys,
-    inheritedStateMachines,
+    inheritedDeclarations,
     onModel: opts.onModel,
     timeZoneAwareAttributes: opts.timeZoneAwareAttributes,
     tableNamePrefixes: opts.tableNamePrefixes,
@@ -289,7 +289,7 @@ export function createArSolutionBuilder(
         mailerKeys,
         constantTable,
         urlHelpersIncluded,
-        inheritedStateMachines,
+        inheritedDeclarations,
       } = collectBaseDescendants(configFilePath, modelMacros);
       return [
         withFixtureSets(
@@ -302,7 +302,7 @@ export function createArSolutionBuilder(
             schemaColumnsByTable: opts.schemaColumnsByTable,
             schemaScopes: opts.schemaScopes,
             modelSuperKeys: superKeys,
-            inheritedStateMachines,
+            inheritedDeclarations,
             onModel: opts.onModel,
             timeZoneAwareAttributes: opts.timeZoneAwareAttributes,
             constantTable,

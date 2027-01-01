@@ -13,6 +13,7 @@
     {
       "path": "../state-machines"
     },
+    { "path": "../state-machines-activerecord" },
     { "path": "../aasm" },
     { "path": "../actiontext" },
     { "path": "../activestorage" },

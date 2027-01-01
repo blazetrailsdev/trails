@@ -14,14 +14,18 @@ import {
   type VirtualizeResult,
 } from "../../lib/type-virtualization/virtualize.js";
 import {
-  inheritedStateMachines,
-  stateMachineClasses,
-} from "../../lib/type-virtualization/state-machines.js";
+  inheritedDeclarations,
+  declaringClasses,
+} from "../../lib/type-virtualization/inherited-declarations.js";
 import * as aasm from "../../../aasm/lib/model-macros.js";
 import * as actionText from "../../../actiontext/lib/model-macros.js";
 import * as activeStorage from "../../../activestorage/lib/model-macros.js";
+import * as stateMachines from "../../../state-machines/lib/model-macros.js";
+import * as stateMachineScopes from "../../../state-machines-activerecord/lib/model-macros.js";
 import { modelMacros } from "../../lib/type-virtualization/model-macros.js";
 import { tsApi } from "../../lib/type-virtualization/ts-api.js";
+
+const MACROS = modelMacros([aasm, actionText, activeStorage, stateMachines, stateMachineScopes]);
 
 function virtualize(
   text: string,
@@ -40,7 +44,7 @@ function virtualize(
               baseNames.includes(t.expression.text),
           ),
       ),
-    modelMacros: modelMacros([aasm, actionText, activeStorage]),
+    modelMacros: MACROS,
     ...options,
   });
 }
@@ -98,6 +102,16 @@ describe("virtualize — state machines", () => {
       `state: "a" | "b" | "on" | "off"; event: "e" | "f" | "g"`,
     ],
     [
+      "a Map with several keys that are not literals",
+      `(m) => { m.event("e", (e) => e.transition(new Map([[any, "b"], [same, "c"]]))); }`,
+      `state: "b" | "c"; event: "e"`,
+    ],
+    [
+      "options with a computed key",
+      `{ [KEY]: VALUE, initial: "z" }, (m) => { m.event("e"); }`,
+      `state: "z"; event: "e"`,
+    ],
+    [
       "conditions that name no state",
       `(m) => { m.event("e", (e) => e.transition({ a: "b", if: "x", ifState: { other: "y" }, after: "z" })); m.beforeTransition({ c: "d", on: "q", do: "w" }); }`,
       `state: "a" | "b" | "c" | "d"; event: "e"`,
@@ -142,13 +156,34 @@ describe("virtualize — state machines", () => {
 
   const inheritedFrom = (text: string, fileName = "vehicle.ts"): Partial<VirtualizeOptions> => {
     using retained = tsApi().createSourceFile(fileName, text);
-    const classes = stateMachineClasses(retained.sourceFile);
+    const classes = declaringClasses(retained.sourceFile);
     const superKeys = new Map([
       ["car.ts#Car", `${fileName}#Vehicle`],
       [`${fileName}#Vehicle`, "base.ts#Base"],
     ]);
-    return { inheritedStateMachines: inheritedStateMachines(superKeys, () => classes) };
+    return {
+      inheritedDeclarations: inheritedDeclarations(
+        superKeys,
+        () => classes,
+        undefined,
+        undefined,
+        MACROS,
+      ),
+    };
   };
+  test.each([
+    ["an interface", model("", "export interface Vehicle extends Foo {}\n")],
+    ["a registered macro", model(`this.hasRichText("body");`)],
+    ["a machine", model(machine(`(m) => { m.event("e"); }`))],
+  ])("a subclass keeps its own scope over a static method of a model with %s", (_name, parent) => {
+    const text = parent.replace("  static {", "  static active() { return 1; }\n  static {");
+    const child = car(`this.scope("active", (rel) => rel);`);
+    expect(statics(carText(child, inheritedFrom(text)))).toContain("active");
+    const together = virtualize(text + child, "vehicle.ts", {
+      baseNames: ["Base", "Vehicle"],
+    }).text;
+    expect(statics(together.slice(together.indexOf("class Car")))).toContain("active");
+  });
   const car = (body: string, before = ""): string =>
     `${before}export class Car extends Vehicle {\n  static {\n    ${body}\n  }\n}\n`;
   const carText = (text: string, parent: Partial<VirtualizeOptions>): string =>
@@ -171,6 +206,19 @@ describe("virtualize — state machines", () => {
     [
       "a skipped model",
       `/** @trails-typegen skip */\n${model(machine(`"status", (m) => {}`))}`,
+      `name: "status"; action: "save"; `,
+    ],
+    [
+      "what a hand-written line leaves to the call",
+      model(
+        machine(`"status", { attribute: "at", namespace: NS }, block`),
+        parentLine(`name: "status"`),
+      ),
+      `name: "status"; attribute: "at"; action: "save"; `,
+    ],
+    [
+      "a hand-written line for a name that a method returns",
+      model(machine(`NAMES.at(0), block`), parentLine(`name: "status"`)),
       `name: "status"; action: "save"; `,
     ],
     [
@@ -224,6 +272,30 @@ describe("virtualize — state machines", () => {
     const args = `"status", { ${options} }, (m) => { m.event("e"); }`;
     const { text } = virtualize(model(machine(args)), "vehicle.ts");
     expect(statics(text)).toEqual(["humanStatusName", "humanStatusEventName", ...scopes]);
+  });
+
+  test("a machine whose options are spread keeps its class methods", () => {
+    const { text } = virtualize(model(machine(`{ ...options }, (m) => { m.event("e"); }`)), "v.ts");
+    expect(statics(text)).toEqual([
+      "humanStateName",
+      "humanStateEventName",
+      "withState",
+      "withoutState",
+    ]);
+  });
+
+  test("a subclass gets no scope that its superclass writes", () => {
+    const src =
+      model(`this.scope("withState", (names: string[]) => null);`) +
+      car(machine(`(m) => { m.event("e"); }`));
+    const { text } = virtualize(src, "vehicle.ts", { baseNames: ["Base", "Vehicle"] });
+    expect(statics(text.slice(text.indexOf("class Car")))).toEqual([
+      "humanStateName",
+      "humanStateEventName",
+      "withStates",
+      "withoutState",
+      "withoutStates",
+    ]);
   });
 
   test("a class method or scope the model declares is not declared again", () => {
@@ -2286,8 +2358,8 @@ describe("virtualize — aasm", () => {
     using retained = tsApi().createSourceFile("job.ts", parent);
     using retainedChild = tsApi().createSourceFile("night.ts", child);
     const classes = new Map([
-      ["job.ts", stateMachineClasses(retained.sourceFile)],
-      ["night.ts", stateMachineClasses(retainedChild.sourceFile)],
+      ["job.ts", declaringClasses(retained.sourceFile)],
+      ["night.ts", declaringClasses(retainedChild.sourceFile)],
     ]);
     const superKeys = new Map([
       ["night.ts#NightJob", "job.ts#Job"],
@@ -2296,7 +2368,7 @@ describe("virtualize — aasm", () => {
     const macros = modelMacros([aasm]);
     const apart = virtualize(child, "night.ts", {
       baseNames: ["Job"],
-      inheritedStateMachines: inheritedStateMachines(
+      inheritedDeclarations: inheritedDeclarations(
         superKeys,
         (file) => classes.get(file),
         undefined,
