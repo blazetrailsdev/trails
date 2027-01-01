@@ -3757,13 +3757,18 @@ function extractFromFiles(srcDir: string, files: Record<string, string>): Packag
   const STUBS: Record<string, string> = {
     "@blazetrails/activesupport": ASC_PATH,
     "@blazetrails/ruby-compat": "/_node_modules/@blazetrails/ruby-compat/index.ts",
+    "@blazetrails/ruby-compat/enumerable":
+      "/_node_modules/@blazetrails/ruby-compat/enumerable.d.ts",
     "@blazetrails/ruby-compat/include": "/_node_modules/@blazetrails/ruby-compat/include.ts",
     signpost: "/node_modules/signpost/index.d.ts",
   };
   const MIXINS = `export function include(klass: any, mod: any): void {}
 export function extend(klass: any, mod: any): void {}`;
   const all: Record<string, string> = {
-    [STUBS["@blazetrails/ruby-compat"]]: MIXINS,
+    [STUBS["@blazetrails/ruby-compat"]]:
+      `${MIXINS}\nexport { AsyncEnumerable } from "@blazetrails/ruby-compat/enumerable";`,
+    [STUBS["@blazetrails/ruby-compat/enumerable"]]:
+      `export declare const AsyncEnumerable: { toA(): Promise<unknown[]> };`,
     [STUBS["@blazetrails/ruby-compat/include"]]: MIXINS,
     [STUBS.signpost]: `export declare class Signpost {
   point(progname?: string, block?: () => string): boolean;
@@ -4387,6 +4392,22 @@ describe("extractFromProgram — where include() and extend() come from", () => 
       "includeMixin(Shelf, Enumerable);",
     );
     expect(klass.instanceMethods.map((m) => m.name)).toEqual(["isAny"]);
+  });
+
+  it.each([
+    `import { AsyncEnumerable, include } from "@blazetrails/ruby-compat";`,
+    `import { include } from "@blazetrails/ruby-compat/include";
+     import { AsyncEnumerable } from "@blazetrails/ruby-compat/enumerable";`,
+    `import { include } from "@blazetrails/activesupport";
+     import { AsyncEnumerable } from "@blazetrails/ruby-compat/enumerable";`,
+  ])("records ruby-compat's own module under its exported name: %s", (imported) => {
+    expect(shelf(imported, "include(Shelf, AsyncEnumerable);").extends).toEqual([
+      "AsyncEnumerable",
+    ]);
+    const renamed = imported
+      .replace("AsyncEnumerable", "AsyncEnumerable as Awaited")
+      .replace(/\binclude\b(?= \})/, "include as mixin");
+    expect(shelf(renamed, "mixin(Shelf, Awaited);").extends).toEqual(["AsyncEnumerable"]);
   });
 
   it.each([

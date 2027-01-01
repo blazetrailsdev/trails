@@ -18,11 +18,13 @@ import type { ApiManifest, ClassInfo } from "../types.js";
 /**
  * Each stdlib mixin this report reads, keyed by the Ruby module name, with the
  * method an includer must define for the mixin to work (Enumerable's
- * contract is `each`, Comparable's is `<=>`).
+ * contract is `each`, Comparable's is `<=>`) and the ruby-compat modules that
+ * port it. `AsyncEnumerable` is the port for a class whose `each` awaits; it is
+ * partial, so a class that mixes it in can still lack `Enumerable` members.
  */
 export const STDLIB_MIXINS = {
-  Enumerable: { contract: "each" },
-  Comparable: { contract: "<=>" },
+  Enumerable: { contract: "each", ports: ["Enumerable", "AsyncEnumerable"] },
+  Comparable: { contract: "<=>", ports: ["Comparable"] },
 } as const;
 
 export type StdlibMixin = keyof typeof STDLIB_MIXINS;
@@ -45,7 +47,8 @@ const TS_CONTRACT_MEMBER: Record<StdlibMixin, string> = {
  * (`time-with-zone.ts`, `date.ts`), so its derived operators are the evidence.
  */
 function mixesIn(mixin: StdlibMixin, info: ClassInfo): boolean {
-  if ([...info.includes, ...info.extends].includes(mixin)) return true;
+  const mixedIn = [...info.includes, ...info.extends];
+  if (STDLIB_MIXINS[mixin].ports.some((name) => mixedIn.includes(name))) return true;
   if (mixin !== "Comparable") return false;
   const names = new Set(info.instanceMethods.map((m) => m.name));
   return names.has("lessThan") && names.has("isBetween");
