@@ -105,7 +105,10 @@ export class HTTPHeader {
     }
   }
 
-  /** @internal @noRailsEquivalent PERMANENT — `HTTPHeader#set_field` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:270-283`). */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT — `HTTPHeader#set_field` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:270-283`).
+   */
   setField(key: string, val: HeaderFieldValue): void {
     if (Array.isArray(val)) {
       const ary: string[] = [];
@@ -120,7 +123,10 @@ export class HTTPHeader {
     }
   }
 
-  /** @internal @noRailsEquivalent PERMANENT — `HTTPHeader#append_field_value` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:285-296`). */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT — `HTTPHeader#append_field_value` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:285-296`).
+   */
   appendFieldValue(ary: string[], val: HeaderFieldValue): void {
     if (Array.isArray(val)) {
       for (const x of val) this.appendFieldValue(ary, x);
@@ -164,7 +170,10 @@ export class HTTPHeader {
     for (const [k, v] of Object.entries(this._header)) block(this.capitalize(k), v.join(", "));
   }
 
-  /** @internal @noRailsEquivalent PERMANENT — `HTTPHeader#capitalize` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:493-495`). */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT — `HTTPHeader#capitalize` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:493-495`).
+   */
   capitalize(name: string): string {
     return name
       .split("-")
@@ -270,7 +279,7 @@ export class HTTPHeader {
     this.setFormData(params);
   }
 
-  /** @noRailsEquivalent PERMANENT — `HTTPHeader#set_form` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:928-940`). */
+  /** @noRailsEquivalent PERMANENT — `HTTPHeader#set_form` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:924-936`). */
   setForm(
     params: FormParams,
     enctype = "application/x-www-form-urlencoded",
@@ -300,7 +309,10 @@ export class HTTPHeader {
     this._header["proxy-authorization"] = [this.basicEncode(account, password ?? "")];
   }
 
-  /** @internal @noRailsEquivalent PERMANENT — `HTTPHeader#basic_encode` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:960-962`). */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT — `HTTPHeader#basic_encode` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:960-962`).
+   */
   basicEncode(account: string, password: string): string {
     return "Basic " + Base64.strictEncode64(`${account}:${password}`);
   }
@@ -325,6 +337,6 @@ export class HTTPHeader {
 /** @noRailsEquivalent PERMANENT */
 export type HeaderFieldValue = string | number | null | readonly HeaderFieldValue[];
 
-/** @noRailsEquivalent PERMANENT — the `params` `set_form` takes (`vendor/ruby/v3.3.11/lib/net/http/header.rb:928`). */
+/** @noRailsEquivalent PERMANENT — the `params` `set_form` takes (`vendor/ruby/v3.3.11/lib/net/http/header.rb:924`). */
 export type FormParams =
   Record<string, unknown> | [string, unknown, { filename?: string; contentType?: string }?][];
