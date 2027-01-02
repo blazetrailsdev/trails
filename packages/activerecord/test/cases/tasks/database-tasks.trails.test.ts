@@ -4,6 +4,7 @@ import { HashConfig } from "../../../lib/database-configurations/hash-config.js"
 import { Base } from "../../../lib/base.js";
 import type { ConnectionPool } from "../../../lib/connection-adapters/abstract/connection-pool.js";
 import { DEFAULT_ENV } from "../../../lib/connection-handling.js";
+import { resetRegisteredTasks } from "../../support/registered-tasks.js";
 import { adapterType } from "../../support/test-adapter.js";
 import { fixtures } from "../../support/use-fixtures.js";
 
@@ -73,5 +74,29 @@ describe("DatabaseTasksWithTemporaryPoolTest", () => {
       createSpy.mockRestore();
       Base.configurations(previousConfiguration);
     }
+  });
+});
+
+describe("DatabaseTasks.registerTask", () => {
+  afterEach(resetRegisteredTasks);
+
+  it("replaces the task of an equal pattern, in its place", () => {
+    const registry = DatabaseTasks as unknown as {
+      tasks: Map<RegExp | string, unknown>;
+      classForAdapter(adapter: string): unknown;
+    };
+    const patterns = [...registry.tasks.keys()].map(String);
+    class First {}
+    class Second {}
+    DatabaseTasks.registerTask(/sqlite/, First as never);
+    DatabaseTasks.registerTask(/sqlite/, Second as never);
+    expect([...registry.tasks.keys()].map(String)).toEqual(patterns);
+    expect(registry.classForAdapter("sqlite3")).toBe(Second);
+
+    DatabaseTasks.registerTask(/sqlite/i, First as never);
+    DatabaseTasks.registerTask("custom", First as never);
+    DatabaseTasks.registerTask("custom", Second as never);
+    expect(registry.tasks.size).toBe(patterns.length + 2);
+    expect(registry.classForAdapter("custom")).toBe(Second);
   });
 });

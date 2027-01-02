@@ -88,6 +88,11 @@ rbObjIvarSet(
     sqlite: "sqlite3",
     mysql: "mysql2",
     postgres: "postgresql",
+    node_sqlite: "node-sqlite",
+    bun_sqlite: "bun-sqlite",
+    expo_sqlite: "expo-sqlite",
+    libsql_remote: "libsql-remote",
+    libsql_replica: "libsql-replica",
   }),
 );
 

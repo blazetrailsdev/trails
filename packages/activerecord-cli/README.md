@@ -29,7 +29,7 @@ pnpm add <driver>                           # one of: better-sqlite3 | pg | mysq
 ## Quickstart
 
 Verified on 2026-09-29 (`main` at `41b8c7edb7`, Node 24.16.0, SQLite), with
-the packages linked from a checkout, and with no `TRAILS_ENV` or `NODE_ENV`
+the packages linked from a checkout, and with no `TRAILS_ENV` or `RACK_ENV`
 set:
 
 ```sh
@@ -86,7 +86,7 @@ pnpm runner try-runner.ts
 
 For code that runs outside `ar` (a server, a worker), the generated `db.ts`
 exports `connect()`, described under [Bootstrap](#bootstrap). It connects to
-`development` when `TRAILS_ENV` and `NODE_ENV` are unset, as the `ar` commands do.
+`development` when `TRAILS_ENV` and `RACK_ENV` are unset, as the `ar` commands do.
 
 `ar typecheck` runs `trails-tsc`, and passes on a fresh project.
 
@@ -111,7 +111,7 @@ writes:
 
 **`TRAILS_ENV`, not `NODE_ENV`.** The JS ecosystem treats `NODE_ENV` as a
 build-time hint, so reusing it to select a database silently picks the wrong
-environment in many setups. `ar` reads `TRAILS_ENV` first, then `NODE_ENV`,
+environment in many setups. `ar` reads `TRAILS_ENV` first, then `RACK_ENV`,
 then falls back to `development`.
 
 ## Commands
@@ -324,12 +324,12 @@ export async function connect(): Promise<void> {
 
 `loadDatabaseConfig` reads `config/database.ts` into `Base.configurations`, the
 way Rails' railtie loads `config/database.yml`, and resolves `DatabaseTasks.env`:
-`TRAILS_ENV` (or `NODE_ENV`), or `"development"` when neither is set, which is
+`TRAILS_ENV` (or `RACK_ENV`), or `"development"` when neither is set, which is
 `Rails.env`'s default. `establishConnection` with that env name raises
 `AdapterNotSpecified` when the config has no entry for it. A bare
 `Base.establishConnection()` resolves `DEFAULT_ENV` instead, which is
 `default_env` when both vars are unset, as in Rails. In the quickstart project,
-with `TRAILS_ENV` and `NODE_ENV` unset, this script printed `2`:
+with `TRAILS_ENV` and `RACK_ENV` unset, this script printed `2`:
 
 <!-- typecheck:skip -->
 
@@ -511,7 +511,7 @@ supported driver:
 E2E suites exercise `ar init → ar db:migrate → ar db:version` against a real
 database in a temp directory, and CI runs them against SQLite, PostgreSQL and
 MySQL. The SQLite suite also runs `db:create` → `db:migrate` with `TRAILS_ENV`
-and `NODE_ENV` unset, to pin the `development` default.
+and `RACK_ENV` unset, to pin the `development` default.
 
 ## Versioning / stability
 

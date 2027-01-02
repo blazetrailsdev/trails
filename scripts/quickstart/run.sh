@@ -10,7 +10,7 @@ README="$TRAILS/README.md"
 PORT=${QUICKSTART_PORT:-3927}
 WORK=$(mktemp -d)
 SERVER_PID=""
-unset TRAILS_ENV NODE_ENV
+unset TRAILS_ENV RACK_ENV
 
 cleanup() {
   if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null || true; fi

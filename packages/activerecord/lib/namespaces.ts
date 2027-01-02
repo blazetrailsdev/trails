@@ -157,6 +157,8 @@ const loadPath: Record<string, () => Promise<unknown>> = {
     import(new URL("./connection-adapters/postgresql-adapter.js", import.meta.url).href),
   "active_record/connection_adapters/sqlite3_adapter": () =>
     import(new URL("./connection-adapters/sqlite3-adapter.js", import.meta.url).href),
+  "active_record/destroy_association_async_job": () =>
+    import(new URL("./destroy-association-async-job.js", import.meta.url).href),
   "active_record/encryption": () => import("./encryption.js"),
   "active_record/connection_handling": () => import("./connection-handling.js"),
   "active_record/fixtures": () => import("./fixtures.js"),

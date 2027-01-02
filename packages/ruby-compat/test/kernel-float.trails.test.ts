@@ -101,3 +101,18 @@ describe("kernelFloat", () => {
     expect(() => kernelFloat(raising)).toThrow("boom");
   });
 });
+
+describe("kernelFloat over to_f", () => {
+  class O {
+    constructor(private value: unknown) {}
+    toF() {
+      return this.value;
+    }
+  }
+
+  it("raises TypeError when to_f does not give a Float", () => {
+    expect(() => kernelFloat(new O("s"))).toThrow("can't convert O to Float (O#to_f gives String)");
+    expect(kernelFloat(new O("s"), { exception: false })).toBeNull();
+    expect(kernelFloat(new O(1.5))).toBe(1.5);
+  });
+});

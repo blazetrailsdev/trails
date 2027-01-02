@@ -2,6 +2,8 @@ import { Time as RubyTime } from "@blazetrails/date";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import type { TouchAllOptions } from "../../lib/timestamp.js";
 import { DescendantsTracker } from "@blazetrails/activesupport";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { BigDecimal } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { describe, it, expect } from "vitest";
@@ -12,6 +14,7 @@ import { Topic as CanonicalTopic } from "../models/topic.js";
 import { Developer as CanonicalDeveloper } from "../models/developer.js";
 import { Item as CanonicalItem } from "../models/item.js";
 import { ClothingItem } from "../models/clothing-item.js";
+import { NumericData } from "../models/numeric-data.js";
 import { Minimalistic } from "../models/minimalistic.js";
 import { Minivan } from "../models/minivan.js";
 import { Aircraft } from "../models/aircraft.js";
@@ -464,5 +467,49 @@ describe("PersistenceTest (trails)", () => {
     expect(built.post_id).toBe(post!.id);
     const created = await scope.scoping(() => Comment.create({ body: "created" }));
     expect((await Comment.find(created.id)).post_id).toBe(post!.id);
+  });
+});
+
+describe("PersistenceTest (trails)", () => {
+  fixtures(["topics"]);
+
+  it("increment and decrement add to a decimal as a number", async () => {
+    const record = await NumericData.create({ bank_balance: "1.50" });
+    const balance = () => record.bank_balance!.toString("F");
+
+    expect(record.increment("bank_balance", 1) && balance()).toBe("2.5");
+    expect(record.increment("bank_balance", 0.5) && balance()).toBe("3.0");
+    expect(record.decrement("bank_balance", 2) && balance()).toBe("1.0");
+  });
+
+  it("incrementBang and decrementBang save a decimal's sum", async () => {
+    const { id } = await NumericData.create({
+      bank_balance: "1.50",
+      big_bank_balance: "1234567890123.45",
+    });
+    const saved = async () => (await NumericData.find(id)) as NumericData;
+
+    await (await saved()).incrementBang("bank_balance", 0.5);
+    expect((await saved()).bank_balance!.toString("F")).toBe("2.0");
+    await (await saved()).decrementBang("bank_balance", 1);
+    expect((await saved()).bank_balance!.toString("F")).toBe("1.0");
+    await (await saved()).incrementBang("big_bank_balance");
+    expect((await saved()).big_bank_balance!.toString("F")).toBe("1234567890124.45");
+  });
+
+  it("updateCounters keeps a BigDecimal change exact", async () => {
+    const { id } = await NumericData.create({ bank_balance: "1.50" });
+    await NumericData.updateCounters(id, { bank_balance: new BigDecimal("-0.25") as never });
+    const record = (await NumericData.find(id)) as NumericData;
+    expect(record.bank_balance!.toString("F")).toBe("1.25");
+  });
+
+  it.each([
+    ["Symbol", Symbol.for("title")],
+    ["String", "title"],
+  ])("updateColumns takes a Hash with %s keys", async (_type, key) => {
+    const topic = await CanonicalTopic.find(1);
+    await topic.updateColumns(new Hash().set(key, "from a Hash") as never);
+    expect((await CanonicalTopic.find(1)).title).toBe("from a Hash");
   });
 });

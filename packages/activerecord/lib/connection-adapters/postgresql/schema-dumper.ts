@@ -251,22 +251,4 @@ export class SchemaDumper extends AbstractSchemaDumper {
     }
     return undefined;
   }
-
-  /** @internal */
-  protected override schemaPrecision(column: Column): string | undefined {
-    const base = super.schemaPrecision(column);
-    if (base !== undefined) return base;
-    const sqlType = (column.sqlType ?? "").toLowerCase();
-    const m = /^numeric\((\d+)/.exec(sqlType);
-    return m ? m[1] : undefined;
-  }
-
-  /** @internal */
-  protected override schemaScale(column: Column): string | undefined {
-    const base = super.schemaScale(column);
-    if (base !== undefined) return base;
-    const sqlType = (column.sqlType ?? "").toLowerCase();
-    const m = /^numeric\(\d+,\s*(\d+)\)/.exec(sqlType);
-    return m ? m[1] : undefined;
-  }
 }

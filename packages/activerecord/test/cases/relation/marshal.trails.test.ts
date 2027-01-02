@@ -47,3 +47,23 @@ describe("Relation round-trips Marshal", () => {
     expect(await relation.inspect()).toBe("#<ActiveRecord::Relation []>");
   });
 });
+
+describe("a relation Marshal.load answers", () => {
+  fixtures(["topics"]);
+
+  const load = () => Marshal.load(Marshal.dump(Topic.where({ approved: true }))) as Relation<Topic>;
+
+  it("keeps its values when it is spawned from", async () => {
+    const built = Topic.where({ approved: true }).order("id");
+    expect(load().order("id").toSql()).toBe(built.toSql());
+    expect(await load().order("id").ids()).toEqual(await built.ids());
+    expect(load().unscope(":where").toSql()).toBe(Topic.all().toSql());
+  });
+
+  it("reads back a value set on it", () => {
+    const loaded = load();
+    loaded.limitValue = 3;
+    expect(loaded.limitValue).toBe(3);
+    expect(Object.keys(loaded.values()).sort()).toEqual(["limit", "where"]);
+  });
+});

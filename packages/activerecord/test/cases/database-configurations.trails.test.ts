@@ -9,17 +9,17 @@ describe("currentEnv resolution", () => {
     DatabaseTasks.env = null;
   });
 
-  it("currentEnv prefers TRAILS_ENV over NODE_ENV", () => {
+  it("currentEnv prefers TRAILS_ENV over RACK_ENV", () => {
     vi.stubEnv("TRAILS_ENV", "production");
-    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("RACK_ENV", "test");
     expect(DEFAULT_ENV()).toBe("production");
   });
 
-  it("currentEnv falls back to NODE_ENV, then defaultEnv", () => {
-    vi.stubEnv("NODE_ENV", "staging");
+  it("currentEnv falls back to RACK_ENV, then defaultEnv", () => {
+    vi.stubEnv("RACK_ENV", "staging");
     expect(DEFAULT_ENV()).toBe("staging");
 
-    vi.stubEnv("NODE_ENV", undefined);
+    vi.stubEnv("RACK_ENV", undefined);
     expect(DEFAULT_ENV()).toBe("default_env");
   });
 
@@ -71,7 +71,11 @@ describe("DatabaseConfigurationsTrailsTest", () => {
         primary: { adapter: "sqlite3", database: "test.db" },
       },
     });
-    const resolved = configs.resolve(":primary")!;
-    expect(resolved.database).toBe("test.db");
+    vi.stubEnv("RACK_ENV", "test");
+    try {
+      expect(configs.resolve(":primary")!.database).toBe("test.db");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

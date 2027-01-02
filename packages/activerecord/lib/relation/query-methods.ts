@@ -2,7 +2,7 @@ import { flatten, union, uniq, toA } from "@blazetrails/ruby-compat/array";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { squish } from "@blazetrails/activesupport";
 import { eachWithIndex, partition, filterMap } from "@blazetrails/ruby-compat/enumerable";
-import { eachPair, fetch, Hash, merge, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { eachPair, Hash, merge, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { extend, isModuleIncluded, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { toI } from "@blazetrails/ruby-compat/numeric";
@@ -904,14 +904,9 @@ function deepEqual(a: unknown, b: unknown): boolean {
 
   // boundary: every caller here is a Ruby `Array#|` union or a `Hash#eql?`
   const aAny = a as { eql?: (x: unknown) => boolean; equals?: (x: unknown) => boolean };
-  if (typeof aAny.eql === "function" && !isAsyncFunction(aAny.eql)) return aAny.eql(b);
-  if (
-    typeof aAny.equals === "function" &&
-    !isAsyncFunction(aAny.equals) &&
-    !isAsyncFunction(Object((b as { equals?: unknown }).equals) as object)
-  ) {
-    return aAny.equals(b);
-  }
+  if (typeof aAny.eql === "function") return aAny.eql(b);
+  if (isComparedByQuery(a, b)) return false;
+  if (typeof aAny.equals === "function") return aAny.equals(b) === true;
 
   if (!isPlainObject(a) || !isPlainObject(b)) return false;
 
@@ -925,8 +920,15 @@ function deepEqual(a: unknown, b: unknown): boolean {
   return true;
 }
 
-function isAsyncFunction(fn: object): boolean {
-  return Object.prototype.toString.call(fn) === "[object AsyncFunction]";
+function isComparedByQuery(...operands: unknown[]): boolean {
+  const relations = operands.filter((operand) => operand instanceof ActiveRecord.Relation);
+  return (
+    relations.some(
+      (relation) =>
+        relation instanceof ActiveRecord.Associations.CollectionProxy ||
+        relation instanceof ActiveRecord.AssociationRelation,
+    ) && !relations.every((relation) => relation._isRecordsSynchronous)
+  );
 }
 
 function isHash(value: unknown): value is Record<string, unknown> | Map<unknown, unknown> {
@@ -1012,11 +1014,32 @@ function assertStructurallyCompatible(
   methodName: string,
 ): void {
   const incompat = structurallyIncompatibleValuesFor.call(self, other);
-  if (incompat.length > 0) {
-    throw new ArgumentError(
-      `Relation passed to #${methodName} must be structurally compatible. Incompatible values: [${incompat.map((v) => `:${v}`).join(", ")}]`,
-    );
-  }
+  if (incompat.length > 0) throwIncompatible(incompat, methodName);
+}
+
+function throwIncompatible(incompat: string[], methodName: string): never {
+  throw new ArgumentError(
+    `Relation passed to #${methodName} must be structurally compatible. Incompatible values: [${incompat.map((v) => `:${v}`).join(", ")}]`,
+  );
+}
+
+/** @noRailsEquivalent PERMANENT */
+function deferUntilNone(
+  self: QueryMethodsHost,
+  other: QueryMethodsHost,
+  pending: readonly PendingNone[],
+): PendingNone[] | null {
+  const incompat = structurallyIncompatibleValuesFor.call(self, other);
+  if (pending.length === 0 || incompat.length === 0) return null;
+  return pending.map(({ table, columnName }) => ({
+    table,
+    columnName,
+    isNone: () => {
+      const isCold = pending.some((none) => isSchemaCold(none.table, none.columnName));
+      if (!isCold && !pending.some((none) => none.isNone())) throwIncompatible(incompat, "or");
+      return false;
+    },
+  }));
 }
 
 function isStructurallyCompatible<R extends QueryMethodsHost>(this: R, other: R): boolean {
@@ -1040,13 +1063,20 @@ function andBang<R extends QueryMethodsHost>(this: R, other: R): R {
 function or<R extends QueryMethodsHost>(this: R, other: R): R {
   assertRelationForCombining(other, "or");
   if (this._none) return other.spawn();
+  const undecided = deferUntilNone(this, other, this._pendingNone);
+  if (undecided !== null) {
+    const relation = other.spawn();
+    relation._pendingNone = [...undecided, ...relation._pendingNone];
+    return relation;
+  }
   return (orBang<R>).call(this.spawn(), other);
 }
 
 function orBang<R extends QueryMethodsHost>(this: R, other: R): R {
   assertRelationForCombining(other, "or");
-  assertStructurallyCompatible(this, other, "or");
   const [pending, others] = [this._pendingNone, other._pendingNone];
+  const undecided = others.length > 0 ? deferUntilNone(this, other, others) : null;
+  if (undecided === null) assertStructurallyCompatible(this, other, "or");
   if (pending.length > 0) this.whereClause = whereUnlessNone(pending, this.whereClause);
   if (others.length > 0) {
     const { whereClause } = other;
@@ -1061,6 +1091,7 @@ function orBang<R extends QueryMethodsHost>(this: R, other: R): R {
           ...none,
           isNone: () => none.isNone() && others.some((other) => other.isNone()),
         }));
+  if (undecided !== null) this._pendingNone = [...undecided, ...this._pendingNone];
   this.havingClause = this.havingClause.or(other.havingClause);
   this.referencesValues = unionReferences(this.referencesValues, other.referencesValues);
   return this;
@@ -1971,11 +2002,7 @@ Object.defineProperty(QueryMethods, included, {
       Object.defineProperty(ActiveRecord.Relation.prototype, methodName, {
         configurable: true,
         get(this: QueryMethodsHost): unknown {
-          /** @perf 3x — CONVERGEABLE marshal-loaded-relation-loses-values-when-spawned */
-          const isObject = !(this._values instanceof Map);
-          if (isObject)
-            return Object.hasOwn(this._values, name) ? this._values[name] : defaultValue();
-          return fetch(this._values, name, defaultValue());
+          return Object.hasOwn(this._values, name) ? this._values[name] : defaultValue();
         },
         set(this: QueryMethodsHost, value: unknown) {
           assertModifiableBang.call(this);

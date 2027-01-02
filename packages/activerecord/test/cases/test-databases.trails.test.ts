@@ -38,6 +38,18 @@ describe("TestDatabases.createAndLoadSchema", () => {
     );
   });
 
+  it("names the database of a configuration without one by its number alone", async () => {
+    vi.spyOn(DatabaseTasks, "reconstructFromSchema").mockResolvedValue(undefined);
+    vi.spyOn(connectionHandling, "establishConnection").mockResolvedValue(undefined as never);
+
+    Base.configurations({ arunit: { primary: { adapter: "sqlite3" } } });
+
+    await TestDatabases.createAndLoadSchema(3, { envName: "arunit" });
+    expect(Base.configurations().configsFor({ envName: "arunit", name: "primary" })!.database).toBe(
+      "_3",
+    );
+  });
+
   it("reconnects through the ensure even when the registry is empty", async () => {
     const mockReconstructFromSchema = vi
       .spyOn(DatabaseTasks, "reconstructFromSchema")

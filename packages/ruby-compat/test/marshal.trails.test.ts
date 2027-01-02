@@ -165,6 +165,7 @@ const VALUES: Record<string, unknown> = {
     new Hash(),
   ),
   "hash string keys": { a: 1, b: null },
+  "hash constructor key": { constructor: 1 },
   "hash default": hash([["a", 1]], new Hash(5)),
   "hash default false": new Hash(false),
   "hash subclass": hash([["a", 1]], new Hsh()),
@@ -209,6 +210,7 @@ const LOADED: Record<string, unknown> = {
     ],
     new Hash(),
   ),
+  "hash constructor key": hash([["constructor", 1]], new Hash()),
   "user marshal": Array(2).fill(new Cache(1, hash([["posts", [shared]]], new Hash()))),
   "schema cache": [
     20240101000000,
@@ -653,5 +655,15 @@ describe("Marshal.load", () => {
     expect(first).toBeInstanceOf(RbSet);
     expect([...first]).toEqual(["a", "b"]);
     expect(second).toBe(first);
+  });
+});
+
+describe("Marshal.dump of a plain-object Hash behind a Proxy", () => {
+  it("reads the class from the prototype, not from a key", () => {
+    const target = { a: 1 };
+    const proxy = new Proxy(target, {
+      get: (object, key) => (key in object ? Reflect.get(object, key) : { type: "value" }),
+    });
+    expect(Marshal.dump(proxy)).toEqual(Marshal.dump(target));
   });
 });

@@ -335,7 +335,7 @@ export namespace JSON {
   /** `json_object_i` (`vendor/ruby/v3.3.11/ext/json/generator/generator.c:837`) names each key. */
   function hashPairs(hash: Hash<unknown, unknown> | Map<unknown, unknown>): [string, unknown][] {
     return Array.from(hash, ([key, value]) => [
-      typeof key === "symbol" ? key.description! : String(key),
+      typeof key === "symbol" ? key.description! : String(key ?? ""),
       value,
     ]);
   }
@@ -409,11 +409,12 @@ export namespace JSON {
     }
     if (typeof obj === "bigint") return String(obj);
     if (typeof obj === "number" || obj instanceof Number) {
-      const tmp = toS(obj);
-      if (!allowNan && !Number.isFinite(obj.valueOf())) {
-        throw new GeneratorError(`${tmp} not allowed in JSON`);
+      const value = obj.valueOf();
+      if (!Number.isFinite(value)) {
+        if (!allowNan) throw new GeneratorError(`${toS(obj)} not allowed in JSON`);
+        return toS(obj);
       }
-      return tmp;
+      return fpconvDtoa(value);
     }
     if (typeof (obj as { toJSON?: unknown }).toJSON === "function") {
       return generateJson(
@@ -434,6 +435,28 @@ export namespace JSON {
     } catch {
       throw new GeneratorError("source sequence is illegal/malformed utf-8");
     }
+  }
+
+  /** vendor/json/v3.0.1/ext/json/ext/vendor/fpconv.c:291 */
+  function emitDigits(digits: string, ndigits: number, K: number): string {
+    const exp = Math.abs(K + ndigits - 1);
+    if (K >= 0 && exp < 15) return `${digits}${"0".repeat(K)}.0`;
+    if (K < 0 && (K > -7 || exp < 10)) {
+      const offset = ndigits + K;
+      if (offset <= 0) return `0.${"0".repeat(-offset)}${digits}`;
+      return `${digits.slice(0, offset)}.${digits.slice(offset)}`;
+    }
+    const fraction = ndigits > 1 ? `.${digits.slice(1)}` : "";
+    return `${digits[0]}${fraction}e${K + ndigits - 1 < 0 ? "-" : "+"}${exp}`;
+  }
+
+  /** vendor/json/v3.0.1/ext/json/ext/vendor/fpconv.c:431 */
+  function fpconvDtoa(d: number): string {
+    const sign = d < 0 || Object.is(d, -0) ? "-" : "";
+    if (d === 0) return `${sign}0.0`;
+    const [significand, exponent] = Math.abs(d).toExponential().split("e");
+    const digits = significand.replace(".", "");
+    return sign + emitDigits(digits, digits.length, Number(exponent) - digits.length + 1);
   }
 
   /** vendor/json/v3.0.1/ext/json/ext/generator/generator.c:1037 */
@@ -504,7 +527,7 @@ export namespace JSON {
           }
           throw new GeneratorError(`${toS(obj)} not allowed in JSON`);
         }
-        return toS(obj);
+        return fpconvDtoa(obj.valueOf());
       }
       const klass = rbObjClass(obj);
       if (klass === Hash || klass === Map) {

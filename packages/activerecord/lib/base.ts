@@ -1855,7 +1855,7 @@ export interface Base
   isPreviouslyNewRecord(): ReturnType<typeof _Persistence.isPreviouslyNewRecord>;
   isPreviouslyPersisted(): ReturnType<typeof _Persistence.isPreviouslyPersisted>;
   isReadonly(): ReturnType<typeof _Core.isReadonly>;
-  readonlyBang(): this;
+  readonlyBang(): true;
   isStrictLoading(): ReturnType<typeof _Core.isStrictLoading>;
   strictLoadingBang(
     ...args: Parameters<typeof _Core.strictLoadingBang>

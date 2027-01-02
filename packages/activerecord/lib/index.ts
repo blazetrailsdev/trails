@@ -1,3 +1,4 @@
+export * as Arel from "@blazetrails/arel";
 export { Base } from "./base.js";
 export type { AbstractModel, PrimaryKeyScalar, PrimaryKeyValue } from "./base.js";
 export { Result, IndexedRow } from "./result.js";
@@ -20,6 +21,7 @@ export { Relation, Range } from "./relation.js";
 export { RangeType } from "./connection-adapters/postgresql/oid/range.js";
 export { IPAddr } from "@blazetrails/ruby-compat/ipaddr";
 export type { LoadedRelation, RelationClassMethods, RelationScopes } from "./relation.js";
+export type { GroupKey } from "./relation/calculations.js";
 export type { ScopeMethod, ScopeOn } from "./scoping/named.js";
 export { QueryAttribute } from "./relation/query-attribute.js";
 export { InsertAll, Builder as InsertAllBuilder } from "./insert-all.js";
@@ -225,8 +227,14 @@ export { ActiveRecord };
 export { ConnectionHandler } from "./connection-adapters/abstract/connection-handler.js";
 export {
   Migrator,
-  UnknownMigrationVersionError,
+  MigrationError,
   IrreversibleMigration,
+  DuplicateMigrationVersionError,
+  DuplicateMigrationNameError,
+  UnknownMigrationVersionError,
+  IllegalMigrationNameError,
+  PendingMigrationError,
+  ConcurrentMigrationError,
   ProtectedEnvironmentError,
   EnvironmentMismatchError,
   EnvironmentStorageError,

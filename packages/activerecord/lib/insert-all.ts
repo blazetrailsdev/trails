@@ -411,7 +411,7 @@ export class InsertAll {
 export interface InsertBuilder {
   readonly model: ModelClass;
   into(): string;
-  valuesList(): string;
+  valuesList(): Promise<string>;
   conflictTarget(): string;
   returning(): string | undefined;
   updatableColumns(): string[];
@@ -425,12 +425,13 @@ export interface InsertBuilder {
 export class Builder implements InsertBuilder {
   readonly model: ModelClass;
   private _insertAll: InsertAll;
-  private _connection: NonNullable<Awaited<ModelClass["connection"]>>;
+  /** @internal */
+  private readonly connection: NonNullable<Awaited<ModelClass["connection"]>>;
 
   constructor(insertAll: InsertAll) {
     this._insertAll = insertAll;
     this.model = insertAll.model;
-    this._connection = insertAll.connection;
+    this.connection = insertAll.connection;
   }
 
   /** @internal */
@@ -463,7 +464,7 @@ export class Builder implements InsertBuilder {
 
   /** @internal */
   private quoteColumn(column: string): string {
-    return this._connection.quoteColumnName(column);
+    return this.connection.quoteColumnName(column);
   }
 
   /**
@@ -504,6 +505,14 @@ export class Builder implements InsertBuilder {
     return this._insertAll.keys;
   }
 
+  keysIncludingTimestamps(): Set<string> {
+    return this._insertAll.keysIncludingTimestamps();
+  }
+
+  recordTimestamps(): boolean {
+    return this._insertAll.recordTimestamps();
+  }
+
   primaryKeys(): string[] {
     return this._insertAll.primaryKeys();
   }
@@ -512,20 +521,28 @@ export class Builder implements InsertBuilder {
     return `INTO ${this.model.quotedTableName()} (${this.columnsList()})`;
   }
 
-  valuesList(): string {
-    const types = this.extractTypesFor([...this._insertAll.keysIncludingTimestamps()]);
+  async valuesList(): Promise<string> {
+    const types = this.extractTypesFor([...this.keysIncludingTimestamps()]);
 
     const valuesList = this._insertAll.mapKeyWithValue<unknown>((key, value) => {
       if (value instanceof Nodes.SqlLiteral) {
         return value;
       } else if (this.primaryKeys().includes(key) && value == null) {
-        return this._connection.defaultInsertValue(this.model.columnsHash()[key]);
+        return this.connection.defaultInsertValue(this.model.columnsHash()[key]);
       } else {
-        const type = types[key];
-        return SerializeCastValue.serialize(type!, type!.cast(value));
+        const type = types[key]!;
+        const castValue = type.cast(value);
+        return castValue instanceof Promise
+          ? castValue.then((v) => SerializeCastValue.serialize(type, v))
+          : SerializeCastValue.serialize(type, castValue);
       }
     });
-    return this._connection.visitor.compile(new Nodes.ValuesList(valuesList));
+    for (const [i, values] of valuesList.entries()) {
+      if (values.some((value) => value instanceof Promise)) {
+        valuesList[i] = await Promise.all(values);
+      }
+    }
+    return this.connection.visitor.compile(new Nodes.ValuesList(valuesList));
   }
 
   conflictTarget(): string {
@@ -534,7 +551,7 @@ export class Builder implements InsertBuilder {
       const cols = this.formatColumns(index.columns);
       return index.where ? `(${cols}) WHERE ${index.where}` : `(${cols})`;
     }
-    if (this._insertAll.updateDuplicates()) {
+    if (this.updateDuplicates()) {
       return `(${this.formatColumns(this._insertAll.primaryKeys())})`;
     }
     return "";
@@ -545,7 +562,7 @@ export class Builder implements InsertBuilder {
   }
 
   touchModelTimestampsUnless(block: (col: string) => string): string {
-    if (!this._insertAll.updateDuplicates() || !this._insertAll.recordTimestamps()) {
+    if (!this.updateDuplicates() || !this.recordTimestamps()) {
       return "";
     }
     // eslint-disable-next-line blazetrails/ruby-compat-native-required -- Ruby's separator-less join is "", JS's is ","
@@ -555,7 +572,7 @@ export class Builder implements InsertBuilder {
           return `${columnName}=(CASE WHEN (${this.updatableColumns()
             .map(block)
             .join(" AND ")}) THEN ${this.model.quotedTableName()}.${columnName} ELSE ${String(
-            this._connection.highPrecisionCurrentTimestamp(),
+            this.connection.highPrecisionCurrentTimestamp(),
           )} END),`;
         }
       }),

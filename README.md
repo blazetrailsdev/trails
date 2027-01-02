@@ -46,7 +46,7 @@ the contributor path, so CI can verify it against `main`.
 
 CI runs every command in this section and compares every output block with what
 the run prints (`scripts/quickstart/run.sh`), on Linux with SQLite and with
-`TRAILS_ENV` and `NODE_ENV` unset. No step needs a workaround.
+`TRAILS_ENV` and `RACK_ENV` unset. No step needs a workaround.
 
 ### 1. Build the framework from a checkout
 

@@ -486,7 +486,9 @@ export function constructRelationForExists(
       .limitBang(1);
   }
 
-  if (Array.isArray(conditions) || isPlainObject(conditions)) {
+  if (conditions instanceof Map) {
+    if (conditions.size > 0) relation.whereBang(conditions);
+  } else if (Array.isArray(conditions) || isPlainObject(conditions)) {
     if (Object.keys(conditions).length > 0) relation.whereBang(conditions);
   } else {
     if (conditions !== ":none") relation.whereBang(new Map([[this.primaryKey, conditions]]));

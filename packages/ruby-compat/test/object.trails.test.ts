@@ -2504,3 +2504,13 @@ describe("to_yaml and undef_method", () => {
     await expect(error!.cause.join()).rejects.toThrow("checkout timed out");
   });
 });
+
+describe("Hash#inspect of a plain object", () => {
+  it("prints its symbol keys as Symbols", () => {
+    const o = { a: 1, [Symbol.for("b")]: 2 };
+    expect(inspect(o)).toBe('{"a"=>1, :b=>2}');
+    expect(toS(o)).toBe('{"a"=>1, :b=>2}');
+    expect(inspect({ x: o })).toBe('{"x"=>{"a"=>1, :b=>2}}');
+    expect(inspect({ [Symbol.for("b")]: 2 })).toBe("{:b=>2}");
+  });
+});

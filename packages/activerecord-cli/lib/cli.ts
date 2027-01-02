@@ -191,7 +191,7 @@ re-runs generate:manifest. Refuses when a file differs from the template.`,
     this.desc("db:create", "Create the database for the current TRAILS_ENV");
     this.longDesc(
       `Loads config/database.ts, resolves the active environment (TRAILS_ENV →
-NODE_ENV → "development"), and creates each configured database.
+RACK_ENV → "development"), and creates each configured database.
 Pass --all to create databases for all environments, not just the current one.`,
       { wrap: false },
     );
@@ -200,7 +200,7 @@ Pass --all to create databases for all environments, not just the current one.`,
     this.desc("db:drop", "Drop the database for the current TRAILS_ENV");
     this.longDesc(
       `Loads config/database.ts, resolves the active environment (TRAILS_ENV →
-NODE_ENV → "development"), and drops each configured database.
+RACK_ENV → "development"), and drops each configured database.
 Production environments are protected unless DISABLE_DATABASE_ENVIRONMENT_CHECK is set.
 Pass --all to drop databases for all environments, not just the current one.`,
       { wrap: false },
@@ -576,7 +576,7 @@ include(Cli, Actions);
 
 /** @noRailsEquivalent PERMANENT */
 export async function run(argv: string[], cwd: string): Promise<number> {
-  if (isBlank(getEnv("TRAILS_ENV")) && isBlank(getEnv("NODE_ENV"))) {
+  if (isBlank(getEnv("TRAILS_ENV")) && isBlank(getEnv("RACK_ENV"))) {
     setEnv("TRAILS_ENV", "development");
   }
   const [command = null, ...args] = argv;

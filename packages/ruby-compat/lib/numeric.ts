@@ -466,6 +466,9 @@ export function numericAbs(x: unknown): unknown {
   if (rbFloatTypeP(x)) return rbDbl2num(Math.abs(x.valueOf()));
   if (typeof x === "bigint") return x < 0n ? -x : x;
   if (rbIntegerTypeP(x)) return Math.abs(x as number);
+  if (typeof x === "object" && x instanceof rbCNumeric && "abs" in x) {
+    return (x as { abs(): unknown }).abs();
+  }
   throw new NoMethodError(`undefined method 'abs' for an instance of ${rbObjClassname(x)}`);
 }
 

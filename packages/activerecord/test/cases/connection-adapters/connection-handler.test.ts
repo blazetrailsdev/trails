@@ -50,7 +50,7 @@ describe("ConnectionHandlerTest", () => {
 
   it("default env fall back to default env when trails env or rack env is empty string", async () => {
     vi.stubEnv("TRAILS_ENV", "");
-    vi.stubEnv("NODE_ENV", "");
+    vi.stubEnv("RACK_ENV", "");
     try {
       expect(DEFAULT_ENV()).toEqual("default_env");
     } finally {

@@ -252,6 +252,23 @@ describe("a relation built before its model's schema loads", () => {
     }
   });
 
+  it("or compares an inOrderOf built cold with another relation once its schema loads", async () => {
+    const other = () => Book.where({ id: "1" }).order("id");
+    const none = () => Book.inOrderOf("nullable_status", ["bogus"]);
+    const some = () => Book.inOrderOf("nullable_status", ["married"]);
+    for (const build of [() => none().or(other()), () => other().or(none())]) {
+      await cool();
+      const ids = await build().ids();
+      expect(ids).toEqual(await build().ids());
+      expect(ids).toEqual([1]);
+    }
+    for (const build of [() => some().or(other()), () => other().or(some())]) {
+      await cool();
+      await expect(build().ids()).rejects.toThrow(/must be structurally compatible/);
+      expect(build).toThrow(/must be structurally compatible/);
+    }
+  });
+
   it("inOrderOf casts by the type of another cold model's column", async () => {
     await cool();
     await Book.loadSchema();

@@ -78,6 +78,11 @@ describe("CheckConstraintDefinition#validate?", () => {
     expect(new CheckConstraintDefinition("t", "e", { validate: null }).validate).toBe(null);
   });
 
+  it("isValidated answers as isValidate does", () => {
+    expect(new CheckConstraintDefinition("t", "e", {}).isValidated).toBe(true);
+    expect(new CheckConstraintDefinition("t", "e", { validate: false }).isValidated).toBe(false);
+  });
+
   it("ignores a validate lookup when the definition stores no :validate", () => {
     const definition = new CheckConstraintDefinition("t", "e", { name: "chk" });
 

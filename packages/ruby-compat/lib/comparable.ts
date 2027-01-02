@@ -107,10 +107,17 @@ export function cmp(a: unknown, b: unknown): number | null {
   if (b instanceof Number) b = b.valueOf();
   if (isComparable(a)) return a.compareTo(b) ?? null;
   if (isCmpSpelling(a)) return a.cmp(b) ?? null;
-  const time = typeof a === "object" && rbObjClass(a) === reopened(rbCTime);
-  if (time && typeof (a as { compare?: unknown }).compare === "function") {
-    return (a as { compare(o: unknown): number | null }).compare(b) ?? null;
+  if (isCompareSpelling(a)) {
+    const result: unknown = a.compare(b);
+    /** @inventedArm if — PERMANENT */
+    if (result instanceof Promise) {
+      throw new TypeError("<=> answered a promise: await the receiver's compare", {
+        cause: new Thread(() => result),
+      });
+    }
+    return (result as number | null | undefined) ?? null;
   }
+  const time = typeof a === "object" && rbObjClass(a) === reopened(rbCTime);
   if (time && rbObjClass(b) === reopened(rbCTime)) {
     const x = (a as { epochNanoseconds?: bigint }).epochNanoseconds;
     const y = (b as { epochNanoseconds?: bigint }).epochNanoseconds;
@@ -203,9 +210,19 @@ export function cmp(a: unknown, b: unknown): number | null {
     if (d > 0) return 1;
     return -1;
   }
-  /* `vendor/ruby/v3.3.11/object.c:1665` `rb_obj_cmp` — the inherited `<=>`: `0` for an
-     `==` operand and nil otherwise, rather than JS relational coercion, which
-     orders `false` before `true` where Ruby answers nil. */
+  return rbObjCmp(a, b);
+}
+
+/**
+ * `rb_obj_cmp` (`vendor/ruby/v3.3.11/object.c:1665`), the `<=>` every object
+ * inherits and a `compare` that calls `super` reaches: `0` for an `==` operand
+ * and nil otherwise, rather than JS relational coercion, which orders `false`
+ * before `true` where Ruby answers nil.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbObjCmp(a: unknown, b: unknown): number | null {
   const result: unknown = rbEqual(a, b);
   /** @inventedArm if — PERMANENT */
   if (result instanceof Promise) {
@@ -269,6 +286,14 @@ function mAjd(value: unknown): number {
 
 function isComparable(value: unknown): value is Comparable {
   return typeof (value as { compareTo?: unknown }).compareTo === "function";
+}
+
+function isCompareSpelling(value: unknown): value is { compare(other: unknown): unknown } {
+  return (
+    typeof value === "object" &&
+    !(value instanceof Uint8Array) &&
+    typeof (value as { compare?: unknown }).compare === "function"
+  );
 }
 
 function isCmpSpelling(value: unknown): value is CmpSpelling {

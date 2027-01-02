@@ -169,12 +169,12 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     expect(Shellwords.shellwords("a\\\nb")).toEqual(["a\\\nb"]);
   });
 
-  it("JSON.generate writes a Float as Float#to_s, a Bignum whole, and raises on NaN", () => {
-    expect(JSON.generate([1e-7, 2n ** 64n, 1.5])).toBe("[1.0e-07,18446744073709551616,1.5]");
+  it("JSON.generate writes a Float as fpconv_dtoa, a Bignum whole, and raises on NaN", () => {
+    expect(JSON.generate([1e-7, 2n ** 64n, 1.5])).toBe("[0.0000001,18446744073709551616,1.5]");
     expect(() => JSON.generate(NaN)).toThrow(new JSON.GeneratorError("NaN not allowed in JSON"));
     expect(rbModName(JSON.GeneratorError)).toBe("JSON::GeneratorError");
     expect(JSON.generate([new Rational(1, 2)])).toBe('["1/2"]');
-    expect(JSON.prettyGenerate([1e-7])).toBe("[\n  1.0e-07\n]");
+    expect(JSON.prettyGenerate([1e-7])).toBe("[\n  0.0000001\n]");
     expect(JSON.prettyGenerate([new Rational(1, 2)])).toBe('[\n  "1/2"\n]');
     expect(JSON.generate(Object.assign(Object.create(null), { a: 1 }))).toBe('{"a":1}');
   });

@@ -1,4 +1,4 @@
-import type { Float } from "@blazetrails/ruby-compat/numeric";
+import { numericAbs, type Float } from "@blazetrails/ruby-compat/numeric";
 import { Time as RubyTime } from "@blazetrails/date";
 import { loadSerializedAttributes } from "./type/serialized.js";
 import {
@@ -10,7 +10,7 @@ import {
 } from "@blazetrails/activesupport";
 import { Digest } from "@blazetrails/activesupport/digest";
 import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
-import { hashDelete } from "@blazetrails/ruby-compat/hash";
+import { hashAset, hashDelete, hasKey } from "@blazetrails/ruby-compat/hash";
 import { isModuleIncluded } from "@blazetrails/ruby-compat/include";
 import { rtest } from "@blazetrails/ruby-compat/object";
 import { rbObjHash } from "@blazetrails/ruby-compat/rb-hash";
@@ -18,7 +18,7 @@ import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { Enumerable, type Each } from "@blazetrails/ruby-compat/enumerable";
 import { rbObjClone } from "@blazetrails/ruby-compat/include";
-import { toS } from "@blazetrails/ruby-compat/object";
+import { rbDeclareIvar, toS } from "@blazetrails/ruby-compat/object";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import { RelationMethods as SignedIdRelationMethods } from "./signed-id.js";
 import { RelationMethods as TokenForRelationMethods } from "./token-for.js";
@@ -83,6 +83,10 @@ import { include, type Included } from "@blazetrails/activesupport";
 import {
   Calculations,
   type CalculationMethods,
+  type Grouped,
+  type GroupedParts,
+  type GroupKeyOf,
+  type GroupParts,
   type PluckColumn,
   type PluckedRow,
 } from "./relation/calculations.js";
@@ -164,7 +168,7 @@ function valuesEqual(a: unknown, b: unknown): boolean {
   }
   if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return false;
   const x = a as { equals?: (o: unknown) => unknown; eql?: (o: unknown) => unknown };
-  if (typeof x.equals === "function") return Boolean(x.equals(b));
+  if (typeof x.equals === "function") return x.equals(b) === true;
   if (typeof x.eql === "function") return Boolean(x.eql(b));
   if (Object.getPrototypeOf(a) !== Object.getPrototypeOf(b)) return false;
   const keys = Object.keys(a);
@@ -343,7 +347,12 @@ const CLASS_SPECIFIC_RELATION_HANDLER: ProxyHandler<object> = {
   },
 };
 
-export class Relation<T extends M, G extends boolean = false, M extends Base = T> {
+export class Relation<
+  T extends M,
+  G extends boolean = false,
+  M extends Base = T,
+  P extends readonly unknown[] = unknown[],
+> {
   declare static WhereClause: typeof WhereClause;
   declare static QueryAttribute: typeof QueryAttribute;
   static create = _delegationCreate;
@@ -553,7 +562,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
    * @inventedArm ensureSchemaLoaded — CONVERGEABLE activerecord-converge-schema-load-and-primary-key-convergeable-receipts
    * @inventedArm _materializeDeferredDistinctPkPredicates — PERMANENT
    */
-  loadAsync(): Relation<T, G, M> {
+  loadAsync(): Relation<T, G, M, P> {
     this._model.connectionPool().withConnectionSync((c: DatabaseAdapter) => {
       if (!c.isAsyncEnabled()) {
         const token = this._loadToken;
@@ -953,7 +962,8 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
   }
 
   async updateAll(
-    updates: Record<string, unknown> | string | [string, ...unknown[]],
+    updates:
+      Record<string, unknown> | Map<string | symbol, unknown> | string | [string, ...unknown[]],
   ): Promise<number> {
     if (isBlank(updates)) throw new ArgumentError("Empty list of attributes to change");
     if (this.isNullRelation()) return 0;
@@ -970,11 +980,17 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
 
     let values: [Nodes.Node, unknown][] | Nodes.SqlLiteral;
     if (typeof updates !== "string" && !Array.isArray(updates)) {
-      if (this.model.lockingEnabled && !Object.hasOwn(updates, this.model.lockingColumn)) {
+      if (
+        this.model.lockingEnabled &&
+        !hasKey(updates, this.model.lockingColumn) &&
+        !hasKey(updates, Symbol.for(this.model.lockingColumn))
+      ) {
         const attr = this.table.get(this.model.lockingColumn);
-        updates[String(attr.name)] = this._incrementAttribute(attr);
+        hashAset(updates, String(attr.name), this._incrementAttribute(attr));
       }
-      values = this._substituteValues(Object.entries(updates));
+      values = await this._substituteValues(
+        updates instanceof Map ? [...updates] : Object.entries(updates),
+      );
     } else {
       values = sql(this.model.sanitizeSqlForAssignment(updates, String(this.table.name)));
     }
@@ -1327,14 +1343,14 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
   _applyEagerJoinDependency(options?: {
     eagerLoading?: boolean;
     limitedIds?: unknown[];
-  }): Relation<M, G, M>;
+  }): Relation<M, G, M, P>;
   /**
    * @internal
    * @noRailsEquivalent PERMANENT
    */
   _applyEagerJoinDependency<R>(
     options: { eagerLoading?: boolean; limitedIds?: unknown[] },
-    block: (relation: Relation<M, G, M>, joinDependency: JoinDependency) => R,
+    block: (relation: Relation<M, G, M, P>, joinDependency: JoinDependency) => R,
   ): R;
   /**
    * @internal
@@ -1345,8 +1361,8 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
       eagerLoading = this.groupValues.length === 0,
       limitedIds,
     }: { eagerLoading?: boolean; limitedIds?: unknown[] } = {},
-    block?: (relation: Relation<M, G, M>, joinDependency: JoinDependency) => R,
-  ): R | Relation<M, G, M> {
+    block?: (relation: Relation<M, G, M, P>, joinDependency: JoinDependency) => R,
+  ): R | Relation<M, G, M, P> {
     const jd = QueryMethods.constructJoinDependency.call(
       this,
       [...new Set([...this.eagerLoadValues, ...this.includesValues])],
@@ -1413,7 +1429,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     jd: JoinDependency,
     basePk: string | string[],
     distinctSelectSql?: string,
-  ): Relation<M, G, M> {
+  ): Relation<M, G, M, P> {
     const relation = this.except("includes", "eagerLoad", "preload");
     QueryMethods.joinsBang.call(relation, jd);
     const values =
@@ -1654,16 +1670,18 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
       other instanceof Associations.CollectionProxy ||
       other instanceof ActiveRecord.AssociationRelation
     ) {
+      const records = other.toAry();
+      if (records != null) return this.equals(records);
       return other.records().then((records) => this.equals(records));
     }
     if (other instanceof Relation) {
       return other.toSql() === this.toSql();
     }
     if (Array.isArray(other)) {
-      return this.records().then(
-        (records) =>
-          records.length === other.length && records.every((rec, i) => rec.equals(other[i])),
-      );
+      const isEqual = (records: T[]) =>
+        records.length === other.length && records.every((rec, i) => rec.equals(other[i]));
+      const records = this.toAry();
+      return records != null ? isEqual(records) : this.records().then(isEqual);
     }
     return undefined;
   }
@@ -1892,14 +1910,14 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     return this;
   }
 
-  clone(): Relation<T, G, M> {
+  clone(): Relation<T, G, M, P> {
     return rbObjClone(this);
   }
 
   _execScope(...args: unknown[]): unknown {
     this._delegateToModel = true;
     const registry = this.model.scopeRegistry();
-    const body = args.pop() as (this: Relation<T, G, M>, ...rest: unknown[]) => unknown;
+    const body = args.pop() as (this: Relation<T, G, M, P>, ...rest: unknown[]) => unknown;
     try {
       return this._scoping(null, registry, false, () => body.call(this, ...args) || this);
     } finally {
@@ -1985,23 +2003,28 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     });
   }
 
-  private _substituteValues(values: [string, unknown][]): [any, any][] {
-    return values.map(([name, value]) => {
-      const attr = this.table.get(name);
+  private async _substituteValues(values: [string | symbol, unknown][]): Promise<[any, any][]> {
+    const substitutes: [any, any][] = [];
+    for (const [name, uncast] of values) {
+      let value = uncast;
+      const attr = this.table.get(toS(name));
       if (Arel.arelNode(value)) {
         if (value instanceof Nodes.SqlLiteral) {
           value = new Nodes.Grouping(value);
         }
       } else {
         const type = this.model.typeForAttribute(String(attr.name));
-        value = this.predicateBuilder.buildBindAttribute(String(attr.name), type.cast(value));
+        value = type.cast(value);
+        if (value instanceof Promise) value = await value;
+        value = this.predicateBuilder.buildBindAttribute(String(attr.name), value);
       }
-      return [attr, value];
-    });
+      substitutes.push([attr, value]);
+    }
+    return substitutes;
   }
 
   private _incrementAttribute(attribute: any, value = 1): any {
-    const bind = this.predicateBuilder.buildBindAttribute(attribute.name, Math.abs(value));
+    const bind = this.predicateBuilder.buildBindAttribute(attribute.name, numericAbs(value));
     let expr: Nodes.NamedFunction | Nodes.Grouping = this.table.coalesce(attribute, 0);
     expr = value < 0 ? expr.subtract(bind) : expr.add(bind);
     return expr.expr;
@@ -2017,6 +2040,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
 }
 
 ActiveRecord.Relation = Relation;
+rbDeclareIvar(Relation, "@values", "_values", { isPlainObject: true });
 Relation.WhereClause = WhereClause;
 Relation.QueryAttribute = QueryAttribute;
 
@@ -2138,6 +2162,7 @@ export interface Relation<
   T extends M,
   G extends boolean = false,
   M extends Base = T,
+  P extends readonly unknown[] = unknown[],
 > extends RelationDelegates<T> {
   isNullRelation(): boolean;
   then<TResult1 = T[], TResult2 = never>(
@@ -2154,7 +2179,12 @@ export interface Relation<
   _take?: T | null;
 }
 
-export interface Relation<T extends M, G extends boolean = false, M extends Base = T> {
+export interface Relation<
+  T extends M,
+  G extends boolean = false,
+  M extends Base = T,
+  P extends readonly unknown[] = unknown[],
+> {
   includesValues: AssociationSpec[];
   eagerLoadValues: AssociationSpec[];
   preloadValues: AssociationSpec[];
@@ -2225,14 +2255,19 @@ type QueryMethodsChain<Self> = {
     : never;
 };
 
-export interface Relation<T extends M, G extends boolean = false, M extends Base = T>
+export interface Relation<
+  T extends M,
+  G extends boolean = false,
+  M extends Base = T,
+  P extends readonly unknown[] = unknown[],
+>
   extends
     Omit<Included<typeof QueryMethods>, QueryMethodsChainKeys | QueryMethodsDeclaredKeys>,
-    QueryMethodsChain<Relation<T, G, M>>,
+    QueryMethodsChain<Relation<T, G, M, P>>,
     Included<typeof Explain>,
     Included<SignedIdRelationMethods<T>>,
     Included<TokenForRelationMethods<T>>,
-    CalculationMethods<G> {
+    CalculationMethods<G, GroupKeyOf<P>> {
   includes<const A extends readonly AssociationSpec[]>(
     ...args: A
   ): Relation<PreloadedBy<T, A>, G, M>;
@@ -2300,38 +2335,52 @@ export interface Relation<T extends M, G extends boolean = false, M extends Base
         ? T
         : M,
     UnscopeArg extends A[number] ? boolean : ":group" extends A[number] ? false : G,
-    M
+    M,
+    P
   >;
-  lock(locks?: string | Nodes.SqlLiteral | boolean | null): Relation<T, G, M>;
+  lock(locks?: string | Nodes.SqlLiteral | boolean | null): Relation<T, G, M, P>;
   maximum<K extends keyof T & string>(
     columnName: K,
-  ): Promise<G extends true ? Hash<unknown, T[K]> : T[K] | null>;
-  maximum(columnName: string | ArelNode): Promise<unknown>;
-  none(): Relation<T, G, M>;
-  readonly(value?: boolean): Relation<T, G, M>;
-  strictLoading(value?: boolean): Relation<T, G, M>;
-  createWith(value: Record<string, unknown> | Map<string, unknown> | null): Relation<T, G, M>;
-  from(value: string | Relation<any, boolean> | ArelNode, subqueryName?: string): Relation<T, G, M>;
-  extending<E extends Record<string, (...args: never[]) => unknown>>(mod: E): Relation<T, G, M> & E;
+  ): Promise<Grouped<G, T[K] | null, Hash<GroupKeyOf<P>, T[K]>>>;
+  maximum(
+    columnName: string | ArelNode,
+  ): Promise<Grouped<G, unknown, Hash<GroupKeyOf<P>, unknown>>>;
+  minimum<K extends keyof T & string>(
+    columnName: K,
+  ): Promise<Grouped<G, T[K] | null, Hash<GroupKeyOf<P>, T[K]>>>;
+  minimum(
+    columnName: string | ArelNode,
+  ): Promise<Grouped<G, unknown, Hash<GroupKeyOf<P>, unknown>>>;
+  none(): Relation<T, G, M, P>;
+  readonly(value?: boolean): Relation<T, G, M, P>;
+  strictLoading(value?: boolean): Relation<T, G, M, P>;
+  createWith(value: Record<string, unknown> | Map<string, unknown> | null): Relation<T, G, M, P>;
+  from(
+    value: string | Relation<any, boolean> | ArelNode,
+    subqueryName?: string,
+  ): Relation<T, G, M, P>;
+  extending<E extends Record<string, (...args: never[]) => unknown>>(
+    mod: E,
+  ): Relation<T, G, M, P> & E;
   extending<E extends Record<string, (...args: never[]) => unknown>>(
     mod: E | undefined,
-  ): Relation<T, G, M> & Partial<E>;
-  extending(...modules: object[]): Relation<T, G, M>;
-  extending(block: (mod: Record<string, unknown>) => void): Relation<T, G, M>;
-  extending(): Relation<T, G, M>;
-  optimizerHints(...args: string[]): Relation<T, G, M>;
-  annotate(...args: string[]): Relation<T, G, M>;
-  all(): Relation<T, G, M>;
+  ): Relation<T, G, M, P> & Partial<E>;
+  extending(...modules: object[]): Relation<T, G, M, P>;
+  extending(block: (mod: Record<string, unknown>) => void): Relation<T, G, M, P>;
+  extending(): Relation<T, G, M, P>;
+  optimizerHints(...args: string[]): Relation<T, G, M, P>;
+  annotate(...args: string[]): Relation<T, G, M, P>;
+  all(): Relation<T, G, M, P>;
   extractAssociated(association: string): Promise<Base[]>;
-  references(...tableNames: Array<string | Nodes.SqlLiteral>): Relation<T, G, M>;
-  with(...args: WithArg[]): Relation<T, G, M>;
-  withRecursive(...args: WithArg[]): Relation<T, G, M>;
-  joins(...nodes: Nodes.Join[]): Relation<T, G, M>;
-  joins(specArray: JoinSpec[]): Relation<T, G, M>;
-  joins(hashSpec: Record<string, AssociationSpec | AssociationSpec[]>): Relation<T, G, M>;
-  joins(...args: Array<JoinSpec>): Relation<T, G, M>;
-  leftOuterJoins(...args: Array<AssociationSpec | AssociationSpec[]>): Relation<T, G, M>;
-  leftJoins(...args: Array<AssociationSpec | AssociationSpec[]>): Relation<T, G, M>;
+  references(...tableNames: Array<string | Nodes.SqlLiteral>): Relation<T, G, M, P>;
+  with(...args: WithArg[]): Relation<T, G, M, P>;
+  withRecursive(...args: WithArg[]): Relation<T, G, M, P>;
+  joins(...nodes: Nodes.Join[]): Relation<T, G, M, P>;
+  joins(specArray: JoinSpec[]): Relation<T, G, M, P>;
+  joins(hashSpec: Record<string, AssociationSpec | AssociationSpec[]>): Relation<T, G, M, P>;
+  joins(...args: Array<JoinSpec>): Relation<T, G, M, P>;
+  leftOuterJoins(...args: Array<AssociationSpec | AssociationSpec[]>): Relation<T, G, M, P>;
+  leftJoins(...args: Array<AssociationSpec | AssociationSpec[]>): Relation<T, G, M, P>;
   arel(aliases?: AliasTracker): SelectManager;
   /** @internal */
   assertModifiableBang(): void;
@@ -2347,56 +2396,61 @@ export interface Relation<T extends M, G extends boolean = false, M extends Base
   /** @internal */
   arelColumnsFromHash(fields: Record<PropertyKey, unknown>): unknown[];
   select(fn: (record: T) => boolean): Promise<T[]>;
-  select(...fields: _qm.SelectArg[]): Relation<T, G, M>;
+  select(...fields: _qm.SelectArg[]): Relation<T, G, M, P>;
   reselect(
     ...args: (string | ArelNode | Record<string, unknown> | readonly (string | ArelNode)[])[]
-  ): Relation<T, G, M>;
-  group(...args: (string | ArelNode)[]): Relation<T, true, M>;
-  regroup(...args: string[]): Relation<T, true, M>;
-  order(this: { _take?: UncheckedColumns | null }, ...args: OrderArg[]): Relation<T, G, M>;
+  ): Relation<T, G, M, P>;
+  group<const A extends readonly (string | ArelNode)[]>(
+    ...args: A
+  ): Relation<T, true, M, GroupedParts<G, P, GroupParts<T, A>>>;
+  regroup<const A extends readonly string[]>(...args: A): Relation<T, true, M, GroupParts<T, A>>;
+  order(this: { _take?: UncheckedColumns | null }, ...args: OrderArg[]): Relation<T, G, M, P>;
   order<const A extends readonly OrderArg[]>(
     ...args: { [I in keyof A]: A[I] & CheckedHash<T, A[I]> }
-  ): Relation<T, G, M>;
-  inOrderOf(column: string | ArelNode, values: unknown[], filter?: boolean): Relation<T, G, M>;
-  reorder(...args: OrderArg[]): Relation<T, G, M>;
-  where(): WhereChain<Relation<T, G, M>>;
-  where(args: undefined): WhereChain<Relation<T, G, M>>;
+  ): Relation<T, G, M, P>;
+  inOrderOf(column: string | ArelNode, values: unknown[], filter?: boolean): Relation<T, G, M, P>;
+  reorder(...args: OrderArg[]): Relation<T, G, M, P>;
+  where(): WhereChain<Relation<T, G, M, P>>;
+  where(args: undefined): WhereChain<Relation<T, G, M, P>>;
   where(
     this: { _take?: UncheckedColumns | null },
     args: Record<string, unknown> | null,
-  ): Relation<T, G, M>;
-  where<H extends Record<string, unknown> | null>(args: H & CheckedHash<T, H>): Relation<T, G, M>;
-  where(args: Map<unknown, unknown> | PermittedAttributes): Relation<T, G, M>;
-  where(sql: string | Nodes.SqlLiteral, ...binds: unknown[]): Relation<T, G, M>;
-  where(args: Nodes.Node | Nodes.SqlLiteral): Relation<T, G, M>;
-  where(args: unknown[]): Relation<T, G, M>;
+  ): Relation<T, G, M, P>;
+  where<H extends Record<string, unknown> | null>(
+    args: H & CheckedHash<T, H>,
+  ): Relation<T, G, M, P>;
+  where(args: Map<unknown, unknown> | PermittedAttributes): Relation<T, G, M, P>;
+  where(sql: string | Nodes.SqlLiteral, ...binds: unknown[]): Relation<T, G, M, P>;
+  where(args: Nodes.Node | Nodes.SqlLiteral): Relation<T, G, M, P>;
+  where(args: unknown[]): Relation<T, G, M, P>;
   rewhere(
     conditions: Record<string, unknown> | Map<unknown, unknown> | PermittedAttributes | null,
-  ): Relation<T, G, M>;
-  invertWhere(): Relation<T, G, M>;
+  ): Relation<T, G, M, P>;
+  invertWhere(): Relation<T, G, M, P>;
   isStructurallyCompatible(other: Relation<M, boolean, M>): boolean;
-  and(other: Relation<M, boolean, M>): Relation<T, G, M>;
-  or(other: Relation<M, boolean, M>): Relation<T, G, M>;
-  excluding(...records: unknown[]): Relation<T, G, M>;
-  without(...records: unknown[]): Relation<T, G, M>;
-  having(condition: string | Nodes.SqlLiteral, ...binds: unknown[]): Relation<T, G, M>;
-  having(condition: Record<string, unknown>): Relation<T, G, M>;
-  having(condition: Nodes.Node): Relation<T, G, M>;
+  and(other: Relation<M, boolean, M>): Relation<T, G, M, P>;
+  or(other: Relation<M, boolean, M>): Relation<T, G, M, P>;
+  excluding(...records: unknown[]): Relation<T, G, M, P>;
+  without(...records: unknown[]): Relation<T, G, M, P>;
+  having(condition: string | Nodes.SqlLiteral, ...binds: unknown[]): Relation<T, G, M, P>;
+  having(condition: Record<string, unknown>): Relation<T, G, M, P>;
+  having(condition: Nodes.Node): Relation<T, G, M, P>;
   having(
     condition: string | Record<string, unknown> | Nodes.Node | Nodes.SqlLiteral,
     ...binds: unknown[]
-  ): Relation<T, G, M>;
-  limit(value: number | string | null): Relation<T, G, M>;
-  offset(value: number | string | null): Relation<T, G, M>;
-  distinct(value?: boolean): Relation<T, G, M>;
-  reverseOrder(): Relation<T, G, M>;
-  spawn(): Relation<T, G, M>;
+  ): Relation<T, G, M, P>;
+  limit(value: number | string | null): Relation<T, G, M, P>;
+  offset(value: number | string | null): Relation<T, G, M, P>;
+  distinct(value?: boolean): Relation<T, G, M, P>;
+  reverseOrder(): Relation<T, G, M, P>;
+  spawn(): Relation<T, G, M, P>;
   merge<R extends Pick<Relation<Base, boolean>, "asyncCount" | "isNullRelation">>(
     other: R,
   ): Relation<
     M,
     [G] extends [true] ? true : [IsGrouped<R>] extends [true] ? true : G | IsGrouped<R>,
-    M
+    M,
+    [IsGrouped<R>] extends [false] ? P : unknown[]
   >;
   merge<V extends Partial<Record<ValueMethod, unknown>>>(
     other: V,
@@ -2414,23 +2468,24 @@ export interface Relation<T extends M, G extends boolean = false, M extends Base
         ? T
         : M,
     string extends A[number] ? boolean : "group" extends A[number] ? false : G,
-    M
+    M,
+    P
   >;
   only<A extends ExceptSkip[]>(
     ...onlies: A
-  ): Relation<M, string extends A[number] ? boolean : "group" extends A[number] ? G : false, M>;
+  ): Relation<M, string extends A[number] ? boolean : "group" extends A[number] ? G : false, M, P>;
   /** @internal */
-  relationWith(values: Record<string, unknown>): Relation<T, G, M>;
+  relationWith(values: Record<string, unknown>): Relation<T, G, M, P>;
   /** @internal */
-  constructRelationForExists(conditions: unknown): Relation<T, G, M>;
+  constructRelationForExists(conditions: unknown): Relation<T, G, M, P>;
   /** @internal */
   applyJoinDependency(options?: {
     eagerLoading?: boolean;
-  }): LoadedRelation<Relation<T, G, M>> | Promise<LoadedRelation<Relation<T, G, M>>>;
+  }): LoadedRelation<Relation<T, G, M, P>> | Promise<LoadedRelation<Relation<T, G, M, P>>>;
   /** @internal */
   applyJoinDependency<R>(
     options: { eagerLoading?: boolean },
-    block: (relation: Relation<T, G, M>, joinDependency: JoinDependency) => R | Promise<R>,
+    block: (relation: Relation<T, G, M, P>, joinDependency: JoinDependency) => R | Promise<R>,
   ): R | Promise<R>;
   /** @internal */
   usingLimitableReflections(reflections: Array<{ isCollection(): boolean }>): boolean;
@@ -2457,7 +2512,7 @@ export interface Relation<T extends M, G extends boolean = false, M extends Base
   /** @internal */
   findLast(limit?: number): Promise<T | T[] | null>;
   /** @internal */
-  orderedRelation(): Relation<T, G, M>;
+  orderedRelation(): Relation<T, G, M, P>;
   /** @internal */
   _orderColumns(): string[];
   findEach(opts: FindEachOptions, block: (record: T) => void | Promise<void>): Promise<null>;
@@ -2466,19 +2521,29 @@ export interface Relation<T extends M, G extends boolean = false, M extends Base
   findInBatches(opts?: FindEachOptions): AsyncGenerator<T[]> & { size(): Promise<number> };
   inBatches(
     opts: InBatchesOptions,
-    block: (relation: LoadedRelation<Relation<T, G, M>>) => void | Promise<void>,
+    block: (relation: LoadedRelation<Relation<T, G, M, P>>) => void | Promise<void>,
   ): Promise<null>;
-  inBatches(opts?: InBatchesOptions): BatchEnumerator<LoadedRelation<Relation<T, G, M>>>;
+  inBatches(opts?: InBatchesOptions): BatchEnumerator<LoadedRelation<Relation<T, G, M, P>>>;
 }
 
-export interface Relation<T extends M, G extends boolean = false, M extends Base = T> {
+export interface Relation<
+  T extends M,
+  G extends boolean = false,
+  M extends Base = T,
+  P extends readonly unknown[] = unknown[],
+> {
   [Symbol.iterator](): IterableIterator<T>;
   map<R>(block: (record: T) => R): R[] | Promise<R[]>;
   findAll(block: (record: T) => unknown): T[] | Promise<T[]>;
   drop(n: number): T[] | Promise<T[]>;
 }
 
-export interface Relation<T extends M, G extends boolean = false, M extends Base = T> {
+export interface Relation<
+  T extends M,
+  G extends boolean = false,
+  M extends Base = T,
+  P extends readonly unknown[] = unknown[],
+> {
   length(): Promise<number>;
   each(fn: (record: T, index: number) => unknown): Promise<T[]>;
   join(separator?: string): Promise<string>;

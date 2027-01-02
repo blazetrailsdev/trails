@@ -29,6 +29,8 @@ import {
   type ProcessAdapter,
   type WriteStream,
 } from "../lib/process-adapter.js";
+import { Exception } from "../lib/exception.js";
+import { StandardError } from "../lib/standard-error.js";
 
 const moduleLoadArgv: readonly string[] = [...argv];
 const moduleLoadEnv: Record<string, string | undefined> = { ...env };
@@ -573,6 +575,20 @@ describe("processAdapter", () => {
         "Schema migrations table does not exist yet.\n",
       ]);
       expect((adapter as unknown as { __exitCode: () => number }).__exitCode()).toBe(1);
+    });
+
+    it("is let through by a bare rescue", () => {
+      registerProcessAdapter(makeFakeAdapter());
+      const rescued = () => {
+        try {
+          abort();
+        } catch (e) {
+          if (e instanceof Exception && !(e instanceof StandardError)) throw e;
+        }
+      };
+
+      expect(rescued).toThrow(SystemExit);
+      expect(new SystemExit(1).name).toBe("SystemExit");
     });
 
     it('raises SystemExit with Ruby\'s "exit" message and writes nothing when given none', () => {

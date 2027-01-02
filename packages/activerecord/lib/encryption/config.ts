@@ -1,11 +1,11 @@
 import { Encryption } from "../namespaces.js";
-import { deflateSync, inflateSync } from "zlib";
 
 import { presence } from "@blazetrails/activesupport";
 import type { DigestClass } from "@blazetrails/ruby-compat/digest";
 import type { Bytes } from "@blazetrails/ruby-compat/fs-adapter";
 import { rbModAttrReader, rbModAttrWriter } from "@blazetrails/ruby-compat/object";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import { Zlib } from "@blazetrails/ruby-compat/zlib";
 
 import { Configuration } from "./errors.js";
 import { DerivedSecretKeyProvider } from "./derived-secret-key-provider.js";
@@ -17,15 +17,6 @@ export interface Compressor {
   deflate(data: string | Bytes): Bytes;
   inflate(data: string | Bytes): Bytes;
 }
-
-const Zlib: Compressor = {
-  deflate(data: string | Bytes): Bytes {
-    return deflateSync(data);
-  },
-  inflate(data: string | Bytes): Bytes {
-    return inflateSync(data);
-  },
-};
 
 export class Config {
   private _primaryKey?: string | string[] | null;

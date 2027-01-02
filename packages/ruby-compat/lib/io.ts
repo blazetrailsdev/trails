@@ -4,6 +4,7 @@ import { ConverterNotFoundError } from "./converter-not-found-error.js";
 import { InvalidByteSequenceError } from "./invalid-byte-sequence-error.js";
 import { Encoding } from "./encoding.js";
 import { b } from "./string/b.js";
+import { bytes as strBytes, strNew } from "./string/bytes.js";
 import { getFs, getPath, type FsStatResult } from "./fs-adapter.js";
 import { EOFError } from "./eof-error.js";
 import { IOError } from "./io-error.js";
@@ -211,6 +212,7 @@ function ioEncStr(
     }
     throw new ConverterNotFoundError(`code converter not found (${enc} to UTF-8)`);
   }
+  if (enc === Encoding.UTF_8) return strNew(read);
   return new TextDecoder(enc.decoderLabel).decode(read);
 }
 
@@ -344,6 +346,7 @@ function doWriteconv(string: string, enc: Encoding | null): Uint8Array {
   if (enc !== null && enc !== Encoding.ASCII_8BIT && enc !== Encoding.UTF_8) {
     throw new ConverterNotFoundError(`code converter not found (UTF-8 to ${enc})`);
   }
+  if (/[\udc80-\udcff]/u.test(string)) return Uint8Array.from(strBytes(string));
   return new TextEncoder().encode(string);
 }
 

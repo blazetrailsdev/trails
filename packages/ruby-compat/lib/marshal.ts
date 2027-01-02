@@ -25,6 +25,7 @@ import {
   rbObjIvarSet,
   RObject,
   rbIvarForeach,
+  rbIvarIsPlainObject,
   rbIvarSet,
   rbObjRespondTo,
   rbObjSingletonClass,
@@ -413,7 +414,7 @@ function wClass(type: number, obj: object, arg: DumpArg, check: boolean): void {
   if (realObj !== undefined) {
     obj = realObj;
   }
-  let klass = obj.constructor as AnyClass;
+  let klass = (Object.getPrototypeOf(obj) as object).constructor as AnyClass;
   if (temporalTag(obj) !== null) {
     klass = constGet(Object, rbModToS(rbObjClass(obj))) as AnyClass;
   }
@@ -425,7 +426,7 @@ function wClass(type: number, obj: object, arg: DumpArg, check: boolean): void {
 
 /** `w_uclass` (`vendor/ruby/v3.3.11/marshal.c:590`). */
 function wUclass(obj: object, sup: AnyClass, arg: DumpArg): void {
-  const klass = obj.constructor as AnyClass | undefined;
+  const klass = (Object.getPrototypeOf(obj) as object | null)?.constructor as AnyClass | undefined;
 
   wExtended(obj, arg, true);
   if (klass !== undefined && klass !== sup) {
@@ -1091,7 +1092,8 @@ function rIvar(
       } else if (obj instanceof String) {
         (obj as unknown as Record<string, unknown>)[sym] = val;
       } else {
-        rbIvarSet(obj as object, sym, val);
+        const isPlainObject = val instanceof Hash && rbIvarIsPlainObject(obj as object, sym);
+        rbIvarSet(obj as object, sym, isPlainObject ? Object.fromEntries(val) : val);
       }
     } while (--len > 0);
   }

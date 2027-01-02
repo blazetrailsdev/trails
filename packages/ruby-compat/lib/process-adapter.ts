@@ -1,5 +1,6 @@
 import { ArgumentError } from "./argument-error.js";
 import { Errno, SystemCallError } from "./errno.js";
+import { Exception } from "./exception.js";
 import { Interrupt, SignalException } from "./signal-exception.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { RuntimeError } from "./runtime-error.js";
@@ -766,7 +767,7 @@ export function trap(signal: number | string, command: TrapCommand): TrapCommand
 }
 
 /** @noRailsEquivalent PERMANENT */
-export class SystemExit extends Error {
+export class SystemExit extends Exception {
   /** @noRailsEquivalent PERMANENT */
   readonly status: number;
 

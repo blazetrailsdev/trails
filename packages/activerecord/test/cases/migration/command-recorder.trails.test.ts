@@ -25,6 +25,15 @@ const columnMethods = (t: Table): Record<string, (name: string) => Promise<void>
   t as unknown as Record<string, (name: string) => Promise<void>>;
 
 describe("CommandRecorder", () => {
+  it("changeTable with bulk answers the commands, as Array#<< does", async () => {
+    const recorder = new CommandRecorder({ ...abstractDelegate, supportsBulkAlter: () => true });
+    const answer = await recorder.changeTable("fruits", { bulk: true }, async (t) => {
+      await t.string("name");
+    });
+    expect(answer).toBe(recorder.commands);
+    expect(recorder.commands).toHaveLength(1);
+  });
+
   it("forwards a non-function delegate member the way public_send does", () => {
     const recorder = new CommandRecorder({ encoding: "utf8", america: () => "hi" }) as unknown as {
       encoding: string;

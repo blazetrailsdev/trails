@@ -1,7 +1,6 @@
 import { DescendantsTracker } from "@blazetrails/activesupport";
 import { constSet, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import "../../lib/destroy-association-async-job.js";
 import type { AssociationProxy } from "../../lib/associations/collection-proxy.js";
 import type { Relation } from "../../lib/relation.js";
 import type { Content } from "./content.js";

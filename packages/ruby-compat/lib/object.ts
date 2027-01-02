@@ -2546,6 +2546,14 @@ function regDesc(re: RegExp): string {
   return `/${re.source}/${opts}`;
 }
 
+function symbolKeys(hash: object): symbol[] {
+  return Object.getOwnPropertySymbols(hash).filter(
+    (key) =>
+      Object.prototype.propertyIsEnumerable.call(hash, key) &&
+      Symbol.keyFor(key)?.startsWith("@blazetrails/") === false,
+  );
+}
+
 /**
  * `inspect_hash` (`vendor/ruby/v3.3.11/hash.c:3459`) under the `rb_exec_recursive`
  * (`hash.c:3487`) its caller wraps it in: a hash already on the recursion
@@ -2561,7 +2569,9 @@ function inspectHash(
 ): string {
   if (recursing.has(hash)) return "{...}";
   const pairs: [unknown, unknown][] =
-    hash instanceof Map ? [...hash.entries()] : Object.keys(hash).map((key) => [key, hash[key]]);
+    hash instanceof Map
+      ? [...hash.entries()]
+      : [...Object.keys(hash), ...symbolKeys(hash)].map((key) => [key, hash[key as string]]);
   if (pairs.length === 0) return "{}";
   recursing.add(hash);
   try {
@@ -2763,6 +2773,21 @@ function floToS(flo: number | { valueOf(): number }): string {
 }
 
 const ivarFields = new WeakMap<object, Map<string, string>>();
+const plainObjectIvars = new WeakMap<object, Set<string>>();
+
+/**
+ * Read by `r_ivar` (`vendor/ruby/v3.3.11/marshal.c:1762`).
+ *
+ * @internal
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbIvarIsPlainObject(obj: object, iv: string): boolean {
+  for (let proto = Object.getPrototypeOf(obj); proto; proto = Object.getPrototypeOf(proto)) {
+    if (plainObjectIvars.get(proto)?.has(iv)) return true;
+  }
+  return false;
+}
 
 /**
  * The ivar-table entry `rb_ivar_set` (`vendor/ruby/v3.3.11/variable.c:1923`) writes
@@ -2776,7 +2801,16 @@ const ivarFields = new WeakMap<object, Map<string, string>>();
  * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core ivar table (`vendor/ruby/v3.3.11/variable.c:1923`).
  */
-export function rbDeclareIvar(klass: { prototype: object }, iv: string, field: string): void {
+export function rbDeclareIvar(
+  klass: { prototype: object },
+  iv: string,
+  field: string,
+  { isPlainObject = false }: { isPlainObject?: boolean } = {},
+): void {
+  if (isPlainObject) {
+    const declared = plainObjectIvars.get(klass.prototype) ?? new Set();
+    plainObjectIvars.set(klass.prototype, declared.add(iv));
+  }
   let table = ivarFields.get(klass.prototype);
   if (!table) ivarFields.set(klass.prototype, (table = new Map()));
   table.set(iv, field);

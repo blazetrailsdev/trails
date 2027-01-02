@@ -11,6 +11,7 @@ import { FMODE_WRITABLE, IO } from "./io.js";
 import { IOError } from "./io-error.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { rbGetPath, type PathLike } from "./get-path.js";
+import { strNew } from "./string/bytes.js";
 
 const FLOCK_OPERATIONS: Record<number, "ex" | "exnb" | "sh" | "shnb" | "un"> = {
   1: "sh",
@@ -776,7 +777,7 @@ export class File extends IO {
    * `vendor/ruby/v3.3.11/io.c:12200`).
    */
   static async readAsync(name: string): Promise<string> {
-    return await getFs().readFile(name, "utf8");
+    return strNew(await getFs().readFile(name));
   }
 
   /**

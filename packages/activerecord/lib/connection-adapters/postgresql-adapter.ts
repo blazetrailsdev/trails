@@ -901,7 +901,7 @@ export class PostgreSQLAdapter
     return index.using === "btree" || super.defaultIndexType(index);
   }
   override async buildInsertSql(insert: InsertBuilder): Promise<string> {
-    let sql = `INSERT ${insert.into()} ${insert.valuesList()}`;
+    let sql = `INSERT ${insert.into()} ${await insert.valuesList()}`;
 
     if (insert.skipDuplicates()) {
       sql += ` ON CONFLICT ${insert.conflictTarget()} DO NOTHING`;

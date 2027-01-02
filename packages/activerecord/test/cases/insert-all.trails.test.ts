@@ -95,8 +95,9 @@ describe("InsertAll configure_on_duplicate_update_logic", () => {
 
 describe("InsertAll::Builder format_columns", () => {
   const builder = Object.create(Builder.prototype) as Builder;
-  (builder as unknown as { _connection: { quoteColumnName(column: string): string } })._connection =
-    { quoteColumnName: (column: string): string => `"${column}"` };
+  (builder as unknown as { connection: { quoteColumnName(column: string): string } }).connection = {
+    quoteColumnName: (column: string): string => `"${column}"`,
+  };
   const formatColumns = (columns: string | Iterable<string>): string =>
     (
       builder as unknown as { formatColumns(columns: string | Iterable<string>): string }

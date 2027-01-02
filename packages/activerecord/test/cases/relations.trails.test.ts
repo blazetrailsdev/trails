@@ -1,3 +1,5 @@
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { describe, it, expect, beforeAll } from "vitest";
@@ -5,6 +7,7 @@ import { fixtures } from "../support/use-fixtures.js";
 import { Post } from "../models/post.js";
 import { Topic } from "../models/topic.js";
 import { Comment } from "../models/comment.js";
+import { assertQueriesCount } from "../../lib/testing/query-assertions.js";
 import { Bird } from "../models/bird.js";
 
 describe("RelationTest", () => {
@@ -73,5 +76,94 @@ describe("RelationTest", () => {
     expect(parrot.totalCount).toBe(1);
     expect(nested!.totalCount).toBeUndefined();
     expect(nested!.name).toBe("nested");
+  });
+});
+
+describe.each([
+  ["Symbol", (name: string): unknown => Symbol.for(name)],
+  ["String", (name: string): unknown => name],
+])("a Hash argument with %s keys", (_type, key) => {
+  fixtures(["posts", "comments", "authors", "topics"]);
+
+  const hash = (entries: Record<string, unknown>) => {
+    const hash = new Hash<unknown, unknown>();
+    for (const [name, value] of Object.entries(entries)) hash.set(key(name), value);
+    return hash as never;
+  };
+
+  it("isExists finds by its entries, and by none when it is empty", async () => {
+    expect(await Post.isExists(hash({ id: 1 }))).toBe(true);
+    expect(await Post.isExists(hash({ id: 0 }))).toBe(false);
+    expect(await Post.isExists(hash({}))).toBe(true);
+  });
+
+  it("updateAll writes its entries", async () => {
+    expect(await Topic.where({ id: 1 }).updateAll(hash({ title: "written" }))).toBe(1);
+    expect((await Topic.find(1)).title).toBe("written");
+  });
+
+  it("where takes one as a nested table condition", () => {
+    const sql = (conditions: Record<string, unknown>) =>
+      Post.joins(":comments").where(conditions).toSql();
+    const expected = sql({ comments: { id: 1 } });
+    expect(sql({ comments: hash({ id: 1 }) })).toBe(expected);
+    expect(sql(hash({ comments: hash({ id: 1 }) }))).toBe(expected);
+  });
+
+  it("where and sanitizeSql take one as named binds", () => {
+    expect(Post.where("title = :t", hash({ t: "x" })).toSql()).toBe(
+      Post.where("title = :t", { t: "x" }).toSql(),
+    );
+    expect(Post.sanitizeSql(["title = :t", hash({ t: "x" })])).toBe("title = 'x'");
+  });
+});
+
+describe("== on a loaded relation", () => {
+  fixtures(["posts", "comments", "authors"]);
+
+  it("rbEqual answers for a loaded relation, association and proxy", async () => {
+    const posts = Post.where({ id: [1, 2] }).order("id");
+    await posts.load();
+    const [first, second] = [await Post.find(1), await Post.find(2)];
+    expect(rbEqual([posts], [[first, second]])).toBe(true);
+    expect(rbEqual([posts], [[second, first]])).toBe(false);
+
+    const comments = first.comments.order("id");
+    await comments.load();
+    await first.comments.load();
+    const expected = await Comment.where({ post_id: 1 }).order("id");
+    expect(expected.length).toBeGreaterThan(1);
+    expect(rbEqual([comments], [[...expected]])).toBe(true);
+    expect(rbEqual([comments], [[]])).toBe(false);
+    expect(rbEqual([first.comments], [[...first.comments.target]])).toBe(true);
+  });
+
+  it("equals answers a promise for an unloaded relation", async () => {
+    const posts = Post.where({ id: 1 });
+    const answer = posts.equals([await Post.find(1)]);
+    expect(answer).toBeInstanceOf(Promise);
+    expect(await answer).toBe(true);
+  });
+
+  it("or compares loaded association relations as CTEs, and runs no query for an unloaded one", async () => {
+    const post = await Post.find(1);
+    const withComments = (comments: unknown) => Post.with({ c: comments as never });
+    const [ascending, same, descending, unloaded] = ["id", "id ASC", "id DESC", "id"].map((order) =>
+      post.comments.order(order),
+    );
+    for (const comments of [ascending, same, descending]) await comments.load();
+
+    expect(() => withComments(ascending).or(withComments(same))).not.toThrow();
+    expect(() => withComments(ascending).or(withComments(descending))).toThrow(
+      /structurally compatible/,
+    );
+    await assertQueriesCount(0, {}, async () => {
+      for (const [a, b] of [
+        [ascending, unloaded],
+        [unloaded, ascending],
+      ]) {
+        expect(() => withComments(a).or(withComments(b))).toThrow(/structurally compatible/);
+      }
+    });
   });
 });

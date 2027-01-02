@@ -14,6 +14,7 @@ import {
 import { EncryptedBookWithSerializedFirstBinary } from "../models/book-encrypted.js";
 import { EncryptedAttributeType } from "../../lib/encryption/encrypted-attribute-type.js";
 import { Associations } from "../../lib/associations.js";
+import { AmbiguousSourceReflectionForThroughAssociation } from "../../lib/associations/errors.js";
 import { AggregateReflection, ThroughReflection, create } from "../../lib/reflection.js";
 import { NameError } from "../../lib/errors.js";
 import { restoreSeatOnFinish } from "../support/restore-seat-on-finish.js";
@@ -351,5 +352,41 @@ describe("AssociationReflection#associationScopeCache", () => {
     const postCache = await cacheFor("Post");
     expect(await cacheFor("Post")).toBe(postCache);
     expect(await cacheFor("Author")).not.toBe(postCache);
+  });
+});
+
+describe("AmbiguousSourceReflectionForThroughAssociation", () => {
+  it("prints an example declaration naming the first source", () => {
+    class AmbiguousTagging extends Base {
+      static {
+        this.tableName = "taggings";
+        this.belongsTo("person");
+        this.hasMany("people");
+      }
+    }
+    class AmbiguousPost extends Base {
+      static {
+        this.tableName = "posts";
+        this.hasMany("taggings", { anonymousClass: AmbiguousTagging } as never);
+        this.hasMany("people", { through: "taggings" });
+      }
+    }
+    const reflection = reflectOnAssociation(AmbiguousPost, "people") as ThroughReflection;
+    expect(() => reflection.sourceReflectionName()).toThrow(
+      new AmbiguousSourceReflectionForThroughAssociation(
+        "AmbiguousPost",
+        "hasMany",
+        "people",
+        { through: "taggings" },
+        ["person", "people"],
+      ),
+    );
+    expect(() => reflection.sourceReflectionName()).toThrow(
+      "Ambiguous source reflection for through association. Please specify a :source directive on your declaration like:\n" +
+        "\n" +
+        "  class AmbiguousPost < ActiveRecord::Base\n" +
+        "    hasMany :people, {:through=>:taggings, :source=>:person}\n" +
+        "  end",
+    );
   });
 });

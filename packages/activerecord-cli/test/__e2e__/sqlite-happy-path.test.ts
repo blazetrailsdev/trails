@@ -93,12 +93,12 @@ describe.skipIf(process.platform === "win32")("sqlite-happy-path E2E", () => {
     expect(schema).toContain("users");
   });
 
-  it("db:create → db:migrate target development with TRAILS_ENV and NODE_ENV unset", async () => {
+  it("db:create → db:migrate target development with TRAILS_ENV and RACK_ENV unset", async () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     const errors = captureConsoleErrors();
-    const origNodeEnv = process.env.NODE_ENV;
+    const origRackEnv = process.env.RACK_ENV;
     delete process.env.TRAILS_ENV;
-    delete process.env.NODE_ENV;
+    delete process.env.RACK_ENV;
     try {
       expect(await run(["init", "--driver", "better-sqlite3"], tmpDir)).toBe(0);
       const createCode = await run(["db:create"], tmpDir);
@@ -108,7 +108,7 @@ describe.skipIf(process.platform === "win32")("sqlite-happy-path E2E", () => {
       expect(DatabaseTasks.env).toBe("development");
 
       delete process.env.TRAILS_ENV;
-      delete process.env.NODE_ENV;
+      delete process.env.RACK_ENV;
       DatabaseTasks.databaseConfiguration = null;
       Base.configurations({});
       const { connect } = await import(pathToFileURL(join(tmpDir, "db.ts")).href);
@@ -120,7 +120,7 @@ describe.skipIf(process.platform === "win32")("sqlite-happy-path E2E", () => {
       await expect(stale.connect()).rejects.toThrow(/`staging` database is not configured/);
       delete process.env.TRAILS_ENV;
     } finally {
-      process.env.NODE_ENV = origNodeEnv;
+      process.env.RACK_ENV = origRackEnv;
     }
   });
 
