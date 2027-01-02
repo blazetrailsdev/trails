@@ -91,6 +91,7 @@ export { Static, type StaticOptions } from "./static.js";
 export { MediaType } from "./media-type.js";
 export { Lint, LintError } from "./lint.js";
 export { Head } from "./head.js";
+export { Deflater } from "./deflater.js";
 export { Sendfile } from "./sendfile.js";
 export { ConditionalGet } from "./conditional-get.js";
 export { ContentLength } from "./content-length.js";

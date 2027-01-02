@@ -72,7 +72,7 @@ describe("a body whose close is async", () => {
     const { body } = proxy();
 
     expect(() => send(new Response(body, status))).toThrow(
-      `Rack::Response#${name} cannot wait for a body whose close is async`,
+      `Rack::Response#${name} cannot wait for a body whose each or close is async`,
     );
   });
 

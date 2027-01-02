@@ -27,6 +27,8 @@ export { STATUS_WITH_NO_ENTITY_BODY };
 export { ParameterTypeError, InvalidParameterError, QueryLimitError, ParamsTooDeepError };
 export { QueryParser, Params };
 
+export const DEFAULT_SEP = QueryParser.DEFAULT_SEP;
+
 let _defaultQueryParser = QueryParser.makeDefault(32);
 let _multipartFileLimit = 128;
 let _multipartTotalPartLimit = 4096;
@@ -96,13 +98,18 @@ export function parseNestedQuery(qs: string | null | undefined, d?: string): Rec
   return _defaultQueryParser.parseNestedQuery(qs, d);
 }
 
-export function buildQuery(params: Record<string, string | string[] | null>): string {
-  return Object.entries(params)
+export function buildQuery(
+  params:
+    | Record<string, string | (string | null)[] | null>
+    | [string, string | (string | null)[] | null][],
+): string {
+  return (Array.isArray(params) ? params : Object.entries(params))
     .map(([k, v]) => {
       if (Array.isArray(v)) {
-        return v.map((x) => `${escape(k)}=${escape(x)}`).join("&");
+        return buildQuery(v.map((x): [string, string | null] => [k, x]));
+      } else {
+        return v === null || v === undefined ? escape(k) : `${escape(k)}=${escape(v)}`;
       }
-      return v === null || v === undefined ? escape(k) : `${escape(k)}=${escape(v)}`;
     })
     .join("&");
 }
