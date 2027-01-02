@@ -27,6 +27,11 @@ export class PostsController extends ActionController.Base {
     });
   }
 
+  async dated(): Promise<void> {
+    const post = await Post.find(this.params.expect("id"));
+    await this.render({ json: post.asJson({ only: ["title", "publishedAt"] }) });
+  }
+
   async whole(): Promise<void> {
     const post = await Post.find(this.params.expect("id"));
     await this.render({ json: post.asJson() });
