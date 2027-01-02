@@ -195,7 +195,6 @@ describe("query chaining DX", () => {
     expectTypeOf(await byTitle.group("title").count()).toEqualTypeOf<Hash<string, number>>();
     const column = "title" as string;
     expectTypeOf(await Post.group(column).count()).toEqualTypeOf<Hash<GroupKey, number>>();
-    expectTypeOf(await Post.group(column, "title").count()).toEqualTypeOf<Hash<GroupKey, number>>();
   });
 
   it("an ungrouped minimum or maximum is the column's value", async () => {

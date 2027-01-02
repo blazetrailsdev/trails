@@ -61,6 +61,7 @@ describe("Relation round-trips Marshal", () => {
     expect((await roundTrip(Topic.createWith({ title: "x" })).create()).title).toBe("x");
     for (const relation of [
       Post.with({ c: Post.where({ id: 1 }) }),
+      Post.where("title = :t", { t: "x" }),
       Post.joins({ comments: "post" }),
       Post.eagerLoad({ comments: "post" }),
     ]) {
