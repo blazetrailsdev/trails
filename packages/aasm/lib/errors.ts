@@ -1,6 +1,5 @@
-import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { rbInspect, toSym } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
-import { stringToSym } from "@blazetrails/ruby-compat/symbol";
 import type { AASMRecord } from "./namespaces.js";
 
 export class UnknownStateMachineError extends RuntimeError {}
@@ -41,7 +40,7 @@ export class InvalidTransition extends RuntimeError {
     if (this.failures.length === 0) return null;
     const failures = this.failures.map((failure) =>
       typeof failure === "string" && !failure.includes("#")
-        ? rbInspect(stringToSym(failure))
+        ? rbInspect(toSym(failure))
         : rbInspect(failure),
     );
     return ` Failed callback(s): [${failures.join(", ")}].`;

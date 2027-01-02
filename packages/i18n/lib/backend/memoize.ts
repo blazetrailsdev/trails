@@ -1,4 +1,5 @@
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { stringToSym } from "@blazetrails/ruby-compat/symbol";
 import { toSym } from "@blazetrails/ruby-compat/object";
 
 import { EMPTY_HASH, newDoubleNestedCache, type TranslationKey } from "../i18n.js";
@@ -45,9 +46,7 @@ export const Memoize = {
     scope: unknown = null,
     options: TranslateOptions = EMPTY_HASH,
   ): unknown {
-    const flatKey = toSym(
-      Flatten.normalizeFlatKeys(locale, key, scope, options.separator as string | undefined),
-    );
+    const flatKey = stringToSym(Flatten.normalizeFlatKeys(locale, key, scope, options.separator));
     const memoizedLookup = this.memoizedLookup();
     let flatHash = memoizedLookup.get(toSym(locale));
     if (flatHash === undefined) {

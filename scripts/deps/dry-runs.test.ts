@@ -94,7 +94,7 @@ describe("labelOf", () => {
     ["nokogiri/bump-ledger/reports/nokogiri-v1.18.3-v1.19.7.2026-11-26", "ledger"],
     ["rails/bump-ledger/reports/rails-v8.0.5.2-v8.1.4.1.2026-12-08", "ledger"],
   ])("%s is %s", async (file, label) => {
-    expect(labelOf(await committed(file))).toBe(label);
+    expect(labelOf(await committed(file), 2000)).toBe(label);
   });
 });
 
@@ -102,10 +102,11 @@ describe("labelOf's size estimate", () => {
   const red = [{ candidate: "red" }];
   it("counts the seed rows, and is a ledger when no package was measured", () => {
     const report = (over: object) => ({ ...EMPTY, packages: [{}], ...over }) as BumpReport;
-    expect(labelOf(report({ gates: red }))).toBe("one PR");
-    expect(labelOf(report({ seed: [{ rows: 180 }] }))).toBe("one PR");
-    expect(labelOf(report({ seed: [{ rows: 181 }] }))).toBe("ledger");
-    expect(labelOf(report({ gates: red, packages: [] }))).toBe("ledger");
+    expect(labelOf(report({ gates: red }), 2000)).toBe("one PR");
+    expect(labelOf(report({ seed: [{ rows: 180 }] }), 2000)).toBe("one PR");
+    expect(labelOf(report({ seed: [{ rows: 181 }] }), 2000)).toBe("ledger");
+    expect(labelOf(report({ gates: red, packages: [] }), 2000)).toBe("ledger");
+    expect(labelOf(report({ seed: [{ rows: 181 }] }), 2010)).toBe("one PR");
   });
 });
 
@@ -117,6 +118,7 @@ describe("renderDryRuns", () => {
       { run, waiting: [result("c", "v2.0.0", null)], reported: [result("d", "v1.1.0", thor)] },
       [run[0]],
       "https://example.com/run",
+      2000,
     );
     expect(text).toContain(
       "| a | `v1.0.0` | `v1.0.1` | **failed** |  |  | [log](https://example.com/a) |",

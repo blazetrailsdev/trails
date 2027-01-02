@@ -812,6 +812,8 @@ export const EXT_FAMILIES: Record<string, Family> = {
       set(array(int(1)), array(int(1))),
       set(rational(1, 2), rational(1, 2)),
       set(text("pathname", "a"), text("pathname", "a")),
+      set(range(int(1), int(2), false), range(int(1), int(2), false)),
+      set(range(float("1.0"), float("2.0"), false), range(float("1.0"), float("2.0"), false)),
       set(str("a"), { t: "safebuffer", v: "a", safe: "true" }),
       set({ t: "safebuffer", v: "a", safe: "true" }, { t: "bin", bytes: "61" }),
       set({ t: "safebuffer", v: "é", safe: "true" }, { t: "bin", bytes: "C3A9" }),

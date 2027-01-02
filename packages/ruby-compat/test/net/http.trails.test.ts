@@ -6,12 +6,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ArgumentError } from "../../lib/argument-error.js";
 import { Errno, SystemCallError } from "../../lib/errno.js";
 import { Hash } from "../../lib/hash.js";
+import { rbObjIsKindOf } from "../../lib/include.js";
+import { rbDbl2num } from "../../lib/numeric.js";
 import { OpenSSL } from "../../lib/openssl.js";
 import { rbObjClassname } from "../../lib/object.js";
+import { Range } from "../../lib/range.js";
 import { type BasicSocket, Socket, SocketError, TCPSocket, UNIXSocket } from "../../lib/socket.js";
 import { HTTPS, URI } from "../../lib/uri.js";
+import { HTTPHeader } from "../../lib/net/http/header.js";
 import { Net } from "../../lib/net/protocol.js";
 import "../../lib/net/http.js";
 
@@ -676,6 +681,83 @@ describe("Net::HTTP surface rack-proxy reaches", () => {
     expect(req.get("constructor")).toBe("a");
     const res = new Net.HTTPResponse("1.1", "200", "OK");
     expect(() => res.addField("constructor", "a")).not.toThrow();
+  });
+
+  it("add_field and []= on a response append, replace and check a field", () => {
+    const res = new Net.HTTPResponse("1.1", "200", "OK");
+    res.addField("X-Foo", "a");
+    res.addField("x-foo", ["b", ["c"]]);
+    expect(res.get("X-Foo")).toBe("a, b, c");
+    res.set("X-Foo", ["d", "e"]);
+    expect(res.toHash()).toEqual({ "x-foo": ["d", "e"] });
+    for (const value of ["a\r\nb", "a\nb", "a\rb", ["a", "a\r\nb"]]) {
+      const message = "header field value cannot include CR/LF";
+      expect(() => res.addField("X-Foo", value)).toThrow(new ArgumentError(message));
+      expect(() => res.addField("X-Bar", value)).toThrow(new ArgumentError(message));
+      expect(() => res.set("X-Foo", value)).toThrow(new ArgumentError(message));
+    }
+    res.set("X-Num", 5);
+    res.addField("X-Num", [6, null]);
+    expect(res.toHash()["x-num"]).toEqual(["5", "6", ""]);
+    res.set("X-Num", rbDbl2num(5));
+    res.addField("X-Num", rbDbl2num(6));
+    expect(res.toHash()["x-num"]).toEqual(["5.0", "6.0"]);
+    res.set("X-Num", new Set(["a", "b"]));
+    res.addField("X-Num", new Set(["c"]));
+    expect(res.toHash()["x-num"]).toEqual(["a", "b", "c"]);
+    res.set("X-Foo", null);
+    expect(res.isKey("X-Foo")).toBe(false);
+    expect(res.get("X-Foo")).toBeNull();
+  });
+
+  it("answers Content-Range as a Range", () => {
+    const res = new Net.HTTPResponse("1.1", "206", "Partial Content");
+    expect(res.contentRange()).toBeNull();
+    expect(res.rangeLength()).toBeNull();
+    res.set("Content-Range", "bytes 0-499/1000");
+    expect(res.contentRange()).toEqual(new Range(0, 499));
+    expect(res.rangeLength()).toBe(500);
+  });
+
+  it("drops the empty field after a last separator", () => {
+    const res = new Net.HTTPResponse("1.1", "200", "OK");
+    for (const [value, main, sub, type] of [
+      ["text/", "text", null, "text"],
+      ["/", "", null, ""],
+      ["", "", null, ""],
+      ["text/html; x=1", "text", "html", "text/html"],
+      ["/html", "", "html", "/html"],
+    ] as const) {
+      res.set("Content-Type", value);
+      expect([res.mainType(), res.subType(), res.contentType]).toEqual([main, sub, type]);
+    }
+    res.delete("Content-Type");
+    res.set("Foo-", "1");
+    res.set("-a--b-", "2");
+    const names: string[] = [];
+    res.eachCapitalized((key) => names.push(key));
+    expect(names).toEqual(["Foo", "-A--B"]);
+  });
+
+  it("reads the header limits and sets form data on a response", () => {
+    expect(Net.HTTPResponse.MAX_KEY_LENGTH).toBe(1024);
+    expect(Net.HTTPResponse.MAX_FIELD_LENGTH).toBe(65536);
+    expect(Net.HTTP.Post.MAX_KEY_LENGTH).toBe(1024);
+    const res = new Net.HTTPResponse("1.1", "200", "OK");
+    res.setFormData({ a: "1", b: "2" });
+    expect(res.body).toBe("a=1&b=2");
+    expect(res.contentType).toBe("application/x-www-form-urlencoded");
+    res.setForm([["a", "1"]], "multipart/form-data");
+    expect(res.body).toBeNull();
+    expect(res.contentType).toBe("multipart/form-data");
+  });
+
+  it("a request and a response include Net::HTTPHeader", () => {
+    const res = new Net.HTTPResponse("1.1", "200", "OK");
+    expect(rbObjIsKindOf(new Net.HTTP.Get("/"), HTTPHeader)).toBe(true);
+    expect(rbObjIsKindOf(res, HTTPHeader)).toBe(true);
+    res.set("Content-Length", "x");
+    expect(() => res.contentLength).toThrow("wrong Content-Length format");
   });
 
   it("set_debug_output receives the connection and wire traffic", async () => {

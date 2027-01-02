@@ -217,7 +217,8 @@ Symbol is a JS string, never a JS `Symbol`" (RFC 0466):
   decided.
 - **A code-only position**, where Ruby tells a Symbol from a String and a
   developer writes the value, is `":name"`. `isSymbol`, `symbolToS` and
-  `stringToSym` are for this position.
+  `toSym` are for this position. `stringToSym` is how a String that is data
+  crosses into it: it puts a colon in front of every string, `":name"` included.
 - **A data position**, where the value can come from a user, a file, a queue or
   a database, is `Symbol.for("name")`. The test is `typeof x === "symbol"`, the
   name is `x.description`, and every string is a String, `":)"` included. A

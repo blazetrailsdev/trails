@@ -19,6 +19,7 @@ import type { ConstantTableRows } from "./constant-table.js";
 import {
   applyColumnCalls,
   columnOf,
+  isAssociationCall,
   type ColumnCall,
   type InheritedDeclarations,
   type SkippingAncestor,
@@ -53,6 +54,7 @@ export interface SynthesizeOptions {
   inheritedDeclarations?: InheritedDeclarations;
   superNameOf?: ReadonlyMap<string, string>;
   superName?: string;
+  tableNamePrefixes?: Readonly<Record<string, string>>;
   composedOfColumns?: ReadonlyMap<string, ReadonlySet<string>>;
   isKnownTarget?: (name: string, host: ClassInfo) => boolean;
   mergeAttributeInterface?: boolean;
@@ -161,6 +163,7 @@ export function synthesizeDeclares(
         ).filter((members) => !isInheritedConcern(call, members, superclasses)),
       ]),
   );
+  const inheritedBelongsTo = readInheritedBelongsTo(opts);
   const rendered = info.calls.map((call) => ({
     call,
     lines: renderCall(
@@ -171,7 +174,9 @@ export function synthesizeDeclares(
       opts.attributesNullable ?? false,
       isKnownTarget,
       (name) => createTimeZoneConversionAttribute(name, info, opts),
-      opts.schemaColumnsByTable,
+      (call) =>
+        isRequiredForeignKey(info, call, opts.schemaColumnsByTable) ||
+        staysRequired(info, call, inheritedBelongsTo, opts.schemaColumnsByTable),
       added.get(call),
     ),
   }));
@@ -214,6 +219,13 @@ export function synthesizeDeclares(
       }
     }
   }
+  const writtenMembers = new Set(opts.inheritedDeclarations?.writtenMembers);
+  for (const line of renderInheritedBelongsTo(info, inheritedBelongsTo, opts)) {
+    if (writtenMembers.has(line.declaredName) || memberPresent(info, line)) continue;
+    if (synthesizedInstanceNames.has(line.declaredName)) continue;
+    emit(line);
+    synthesizedInstanceNames.add(line.declaredName);
+  }
   for (const line of renderSchemaColumnDeclares(
     info,
     synthesizedInstanceNames,
@@ -228,7 +240,6 @@ export function synthesizeDeclares(
     if (mergeAttributeInterface) interfaceLines.push(`${INDENT}${names}`);
     else out.push(`${INDENT}declare ${names}`);
   }
-  const writtenMembers = new Set(opts.inheritedDeclarations?.writtenMembers);
   for (const call of columnCalls) {
     if (call.kind !== "attribute" || attributeTypes.has(call.name)) continue;
     if (info.existingMembers.has(call.name)) continue;
@@ -515,7 +526,9 @@ export function defaultTableName(className: string, prefix = ""): string {
   return `${prefix}${pluralize(underscore(className))}`;
 }
 
-export function tableNameFor(info: ClassInfo): string {
+type TableClass = Pick<ClassInfo, "name" | "tableName" | "tableNamePrefix">;
+
+export function tableNameFor(info: TableClass): string {
   return info.tableName ?? defaultTableName(info.name, info.tableNamePrefix);
 }
 
@@ -650,7 +663,7 @@ function renderCall(
   attributesNullable: boolean,
   isKnownTarget: ((name: string) => boolean) | undefined,
   timeZoneAware: (name: string) => boolean | undefined,
-  schema?: SynthesizeOptions["schemaColumnsByTable"],
+  isRequired: (call: AssociationCall) => boolean,
   added: readonly MacroMembers[] = [],
 ): RenderedLine[] {
   switch (call.kind) {
@@ -661,7 +674,7 @@ function renderCall(
       return renderCollectionAssoc(info, call, aliases, targets, isKnownTarget);
     case "belongsTo":
     case "hasOne":
-      return renderSingularAssoc(info, call, aliases, targets, isKnownTarget, schema);
+      return renderSingularAssoc(info, call, aliases, targets, isKnownTarget, isRequired(call));
     case "hasSecurePassword":
       return renderSecurePassword(call);
     case "hasSecureToken":
@@ -839,13 +852,12 @@ function renderSingularAssoc(
   aliases?: ReadonlyMap<string, string>,
   targets?: ReadonlyMap<string, string>,
   isKnownTarget?: (name: string) => boolean,
-  schema?: SynthesizeOptions["schemaColumnsByTable"],
+  isRequired = false,
 ): RenderedLine[] {
   const polymorphic = call.options["polymorphic"] === "true";
   const target = polymorphic ? AR_BASE : resolveTarget(info, call, aliases, targets, isKnownTarget);
   const memberName = renderDeclaredMemberName(call.name);
-  const read =
-    !polymorphic && isRequiredForeignKey(info, call, schema) ? target : `${target} | null`;
+  const read = !polymorphic && isRequired ? target : `${target} | null`;
   const readerType = notLoaded(read, `.includes('${call.name}')`, info.name, call.name);
   return [
     {
@@ -860,18 +872,75 @@ function notLoaded(read: string, load: string, model: string, member: string): s
   return `${read} | ${AR_IMPORT}.AssociationNotLoaded<${read}, "${hint}">`;
 }
 
-function isRequiredForeignKey(
+interface InheritedBelongsTo {
+  calls: ReadonlyMap<string, AssociationCall>;
+  required: ReadonlySet<string>;
+  superclasses: readonly TableClass[];
+}
+
+function readInheritedBelongsTo(opts: SynthesizeOptions): InheritedBelongsTo {
+  const calls = new Map<string, AssociationCall>();
+  const required = new Set<string>();
+  const superclasses = (opts.inheritedDeclarations?.associating ?? []).map((klass) => ({
+    ...klass,
+    tableNamePrefix: opts.tableNamePrefixes?.[klass.fileName],
+  }));
+  for (const klass of [...superclasses].reverse()) {
+    for (const call of klass.calls) calls.set(call.name, call);
+    for (const call of calls.values())
+      if (isRequiredForeignKey(klass, call, opts.schemaColumnsByTable)) required.add(call.name);
+  }
+  return { calls, required, superclasses };
+}
+
+function staysRequired(
   info: ClassInfo,
+  call: AssociationCall,
+  { required, superclasses }: InheritedBelongsTo,
+  schema: SynthesizeOptions["schemaColumnsByTable"],
+): boolean {
+  if (call.kind !== "belongsTo" || !required.has(call.name)) return false;
+  const table = [info, ...superclasses].find((klass) => schema?.[tableNameFor(klass)]);
+  const column = table && foreignKeyColumn(table, call, schema);
+  return column === undefined || column.null === false;
+}
+
+function renderInheritedBelongsTo(
+  info: ClassInfo,
+  { calls, required }: InheritedBelongsTo,
+  opts: SynthesizeOptions,
+): RenderedLine[] {
+  const own = new Set(info.calls.filter(isAssociationCall).map(({ name }) => name));
+  return [...calls.values()].flatMap((call) => {
+    if (opts.superName === undefined || own.has(call.name) || required.has(call.name)) return [];
+    if (!isRequiredForeignKey(info, call, opts.schemaColumnsByTable)) return [];
+    const inherited = `InstanceType<typeof ${opts.superName}>[${JSON.stringify(call.name)}]`;
+    const written = `Exclude<${inherited}, ${AR_IMPORT}.AssociationNotLoaded<unknown, string>>`;
+    const read = `NonNullable<${written}>`;
+    const readerType = notLoaded(read, `.includes('${call.name}')`, info.name, call.name);
+    return [accessorLine(call.name, readerType, written)];
+  });
+}
+
+function isRequiredForeignKey(
+  info: TableClass,
   call: AssociationCall,
   schema?: SynthesizeOptions["schemaColumnsByTable"],
 ): boolean {
-  if (call.kind !== "belongsTo" || !schema) return false;
+  if (call.kind !== "belongsTo" || call.options["polymorphic"] === "true" || !schema) return false;
+  return foreignKeyColumn(info, call, schema)?.null === false;
+}
+
+function foreignKeyColumn(
+  info: TableClass,
+  call: AssociationCall,
+  schema?: SynthesizeOptions["schemaColumnsByTable"],
+): Exclude<SchemaColumnValue, string> | undefined {
   const explicit = call.options["foreignKey"];
   const fk =
     explicit === undefined ? `${underscore(call.name)}_id` : /^["'`](.*)["'`]$/.exec(explicit)?.[1];
-  if (fk === undefined) return false;
-  const value = schema[tableNameFor(info)]?.[fk];
-  return value !== undefined && typeof value !== "string" && value.null === false;
+  const value = fk === undefined ? undefined : schema?.[tableNameFor(info)]?.[fk];
+  return typeof value === "string" ? undefined : value;
 }
 
 function accessorLine(name: string, readerType: string, writerType: string): RenderedLine {

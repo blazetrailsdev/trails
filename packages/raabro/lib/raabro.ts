@@ -16,7 +16,7 @@ import {
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
-import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { isSymbol, symbolToS, stringToSym } from "@blazetrails/ruby-compat/symbol";
 
 export type Parser = string;
 
@@ -243,7 +243,7 @@ export class Tree {
   }
 
   symbol(): string {
-    return toSym(this.strinp());
+    return stringToSym(this.strinp());
   }
   symbold(): string {
     return this.symbol().toLowerCase();

@@ -3,7 +3,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { include } from "@blazetrails/ruby-compat/include";
 import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
-import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjRespondTo, toSym } from "@blazetrails/ruby-compat/object";
 import type { NestedDependencies } from "./digestor.js";
 import type { I18nProxy } from "./rendering.js";
 import type { Base, ViewContextClass } from "./base.js";
@@ -429,7 +429,7 @@ LookupContext.registerDetail("locale", () => {
     locales.push(
       ...I18n.fallbacks()
         .get(I18n.locale() as string)
-        .map(stringToSym),
+        .map(toSym),
     );
   locales.push(stringToSym(I18n.defaultLocale()));
   return [...new Set(locales)];

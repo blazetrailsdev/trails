@@ -328,7 +328,7 @@ describe("BigDecimal", () => {
     expect(new BigDecimal(9.999, 3).toString("F")).toBe("10.0");
     expect(new BigDecimal(0.9999, 2).toString("F")).toBe("1.0");
     expect(new BigDecimal(-9.999, 3).toString("F")).toBe("-10.0");
-    expect(new BigDecimal(99999, 3).toString("F")).toBe("100000.0");
+    expect(new BigDecimal(new Number(99999) as number, 3).toString("F")).toBe("100000.0");
     expect((new BigDecimal("1.005").round(2) as BigDecimal).toString("F")).toBe("1.01");
     expect((new BigDecimal("-1.005").round(2) as BigDecimal).toString("F")).toBe("-1.01");
   });
@@ -641,5 +641,14 @@ describe("Kernel#BigDecimal", () => {
   it("raises ArgumentError for an unparseable String", () => {
     expect(() => new BigDecimal("abc")).toThrow(ArgumentError);
     expect(() => new BigDecimal("abc")).toThrow('invalid value for BigDecimal(): "abc"');
+  });
+});
+
+describe("BigDecimal(value, ndigits)", () => {
+  it("takes an Integer whole and rounds a Float", () => {
+    expect(new BigDecimal(1234, 3).toString()).toBe("0.1234e4");
+    expect(new BigDecimal(1234n, 3).toString()).toBe("0.1234e4");
+    expect(new BigDecimal(new Number(1234) as number, 3).toString()).toBe("0.123e4");
+    expect(new BigDecimal(1234.5, 3).toString()).toBe("0.123e4");
   });
 });

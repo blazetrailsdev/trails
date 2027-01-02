@@ -1,6 +1,7 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { toSym } from "@blazetrails/ruby-compat/object";
 import { classModule, extended } from "@blazetrails/ruby-compat/include";
-import { stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { Builder } from "./handlers/builder.js";
 import { Html } from "./handlers/html.js";
 import { Raw } from "./handlers/raw.js";
@@ -52,14 +53,14 @@ export class Handlers {
     const handler = extensionsAndHandler[extensionsAndHandler.length - 1] as TemplateHandler;
     const extensions = extensionsAndHandler.slice(0, -1) as string[];
     if (extensions.length === 0) throw new ArgumentError("Extension is required");
-    for (const extension of extensions) handlers.set(stringToSym(extension), handler);
+    for (const extension of extensions) handlers.set(toSym(extension), handler);
     cachedExtensions = null;
   }
 
   unregisterTemplateHandler(...extensions: string[]): void {
     for (const ext of extensions) {
-      const handler = handlers.get(stringToSym(ext));
-      handlers.delete(stringToSym(ext));
+      const handler = handlers.get(toSym(ext));
+      handlers.delete(toSym(ext));
       if (defaultHandler === handler) defaultHandler = null;
     }
     cachedExtensions = null;
@@ -70,7 +71,7 @@ export class Handlers {
   }
 
   registeredTemplateHandler(extension: string | null | undefined): TemplateHandler | undefined {
-    return extension ? handlers.get(stringToSym(extension)) : undefined;
+    return extension ? handlers.get(toSym(extension)) : undefined;
   }
 
   registerDefaultTemplateHandler(

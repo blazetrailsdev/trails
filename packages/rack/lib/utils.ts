@@ -15,7 +15,7 @@ import { Process } from "@blazetrails/ruby-compat/process";
 import { RFC2396_PARSER, URI } from "@blazetrails/ruby-compat/uri/common";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
-import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { rbInspect, toSym } from "@blazetrails/ruby-compat/object";
 import { b as rbB } from "@blazetrails/ruby-compat/string/b";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -501,7 +501,7 @@ export function secureCompare(a: string | Uint8Array, b: string | Uint8Array): b
 
 export function statusCode(status: number | string): number {
   if (isSymbol(status)) {
-    const symbol = stringToSym(status);
+    const symbol = toSym(status);
     status = symbolToS(symbol);
     return fetch(
       SYMBOL_TO_STATUS_CODE,

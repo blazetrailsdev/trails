@@ -1,19 +1,23 @@
 import { ArgumentError } from "../../argument-error.js";
 import { IOError } from "../../io-error.js";
-import { rbObjDup } from "../../include.js";
+import { include, rbObjDup } from "../../include.js";
 import type { HTTP as URIHTTP } from "../../uri/http.js";
 import { Zlib } from "../../zlib.js";
 import { Net, ReadAdapter, type BufferedIO } from "../protocol.js";
+import { HTTPHeader } from "./header.js";
 import { rbStrDump } from "../../string/convert.js";
 import { rbModName } from "../../object.js";
 
 /**
- * `Net::HTTPResponse` (`vendor/ruby/v3.3.11/lib/net/http/response.rb:136`), with
- * the part of `HTTPHeader` its reader reaches.
+ * `Net::HTTPResponse` (`vendor/ruby/v3.3.11/lib/net/http/response.rb:136`).
  *
  * @noRailsEquivalent PERMANENT — Ruby stdlib, which Rails calls without defining.
  */
 export class HTTPResponse {
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/net/http/header.rb:182`. */
+  static readonly MAX_KEY_LENGTH = HTTPHeader.MAX_KEY_LENGTH;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/net/http/header.rb:183`. */
+  static readonly MAX_FIELD_LENGTH = HTTPHeader.MAX_FIELD_LENGTH;
   /** @noRailsEquivalent PERMANENT */
   static readonly HAS_BODY: boolean;
   /** @noRailsEquivalent PERMANENT */
@@ -87,8 +91,11 @@ export class HTTPResponse {
   /** @noRailsEquivalent PERMANENT */
   ignoreEof = true;
   private _uri: URIHTTP | null = null;
-  private readonly _header: Record<string, string[]> = Object.create(null);
-  private _body: Uint8Array | ReadAdapter | { append(str: Uint8Array): unknown } | null = null;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _body: Uint8Array | ReadAdapter | { append(str: Uint8Array): unknown } | null = null;
   private _read = false;
   private _socket: BufferedIO | null = null;
   private _bodyExist = false;
@@ -98,6 +105,7 @@ export class HTTPResponse {
     this.httpVersion = httpv;
     this.code = code;
     this.message = msg;
+    this.initializeHttpHeader(null);
   }
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/net/http/response.rb:262-264`. */
@@ -127,12 +135,6 @@ export class HTTPResponse {
     if (!(this instanceof Net.HTTPSuccess)) this.errorBang();
   }
 
-  /** @noRailsEquivalent PERMANENT — `HTTPHeader#[]` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:224-227`). */
-  get(key: string): string | null {
-    const a = this._header[key.toLowerCase()];
-    return a ? a.join(", ") : null;
-  }
-
   /** @noRailsEquivalent PERMANENT */
   get uri(): URIHTTP | null {
     return this._uri;
@@ -141,40 +143,6 @@ export class HTTPResponse {
   /** @noRailsEquivalent PERMANENT */
   set uri(uri: URIHTTP | null) {
     if (uri != null) this._uri = rbObjDup(uri);
-  }
-
-  /** @noRailsEquivalent PERMANENT — `HTTPHeader#[]=` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:240-246`). */
-  set(key: string, val: string): void {
-    this._header[key.toLowerCase()] = [val];
-  }
-
-  /** @noRailsEquivalent PERMANENT — `HTTPHeader#delete` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:453-455`). */
-  delete(key: string): string[] | null {
-    const v = this._header[key.toLowerCase()] ?? null;
-    delete this._header[key.toLowerCase()];
-    return v;
-  }
-
-  /** @noRailsEquivalent PERMANENT — `HTTPHeader#connection_close?` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:966-971`). */
-  isConnectionClose(): boolean {
-    const token = /(?:^|,)\s*close\s*(?:$|,)/i;
-    if (this._header["connection"]?.some((v) => token.test(v))) return true;
-    if (this._header["proxy-connection"]?.some((v) => token.test(v))) return true;
-    return false;
-  }
-
-  /** @noRailsEquivalent PERMANENT — `HTTPHeader#connection_keep_alive?` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:974-979`). */
-  isConnectionKeepAlive(): boolean {
-    const token = /(?:^|,)\s*keep-alive\s*(?:$|,)/i;
-    if (this._header["connection"]?.some((v) => token.test(v))) return true;
-    if (this._header["proxy-connection"]?.some((v) => token.test(v))) return true;
-    return false;
-  }
-
-  /** @noRailsEquivalent PERMANENT — `HTTPHeader#add_field` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:261-268`). */
-  addField(key: string, val: string): void {
-    const stringifiedDowncasedKey = key.toLowerCase();
-    (this._header[stringifiedDowncasedKey] ??= []).push(val);
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -192,62 +160,6 @@ export class HTTPResponse {
     } finally {
       this._socket = null;
     }
-  }
-
-  /**
-   * `HTTPHeader#each_header` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:364-369`)
-   *
-   * @noRailsEquivalent PERMANENT
-   */
-  eachHeader(block: (key: string, value: string) => void): void {
-    for (const [k, va] of Object.entries(this._header)) block(k, va.join(", "));
-  }
-
-  /** @noRailsEquivalent PERMANENT — `HTTPHeader#to_hash` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:477-479`). */
-  toHash(): Record<string, string[]> {
-    return { ...this._header };
-  }
-
-  /** @noRailsEquivalent PERMANENT — `HTTPHeader#chunked?` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:654-658`). */
-  isChunked(): boolean {
-    const field = this.get("transfer-encoding");
-    return field != null && /(?:^|[^-\w])chunked(?![-\w])/i.test(field);
-  }
-
-  /** @noRailsEquivalent PERMANENT — `HTTPHeader#content_type` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:701-711`). */
-  get contentType(): string | null {
-    const main = this.mainType();
-    if (main == null) return null;
-
-    const sub = this.subType();
-    if (sub != null) {
-      return `${main}/${sub}`;
-    } else {
-      return main;
-    }
-  }
-
-  /** @noRailsEquivalent PERMANENT — `HTTPHeader#main_type` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:723-726`). */
-  mainType(): string | null {
-    if (this._header["content-type"] == null) return null;
-    return (this.get("Content-Type")!.split(";")[0] ?? "").split("/")[0].trim();
-  }
-
-  /** @noRailsEquivalent PERMANENT — `HTTPHeader#sub_type` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:738-743`). */
-  subType(): string | null {
-    if (this._header["content-type"] == null) return null;
-    const [, sub] = (this.get("Content-Type")!.split(";")[0] ?? "").split("/");
-    if (sub == null) return null;
-    return sub.trim();
-  }
-
-  /** @noRailsEquivalent PERMANENT — `HTTPHeader#content_length` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:616-621`). */
-  get contentLength(): number | null {
-    const len = this.get("content-length");
-    if (len == null) return null;
-    const m = /\d+/.exec(len);
-    if (m == null) throw new Net.HTTPHeaderSyntaxError("wrong Content-Length format");
-    return Number(m[0]);
   }
 
   /**
@@ -360,23 +272,6 @@ export class HTTPResponse {
     while ((await this._socket!.readline()).length > 0);
   }
 
-  /** @noRailsEquivalent PERMANENT — `HTTPHeader#content_range` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:670-676`). */
-  contentRange(): [number, number] | null {
-    const field = this.get("content-range");
-    if (field == null) return null;
-    const m = /^\s*(\w+)\s+(\d+)-(\d+)\/(\d+|\*)/.exec(field);
-    if (m == null) throw new Net.HTTPHeaderSyntaxError("wrong Content-Range format");
-    if (m[1] !== "bytes") return null;
-    return [Number(m[2]), Number(m[3])];
-  }
-
-  /** @noRailsEquivalent PERMANENT — `HTTPHeader#range_length` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:687-690`). */
-  rangeLength(): number | null {
-    const r = this.contentRange();
-    if (r == null) return null;
-    return r[1] - r[0] + 1;
-  }
-
   /** @internal @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/net/http/response.rb:642-644`. */
   private streamCheck(): void {
     if (this._socket?.isClosed() !== false) throw new IOError("attempt to read body out of block");
@@ -406,7 +301,17 @@ export class HTTPResponse {
   get body(): Uint8Array | ReadAdapter | { append(str: Uint8Array): unknown } | null {
     return this._body;
   }
+
+  /** @noRailsEquivalent PERMANENT — `HTTPResponse#body=` (`vendor/ruby/v3.3.11/lib/net/http/response.rb:405-407`). */
+  set body(value: HTTPResponse["_body"]) {
+    this._body = value;
+  }
 }
+
+/** @noRailsEquivalent PERMANENT */
+export interface HTTPResponse extends HTTPHeader {} // eslint-disable-line @typescript-eslint/no-empty-object-type
+
+include(HTTPResponse, HTTPHeader);
 
 /** @noRailsEquivalent PERMANENT */
 type ReadBodyDest = ReadAdapter | { append(str: Uint8Array): unknown } | Uint8Array[];

@@ -21,14 +21,14 @@ import {
   rbIntegerTypeP,
   rbPlus,
 } from "./numeric.js";
-import { rbCheckFuncall, rbFSend, rbObjClassname, rbProcCall } from "./object.js";
+import { rbCheckFuncall, rbFSend, rbObjClassname, rbProcCall, toSym } from "./object.js";
 import { Enumerator } from "./enumerator.js";
 import { Thread } from "./thread.js";
 import { Rational } from "./rational.js";
 import { checkArity } from "./string/support.js";
 import { cmp, rbCmpint } from "./comparable.js";
 import { rbEqq, rbEqual } from "./rb-equal.js";
-import { isSymbol, stringToSym, symbolToS } from "./symbol.js";
+import { isSymbol, symbolToS } from "./symbol.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface Each<T, E = unknown> {
@@ -1344,12 +1344,12 @@ export function reduce<T, E = unknown>(
       if (block !== undefined) {
         break;
       }
-      op = typeof init === "string" ? stringToSym(init) : init;
+      op = typeof init === "string" ? toSym(init) : init;
       init = undef;
       iter = injectOpI;
       break;
     case 2:
-      if (typeof op === "string") op = stringToSym(op);
+      if (typeof op === "string") op = toSym(op);
       iter = injectOpI;
       break;
   }
