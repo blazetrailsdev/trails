@@ -19,7 +19,7 @@ export const ActionView = {
               };
             };
           },
-          tags: Iterable<string>,
+          tags: Iterable<string> | null,
         ): void {
           this.sanitizerVendor.safeListSanitizer.allowedTags = tags;
         },
@@ -33,7 +33,7 @@ export const ActionView = {
               };
             };
           },
-          attributes: Iterable<string>,
+          attributes: Iterable<string> | null,
         ): void {
           this.sanitizerVendor.safeListSanitizer.allowedAttributes = attributes;
         },
@@ -52,8 +52,8 @@ type DeprecatedOption =
   | "AllowedProtocols";
 
 type SanitizeHelperClassMethods = {
-  setSanitizedAllowedTags(this: unknown, tags: Iterable<string>): void;
-  setSanitizedAllowedAttributes(this: unknown, attributes: Iterable<string>): void;
+  setSanitizedAllowedTags(this: unknown, tags: Iterable<string> | null): void;
+  setSanitizedAllowedAttributes(this: unknown, attributes: Iterable<string> | null): void;
   deprecateOption(name: string): void;
 } & { [K in `sanitized${DeprecatedOption}`]: (this: unknown) => void } & {
   [K in `setSanitized${DeprecatedOption}`]: (this: unknown, _: unknown) => void;

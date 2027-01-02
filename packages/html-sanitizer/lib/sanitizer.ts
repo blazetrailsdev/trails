@@ -1,13 +1,7 @@
 /* eslint-disable @typescript-eslint/no-namespace -- `HTML::Concern::Parser` and `Scrubber` nest modules that share `parse_fragment` / `scrub` (`rails/html/sanitizer.rb:47-187`); nested namespaces keep every one at its Rails name. */
 import * as Nokogiri from "@blazetrails/nokogiri";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
-import {
-  extend,
-  include,
-  included,
-  rbObjDup,
-  type Included,
-} from "@blazetrails/ruby-compat/include";
+import { extend, include, included, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { HTML, HTML4, HTML5, type VendorMethods as VendorMethodsShape } from "./namespaces.js";
 import { Loofah } from "./loofah.js";
 import type { DocumentFragment as Html4DocumentFragment } from "./loofah/html4/document-fragment.js";
@@ -120,10 +114,18 @@ export namespace Concern {
   }
 
   export namespace Parser {
+    export interface HTML4 {
+      parseFragment(html: string): Html4DocumentFragment;
+    }
+
     export namespace HTML4 {
       export function parseFragment(html: string): Html4DocumentFragment {
         return Loofah.html4Fragment(html);
       }
+    }
+
+    export interface HTML5 {
+      parseFragment(html: string): Html5DocumentFragment;
     }
 
     export namespace HTML5 {
@@ -134,6 +136,10 @@ export namespace Concern {
   }
 
   export namespace Scrubber {
+    export interface Full {
+      scrub(fragment: DocumentFragment, options?: SanitizeOptions): DocumentFragment;
+    }
+
     export namespace Full {
       export function scrub(
         fragment: DocumentFragment,
@@ -141,6 +147,10 @@ export namespace Concern {
       ): DocumentFragment {
         return fragment.scrubBang(new TextOnlyScrubber());
       }
+    }
+
+    export interface Link {
+      scrub(fragment: DocumentFragment, options?: SanitizeOptions): DocumentFragment;
     }
 
     export namespace Link {
@@ -151,6 +161,15 @@ export namespace Concern {
       ): DocumentFragment {
         return fragment.scrubBang(this._linkScrubber);
       }
+    }
+
+    export interface SafeList {
+      scrub(fragment: DocumentFragment, options?: SanitizeOptions): DocumentFragment;
+      sanitizeCss(styleString: string): string;
+      /** @internal */
+      allowedTags(options: SanitizeOptions): Iterable<string> | null;
+      /** @internal */
+      allowedAttributes(options: SanitizeOptions): Iterable<string> | null;
     }
 
     export namespace SafeList {
@@ -261,6 +280,10 @@ export namespace Concern {
   }
 
   export namespace Serializer {
+    export interface UTF8Encode {
+      serialize(fragment: DocumentFragment): string;
+    }
+
     export namespace UTF8Encode {
       export function serialize(this: SerializeHost, fragment: DocumentFragment): string {
         return this.properlyEncode(fragment, { encoding: "UTF-8" });
@@ -331,12 +354,10 @@ export class HTML4FullSanitizer extends Sanitizer {
 }
 
 export interface HTML4FullSanitizer
-  extends
-    Included<typeof Concern.ComposedSanitize>,
-    Included<typeof Concern.Parser.HTML4>,
-    Included<typeof Concern.Scrubber.Full>,
-    Included<typeof Concern.Serializer.UTF8Encode> {
-  sanitize: Included<typeof Concern.ComposedSanitize>["sanitize"];
+  extends Concern.Parser.HTML4, Concern.Scrubber.Full, Concern.Serializer.UTF8Encode {
+  sanitize(html: string, options?: SanitizeOptions): string;
+  sanitize(html: null | undefined, options?: SanitizeOptions): null;
+  sanitize(html: string | null | undefined, options?: SanitizeOptions): string | null;
 }
 
 export class HTML4LinkSanitizer extends Sanitizer {
@@ -359,12 +380,10 @@ export class HTML4LinkSanitizer extends Sanitizer {
 }
 
 export interface HTML4LinkSanitizer
-  extends
-    Included<typeof Concern.ComposedSanitize>,
-    Included<typeof Concern.Parser.HTML4>,
-    Included<typeof Concern.Scrubber.Link>,
-    Included<typeof Concern.Serializer.UTF8Encode> {
-  sanitize: Included<typeof Concern.ComposedSanitize>["sanitize"];
+  extends Concern.Parser.HTML4, Concern.Scrubber.Link, Concern.Serializer.UTF8Encode {
+  sanitize(html: string, options?: SanitizeOptions): string;
+  sanitize(html: null | undefined, options?: SanitizeOptions): null;
+  sanitize(html: string | null | undefined, options?: SanitizeOptions): string | null;
 }
 
 export class HTML4SafeListSanitizer extends Sanitizer {
@@ -388,12 +407,10 @@ export class HTML4SafeListSanitizer extends Sanitizer {
 }
 
 export interface HTML4SafeListSanitizer
-  extends
-    Included<typeof Concern.ComposedSanitize>,
-    Included<typeof Concern.Parser.HTML4>,
-    Included<typeof Concern.Scrubber.SafeList>,
-    Included<typeof Concern.Serializer.UTF8Encode> {
-  sanitize: Included<typeof Concern.ComposedSanitize>["sanitize"];
+  extends Concern.Parser.HTML4, Concern.Scrubber.SafeList, Concern.Serializer.UTF8Encode {
+  sanitize(html: string, options?: SanitizeOptions): string;
+  sanitize(html: null | undefined, options?: SanitizeOptions): null;
+  sanitize(html: string | null | undefined, options?: SanitizeOptions): string | null;
 }
 
 export class HTML5Sanitizer {
@@ -426,12 +443,10 @@ export class HTML5FullSanitizer extends Sanitizer {
 }
 
 export interface HTML5FullSanitizer
-  extends
-    Included<typeof Concern.ComposedSanitize>,
-    Included<typeof Concern.Parser.HTML5>,
-    Included<typeof Concern.Scrubber.Full>,
-    Included<typeof Concern.Serializer.UTF8Encode> {
-  sanitize: Included<typeof Concern.ComposedSanitize>["sanitize"];
+  extends Concern.Parser.HTML5, Concern.Scrubber.Full, Concern.Serializer.UTF8Encode {
+  sanitize(html: string, options?: SanitizeOptions): string;
+  sanitize(html: null | undefined, options?: SanitizeOptions): null;
+  sanitize(html: string | null | undefined, options?: SanitizeOptions): string | null;
 }
 
 export class HTML5LinkSanitizer extends Sanitizer {
@@ -454,12 +469,10 @@ export class HTML5LinkSanitizer extends Sanitizer {
 }
 
 export interface HTML5LinkSanitizer
-  extends
-    Included<typeof Concern.ComposedSanitize>,
-    Included<typeof Concern.Parser.HTML5>,
-    Included<typeof Concern.Scrubber.Link>,
-    Included<typeof Concern.Serializer.UTF8Encode> {
-  sanitize: Included<typeof Concern.ComposedSanitize>["sanitize"];
+  extends Concern.Parser.HTML5, Concern.Scrubber.Link, Concern.Serializer.UTF8Encode {
+  sanitize(html: string, options?: SanitizeOptions): string;
+  sanitize(html: null | undefined, options?: SanitizeOptions): null;
+  sanitize(html: string | null | undefined, options?: SanitizeOptions): string | null;
 }
 
 export class HTML5SafeListSanitizer extends Sanitizer {
@@ -483,10 +496,8 @@ export class HTML5SafeListSanitizer extends Sanitizer {
 }
 
 export interface HTML5SafeListSanitizer
-  extends
-    Included<typeof Concern.ComposedSanitize>,
-    Included<typeof Concern.Parser.HTML5>,
-    Included<typeof Concern.Scrubber.SafeList>,
-    Included<typeof Concern.Serializer.UTF8Encode> {
-  sanitize: Included<typeof Concern.ComposedSanitize>["sanitize"];
+  extends Concern.Parser.HTML5, Concern.Scrubber.SafeList, Concern.Serializer.UTF8Encode {
+  sanitize(html: string, options?: SanitizeOptions): string;
+  sanitize(html: null | undefined, options?: SanitizeOptions): null;
+  sanitize(html: string | null | undefined, options?: SanitizeOptions): string | null;
 }

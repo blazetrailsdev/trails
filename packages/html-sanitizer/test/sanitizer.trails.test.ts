@@ -2,7 +2,7 @@ import "./test-helper.js";
 import { describe, expect, test } from "vitest";
 import { isModuleIncluded } from "@blazetrails/ruby-compat/include";
 import { rbModName } from "@blazetrails/ruby-compat/object";
-import { HTML, HTML4, HTML5 } from "../lib/index.js";
+import { HTML, HTML4, HTML5, type SanitizeOptions } from "../lib/index.js";
 
 describe("Sanitizer.isHtml5Support", () => {
   test("probes Nokogiri and memoizes the answer on the receiver", () => {
@@ -118,4 +118,42 @@ describe("HTML::Concern", () => {
       expect(new Subclass().sanitize(input)).toBe("<custom>a</custom>c");
     },
   );
+
+  test("a subclass overrides a concern's methods and reaches them through super", () => {
+    type Fragment = Parameters<InstanceType<typeof HTML4.SafeListSanitizer>["scrub"]>[0];
+    const calls: string[] = [];
+    class Subclass extends HTML4.SafeListSanitizer {
+      sanitize(html: string): string;
+      sanitize(html: null | undefined): null;
+      sanitize(html: string | null | undefined): string | null;
+      sanitize(html: string | null | undefined): string | null {
+        calls.push("sanitize");
+        return super.sanitize(html, { tags: ["b"] });
+      }
+
+      parseFragment(html: string) {
+        calls.push("parseFragment");
+        return super.parseFragment(html);
+      }
+
+      scrub(fragment: Fragment, options: SanitizeOptions = {}): Fragment {
+        calls.push("scrub");
+        return super.scrub(fragment, options);
+      }
+
+      serialize(fragment: Fragment): string {
+        calls.push("serialize");
+        return super.serialize(fragment);
+      }
+
+      sanitizeCss(styleString: string): string {
+        calls.push("sanitizeCss");
+        return super.sanitizeCss(styleString);
+      }
+    }
+
+    expect(new Subclass().sanitize("<b>a</b><i>b</i>")).toBe("<b>a</b>b");
+    new Subclass().sanitizeCss("color: red;");
+    expect(calls).toEqual(["sanitize", "parseFragment", "scrub", "serialize", "sanitizeCss"]);
+  });
 });
