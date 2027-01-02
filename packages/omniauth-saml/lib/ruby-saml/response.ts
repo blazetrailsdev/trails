@@ -7,7 +7,7 @@ import { Attributes, type AttributeValues } from "./attributes.js";
 import { nodeSaml, responseOptions } from "./node-saml.js";
 import { ReceivedMessage } from "./received-message.js";
 import type { Settings } from "./settings.js";
-import { Utils, type Certificate } from "./utils.js";
+import { Utils, type Certificate, type PrivateKey } from "./utils.js";
 import { ValidationError } from "./validation-error.js";
 import { BaseDocument } from "./xml-security.js";
 
@@ -152,26 +152,34 @@ export class Response extends ReceivedMessage {
     const responseSigned = this.signatureOf("/p:Response") != null;
     this.rejectUndecryptable();
 
-    const idpCerts = this.trustedCerts(await this.docToValidate());
+    const encryptedAssertionNode = this.encryptedAssertionNode();
+    const [doc, privateKey] =
+      encryptedAssertionNode == null
+        ? [this.document!, null]
+        : await this.decryptAssertion(encryptedAssertionNode);
+
+    const idpCerts = this.trustedCerts(doc);
     if (!rtest(settings.security.checkIdpCertExpiration)) {
-      return await this.verifyWith(idpCerts, responseSigned);
+      return await this.verifyWith(idpCerts, responseSigned, privateKey);
     }
 
     const expired = idpCerts.filter((cert) => Utils.isCertExpired(cert));
     const active = idpCerts.filter((cert) => !expired.includes(cert));
     try {
-      if (active.length > 0) return await this.verifyWith(active, responseSigned);
+      if (active.length > 0) return await this.verifyWith(active, responseSigned, privateKey);
     } catch (e) {
       if (expired.length === 0) throw e;
     }
-    await this.verifyWith(expired, responseSigned);
+    await this.verifyWith(expired, responseSigned, privateKey);
     throw new ValidationError("IdP x509 certificate expired");
   }
 
-  private async verifyWith(idpCerts: Certificate[], responseSigned: boolean): Promise<string> {
-    const saml = nodeSaml(
-      responseOptions(this.settings!, idpCerts, responseSigned, this.isAssertionEncrypted()),
-    );
+  private async verifyWith(
+    idpCerts: Certificate[],
+    responseSigned: boolean,
+    privateKey: PrivateKey | null,
+  ): Promise<string> {
+    const saml = nodeSaml(responseOptions(this.settings!, idpCerts, responseSigned, privateKey));
     let assertionXml: string | undefined;
     try {
       const { profile } = await saml.validatePostResponseAsync({
@@ -206,23 +214,21 @@ export class Response extends ReceivedMessage {
     }
   }
 
-  private async docToValidate(): Promise<Document> {
-    const encryptedAssertionNode = this.encryptedAssertionNode();
-    if (this.signatureOf("/p:Response") != null || encryptedAssertionNode == null) {
-      return this.document!;
+  private async decryptAssertion(
+    encryptedAssertionNode: Node,
+  ): Promise<[doc: Document, privateKey: PrivateKey]> {
+    let error: unknown = null;
+    for (const privateKey of this.settings!.getSpDecryptionKeys()) {
+      try {
+        const plaintext = await Utils.decryptData(encryptedAssertionNode, privateKey);
+        return [BaseDocument.safeLoadXml(plaintext), privateKey];
+      } catch (e) {
+        error ??= e;
+      }
     }
-    return await this.decryptAssertion(encryptedAssertionNode);
-  }
-
-  private async decryptAssertion(encryptedAssertionNode: Node): Promise<Document> {
-    const [privateKey] = this.settings!.getSpDecryptionKeys();
-    try {
-      return BaseDocument.safeLoadXml(await Utils.decryptData(encryptedAssertionNode, privateKey));
-    } catch (e) {
-      throw new ValidationError(
-        `Invalid Signature on SAML Response (${e instanceof Error ? e.message : String(e)})`,
-      );
-    }
+    throw new ValidationError(
+      `Invalid Signature on SAML Response (${error instanceof Error ? error.message : String(error)})`,
+    );
   }
 
   private trustedCerts(doc: Document): Certificate[] {

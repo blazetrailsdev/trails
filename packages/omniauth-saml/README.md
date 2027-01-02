@@ -67,7 +67,6 @@ they ask for:
 - `security.metadataSigned`
 - `security.signatureMethod` or `security.digestMethod` other than SHA-1, SHA-256 and
   SHA-512. The default is SHA-1, as in ruby-saml; set SHA-256
-- `spCertMulti` with more than one decryption key
 
 ## The response object
 

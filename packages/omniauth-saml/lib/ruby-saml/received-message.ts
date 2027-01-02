@@ -78,8 +78,8 @@ export abstract class ReceivedMessage extends SamlMessage {
   }
 
   protected async decryptElement(encryptNode: Node, name: string, regexp: RegExp): Promise<Node> {
-    const [privateKey] = this.settings?.getSpDecryptionKeys() ?? [];
-    if (privateKey === undefined) {
+    const privateKeys = this.settings?.getSpDecryptionKeys() ?? [];
+    if (privateKeys.length === 0) {
       throw new ValidationError(
         `An ${encryptNode.name} found and no SP private key found on the settings to decrypt it`,
       );
@@ -92,7 +92,7 @@ export abstract class ReceivedMessage extends SamlMessage {
 
     let element: Node | null = null;
     try {
-      const elemPlaintext = regexp.exec(await Utils.decryptData(encryptNode, privateKey))?.[0];
+      const elemPlaintext = regexp.exec(await Utils.decryptMulti(encryptNode, privateKeys))?.[0];
       const { root } = BaseDocument.safeLoadXml(`${nodeHeader}${elemPlaintext ?? ""}</node>`);
       const elements = this.xpathMatch(root, "./*");
       if (elements.length === 1) element = this.xpathFirst(root, `./a:${name}`);

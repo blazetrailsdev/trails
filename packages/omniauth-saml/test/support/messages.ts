@@ -142,6 +142,7 @@ export async function encryptElement(
   xml: string,
   { key, cert }: KeyPair = SP,
   algorithm = "http://www.w3.org/2009/xmlenc11#aes256-gcm",
+  keyAlgorithm = "http://www.w3.org/2001/04/xmlenc#rsa-oaep-mgf1p",
 ): Promise<string> {
   const encrypted = await new Promise<string>((resolve, reject) =>
     encrypt(
@@ -150,7 +151,8 @@ export async function encryptElement(
         rsa_pub: key.publicKey.toPem(),
         pem: cert.toPem(),
         encryptionAlgorithm: algorithm,
-        keyEncryptionAlgorithm: "http://www.w3.org/2001/04/xmlenc#rsa-oaep-mgf1p",
+        keyEncryptionAlgorithm: keyAlgorithm,
+        warnInsecureAlgorithm: false,
       } as Parameters<typeof encrypt>[1],
       (error, result) => (error ? reject(error) : resolve(result)),
     ),
@@ -160,7 +162,7 @@ export async function encryptElement(
 
 export const encryptAssertion = (
   xml: string,
-  ...args: [pair?: KeyPair, algorithm?: string]
+  ...args: [pair?: KeyPair, algorithm?: string, keyAlgorithm?: string]
 ): Promise<string> => encryptElement("EncryptedAssertion", xml, ...args);
 
 export const encode = (xml: string): string => Base64.strictEncode64(xml);

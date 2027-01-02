@@ -3,7 +3,7 @@ import { CGI } from "@blazetrails/ruby-compat/cgi";
 import { rtest } from "@blazetrails/ruby-compat/object";
 import { SettingError } from "./setting-error.js";
 import type { Settings } from "./settings.js";
-import type { Certificate } from "./utils.js";
+import type { Certificate, PrivateKey } from "./utils.js";
 import { SecurityDocument } from "./xml-security.js";
 
 const UNUSED = "unused";
@@ -110,14 +110,13 @@ export function responseOptions(
   settings: Settings,
   idpCerts: Certificate[],
   responseSigned: boolean,
-  assertionEncrypted: boolean,
+  decryptionKey: PrivateKey | null,
 ): SamlConfig {
-  const [decryptionKey] = assertionEncrypted ? settings.getSpDecryptionKeys() : [];
   return {
     issuer: settings.spEntityId || UNUSED,
     callbackUrl: settings.assertionConsumerServiceUrl || UNUSED,
     idpCert: idpCerts.map((cert) => cert.toPem()),
-    ...(decryptionKey === undefined ? {} : { decryptionPvk: decryptionKey.toPem() }),
+    ...(decryptionKey == null ? {} : { decryptionPvk: decryptionKey.toPem() }),
     audience: false,
     acceptedClockSkewMs: -1,
     validateInResponseTo: ValidateInResponseTo.never,

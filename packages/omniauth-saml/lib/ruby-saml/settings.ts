@@ -407,13 +407,6 @@ export class Settings {
         "security.digestMethod",
         `${security.digestMethod} is not SHA-1, SHA-256 or SHA-512`,
       );
-    if (isPlainHash(this.spCertMulti)) {
-      const keys = this.spCertMultiPairs("encryption").map(({ key }) =>
-        Utils.formatPrivateKey(key),
-      );
-      if (new Set(keys).size > 1)
-        unsupported("spCertMulti", "only one decryption key can be used at a time");
-    }
   }
 }
 

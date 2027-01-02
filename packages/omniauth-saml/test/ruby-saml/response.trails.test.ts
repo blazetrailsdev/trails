@@ -1,11 +1,13 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Response, type ResponseOptions } from "../../lib/ruby-saml/response.js";
 import { Settings } from "../../lib/ruby-saml/settings.js";
+import { Utils } from "../../lib/ruby-saml/utils.js";
 import { ValidationError } from "../../lib/ruby-saml/validation-error.js";
-import { SecurityDocument } from "../../lib/ruby-saml/xml-security.js";
+import { BaseDocument, SecurityDocument } from "../../lib/ruby-saml/xml-security.js";
 import { loadXml, readXml } from "../helper.js";
 import {
   ACS_URL,
@@ -542,6 +544,75 @@ describe("an encrypted assertion", () => {
     expect(await errorsOf(encode(xml), { privateKey })).toEqual([
       "The EncryptedAssertion uses AES-192 (http://www.w3.org/2009/xmlenc11#aes192-gcm), which is not supported",
     ]);
+  });
+});
+
+describe("several service provider decryption keys", () => {
+  const pair = ({ key, cert }: typeof SP) => ({
+    privateKey: key.toPem(),
+    certificate: cert.toPem(),
+  });
+  const spCertMulti = { encryption: [pair(EXPIRED), pair(SP)] };
+  const messages = async (
+    ...args: [pair: typeof SP, algorithm?: string, keyAlgorithm?: string]
+  ) => [
+    encode(sign(response({ body: await encryptAssertion(assertion(), ...args) }), "Response")),
+    encode(response({ body: await encryptAssertion(sign(assertion()), ...args) })),
+  ];
+
+  it.each([
+    "http://www.w3.org/2001/04/xmlenc#rsa-oaep-mgf1p",
+    "http://www.w3.org/2001/04/xmlenc#rsa-1_5",
+  ])("each decrypt an assertion encrypted for it with %s", async (keyAlgorithm) => {
+    for (const recipient of [EXPIRED, SP]) {
+      for (const message of await messages(recipient, undefined, keyAlgorithm)) {
+        expect((await accept(message, { spCertMulti })).nameId).toBe(NAME_ID);
+      }
+    }
+  });
+
+  it("reject an assertion encrypted for none of them", async () => {
+    for (const message of await messages(OTHER)) {
+      expect(await errorsOf(message, { spCertMulti })).toEqual([
+        expect.stringMatching(INVALID_SIGNATURE),
+      ]);
+      await expect(receive(message, { spCertMulti, soft: false }).isValid()).rejects.toThrow(
+        ValidationError,
+      );
+    }
+  });
+
+  it("leave out an expired one with checkSpCertExpiration", async () => {
+    const settings = { spCertMulti, security: { checkSpCertExpiration: true } };
+    for (const message of await messages(SP)) await accept(message, settings);
+    for (const message of await messages(EXPIRED)) {
+      expect(await errorsOf(message, settings)).toEqual([expect.stringMatching(INVALID_SIGNATURE)]);
+    }
+  });
+
+  it("each decrypt an EncryptedID", async () => {
+    const nameId = `<saml:NameID>${NAME_ID}</saml:NameID>`;
+    for (const recipient of [EXPIRED, SP]) {
+      const message = signed({ nameId: await encryptElement("EncryptedID", nameId, recipient) });
+      expect((await accept(message, { spCertMulti })).nameId).toBe(NAME_ID);
+    }
+    const message = signed({ nameId: await encryptElement("EncryptedID", nameId, OTHER) });
+    expect(await errorsOf(message, { spCertMulti })).toEqual([
+      "The EncryptedID could not be decrypted",
+    ]);
+  });
+
+  it("raise the error of the first when none decrypts", async () => {
+    const xml = await encryptElement("EncryptedID", "<a/>", OTHER);
+    const { root } = BaseDocument.safeLoadXml(xml);
+    const first = new Error("first");
+    const decryptData = vi.spyOn(Utils, "decryptData").mockRejectedValueOnce(first);
+    await expect(Utils.decryptMulti(root!, [EXPIRED.key, SP.key])).rejects.toBe(first);
+    expect(decryptData).toHaveBeenCalledTimes(2);
+    decryptData.mockRestore();
+    await expect(Utils.decryptMulti(root!, [])).rejects.toThrow(
+      new ArgumentError("privateKeys must be specified"),
+    );
   });
 });
 
