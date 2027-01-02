@@ -1,3 +1,4 @@
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { ActiveSupport } from "@blazetrails/activesupport";
 import { aryDelete, zip } from "@blazetrails/ruby-compat/array";
 import { isInclude } from "@blazetrails/ruby-compat/enumerable";
@@ -44,9 +45,11 @@ export abstract class CollectionAssociation extends Association {
     } else {
       const replaced = this.replaceOnTarget(record, true, { replace: true, inversing: true });
       if (isThenable(replaced)) {
-        replaced.catch((error: Error) => {
-          ActiveSupport.errorReporter.report(error, { handled: true });
-        });
+        new Thread(() =>
+          replaced.catch((error: Error) =>
+            ActiveSupport.errorReporter.report(error, { handled: true }),
+          ),
+        );
       }
     }
   }
@@ -525,9 +528,11 @@ export abstract class CollectionAssociation extends Association {
     if (this.isStaleTarget()) {
       const reloaded = this.reload();
       if (reloaded instanceof Promise) {
-        reloaded.catch((error: Error) => {
-          ActiveSupport.errorReporter.report(error, { handled: true });
-        });
+        new Thread(() =>
+          reloaded.catch((error: Error) =>
+            ActiveSupport.errorReporter.report(error, { handled: true }),
+          ),
+        );
       }
     }
 

@@ -85,7 +85,7 @@ export class EntryStore {
       this._suppressedUntil = null;
     } catch (e) {
       if (!(e instanceof SystemCallError || e instanceof IOError)) throw e;
-      this.suppress(e);
+      await this.suppress(e);
     }
   }
 
@@ -178,9 +178,10 @@ export class EntryStore {
   }
 
   /** @internal */
-  private suppress(error: Error): void {
-    if (this._suppressedUntil == null) InertiaRails.Devtools!.report(error);
+  private async suppress(error: Error): Promise<void> {
+    const reported = this._suppressedUntil == null ? InertiaRails.Devtools!.report(error) : null;
     this._suppressedUntil = this.monotonic() + EntryStore.SUPPRESS_SECONDS;
+    await reported;
   }
 
   /** @internal */

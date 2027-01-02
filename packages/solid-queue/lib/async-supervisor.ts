@@ -85,7 +85,7 @@ export class AsyncSupervisor extends Supervisor {
       });
     } catch (error) {
       if (!(error instanceof StandardError)) throw error;
-      this.handleThreadError(error);
+      await this.handleThreadError(error);
     }
   }
 

@@ -1,3 +1,4 @@
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Concern, extend } from "@blazetrails/activesupport";
 import { TimerTask } from "@blazetrails/ruby-compat/concurrent/timer-task";
 import { classModule } from "@blazetrails/ruby-compat/include";
@@ -12,7 +13,7 @@ interface MaintenanceHost {
   _maintenanceTask?: TimerTask;
   process: Process | null;
   wrapInAppExecutor<T>(block: () => T): T;
-  handleThreadError(error: unknown): void;
+  handleThreadError(error: unknown): void | Promise<void>;
   pruneDeadProcesses(): Promise<void>;
   releaseClaimedJobsBy(
     terminatedProcess: { name: string },
@@ -34,7 +35,10 @@ export class Maintenance {
     );
 
     this._maintenanceTask.addObserver((_, __, error) => {
-      if (error != null) this.handleThreadError(error);
+      if (error != null) {
+        const handled = this.handleThreadError(error);
+        if (handled instanceof Promise) new Thread(() => handled);
+      }
     });
 
     this._maintenanceTask.execute();
@@ -83,7 +87,7 @@ export class Maintenance {
       await this.releaseClaimedJobsBy(terminatedProcess, { withError: withError });
     } catch (error) {
       if (!(error instanceof StandardError)) throw error;
-      this.handleThreadError(error);
+      await this.handleThreadError(error);
     }
   }
 }

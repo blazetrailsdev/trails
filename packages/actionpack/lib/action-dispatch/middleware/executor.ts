@@ -11,7 +11,7 @@ export interface ExecutorState {
 }
 
 export interface ErrorReporterLike {
-  report(error: unknown, opts: { handled: boolean; source: string }): void;
+  report(error: unknown, opts: { handled: boolean; source: string }): void | null | Promise<null>;
 }
 
 export interface ExecutorLike {
@@ -41,7 +41,7 @@ export class Executor {
 
       if (env["action_dispatch.report_exception"]) {
         const error = env["action_dispatch.exception"];
-        this.executor.errorReporter().report(error, {
+        await this.executor.errorReporter().report(error, {
           handled: false,
           source: "application.action_dispatch",
         });
@@ -59,7 +59,7 @@ export class Executor {
       const backtraceCleaner = request.getHeader("action_dispatch.backtrace_cleaner") as
         BacktraceCleaner | null | undefined;
       const wrapper = new ExceptionWrapper(backtraceCleaner ?? null, error as Error);
-      this.executor.errorReporter().report(wrapper.unwrappedException, {
+      await this.executor.errorReporter().report(wrapper.unwrappedException, {
         handled: false,
         source: "application.action_dispatch",
       });

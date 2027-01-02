@@ -144,7 +144,7 @@ export class RecurringTask extends Record {
 
             activeJob = await this.performLater();
             if (!activeJob.isSuccessfullyEnqueued()) {
-              this.reportEnqueueError(activeJob.enqueueError as Error | null, { at: at });
+              await this.reportEnqueueError(activeJob.enqueueError as Error | null, { at: at });
               payload.enqueue_error = (activeJob.enqueueError as Error | null)?.message;
             }
           }
@@ -156,7 +156,7 @@ export class RecurringTask extends Record {
             payload.skipped = true;
             return false;
           } else if (error instanceof EnqueueError) {
-            this.reportEnqueueError(error, { at: at });
+            await this.reportEnqueueError(error, { at: at });
             payload.enqueue_error = error.message;
             return false;
           }
@@ -315,9 +315,9 @@ export class RecurringTask extends Record {
   }
 
   /** @internal */
-  reportEnqueueError(error: Error | null, { at }: { at: unknown }): void {
+  async reportEnqueueError(error: Error | null, { at }: { at: unknown }): Promise<void> {
     if (error != null) {
-      ActiveSupport.errorReporter.report(error, {
+      await ActiveSupport.errorReporter.report(error, {
         handled: true,
         source: "application.solid_queue",
         context: { task: this.key, at: at },

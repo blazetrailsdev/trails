@@ -1,3 +1,4 @@
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { include } from "@blazetrails/activesupport";
 import { TimerTask } from "@blazetrails/ruby-compat/concurrent/timer-task";
 import { AppExecutor } from "../app-executor.js";
@@ -57,7 +58,10 @@ export class Maintenance {
     );
 
     this._maintenanceTask.addObserver((_, __, error) => {
-      if (error != null) this.handleThreadError(error);
+      if (error != null) {
+        const handled = this.handleThreadError(error);
+        if (handled instanceof Promise) new Thread(() => handled);
+      }
     });
 
     this._maintenanceTask.execute();
@@ -105,5 +109,5 @@ export class Maintenance {
 
 export interface Maintenance {
   wrapInAppExecutor<T>(block: () => T): T;
-  handleThreadError(error: unknown): void;
+  handleThreadError(error: unknown): void | Promise<void>;
 }

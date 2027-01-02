@@ -319,7 +319,7 @@ export interface PerformQueryHost extends HandleWarningsHost {
   pool: ConnectionPool | NullPool;
   verifiedBang(): void;
   /** @internal */
-  handleWarnings(result: unknown, sql: string): void;
+  handleWarnings(result: unknown, sql: string): Promise<void>;
 }
 
 /** @internal */
@@ -428,7 +428,11 @@ export function suppressCompositePrimaryKey(pk: string | string[] | null): strin
 }
 
 /** @internal */
-export function handleWarnings(this: HandleWarningsHost, _result: unknown, sql: string): void {
+export async function handleWarnings(
+  this: HandleWarningsHost,
+  _result: unknown,
+  sql: string,
+): Promise<void> {
   const warnings = this._noticeReceiverSqlWarnings;
   this._noticeReceiverSqlWarnings = [];
 
@@ -436,7 +440,7 @@ export function handleWarnings(this: HandleWarningsHost, _result: unknown, sql: 
     if (this.isWarningIgnored(warning as unknown as { message: string })) continue;
 
     warning.sql = sql;
-    dbWarningsAction()!.call(this, warning);
+    await dbWarningsAction()!.call(this, warning);
   }
 }
 

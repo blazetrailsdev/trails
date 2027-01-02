@@ -151,9 +151,9 @@ export function setMessageVerifiers(messageVerifiers: MessageVerifiers | null): 
   rbObjIvarSet(ActiveRecord, "@message_verifiers", messageVerifiers);
 }
 
-export function dbWarningsAction(): ((warning: SQLWarning) => void) | null {
+export function dbWarningsAction(): ((warning: SQLWarning) => unknown) | null {
   return rbObjIvarGet(ActiveRecord, "@db_warnings_action") as
-    ((warning: SQLWarning) => void) | null;
+    ((warning: SQLWarning) => unknown) | null;
 }
 
 export function setDbWarningsAction(action: DbWarningsAction): void {
@@ -175,7 +175,7 @@ export function setDbWarningsAction(action: DbWarningsAction): void {
       break;
     case "report":
       rbObjIvarSet(ActiveRecord, "@db_warnings_action", (warning: SQLWarning) => {
-        ActiveSupport.errorReporter.report(warning, { handled: true });
+        return ActiveSupport.errorReporter.report(warning, { handled: true });
       });
       break;
     default:

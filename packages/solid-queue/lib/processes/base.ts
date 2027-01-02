@@ -70,7 +70,7 @@ export interface Base {
   readonly processId: unknown;
   runCallbacks(kind: string, block?: () => unknown): Promise<unknown>;
   wrapInAppExecutor<T>(block: () => T): T;
-  handleThreadError(error: unknown): void;
+  handleThreadError(error: unknown): void | Promise<void>;
   procline(string: string): void;
   wakeUp(): Promise<void>;
   interruptibleSleep(time: unknown): Promise<null>;

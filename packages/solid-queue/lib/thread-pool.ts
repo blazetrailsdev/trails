@@ -36,7 +36,7 @@ export class ThreadPool extends Pool {
         await this.performExecution(threadExecution);
       } catch (error) {
         this.handleUnrecoverableError(error);
-        this.handleThreadError(error);
+        await this.handleThreadError(error);
       }
     });
   }

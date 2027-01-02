@@ -256,7 +256,7 @@ export class MemCacheStore extends Store implements CacheStore {
         throw error;
       const logger = this.logger;
       if (logger) logger.error?.(`DalliError (${error.message}): ${error.message}`);
-      currentErrorReporter.report(error, {
+      await currentErrorReporter.report(error, {
         severity: "warning",
         source: "mem_cache_store.active_support",
       });

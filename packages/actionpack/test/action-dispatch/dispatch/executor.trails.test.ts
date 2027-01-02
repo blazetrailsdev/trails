@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { Handler } from "@blazetrails/rackup";
 import type { RackResponse } from "@blazetrails/rack";
+import { ErrorReporter } from "@blazetrails/activesupport";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Executor, type ExecutorLike } from "../../../lib/action-dispatch/middleware/executor.js";
 
@@ -31,5 +32,27 @@ describe("Executor execution context", () => {
     } finally {
       await Handler.Node.shutdown();
     }
+  });
+});
+
+describe("Executor error reporting", () => {
+  it("waits for an async subscriber before it re-raises", async () => {
+    const log: string[] = [];
+    const reporter = new ErrorReporter({
+      async report(error) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        log.push(`reported ${error.message}`);
+      },
+    });
+    const executor: ExecutorLike = {
+      runBang: () => ({ completeBang: () => log.push("complete") }),
+      errorReporter: () => reporter,
+    };
+    const mw = new Executor(async () => {
+      throw new Error("Oops");
+    }, executor);
+
+    await expect(mw.call({})).rejects.toThrow("Oops");
+    expect(log).toEqual(["reported Oops", "complete"]);
   });
 });

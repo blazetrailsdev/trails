@@ -15,7 +15,7 @@ describe("rescue layers let a Kernel#throw pass", () => {
     let completed = false;
     const executor: ExecutorLike = {
       runBang: () => ({ completeBang: () => (completed = true) }),
-      errorReporter: () => ({ report: (error: unknown) => reported.push(error) }),
+      errorReporter: () => ({ report: (error: unknown) => void reported.push(error) }),
     };
     const action = async (_env: RackEnv): Promise<RackResponse> =>
       kernelThrow("warden", { scope: "user" });

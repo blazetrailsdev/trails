@@ -33,8 +33,8 @@
       "reason": "assertCalledWith reads every preload and every cross-database relation at the call: 4,771 with .d.ts and maps (RFC 0470); drift already on main at 43d49cc10e (505830) is left out of the value"
     },
     "unpacked": {
-      "value": 2587137,
-      "reason": "assertCalledWith reads every preload and every cross-database relation at the call: 23,863 with .d.ts and maps (RFC 0470); drift already on main at 43d49cc10e (2583527) is left out of the value"
+      "value": 2593167,
+      "reason": "ErrorReporter#report awaits an async subscriber: 6,030 with .d.ts and maps (RFC 0479), on top of the 23,863 of trails#12197 (RFC 0470); drift already on main at 43d49cc10e (2583527) is left out of the value"
     },
     "entries": {
       "value": 789,
@@ -128,8 +128,8 @@
       "reason": "Logger's file rotation and SSL certificate files (trails#12156), == that answers a promise raising in Array and Hash searches (trails#12160), trails#12154 and trails#12158 add 6,436 together; drift already on main at 3bfc205c5b (2958904) is left out of the value. Measured as the chunks that load with the entry under --splitting"
     },
     "gzip": {
-      "value": 819456,
-      "reason": "A reopened module's include reaching its live includers, a callable Pathname and Socket.ipAddressList add 784 (RFC 0489); drift already on main at 24012d8159 (826526) is left out of the value. Measured as the chunks that load with the entry under --splitting"
+      "value": 819802,
+      "reason": "ErrorReporter#report awaits an async subscriber, and its callers own the promise: 346 (RFC 0479), on top of the 784 of trails#12189 (RFC 0489); drift already on main at 24012d8159 (826526) is left out of the value. Measured as the chunks that load with the entry under --splitting"
     }
   }
 }

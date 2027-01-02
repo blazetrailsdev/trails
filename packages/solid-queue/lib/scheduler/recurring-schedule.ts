@@ -1,3 +1,4 @@
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import type { PrimaryKeyValue } from "@blazetrails/activerecord";
 import { include } from "@blazetrails/activesupport";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
@@ -164,7 +165,10 @@ export class RecurringSchedule {
     );
 
     scheduledTask.addObserver((_, __, error) => {
-      if (error && !(error instanceof CancelledOperationError)) this.handleThreadError(error);
+      if (error && !(error instanceof CancelledOperationError)) {
+        const handled = this.handleThreadError(error);
+        if (handled instanceof Promise) new Thread(() => handled);
+      }
     });
 
     scheduledTask.execute();
@@ -181,5 +185,5 @@ export class RecurringSchedule {
 
 export interface RecurringSchedule {
   wrapInAppExecutor<T>(block: () => T): T;
-  handleThreadError(error: unknown): void;
+  handleThreadError(error: unknown): void | Promise<void>;
 }

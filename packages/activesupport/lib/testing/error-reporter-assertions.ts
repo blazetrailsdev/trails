@@ -1,7 +1,7 @@
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { ActiveSupport } from "../index.js";
 import { IsolatedExecutionState } from "../isolated-execution-state.js";
-import type { ErrorContext, ErrorSeverity } from "../error-reporter.js";
+import type { ErrorContext, ErrorSeverity, ErrorSubscriber } from "../error-reporter.js";
 import {
   assert,
   assertPredicate,
@@ -79,7 +79,9 @@ export const ErrorCollector = {
     if (this.subscribed) return;
 
     if (ActiveSupport.errorReporter) {
-      ActiveSupport.errorReporter.subscribe(this);
+      ActiveSupport.errorReporter.subscribe(
+        this as { report(...args: Parameters<ErrorSubscriber["report"]>): void },
+      );
       this.subscribed = true;
     } else {
       throw new Assertion("No error reporter is configured");

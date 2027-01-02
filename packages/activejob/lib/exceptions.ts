@@ -84,7 +84,7 @@ export class ClassMethods {
         const executions = this.executionsFor(exceptions);
         if (attempts === ":unlimited" || executions! < attempts) {
           if (report)
-            ActiveSupport.errorReporter.report(error as Error, {
+            await ActiveSupport.errorReporter.report(error as Error, {
               source: "application.active_job",
             });
           return await this.retryJob({
@@ -125,7 +125,7 @@ export class ClassMethods {
       block(async function (this: ExceptionsJob, error: unknown) {
         return await this.instrument("discard", { error: error }, async () => {
           if (report)
-            ActiveSupport.errorReporter.report(error as Error, {
+            await ActiveSupport.errorReporter.report(error as Error, {
               source: "application.active_job",
             });
           if (blk !== undefined) await blk(this, error);

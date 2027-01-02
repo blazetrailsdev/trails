@@ -31,7 +31,7 @@ type BuildRedisOptions = {
 
 type RedisCacheStoreOptions = { errorHandler?: ErrorHandler | null } & CacheOptions;
 
-type ErrorHandler = (args: { method: string; returning: unknown; exception: unknown }) => void;
+type ErrorHandler = (args: { method: string; returning: unknown; exception: unknown }) => unknown;
 
 export const DEFAULT_REDIS_OPTIONS: RedisOptions = {
   connectTimeout: 1,
@@ -47,7 +47,7 @@ export const DEFAULT_ERROR_HANDLER: ErrorHandler = ({ method, returning, excepti
       `RedisCacheStore: ${method} failed, returned ${rbInspect(returning)}: ${rbModName(error.constructor)}: ${error.message}`,
     );
   }
-  currentErrorReporter.report(exception as Error, {
+  return currentErrorReporter.report(exception as Error, {
     severity: "warning",
     source: "redis_cache_store.active_support",
   });
@@ -527,7 +527,7 @@ export class RedisCacheStore extends Store implements CacheStore {
       return await block();
     } catch (error) {
       if (FAILSAFE_ERRORS.some((klass) => error instanceof klass)) {
-        this._errorHandler?.({ method, exception: error, returning });
+        await this._errorHandler?.({ method, exception: error, returning });
         return returning;
       }
       throw error;

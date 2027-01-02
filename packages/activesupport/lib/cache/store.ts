@@ -1,3 +1,4 @@
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import type { CacheOptions } from "./index.js";
 import { Time } from "@blazetrails/date";
 import { Entry } from "./entry.js";
@@ -678,7 +679,8 @@ export abstract class Store {
     if (Store.raiseOnInvalidCacheExpirationTime) {
       throw error;
     } else {
-      currentErrorReporter.report(error, { handled: true, severity: "warning" });
+      const reported = currentErrorReporter.report(error, { handled: true, severity: "warning" });
+      if (reported instanceof Promise) new Thread(() => reported);
       this.logger?.error?.(`${error.name}: ${error.message}`);
     }
   }
