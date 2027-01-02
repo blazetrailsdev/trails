@@ -407,8 +407,6 @@ interface ArgFailure {
 const OPAQUE: ArgFailure = { failure: "opaque" };
 const UNPARSEABLE_LITERAL: ArgFailure = { failure: "unparseableLiteral" };
 
-/** `-Float::INFINITY` / `-Infinity`: a negated constant whose spelling the table
- *  knows, as the negated number. Every other unary has no key. */
 function negatedConstant(descriptor: string): string | null {
   const constant = /^unary:-const:(.*)$/.exec(descriptor)?.[1];
   return constant === undefined ? null : normalizeNegatedConstantSpelling(constant);

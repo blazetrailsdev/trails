@@ -3337,7 +3337,6 @@ interface CallArgMismatch {
   receipts?: string[];
 }
 
-/** A call the port makes optionally and Ruby makes unconditionally. */
 type OptionalCall = Omit<CallArgMismatch, "class" | "rubyArgs" | "tsArgs" | "receipts">;
 
 interface CallArgsResult {

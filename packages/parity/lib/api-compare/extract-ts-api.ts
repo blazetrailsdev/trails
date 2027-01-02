@@ -7248,8 +7248,6 @@ export function extractFileConstantReceipts(sourceFile: ts.SourceFile): Record<s
   return out;
 }
 
-/** `generated` in place of the `declare` property typing it. The declaration is
- *  where its visibility and receipts are written. */
 function overDeclared(held: MethodInfo, generated: MethodInfo): MethodInfo {
   if (held.declared !== true) return generated;
   const { bodyless: _bodyless, declared: _declared, ...written } = held;
@@ -9057,14 +9055,6 @@ function isThrownConstruction(call: ts.NewExpression): boolean {
   return parent !== undefined && ts.isThrowStatement(parent) && parent.expression === call;
 }
 
-/**
- * The site name, under the SAME filter extract-ruby-api.rb#call_site_name
- * applies (`:2385-2396`): a name starting with `_`, or with anything other than
- * a lowercase letter, is dropped. Ruby never emits such a site, so recording one
- * here manufactures a TS-only site that can never pair with the Ruby stream.
- */
-/** `x?.()` or `x?.m()`: the port skips the call where the callee or receiver is
- *  absent, and Ruby raises. */
 function isOptionalCall(call: ts.CallExpression | ts.NewExpression): boolean {
   if (ts.isNewExpression(call)) return false;
   const callee = call.expression;
@@ -9074,7 +9064,6 @@ function isOptionalCall(call: ts.CallExpression | ts.NewExpression): boolean {
   );
 }
 
-/** `superMethod(this, "m")`, whose result a port calls where Ruby writes `super`. */
 function isSuperMethodCall(callee: ts.Expression): boolean {
   if (!ts.isCallExpression(callee)) return false;
   const named = callee.expression;
@@ -9084,6 +9073,12 @@ function isSuperMethodCall(callee: ts.Expression): boolean {
   );
 }
 
+/**
+ * The site name, under the SAME filter extract-ruby-api.rb#call_site_name
+ * applies (`:2385-2396`): a name starting with `_`, or with anything other than
+ * a lowercase letter, is dropped. Ruby never emits such a site, so recording one
+ * here manufactures a TS-only site that can never pair with the Ruby stream.
+ */
 function callSiteName(call: ts.CallExpression | ts.NewExpression): string | undefined {
   // `new Foo(...)` is Ruby's `Foo.new(...)`. TS has no method named `new`, so
   // `constructor` IS this site's raw TS spelling — the one conventions.ts:952

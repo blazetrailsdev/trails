@@ -28,12 +28,6 @@
  * legal only on a pair `classifyPair` files as permanent. Elsewhere they are
  * report-only.
  *
- * A call the port makes optionally (`x?.()`, `x?.m()`) where Ruby makes it
- * unconditionally is counted per Ruby file in each package's
- * `optional-call-mark.json`, on the contract of lint-param-names.ts: no
- * increase, no mark left above the measurement, and `--tighten` only narrows. A
- * package without the file is held at zero. `@missingRailsArgs` receipts one.
- *
  * A plain gating run first regenerates the artifact itself by shelling out to
  * `pnpm parity:api --calls` (see gate-regen.ts): gating a stale artifact is
  * what makes a sibling PR's deleted method surface as a STALE row on a branch

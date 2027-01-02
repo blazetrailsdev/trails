@@ -1836,10 +1836,6 @@ class ApiExtractor
     (@hook_mixins ||= []) << { hook: hook, statement: { kind: "include", names: names } }
   end
 
-  # The class a `run_load_hooks` call hands its hook: `self`, or a constant
-  # resolved from the enclosing namespace
-  # (`ActiveSupport.run_load_hooks :action_dispatch_request, ActionDispatch::Request`,
-  # action_dispatch/http/request.rb:546).
   def record_load_hook_target(node)
     call, args =
       case node[0]
@@ -4323,9 +4319,6 @@ class ApiExtractor
   # extractor has seen (no vendored gem defines `zip` or `sort`).
   CORE_ARRAY_RETURNING_CHAIN_METHODS = %w[split scan zip sort].freeze
 
-  # ActiveSupport's `Class#descendants` (core_ext/class/subclasses.rb:19) and
-  # `DescendantsTracker.descendants` (descendants_tracker.rb:89) both answer an
-  # Array, which `__update_callbacks` prepends to (callbacks.rb:694).
   ARRAY_RETURNING_CLASS_METHODS = %w[descendants].freeze
 
   # Hash core methods whose return is Array WHEN the receiver is already
@@ -4626,9 +4619,6 @@ class ApiExtractor
 
   CONDITION_NODES = %i[if elsif unless if_mod unless_mod ifop while until while_mod until_mod].freeze
 
-  # Whether the body asks `respond_to?` / `defined?` anywhere; the receivers it
-  # tests for truth are collected into `tested`. A call either one covers is not
-  # an unconditional one, so the port may write it `x?.m()`.
   def guard_tests(node, tested)
     return false unless node.is_a?(Array)
 
@@ -5986,8 +5976,7 @@ class ApiExtractor
   # Ripper splits `-1` into `[:unary, :-@, [:@int, "1"]]`. Fold the negation
   # back into the value — the fold `literal_value` already applies on the
   # DEFAULT path — so `foo(-1)` compares as `num:-1` rather than taking the
-  # whole call site out of the argument gate. Any other unary records its
-  # operator, which call-args.ts reads over a constant.
+  # whole call site out of the argument gate. Any other unary stays opaque.
   def describe_unary(node, flags)
     inner = node[2]
     if node[1] == :-@ && inner.is_a?(Array) && [:@int, :@float].include?(inner[0])

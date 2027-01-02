@@ -889,10 +889,6 @@ export function collectTaggedEntries(ts: ApiManifest): TaggedEntry[] {
   return out;
 }
 
-/**
- * The package whose every exported const must carry a receipt beside its MRI
- * citation, measured or not (`blazetrails/ruby-compat-needs-mri-citation`).
- */
 const RECEIPT_PER_EXPORT_PACKAGE = "ruby-compat";
 
 /**

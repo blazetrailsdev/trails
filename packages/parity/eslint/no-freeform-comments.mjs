@@ -127,13 +127,10 @@ function keptLineLeadingTag(line) {
 }
 
 /** The same tags anywhere in the line, for a one-line block that has no
- *  leading position to occupy: `/** Mirrors: X. @internal *\/`. A later tag of
- *  the line opens where whitespace precedes it, as TypeScript reads it, so a
- *  tag quoted in a reason (`` `@internal` ``) is prose. */
+ *  leading position to occupy: `/** Mirrors: X. @internal *\/`. */
 const INLINE_KEPT_TAG_RE = new RegExp(`@(${KEPT_TAG_NAMES})\\b`, "u");
 const INLINE_NEXT_TAG_RE = new RegExp(`\\s(?=@(?:${KEPT_TAG_NAMES})\\b)`, "u");
 
-/** A one-line comment split into one line per tag it holds. */
 function splitInlineTags(line) {
   const first = INLINE_KEPT_TAG_RE.exec(line);
   return first === null ? [line] : line.slice(first.index).split(INLINE_NEXT_TAG_RE);
