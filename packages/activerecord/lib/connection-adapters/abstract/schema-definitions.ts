@@ -251,12 +251,12 @@ export class CheckConstraintDefinition {
     return this.validate;
   }
 
-  get isValidated(): boolean | null {
-    return this.isValidate;
-  }
-
   get validate(): boolean | null {
     return "validate" in this.options ? (this.options.validate as boolean | null) : true;
+  }
+
+  get isValidated(): boolean | null {
+    return this.isValidate;
   }
 
   get isExportNameOnSchemaDump(): boolean | null {

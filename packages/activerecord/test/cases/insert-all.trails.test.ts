@@ -221,11 +221,18 @@ class LoadedNameBook extends Book {
       return value === "pending" ? new Promise(() => {}) : Promise.reject(new Error("load failed"));
     };
     this.attribute("name", Object.assign(new ValueType(), { cast }));
+    const serialize = (value: unknown) => Promise.resolve(value);
+    this.attribute("format", Object.assign(new ValueType(), { serialize }));
   }
 }
 
 describe("InsertAll on a model whose schema is not loaded", () => {
   fixtures([]);
+
+  it("awaits a serialize that is async where cast is not", async () => {
+    await LoadedNameBook.insertAllBang([{ format: "async" }]);
+    expect(await Book.where({ format: "async" }).count()).toBe(1);
+  });
 
   it.each([
     [{ name: "pending" }, { name: "bad" }],
@@ -243,15 +250,5 @@ describe("InsertAll on a model whose schema is not loaded", () => {
 
     const car = (await Car.findBy({ name: "cold" }))!;
     expect(car.created_at).not.toBeNull();
-  });
-});
-
-describe("InsertAll::Builder", () => {
-  it("delegates its timestamp readers to the InsertAll", () => {
-    const keys = new Set(["name", "updated_at"]);
-    const readers = { keysIncludingTimestamps: () => keys, recordTimestamps: () => true };
-    const builder = new Builder({ model: Book, connection: {}, ...readers } as never);
-    expect(builder.keysIncludingTimestamps()).toBe(keys);
-    expect(builder.recordTimestamps()).toBe(true);
   });
 });

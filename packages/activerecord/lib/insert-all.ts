@@ -533,9 +533,12 @@ export class Builder implements InsertBuilder {
       } else {
         const type = types[key]!;
         const castValue = type.cast(value);
-        if (!(castValue instanceof Promise)) return SerializeCastValue.serialize(type, castValue);
-        loads.push(castValue.then((v) => SerializeCastValue.serialize(type, v)));
-        return loads.at(-1);
+        const serialized =
+          castValue instanceof Promise
+            ? castValue.then((v) => SerializeCastValue.serialize(type, v))
+            : SerializeCastValue.serialize(type, castValue);
+        if (serialized instanceof Promise) loads.push(serialized);
+        return serialized;
       }
     };
     let valuesList: unknown[][];
