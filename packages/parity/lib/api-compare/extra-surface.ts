@@ -904,17 +904,18 @@ export function unmeasuredConstReceipts(
   tagged: readonly TaggedEntry[] = collectTaggedEntries(ts),
 ): TaggedEntry[] {
   const reached = new Set(tagged.map(allowKeyOf));
-  const copied = new Set(tagged.filter((e) => e.inherited).map((e) => `${e.package}#${e.name}`));
   const out: TaggedEntry[] = [];
   for (const [pkg, tsPkg] of Object.entries(ts.packages)) {
     if (pkg === RECEIPT_PER_EXPORT_PACKAGE) continue;
     const declared = new Map<string, Set<string>>();
+    const copied = new Set<string>();
     const declare = (file: string, names: readonly string[]): void => {
       const held = declared.get(file) ?? declared.set(file, new Set()).get(file)!;
       for (const name of names) held.add(name);
     };
     for (const c of [...Object.values(tsPkg.classes), ...Object.values(tsPkg.modules)]) {
       if (c.file) declare(c.file, [c.name]);
+      for (const m of c.instanceMethods) copied.add(`${m.receiptFile}#${m.name}`);
     }
     for (const [file, fns] of Object.entries(tsPkg.fileFunctions ?? {})) {
       declare(
@@ -929,7 +930,7 @@ export function unmeasuredConstReceipts(
           const entry: TaggedEntry = { package: pkg, tsFile, name, reason: "", unmeasured: tag };
           const measured =
             tag === "noRailsEquivalent"
-              ? reached.has(allowKeyOf(entry)) || copied.has(`${pkg}#${name}`)
+              ? reached.has(allowKeyOf(entry)) || copied.has(`${tsFile}#${name}`)
               : declared.get(tsFile)?.has(name) === true;
           if (!measured) out.push(entry);
         }

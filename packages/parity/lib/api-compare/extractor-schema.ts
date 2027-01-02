@@ -86,6 +86,7 @@ export const EXTRACTOR_OUTPUT_FIELDS = [
   "noRailsEquivalent",
   "perf",
   "noRailsEquivalentInherited",
+  "receiptFile",
   "missingRailsCalls",
   "missingRailsArgs",
   "missingRailsNames",

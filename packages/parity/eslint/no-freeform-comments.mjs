@@ -130,7 +130,7 @@ function keptLineLeadingTag(line) {
  *  leading position to occupy: `/** Mirrors: X. @internal *\/`. */
 const INLINE_KEPT_TAG_RE = new RegExp(`@(${KEPT_TAG_NAMES})\\b`, "u");
 const INLINE_NEXT_TAG_RE = new RegExp(
-  `(?<=@(?:${KEPT_TAG_NAMES})|\\b(?:PERMANENT|CONVERGEABLE(?:\\s+[a-z0-9]+(?:-[a-z0-9]+){2,})?))\\s+(?=@(?:${KEPT_TAG_NAMES})\\b)`,
+  `(?<=@(?:${KEPT_TAG_NAMES})|\\b(?:PERMANENT|CONVERGEABLE(?:\\s+[a-z0-9]+(?:-[a-z0-9]+){2,})?)|[.;!?])\\s+(?=@(?:${KEPT_TAG_NAMES})\\b)|\\s+(?=@(?:${KEPT_TAG_NAMES})\\b[^@]*\\b(?:PERMANENT|CONVERGEABLE)\\b)`,
   "u",
 );
 

@@ -4484,6 +4484,8 @@ export function dedupeRubyMethodInto(
       definedInFile: rm.file,
       generated: isGeneratedEntry(rm),
     });
+  } else if (!isGeneratedEntry(rm)) {
+    seen.get(key)!.generated = false;
   }
 }
 

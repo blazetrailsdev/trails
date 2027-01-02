@@ -3595,6 +3595,7 @@ describe("unmeasuredConstReceipts", () => {
                 ...method("configuration"),
                 noRailsEquivalent: "PERMANENT",
                 noRailsEquivalentInherited: true,
+                receiptFile: "a.ts",
               },
             ],
             classMethods: [],
@@ -3609,6 +3610,7 @@ describe("unmeasuredConstReceipts", () => {
             _cache: ["noRailsEquivalent"],
             configuration: ["noRailsEquivalent"],
           },
+          "c.ts": { configuration: ["noRailsEquivalent"] },
         },
       },
     },
@@ -3628,6 +3630,7 @@ describe("unmeasuredConstReceipts", () => {
     expect(unmeasuredConstReceipts(manifest("rake")).map((e) => e.name)).toEqual([
       "TYPES",
       "registry",
+      "configuration",
     ]);
     const message = gateStale({
       ...report.tagged,

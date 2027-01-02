@@ -4614,19 +4614,34 @@ class ApiExtractor
     body_guards = guard_tests(body_node, tested)
     sites.each do |site|
       receiver = site.delete(:recv_node)
-      site[:flags] |= ["guarded"] if body_guards || (receiver && tested.include?(strip_sexp_positions(receiver)))
+      site[:flags] |= ["guarded"] if body_guards || (receiver && tested_before?(receiver, tested))
     end
     sites
   end
 
   CONDITION_NODES = %i[if elsif unless if_mod unless_mod ifop while until while_mod until_mod].freeze
+  NIL_SEXP = [:var_ref, [:@kw, "nil", :_pos]].freeze
   PRESENCE_PREDICATES = %w[nil? present? blank? presence is_a? kind_of? instance_of?].freeze
+
+  def tested_before?(receiver, tested)
+    key = strip_sexp_positions(receiver)
+    at = first_position(receiver)
+    tested.any? { |other, from| other == key && (at.nil? || (from <=> at) <= 0) }
+  end
+
+  def first_position(node)
+    return nil unless node.is_a?(Array)
+    return node if node.length == 2 && node.all?(Integer)
+
+    node.filter_map { |child| first_position(child) }.min
+  end
 
   def guard_tests(node, tested)
     return false unless node.is_a?(Array)
 
     if CONDITION_NODES.include?(node[0]) || (node[0] == :binary && SKELETON_LOGICAL_OPS.key?(node[2]))
-      tested.concat(tested_receivers(node[1]))
+      from = first_position(node)
+      tested.concat(tested_receivers(node[1]).map { |key| [key, from] })
     end
     asks = node[0] == :defined || (node[0] == :@ident && node[1] == "respond_to?")
     node.map { |child| guard_tests(child, tested) }.any? || asks
@@ -4642,7 +4657,8 @@ class ApiExtractor
       if SKELETON_LOGICAL_OPS.key?(condition[2])
         tested_receivers(condition[1]) + tested_receivers(condition[3])
       elsif %i[== !=].include?(condition[2])
-        [condition[1], condition[3]].map { |side| strip_sexp_positions(side) }
+        sides = [condition[1], condition[3]].map { |side| strip_sexp_positions(side) }
+        sides.include?(NIL_SEXP) ? sides - [NIL_SEXP] : []
       else
         []
       end

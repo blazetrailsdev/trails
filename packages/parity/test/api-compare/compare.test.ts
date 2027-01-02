@@ -2509,6 +2509,17 @@ describe("dedupeRubyMethodInto", () => {
       generated: true,
     });
   });
+  it("marks a name generated only where every class of the file generates it", () => {
+    const def = { ...rm("constraints"), bodyDigest: "d" };
+    for (const entries of [
+      [rm("constraints"), def],
+      [def, rm("constraints")],
+    ]) {
+      const seen = new Map<string, SeenRubyMethod>();
+      entries.forEach((entry, i) => dedupeRubyMethodInto(seen, entry, `Foo${i}`));
+      expect([...seen.values()].map((m) => m.generated)).toEqual([false]);
+    }
+  });
   it("marks a macro-defined entry, and no `def`", () => {
     expect(isGeneratedEntry(rm("name"))).toBe(true);
     expect(isGeneratedEntry({ ...rm("year"), looped: true, bodyDigest: "d" })).toBe(true);

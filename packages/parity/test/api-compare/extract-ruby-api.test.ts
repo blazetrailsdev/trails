@@ -4157,6 +4157,16 @@ describe("Ruby extractor call-argument capture", { timeout: RUBY_SUBPROCESS_TIME
           def present(a)
             a.visit(1) if a.present?
           end
+          def compared(a)
+            a.visit(1) if a != nil
+          end
+          def equal(a, b)
+            b.visit(1) if a == b
+          end
+          def later(a)
+            a.visit(1)
+            setup if a
+          end
           def other(a, b)
             return unless a.size
             b.size.visit(1)
@@ -4173,10 +4183,11 @@ describe("Ruby extractor call-argument capture", { timeout: RUBY_SUBPROCESS_TIME
     expect(guarded("Foo#safe")).toEqual(["visit"]);
     expect(guarded("Foo#asked")).toContain("visit");
     expect(guarded("Foo#tested")).toEqual(["visit"]);
-    for (const name of ["conjoined", "negated", "empty", "present"]) {
+    for (const name of ["conjoined", "negated", "empty", "present", "compared"]) {
       expect(guarded(`Foo#${name}`), name).toContain("visit");
     }
-    expect(guarded("Foo#other")).toEqual([]);
+    for (const name of ["other", "equal", "later"])
+      expect(guarded(`Foo#${name}`), name).toEqual([]);
     expect(guarded("Foo#bare")).toEqual([]);
   });
 

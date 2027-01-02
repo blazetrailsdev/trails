@@ -62,6 +62,16 @@ tester.run("no-freeform-comments", rule, {
     { code: `// a licence header, and nothing else\n` },
   ],
   invalid: [
+    ...[
+      ["@internal helper. @noRailsEquivalent PERMANENT"],
+      ["@internal. @noRailsEquivalent PERMANENT"],
+      ["@internal as @noRailsEquivalent PERMANENT"],
+      ["@noRailsEquivalent PERMANENT. @internal", "@noRailsEquivalent PERMANENT", "@internal"],
+    ].map(([line, first = "@internal", second = "@noRailsEquivalent PERMANENT"]) => ({
+      code: `/** ${line} */\nconst x = 1;\n`,
+      output: `/**\n * ${first}\n * ${second}\n */\nconst x = 1;\n`,
+      errors: prose,
+    })),
     {
       code: `/** @internal @noRailsEquivalent CONVERGEABLE some-tracked-story */\nconst x = 1;\n`,
       output: `/**\n * @internal\n * @noRailsEquivalent CONVERGEABLE some-tracked-story\n */\nconst x = 1;\n`,

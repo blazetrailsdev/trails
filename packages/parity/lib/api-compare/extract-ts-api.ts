@@ -5776,6 +5776,7 @@ export function harvestObjectLiteralMethods(
     // must not report `deleteRow`'s receipt as a redundant tag on base.ts, where
     // Rails' `delete` already allows the key.
     const writtenOnProp = noRailsEquivalent !== undefined;
+    let target: ts.Symbol | undefined;
     const propMissingRailsCalls = missingRailsCallTags(prop);
     const propMissingRailsArgs = missingRailsArgsTags(prop);
     const propMissingRailsNames = missingRailsNameTags(prop);
@@ -5804,7 +5805,7 @@ export function harvestObjectLiteralMethods(
       params = paramsOfCallableRef(prop.name, checker) ?? [];
       const valueSymbol = checker.getShorthandAssignmentValueSymbol(prop);
       internal ||= isInternalSymbol(valueSymbol, checker);
-      noRailsEquivalent ??= noRailsEquivalentOfSymbol(valueSymbol, checker);
+      noRailsEquivalent ??= noRailsEquivalentOfSymbol((target = valueSymbol), checker);
     } else if (ts.isGetAccessorDeclaration(prop) && prop.name && ts.isIdentifier(prop.name)) {
       mname = prop.name.text;
       calls = extractCalls(prop.body, conventions);
@@ -5887,7 +5888,7 @@ export function harvestObjectLiteralMethods(
       ...(internal ? { internal: true } : {}),
       ...(noRailsEquivalent !== undefined ? { noRailsEquivalent } : {}),
       ...(noRailsEquivalent !== undefined && !writtenOnProp
-        ? { noRailsEquivalentInherited: true }
+        ? { noRailsEquivalentInherited: true, ...receiptFileOf(target, prop, file, checker) }
         : {}),
       ...(optionKeys !== undefined ? { optionKeys } : {}),
       ...(optionKeys != null && optionReads !== undefined ? { optionReads } : {}),
@@ -5915,6 +5916,20 @@ export function harvestObjectLiteralMethods(
     });
   }
   return out.every((m) => slots.has(m.name)) ? [] : out;
+}
+
+function receiptFileOf(
+  symbol: ts.Symbol | undefined,
+  prop: ts.Node,
+  file: string,
+  checker: ts.TypeChecker,
+): { receiptFile?: string } {
+  const from = prop.getSourceFile().fileName;
+  if (symbol === undefined || !from.endsWith(`/${file}`)) return {};
+  const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+  const declared = target.declarations?.[0]?.getSourceFile().fileName;
+  const root = from.slice(0, -file.length);
+  return declared?.startsWith(root) === true ? { receiptFile: declared.slice(root.length) } : {};
 }
 
 function isMixinHook(name: string): boolean {

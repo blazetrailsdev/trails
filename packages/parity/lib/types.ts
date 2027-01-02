@@ -404,6 +404,8 @@ export interface MethodInfo {
    * so it is never reported as redundant or stale at the install site.
    */
   noRailsEquivalentInherited?: boolean;
+  /** TS-side only: the file of the const a shorthand member inherits its receipt from. */
+  receiptFile?: string;
   /**
    * Ruby-side only: how the extractor synthesized this entry when it was NOT a
    * literal `def` — `"delegate"`, `"alias"`, `"scope"`, `"class_attribute"`,
