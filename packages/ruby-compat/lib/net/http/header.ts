@@ -111,7 +111,7 @@ export class HTTPHeader {
    * @noRailsEquivalent PERMANENT — `HTTPHeader#set_field` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:270-283`).
    */
   setField(key: string, val: HeaderFieldValue): void {
-    if (Array.isArray(val)) {
+    if (Array.isArray(val) || val instanceof Set) {
       const ary: string[] = [];
       this.appendFieldValue(ary, val);
       this._header[key.toLowerCase()] = ary;
@@ -129,7 +129,7 @@ export class HTTPHeader {
    * @noRailsEquivalent PERMANENT — `HTTPHeader#append_field_value` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:285-296`).
    */
   appendFieldValue(ary: string[], val: HeaderFieldValue): void {
-    if (Array.isArray(val)) {
+    if (Array.isArray(val) || val instanceof Set) {
       for (const x of val) this.appendFieldValue(ary, x);
     } else {
       const str = toS(val);
@@ -335,7 +335,8 @@ export class HTTPHeader {
 }
 
 /** @noRailsEquivalent PERMANENT */
-export type HeaderFieldValue = string | number | null | readonly HeaderFieldValue[];
+export type HeaderFieldValue =
+  string | number | null | readonly HeaderFieldValue[] | ReadonlySet<HeaderFieldValue>;
 
 /** @noRailsEquivalent PERMANENT — the `params` `set_form` takes (`vendor/ruby/v3.3.11/lib/net/http/header.rb:924`). */
 export type FormParams =
