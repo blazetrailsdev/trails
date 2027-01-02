@@ -247,11 +247,10 @@ export function compareDefaults(
  *
  * Deliberately closed and explicit: a spelling table, never a value-equivalence
  * engine. `Float::MAX` and `Number.MAX_VALUE` are NOT the same value, and
- * anything not listed here compares by its token exactly as before. Ruby's
- * negated forms (`-Float::INFINITY`) reach the argument comparator as a `unary`
- * descriptor, which is opaque on that side, so only the TS half of that pair can
- * ever be looked up — it is listed for the same reason the positive one is, not
- * because a Ruby row is waiting for it.
+ * anything not listed here compares by its token exactly as before. A negated
+ * form (`-Float::INFINITY`, `-Infinity`) reaches the argument comparator as a
+ * `unary:-const:` descriptor, which {@link normalizeNegatedConstantSpelling}
+ * maps onto the key `NEGATIVE_INFINITY` has.
  *
  * `INFINITY` and `NAN` are the Ruby spellings, which the extractor records
  * without the `Float::` namespace; the rest are the TS ones, which
@@ -271,6 +270,13 @@ const CONSTANT_SPELLINGS: Record<string, string> = {
  *  name is not one of them and must go on comparing by its own token. */
 export function normalizeConstantSpelling(name: string): string | null {
   return CONSTANT_SPELLINGS[name] ?? null;
+}
+
+export function normalizeNegatedConstantSpelling(name: string): string | null {
+  const key = normalizeConstantSpelling(name);
+  if (key === null) return null;
+  if (key === "num:NaN") return key;
+  return key.startsWith("num:-") ? `num:${key.slice(5)}` : `num:-${key.slice(4)}`;
 }
 
 /** Match a Ruby constant name to a TS one — SCREAMING_SNAKE passes through; also

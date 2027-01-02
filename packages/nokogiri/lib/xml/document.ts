@@ -711,10 +711,7 @@ function blockCaller(ctx: number, cNode: number, cParentNode: number): number {
   return ret === false || ret == null ? 0 : 1;
 }
 
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
+/** @internal */
 export const wrappedCDocument: { current: number | null } = { current: null };
 
 /** @internal */

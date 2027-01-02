@@ -52,6 +52,7 @@ import type {
   LiteralValue,
   CallSite,
   InlinedFrom,
+  ConstReceiptTag,
 } from "@blazetrails/parity/types";
 import {
   ROOT_DIR,
@@ -1090,6 +1091,7 @@ export function extractFromProgram(
         | "fileConstants"
         | "fileInternalConstants"
         | "fileConstantNoRailsEquivalent"
+        | "fileConstReceipts"
         | "fileNoRailsEquivalent"
       >
     > = {
@@ -1099,6 +1101,7 @@ export function extractFromProgram(
     fileConstants: {},
     fileInternalConstants: {},
     fileConstantNoRailsEquivalent: {},
+    fileConstReceipts: {},
     fileNoRailsEquivalent: {},
   };
   const pendingReExports: PendingReExport[] = [];
@@ -1908,7 +1911,7 @@ export function extractFromProgram(
         file: relPath,
       };
       if (at === -1) entity.instanceMethods.push(method);
-      else entity.instanceMethods[at] = method;
+      else entity.instanceMethods[at] = overDeclared(entity.instanceMethods[at], method);
     }
 
     for (const generated of collectDefineColumnMethodsMembers(sourceFile, undefined, conventions)) {
@@ -1923,14 +1926,18 @@ export function extractFromProgram(
       const method: MethodInfo = {
         name: generated.name,
         visibility: "public",
-        params: original?.params ?? [{ name: "names", kind: "rest" }],
+        params:
+          original?.params ??
+          (entity.instanceMethods[at]?.declared === true
+            ? entity.instanceMethods[at].params
+            : [{ name: "names", kind: "rest" }]),
         isStatic: false,
         line: generated.line,
         file: relPath,
         ...(generated.aliasOf !== undefined ? { aliasOf: generated.aliasOf } : {}),
       };
       if (at === -1) entity.instanceMethods.push(method);
-      else entity.instanceMethods[at] = method;
+      else entity.instanceMethods[at] = overDeclared(entity.instanceMethods[at], method);
     }
 
     // A top-level call on the file's own synthesized module (`mattrAccessor.call(Serializers, …)`
@@ -2019,7 +2026,7 @@ export function extractFromProgram(
                 : {}),
             };
             if (at === -1) members.push(method);
-            else members[at] = method;
+            else members[at] = overDeclared(members[at], method);
           }
         }
       }
@@ -2219,6 +2226,8 @@ export function extractFromProgram(
     if (Object.keys(constantReceipts).length > 0) {
       info.fileConstantNoRailsEquivalent[relPath] = constantReceipts;
     }
+    const constReceipts = extractConstReceipts(sourceFile);
+    if (Object.keys(constReceipts).length > 0) info.fileConstReceipts[relPath] = constReceipts;
 
     const fileReason = fileLevelNoRailsEquivalentReason(sourceFile);
     if (fileReason !== undefined) info.fileNoRailsEquivalent[relPath] = fileReason;
@@ -5767,6 +5776,7 @@ export function harvestObjectLiteralMethods(
     // must not report `deleteRow`'s receipt as a redundant tag on base.ts, where
     // Rails' `delete` already allows the key.
     const writtenOnProp = noRailsEquivalent !== undefined;
+    let target: ts.Symbol | undefined;
     const propMissingRailsCalls = missingRailsCallTags(prop);
     const propMissingRailsArgs = missingRailsArgsTags(prop);
     const propMissingRailsNames = missingRailsNameTags(prop);
@@ -5795,7 +5805,7 @@ export function harvestObjectLiteralMethods(
       params = paramsOfCallableRef(prop.name, checker) ?? [];
       const valueSymbol = checker.getShorthandAssignmentValueSymbol(prop);
       internal ||= isInternalSymbol(valueSymbol, checker);
-      noRailsEquivalent ??= noRailsEquivalentOfSymbol(valueSymbol, checker);
+      noRailsEquivalent ??= noRailsEquivalentOfSymbol((target = valueSymbol), checker);
     } else if (ts.isGetAccessorDeclaration(prop) && prop.name && ts.isIdentifier(prop.name)) {
       mname = prop.name.text;
       calls = extractCalls(prop.body, conventions);
@@ -5878,7 +5888,7 @@ export function harvestObjectLiteralMethods(
       ...(internal ? { internal: true } : {}),
       ...(noRailsEquivalent !== undefined ? { noRailsEquivalent } : {}),
       ...(noRailsEquivalent !== undefined && !writtenOnProp
-        ? { noRailsEquivalentInherited: true }
+        ? { noRailsEquivalentInherited: true, ...receiptFileOf(target, prop, file, checker) }
         : {}),
       ...(optionKeys !== undefined ? { optionKeys } : {}),
       ...(optionKeys != null && optionReads !== undefined ? { optionReads } : {}),
@@ -5906,6 +5916,20 @@ export function harvestObjectLiteralMethods(
     });
   }
   return out.every((m) => slots.has(m.name)) ? [] : out;
+}
+
+function receiptFileOf(
+  symbol: ts.Symbol | undefined,
+  prop: ts.Node,
+  file: string,
+  checker: ts.TypeChecker,
+): { receiptFile?: string } {
+  const from = prop.getSourceFile().fileName;
+  if (symbol === undefined || !from.endsWith(`/${file}`)) return {};
+  const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+  const declared = target.declarations?.[0]?.getSourceFile().fileName;
+  const root = from.slice(0, -file.length);
+  return declared?.startsWith(root) === true ? { receiptFile: declared.slice(root.length) } : {};
 }
 
 function isMixinHook(name: string): boolean {
@@ -6746,6 +6770,7 @@ export function extractClass(
         isStatic,
         ...(internal ? { internal: true } : {}),
         ...tagged,
+        ...(declared && member.initializer === undefined ? { bodyless: true, declared: true } : {}),
         ...(aliasParams ? { aliasParams } : {}),
         ...(valueAdmitsBoolean !== undefined ? { admitsBoolean: valueAdmitsBoolean } : {}),
         ...((visibility === "private" || internal) &&
@@ -7233,6 +7258,31 @@ export function extractFileConstantReceipts(sourceFile: ts.SourceFile): Record<s
       if (ts.isIdentifier(decl.name) && decl.initializer && tsLiteralValue(decl.initializer)) {
         out[decl.name.text] = reason;
       }
+    }
+  });
+  return out;
+}
+
+function overDeclared(held: MethodInfo, generated: MethodInfo): MethodInfo {
+  if (held.declared !== true) return generated;
+  const { bodyless: _bodyless, declared: _declared, ...written } = held;
+  return { ...written, ...generated, visibility: held.visibility };
+}
+
+/** Every receipt tag on an exported `const`, by name, measured or not (see `fileConstReceipts`). */
+export function extractConstReceipts(sourceFile: ts.SourceFile): Record<string, ConstReceiptTag[]> {
+  const out: Record<string, ConstReceiptTag[]> = {};
+  ts.forEachChild(sourceFile, (node) => {
+    if (!ts.isVariableStatement(node) || !isExported(node)) return;
+    if (!(node.declarationList.flags & ts.NodeFlags.Const)) return;
+    const tags: ConstReceiptTag[] = [
+      ...(noRailsEquivalentReason(node) !== undefined ? (["noRailsEquivalent"] as const) : []),
+      ...(missingRailsCallTags(node) !== undefined ? (["missingRailsCall"] as const) : []),
+      ...(missingRailsArgsTags(node) !== undefined ? (["missingRailsArgs"] as const) : []),
+    ];
+    if (tags.length === 0) return;
+    for (const decl of node.declarationList.declarations) {
+      if (ts.isIdentifier(decl.name)) out[decl.name.text] = tags;
     }
   });
   return out;
@@ -8862,7 +8912,7 @@ function extractCalls(node: ts.Node | undefined, conventions: Conventions): stri
  * Ruby half is extract-ruby-api.rb#collect_call_args and the descriptor grammar
  * is shared: `id:` / `num:` / `str:` / `bool:` / `nil` / `sym:` / `const:` /
  * `call:` / `kwargs{k=…}`, plus the OPAQUE spellings (`?`, `array`, `hash`,
- * `str-interp`, `binop:<op>`, `unary<desc>`, `ternary`, `*splat`) that tell the
+ * `str-interp`, `binop:<op>`, `unary:<op><desc>`, `ternary`, `*splat`) that tell the
  * comparator to skip the site rather than guess at it, and the per-site
  * `splat` / `block` flags.
  *
@@ -8919,9 +8969,14 @@ function recordCallSite(
   if (wrapped !== undefined) visit(wrapped);
   else if (!ts.isIdentifier(callee) && callee.kind !== ts.SyntaxKind.SuperKeyword) visit(callee);
 
-  const name = callSiteName(call);
+  const underscored = underscoredCallName(callee);
+  const name =
+    callSiteName(call) ?? underscored ?? (isSuperMethodCall(callee) ? "super" : undefined);
   if (name !== undefined && !(ts.isNewExpression(call) && isThrownConstruction(call))) {
-    const flags: string[] = [];
+    const flags: string[] = [
+      ...(isOptionalCall(call) ? ["optional"] : []),
+      ...(name === underscored ? ["underscored"] : []),
+    ];
     const args = describeArgs(
       ts.isIdentifier(callee) && CONST_FAMILY_CALLEES.has(callee.text)
         ? ts.factory.createNodeArray(call.arguments?.slice(1))
@@ -9014,6 +9069,33 @@ function enumerableWrapped(expr: ts.Expression): ts.Expression | undefined {
 function isThrownConstruction(call: ts.NewExpression): boolean {
   const parent = call.parent;
   return parent !== undefined && ts.isThrowStatement(parent) && parent.expression === call;
+}
+
+function isOptionalCall(call: ts.CallExpression | ts.NewExpression): boolean {
+  if (ts.isNewExpression(call)) return false;
+  const callee = call.expression;
+  return (
+    call.questionDotToken !== undefined ||
+    (ts.isPropertyAccessExpression(callee) && callee.questionDotToken !== undefined)
+  );
+}
+
+function underscoredCallName(callee: ts.Expression): string | undefined {
+  const name = ts.isIdentifier(callee)
+    ? callee.text
+    : ts.isPropertyAccessExpression(callee)
+      ? memberNameText(callee.name)
+      : undefined;
+  return name !== undefined && /^_+[a-z]/.test(name) ? name : undefined;
+}
+
+function isSuperMethodCall(callee: ts.Expression): boolean {
+  if (!ts.isCallExpression(callee)) return false;
+  const named = callee.expression;
+  return (
+    (ts.isIdentifier(named) && named.text === "superMethod") ||
+    (ts.isPropertyAccessExpression(named) && named.name.text === "superMethod")
+  );
 }
 
 /**
@@ -9224,7 +9306,7 @@ function describeArg(node: ts.Expression, flags: string[]): string {
     ) {
       return `num:-${expr.operand.text}`;
     }
-    return `unary${describeArg(expr.operand, flags)}`;
+    return `unary:${ts.tokenToString(expr.operator)}${describeArg(expr.operand, flags)}`;
   }
   if (ts.isConditionalExpression(expr)) return "ternary";
   return "?";

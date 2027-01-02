@@ -1,0 +1,8 @@
+{
+  "mail": {
+    "total": 1,
+    "byFile": {
+      "matchers/has_sent_mail.rb": 1
+    }
+  }
+}

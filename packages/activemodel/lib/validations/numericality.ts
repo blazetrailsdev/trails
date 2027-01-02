@@ -1,6 +1,6 @@
 import { FLOAT_DIG, rbDbl2num } from "@blazetrails/ruby-compat/numeric";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { isInclude } from "@blazetrails/ruby-compat/hash";
+import { except, isInclude } from "@blazetrails/ruby-compat/hash";
 import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { rbFSend, rtest } from "@blazetrails/ruby-compat/object";
@@ -202,12 +202,7 @@ export function filteredOptions(
   this: { options: Record<string, unknown> },
   value: unknown,
 ): Record<string, unknown> {
-  const filtered: Record<string, unknown> = {};
-  for (const key of Object.keys(this.options)) {
-    if (!RESERVED_OPTIONS.includes(key)) {
-      filtered[key] = this.options[key];
-    }
-  }
+  const filtered = except(this.options, ...RESERVED_OPTIONS);
   filtered.value = value;
   return filtered;
 }
@@ -221,7 +216,7 @@ export function isAllowOnlyInteger(
   record: ValidatableRecord,
 ): boolean {
   const resolved = this.resolveValue(record, this.options.onlyInteger);
-  return resolved !== undefined && resolved !== null && resolved !== false;
+  return rtest(resolved);
 }
 
 /** @internal */
@@ -249,7 +244,7 @@ export function prepareValueForValidation(
       rawValue = publicSend(r, beforeTypeCast);
     }
   }
-  return rawValue !== undefined && rawValue !== null && rawValue !== false ? rawValue : value;
+  return rtest(rawValue) ? rawValue : value;
 }
 
 interface RecordWithRawAttribute extends ValidatableRecord {
@@ -267,9 +262,9 @@ export function isRecordAttributeChangedInPlace(
 }
 
 /** @internal */
-function parseFloat(num: number, precision: number, scale?: number | null): number {
-  if (!Number.isFinite(num)) return num;
-  return Number(new BigDecimal(rbDbl2num(round(num, scale)), precision).toString("F"));
+function parseFloat(rawValue: number, precision: number, scale?: number | null): number {
+  if (!Number.isFinite(rawValue)) return rawValue;
+  return Number(new BigDecimal(rbDbl2num(round(rawValue, scale)), precision).toString("F"));
 }
 
 function respondTo(obj: object, method: string): boolean {

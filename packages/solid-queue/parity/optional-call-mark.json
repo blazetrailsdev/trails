@@ -1,0 +1,9 @@
+{
+  "solid-queue": {
+    "total": 2,
+    "byFile": {
+      "fiber_pool.rb": 1,
+      "supervisor.rb": 1
+    }
+  }
+}

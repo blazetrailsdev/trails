@@ -1,7 +1,7 @@
 import { ArgumentError } from "../attribute-assignment.js";
 import { EachValidator } from "../validator.js";
 import type { ValidatableRecord } from "../validator.js";
-import { hasKey as isInclude } from "@blazetrails/ruby-compat/hash";
+import { except, hasKey as isInclude } from "@blazetrails/ruby-compat/hash";
 import { resolveValue } from "./resolve-value.js";
 import type { AttrNameArg, HelperMethodsHost } from "./helper-methods.js";
 
@@ -46,12 +46,7 @@ export function recordError(
   name: "with" | "without",
   value: unknown,
 ): void {
-  const rest: Record<string, unknown> = {};
-  for (const key of Object.keys(this.options)) {
-    if (key !== name) rest[key] = this.options[key];
-  }
-  rest.value = value;
-  record.errors.add(attribute, ":invalid", rest);
+  record.errors.add(attribute, ":invalid", Object.assign(except(this.options, name), { value }));
 }
 
 /** @internal */

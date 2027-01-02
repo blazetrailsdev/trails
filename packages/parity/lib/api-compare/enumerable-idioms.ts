@@ -308,9 +308,8 @@ export const NATIVE_HASH_FORM_SPELLINGS: ReadonlyMap<string, string> = new Map([
  *   explicit receiver outside {@link LENGTH_READ_UNCREDITED_RECEIVER_KINDS}.
  * - `prepend` → `unshift`: an `.unshift(...)` call. `Array#prepend` is an alias
  *   of `Array#unshift` (`vendor/ruby/v3.3.11/array.c:8640`), and JS has no
- *   `Array#prepend`. `Module#prepend` is a bare `prepend Mod` or a
- *   `Const.prepend(Mod)`, so the same receiver kinds `.length` refuses keep it
- *   flagged, as does any body whose port makes no `.unshift(...)` call.
+ *   `Array#prepend`. `Module#prepend` takes any receiver (`klass.prepend(mod)`,
+ *   `singleton_class.prepend(mod)`), so only a proven `array` is credited.
  * - `insert` → `splice`: a `.splice(i, 0, ...items)` call, which removes
  *   nothing. JS has no `Array#insert`, and `Array#insert`
  *   (`vendor/ruby/v3.3.11/array.c:2454`) is that splice. A splice with a
@@ -462,7 +461,7 @@ export const NATIVE_FORM_ANALOGUES = new Map<
 >([
   ["size", { form: "length", receivers: "explicit" }],
   ["length", { form: "length", receivers: "explicit" }],
-  ["prepend", { form: "unshift", receivers: "explicit" }],
+  ["prepend", { form: "unshift", receivers: "explicit", creditedKinds: ARRAY }],
   ["insert", { form: "splice", receivers: "explicit" }],
   ["load", { form: "import", receivers: "implicit-self" }],
   [

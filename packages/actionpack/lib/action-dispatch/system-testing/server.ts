@@ -4,7 +4,6 @@ import { Handler } from "@blazetrails/rackup";
 import type { HttpRequest, HttpSocket } from "@blazetrails/ruby-compat/http-adapter";
 import { env } from "@blazetrails/ruby-compat/process-adapter";
 
-/** @noRailsEquivalent PERMANENT */
 export const vite: {
   app: RackMiddleware | undefined;
   appHost: string | undefined;

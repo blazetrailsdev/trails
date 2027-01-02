@@ -1,0 +1,9 @@
+{
+  "trailties": {
+    "total": 2,
+    "byFile": {
+      "application.rb": 1,
+      "engine.rb": 1
+    }
+  }
+}

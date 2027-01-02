@@ -25,7 +25,6 @@ type Matcher = RegExp | ((desc: string, ...additional: string[]) => boolean);
 type DescribedSuite = { name: string; file?: unknown; suite?: DescribedSuite };
 type SpecClass = typeof TestCase & { name: string; desc?: string; children?: SpecClass[] };
 
-/** @noRailsEquivalent PERMANENT */
 export const TYPES: [Matcher, typeof TestCase][] = [[/(?:)/, TestCase]];
 
 /** @noRailsEquivalent PERMANENT */

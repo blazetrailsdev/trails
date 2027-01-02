@@ -68,6 +68,10 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   "parity:api:calls": { module: "api-compare/lint-call-mismatches.ts" },
   "parity:api:calls:report": { module: "api-compare/lint-call-mismatches.ts", args: ["--report"] },
   "parity:api:calls:args": { module: "api-compare/lint-call-args.ts" },
+  "parity:api:calls:args:tighten": {
+    module: "api-compare/lint-call-args.ts",
+    args: ["--tighten"],
+  },
   "parity:api:calls:args:report": { module: "api-compare/report-call-args.ts", args: ["--report"] },
   "parity:api:calls:ruby-compat": { module: "api-compare/lint-ruby-compat-calls.ts" },
   "parity:api:calls:ruby-compat:report": {

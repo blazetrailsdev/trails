@@ -56,7 +56,7 @@ describe("eslint-cache", () => {
     const staged = path.join(
       ROOT_DIR,
       "packages/parity/eslint",
-      "eslint-cache-test.json.1.tmp.json",
+      "eslint-cache-test.json.0b9f6f0e-5d0c-4f0e-9a55-3c1b7c2f4d11.1.tmp.json",
     );
     await fs.writeFile(staged, "{}");
     try {

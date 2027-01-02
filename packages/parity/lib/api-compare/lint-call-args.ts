@@ -35,7 +35,7 @@
  * and must not pay for it twice. When it is opted out of, the gate REFUSES to
  * run against an artifact older than the compared sources.
  *
- * Usage: no flag gates (CI); `--write` reseeds; `--report` groups read-only;
+ * Usage: no flag gates (CI); `--write` reseeds; `--tighten` narrows the optional-call marks; `--report` groups read-only;
  * `--no-regen` gates the artifact already on disk.
  *
  * Hard rules: no node:* imports, no process.* in the library surface (the CLI
@@ -74,7 +74,18 @@ import {
   listRegisterFiles,
   reportEmptyBaselines,
   reportNonCanonicalBaselines,
+  writePackageMarks,
 } from "./baseline-json.js";
+import {
+  type ParamNameMarks,
+  exceedances,
+  ledgeredMeasure,
+  loadMarks,
+  measure,
+  staleMarkFailure,
+  staleMarks,
+  tightened,
+} from "./param-name-mark.js";
 import {
   NO_REGEN_FLAG,
   artifactIsStale,
@@ -210,6 +221,52 @@ export function renderNamingFindings(findings: NamingFinding[]): string {
   ].join("\n");
 }
 
+export const OPTIONAL_CALL_GATE = "optional-call";
+
+export const OPTIONAL_CALL_FIX =
+  "The port skips a call (`x?.()` / `x?.m()`) Ruby makes unconditionally, so an absent receiver " +
+  "is a silent skip where Ruby raises. Make the call unconditional, or receipt it with " +
+  `\`${ARGS_TAG} <ruby call> — PERMANENT | CONVERGEABLE <story-id>\` on the enclosing ` +
+  "declaration.\n";
+
+export function optionalCallMarks(
+  committed: ParamNameMarks,
+  packages: readonly string[],
+): ParamNameMarks {
+  return Object.fromEntries(
+    packages.map((name) => [name, committed[name] ?? { total: 0, byFile: {} }]),
+  );
+}
+
+export function optionalCallFailure(
+  rows: NonNullable<CallArgArtifact["optionalCalls"]>,
+  committed: ParamNameMarks,
+  packages: readonly string[],
+  isLedgered: (row: { package: string; rubyFile: string; rubyName: string }) => boolean = () =>
+    false,
+): string | null {
+  const marks = optionalCallMarks(committed, packages);
+  const { current, measured, counted } = ledgeredMeasure(rows, isLedgered, packages);
+  const grew = exceedances(marks, current, packages);
+  if (grew.length > 0) {
+    return [
+      `\noptional-call gate: ${grew.length} dimension(s) GREW past the committed mark.`,
+      OPTIONAL_CALL_FIX,
+      ...grew.flatMap((v) => [
+        `  + ${v.package}  ${v.dimension}: mark ${v.mark} → current ${v.current}`,
+        ...counted
+          .filter((r) => r.package === v.package && r.rubyFile === v.dimension)
+          .map((r) => `      ${r.tsFile}  ${r.tsName}  ${r.call}`),
+      ]),
+    ].join("\n");
+  }
+  return staleMarkFailure(
+    "optional-call gate",
+    "parity:api:calls:args:tighten",
+    staleMarks(marks, measured, packages),
+  );
+}
+
 export const DEFAULT_REASON = "TODO: unreviewed — replace with a one-line justification";
 
 async function readJson<T>(file: string): Promise<T> {
@@ -249,6 +306,7 @@ export async function gate(
   write: boolean,
   scope: string | null = null,
   manifests?: Manifests,
+  tighten = false,
 ): Promise<number> {
   const ledger = await loadLedgerScope();
   const fullArtifact = await loadArtifact();
@@ -310,6 +368,25 @@ export async function gate(
     return 0;
   }
 
+  const optionalCalls = fullArtifact.optionalCalls ?? [];
+  const optionalMarks = await loadMarks(OPTIONAL_CALL_GATE);
+  const measuredPackages = scope === null ? (artifact.packages ?? []) : [scope];
+  if (tighten) {
+    const measured = measure(optionalCalls, Object.keys(optionalMarks));
+    await writePackageMarks(
+      OPTIONAL_CALL_GATE,
+      Object.fromEntries(
+        Object.entries(tightened(optionalMarks, measured, measuredPackages)).filter(
+          ([, mark]) => mark.total > 0,
+        ),
+      ),
+      parityConfig,
+      Object.keys(optionalMarks),
+    );
+    console.log(`Narrowed each package's ${OPTIONAL_CALL_GATE}-mark.json to the measurement.`);
+    return 0;
+  }
+
   const dups = findDuplicateKeys(allBaseline);
   if (dups.length > 0) {
     console.error(
@@ -330,7 +407,20 @@ export async function gate(
   const gated = namingGatedPackages(await readJson<ArClosure>(AR_CLOSURE_PATH));
   const naming = namingFindings(artifact, thisTypedFunctionsByPackage(api), gated);
   if (naming.length > 0) console.error(renderNamingFindings(naming));
-  if (added.length === 0 && stale.length === 0 && staleTags.length === 0 && naming.length === 0) {
+  const optional = optionalCallFailure(
+    optionalCalls,
+    optionalMarks,
+    measuredPackages,
+    ledger.signaturePair,
+  );
+  if (optional !== null) console.error(optional);
+  if (
+    added.length === 0 &&
+    stale.length === 0 &&
+    staleTags.length === 0 &&
+    naming.length === 0 &&
+    optional === null
+  ) {
     console.log(
       `call-args ratchet: OK (${baseline.length} baselined shape row(s); naming gated in ` +
         `${gated.join(", ")})`,
@@ -403,7 +493,7 @@ export async function main(argv: string[] = [], manifests?: Manifests): Promise<
     console.error(staleArtifactMessage("call-args ratchet", ARTIFACT_PATH));
     return 2;
   }
-  return await gate(argv.includes("--write"), scopeOf(argv), manifests);
+  return await gate(argv.includes("--write"), scopeOf(argv), manifests, argv.includes("--tighten"));
 }
 
 if (path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1] ?? "")) {

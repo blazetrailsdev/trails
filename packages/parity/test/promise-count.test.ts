@@ -25,6 +25,7 @@ import {
   raisedMarks,
   tally,
   tightened,
+  unparsed,
 } from "../lib/promise-count.js";
 import { ROOT_DIR } from "../lib/root.js";
 
@@ -49,6 +50,16 @@ describe("promise-count gate", () => {
       [MAYBE]: { rake: 1 },
       [MISUSED]: { rake: 1 },
     });
+  });
+
+  it("names the file and message of a fatal parse error, and passes a parsed file", async () => {
+    const eslint = new ESLint({ overrideConfigFile: true });
+    const lint = async (code: string) =>
+      (await eslint.lintText(code)).map((r) => ({ file: "packages/rack/lib/a.ts", ...r }));
+    expect(unparsed(await lint("const = ;"))).toEqual([
+      expect.stringMatching(/^packages\/rack\/lib\/a\.ts:1 .*Parsing error/),
+    ]);
+    expect(unparsed(await lint("let a;"))).toEqual([]);
   });
 
   it("passes at the mark and fails one over, holding an unmarked package at 0", () => {

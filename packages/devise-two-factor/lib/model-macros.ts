@@ -1,7 +1,6 @@
 import { membersOf } from "@blazetrails/devise/macro-members.js";
 import { CLASS_METHODS as DEVISE_CLASS_METHODS } from "@blazetrails/devise/model-macros.js";
 
-/** @noRailsEquivalent PERMANENT */
 export const CLASS_METHODS = {
   twoFactorAuthenticatable: [
     "generateOtpSecret",

@@ -3,7 +3,6 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { Gem } from "@blazetrails/ruby-compat/gem";
 import { requirePlaywright } from "./driver.js";
 
-/** @noRailsEquivalent PERMANENT */
 export const serviceDriverPath = new Map<BrowserType, string>();
 
 export class Browser {

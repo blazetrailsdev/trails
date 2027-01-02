@@ -61,11 +61,12 @@ let openBatch: PendingWrite[] | null = null;
 // Disambiguates concurrent temp files (tests emit several manifests from one
 // process); the .json extension keeps prettier's parser + config resolution
 // identical to the real target.
+const stagingRun = crypto.randomUUID();
 let tempSeq = 0;
 /** Matches what `tempPathFor` names: a file another gate may rename away at any moment. */
-export const STAGING_FILE = /\.\d+\.tmp\.json$/;
+export const STAGING_FILE = /\.[\da-f-]{36}\.\d+\.tmp\.json$/;
 function tempPathFor(outPath: string): string {
-  return `${outPath}.${(tempSeq += 1)}.tmp.json`;
+  return `${outPath}.${stagingRun}.${(tempSeq += 1)}.tmp.json`;
 }
 
 // Stage each write to a sibling temp, format every temp in one spawn, then

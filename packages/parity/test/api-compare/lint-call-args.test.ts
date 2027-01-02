@@ -3,7 +3,12 @@ import * as fs from "fs/promises";
 import * as os from "os";
 import * as path from "path";
 import type { CallArgExcludeEntry } from "../../lib/api-compare/call-args-baseline.js";
-import { loadBaseline, renderKey, renderStaleTags } from "../../lib/api-compare/lint-call-args.js";
+import {
+  loadBaseline,
+  optionalCallFailure,
+  renderKey,
+  renderStaleTags,
+} from "../../lib/api-compare/lint-call-args.js";
 import { writeSplitBaseline } from "../../lib/api-compare/lint-call-mismatches.js";
 import { rowsOfKind } from "../../lib/api-compare/call-mismatch-baseline.js";
 
@@ -85,6 +90,31 @@ describe("the split call-argument baseline", () => {
 
 it("prints the argument list that makes a row its own key", () => {
   expect(renderKey(entry())).toContain("visit(ref:o, ref:collector)");
+});
+
+describe("optionalCallFailure", () => {
+  const row = (rubyFile: string) => ({
+    package: "activerecord",
+    rubyFile,
+    rubyName: "before_setup",
+    tsFile: "test-fixtures.ts",
+    tsName: "beforeSetup",
+    call: "super",
+  });
+  const mark = { activerecord: { total: 1, byFile: { "a.rb": 1 } } };
+
+  it("holds a package at its mark, and one without a mark at zero", () => {
+    expect(optionalCallFailure([row("a.rb")], mark, ["activerecord", "arel"])).toBeNull();
+    const grew = optionalCallFailure([row("a.rb")], {}, ["activerecord"]);
+    expect(grew).toContain("test-fixtures.ts  beforeSetup  super");
+    expect(optionalCallFailure([row("b.rb")], mark, ["activerecord"])).toContain("GREW");
+  });
+
+  it("fails on a mark above the count", () => {
+    expect(optionalCallFailure([], mark, ["activerecord"])).toContain(
+      "pnpm parity:api:calls:args:tighten",
+    );
+  });
 });
 
 describe("renderStaleTags", () => {

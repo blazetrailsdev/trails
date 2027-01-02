@@ -54,6 +54,7 @@
     "parity:api:calls:report": "parity api:calls:report",
     "parity:api:calls:args": "parity api:calls:args",
     "parity:api:calls:args:report": "parity api:calls:args:report",
+    "parity:api:calls:args:tighten": "parity api:calls:args:tighten",
     "parity:api:calls:ruby-compat": "parity api:calls:ruby-compat",
     "parity:api:calls:ruby-compat:report": "parity api:calls:ruby-compat:report",
     "parity:structural-duplicates:report": "parity structural-duplicates:report",

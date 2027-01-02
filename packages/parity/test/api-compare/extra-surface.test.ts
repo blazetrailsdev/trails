@@ -16,6 +16,7 @@ import {
   classifyReason,
   printClassificationBlock,
   gateStale,
+  unmeasuredConstReceipts,
   gateFileTagRejections,
   concernHookNames,
   concernHookKey,
@@ -3576,6 +3577,73 @@ describe("buildReport — @noRailsEquivalent tags", () => {
   });
 });
 
+describe("unmeasuredConstReceipts", () => {
+  const manifest = (pkg: string): ApiManifest => ({
+    source: "typescript",
+    generatedAt: "",
+    packages: {
+      [pkg]: {
+        classes: {},
+        modules: {
+          RSpec: {
+            name: "RSpec",
+            file: "b.ts",
+            includes: [],
+            extends: [],
+            instanceMethods: [
+              {
+                ...method("configuration"),
+                noRailsEquivalent: "PERMANENT",
+                noRailsEquivalentInherited: true,
+                receiptFile: "a.ts",
+              },
+            ],
+            classMethods: [],
+          },
+        },
+        fileConstantNoRailsEquivalent: { "a.ts": { MEASURED: "PERMANENT" } },
+        fileConstReceipts: {
+          "a.ts": {
+            TYPES: ["noRailsEquivalent"],
+            registry: ["noRailsEquivalent"],
+            MEASURED: ["noRailsEquivalent"],
+            _cache: ["noRailsEquivalent"],
+            configuration: ["noRailsEquivalent"],
+          },
+          "c.ts": { configuration: ["noRailsEquivalent"] },
+        },
+      },
+    },
+  });
+
+  it("reports a CONSTANT_CASE const and a data-only object literal as STALE", () => {
+    const report = buildReport(
+      { source: "ruby", generatedAt: "", packages: {} },
+      manifest("rake"),
+      {
+        filterPkg: null,
+        excludeGlobs: [],
+        novelOnly: false,
+        topN: 50,
+      },
+    );
+    expect(unmeasuredConstReceipts(manifest("rake")).map((e) => e.name)).toEqual([
+      "TYPES",
+      "registry",
+      "configuration",
+    ]);
+    const message = gateStale({
+      ...report.tagged,
+      stale: unmeasuredConstReceipts(manifest("rake")),
+    });
+    expect(message).toContain("rake  a.ts  TYPES  (@noRailsEquivalent");
+  });
+
+  it("leaves ruby-compat's receipts, which its citation rule requires", () => {
+    expect(unmeasuredConstReceipts(manifest("ruby-compat"))).toEqual([]);
+  });
+});
+
 describe("collectTaggedEntries", () => {
   it("collects tags from class members and file functions, deduping repeated keys", () => {
     const ts: ApiManifest = {
@@ -3609,6 +3677,42 @@ describe("collectTaggedEntries", () => {
         reason: "public seam",
       },
     ]);
+  });
+
+  it("lets a written tag replace the inherited copy a mixin property holds", () => {
+    const ts: ApiManifest = {
+      source: "typescript",
+      generatedAt: "",
+      packages: {
+        activerecord: {
+          classes: {},
+          modules: {
+            ClassMethods: {
+              name: "ClassMethods",
+              file: "model-schema.ts",
+              includes: [],
+              extends: [],
+              instanceMethods: [
+                {
+                  ...method("loadSchemaFromAdapter"),
+                  noRailsEquivalent: "PERMANENT",
+                  noRailsEquivalentInherited: true,
+                },
+              ],
+              classMethods: [],
+            },
+          },
+          fileFunctions: {
+            "model-schema.ts": [
+              { ...method("loadSchemaFromAdapter"), noRailsEquivalent: "PERMANENT" },
+            ],
+          },
+        },
+      },
+    };
+    const entries = collectTaggedEntries(ts);
+    expect(entries).toHaveLength(1);
+    expect(entries[0].inherited).toBeUndefined();
   });
 
   it("marks a _-prefixed member's receipt as the naming-shape gate's", () => {

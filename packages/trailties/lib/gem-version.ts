@@ -17,7 +17,6 @@ export const VERSION = {
   STRING: [MAJOR, MINOR, TINY, PRE].filter((part) => part != null).join("."),
 };
 
-/** @noRailsEquivalent PERMANENT */
 export const RAILS_VERSION = {
   MAJOR: 8,
   MINOR: 1,

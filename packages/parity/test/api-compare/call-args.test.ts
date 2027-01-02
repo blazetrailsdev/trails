@@ -7,6 +7,8 @@ import {
   compareCallArgs,
   normalizeArg,
   normalizeArgs,
+  callsOptionally,
+  optionalCallsOf,
   pairCallSites,
   resolveCalleeSigs,
   VISIBILITY_PARAMS,
@@ -124,9 +126,31 @@ describe("normalizeArg", () => {
   });
 
   it("is uncomparable for an opaque descriptor", () => {
-    for (const opaque of ["?", "array", "hash", "str-interp", "ternary", "binop:+", "unaryid:x"]) {
+    for (const opaque of [
+      "?",
+      "array",
+      "hash",
+      "str-interp",
+      "ternary",
+      "binop:+",
+      "unary:!id:x",
+      "unary:~id:x",
+      "unary:-id:x",
+    ]) {
       expect(normalizeArg(opaque)).toBeNull();
     }
+  });
+
+  it("reads a negated infinity as NEGATIVE_INFINITY, and never as the positive one", () => {
+    const ruby = normalizeArg("unary:-const:INFINITY");
+    expect(ruby).toBe("num:-Infinity");
+    expect(normalizeArg("unary:-const:Infinity")).toBe(ruby);
+    expect(normalizeArg("const:NEGATIVE_INFINITY")).toBe(ruby);
+    expect(normalizeArg("const:Infinity")).not.toBe(ruby);
+    expect(normalizeArg("unary:-const:LIMIT")).toBeNull();
+    expect(
+      compareCallArgs(site("clamp", ["unary:-const:INFINITY"]), site("clamp", ["const:Infinity"])),
+    ).toMatchObject({ verdict: "mismatch", class: "shape" });
   });
 
   it("is uncomparable for an opaque descriptor nested inside kwargs", () => {
@@ -1158,6 +1182,30 @@ describe("a native-form row's quantity argument (Kernel#sleep)", () => {
   });
 });
 
+describe("callsOptionally", () => {
+  it("reports an underscored call and a call on a local, which the argument gate drops", () => {
+    const ruby = [site("_read_attribute", [], ["underscored"]), site("type_cast", [], ["weak"])];
+    const ts = [
+      site("_readAttribute", [], ["optional", "underscored"]),
+      site("typeCast", [], ["optional"]),
+    ];
+    expect(optionalCallsOf(ruby, ts).map((s) => s.name)).toEqual(["_read_attribute", "type_cast"]);
+  });
+
+  it("reports superMethod(...)?.() against a bare super", () => {
+    const [pair] = pairCallSites(
+      [site("super", [], ["zsuper"])],
+      [site("super", [], ["optional"])],
+    );
+    expect(callsOptionally(pair.ruby, pair.ts)).toBe(true);
+  });
+
+  it("passes an unconditional port and a guarded Ruby call", () => {
+    expect(callsOptionally(site("a", []), site("a", []))).toBe(false);
+    expect(callsOptionally(site("a", [], ["guarded"]), site("a", [], ["optional"]))).toBe(false);
+  });
+});
+
 describe("pairCallSites", () => {
   it("falls back to source order when the argument lists cannot tell the sites apart", () => {
     const pairs = pairCallSites(
@@ -1199,6 +1247,7 @@ describe("pairCallSites", () => {
     const ts = [{ ...site("offset", ["id:offset"]), recv: "id:um" }];
     const comparable = comparableRubySites(ruby, ts, () => false);
     expect(pairCallSites(comparable, ts)).toEqual([]);
+    expect(pairCallSites([site("offset", [], ["guarded"])], ts)).toEqual([]);
   });
 
   it("pairs same-named sites by argument agreement, not source order", () => {

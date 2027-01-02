@@ -17,6 +17,7 @@ import {
   declaringFile,
   extractClass,
   extractFileConstants,
+  extractConstReceipts,
   extractFileConstantReceipts,
   extractInternalFileConstants,
   extractFileLocalHelpers,
@@ -3503,6 +3504,19 @@ describe("extractFileConstantReceipts", () => {
       export const BARE = 2;
       /** @noRailsEquivalent PERMANENT */ export const NOT_A_LITERAL = compute();`;
     expect(extractFileConstantReceipts(compile(src).sourceFile)).toEqual({ TAGGED: "PERMANENT" });
+  });
+});
+
+describe("extractConstReceipts", () => {
+  it("reads the tags of every exported const, harvested or not", () => {
+    const src = `/** @noRailsEquivalent PERMANENT */ export const TAGGED = compute();
+      /** @noRailsEquivalent PERMANENT */ export const data = { a: 1 };
+      /** @internal */ export const HIDDEN = compute();
+      /** @noRailsEquivalent PERMANENT */ const LOCAL = 1;`;
+    expect(extractConstReceipts(compile(src).sourceFile)).toEqual({
+      TAGGED: ["noRailsEquivalent"],
+      data: ["noRailsEquivalent"],
+    });
   });
 });
 
@@ -7848,7 +7862,7 @@ describe("callArgs", () => {
       ["array"],
       ["str-interp"],
       ["binop:+"],
-      ["unaryid:a"],
+      ["unary:!id:a"],
       ["ternary"],
     ]);
   });
@@ -7867,8 +7881,33 @@ describe("callArgs", () => {
     expect(sites.map((s) => s.args)).toEqual([
       ["num:-1"],
       ["num:-2.5"],
-      ["unaryconst:Infinity"],
-      ["unaryid:a"],
+      ["unary:-const:Infinity"],
+      ["unary:-id:a"],
+    ]);
+  });
+
+  it("flags an optional call, and reads superMethod(...)'s own call as super", () => {
+    const sites = site(
+      `class Foo {
+        create(a: any) {
+          a?.visit(1);
+          a.accept?.(1);
+          a.b?.c.render(1);
+          superMethod(this, "create")?.();
+          Foo.superMethod(this, "create")();
+        }
+      }`,
+    );
+    expect(
+      sites
+        .filter((s) => s.name !== "superMethod")
+        .map((s) => [s.name, s.flags.includes("optional")]),
+    ).toEqual([
+      ["visit", true],
+      ["accept", true],
+      ["render", false],
+      ["super", true],
+      ["super", false],
     ]);
   });
 
@@ -8059,9 +8098,9 @@ describe("callArgs", () => {
   });
 
   it("drops a site whose name the Ruby extractor's own filter would drop", () => {
-    // extract-ruby-api.rb#call_site_name (:2385-2396) never emits a site named
-    // `_foo` or one that does not start with a lowercase letter, so recording
-    // one here would be a TS-only site that can never pair.
+    // extract-ruby-api.rb#call_site_name never emits a site whose name does not
+    // start with a lowercase letter, so recording one here would be a TS-only
+    // site that can never pair.
     expect(
       site(
         `class Foo {
@@ -8072,7 +8111,10 @@ describe("callArgs", () => {
           }
         }`,
       ),
-    ).toEqual([{ name: "save", args: ["num:3"], flags: [] }]);
+    ).toEqual([
+      { name: "_private", args: ["num:1"], flags: ["underscored"] },
+      { name: "save", args: ["num:3"], flags: [] },
+    ]);
   });
 
   it("records sites for a file-local private helper, both declaration forms", () => {
@@ -8104,7 +8146,7 @@ describe("callArgs", () => {
     const shared = new Set<string>(CALL_ARG_DESCRIPTOR_VOCABULARY);
     const kindOf = (desc: string): string => {
       if (desc.startsWith("kwargs{")) return "kwargs{";
-      if (desc.startsWith("unary")) return "unary";
+      if (desc.startsWith("unary:")) return "unary:";
       const colon = desc.indexOf(":");
       return colon === -1 ? desc : desc.slice(0, colon + 1);
     };
@@ -8265,6 +8307,27 @@ describe("bodyless declarations (RFC 0126)", () => {
       (f) => f.name === "attributeMethodPatternsCache",
     )!;
     expect(fn.bodyless).toBeUndefined();
+  });
+
+  it("flags a `declare` class property, and no other", () => {
+    const info = extractFromFiles("/p", {
+      "model.ts": `
+        export class Model {
+          declare static modelName: string;
+          declare errors: string[];
+          static plainStatic: string;
+          plain = 1;
+        }
+      `,
+    });
+    const model = info.classes["model.ts:Model"];
+    const shape = (m: MethodInfo) => [m.name, m.bodyless === true, m.declared === true];
+    expect([...model.classMethods, ...model.instanceMethods].map(shape)).toEqual([
+      ["modelName", true, true],
+      ["plainStatic", false, false],
+      ["errors", true, true],
+      ["plain", false, false],
+    ]);
   });
 
   it("adds no owner at all for an exported TYPE ALIAS member", () => {
@@ -8589,6 +8652,28 @@ describe("extractFromProgram — defineColumnMethods() generated column methods"
     const blob = klass.instanceMethods.find((m) => m.name === "blob")!;
     expect(blob.bodyless).toBeUndefined();
     expect(blob.aliasOf).toBe("binary");
+  });
+
+  it("keeps the visibility and receipts of the declare property an alias fills", () => {
+    const info = extractFromFiles("/p", {
+      "dsl.ts": `
+        export class DSL {
+          feature(name: string): void {}
+          /** @noRailsEquivalent PERMANENT */
+          protected declare get: DSL["feature"];
+        }
+        DSL.prototype.get = DSL.prototype.feature;
+      `,
+    });
+    const get = info.classes["dsl.ts:DSL"].instanceMethods.find((m) => m.name === "get")!;
+    expect(get).toMatchObject({
+      aliasOf: "feature",
+      visibility: "protected",
+      noRailsEquivalent: "PERMANENT",
+    });
+    expect(get.params.map((p) => p.name)).toEqual(["name"]);
+    expect(get.bodyless).toBeUndefined();
+    expect(get.declared).toBeUndefined();
   });
 
   it("gives a prototype alias of a bodied method that method's parameters", () => {

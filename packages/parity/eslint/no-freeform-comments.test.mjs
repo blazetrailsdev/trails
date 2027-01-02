@@ -30,6 +30,9 @@ tester.run("no-freeform-comments", rule, {
     {
       code: `/**\n * Prose.\n * @internal\n * @missingRailsCall merge! — CONVERGEABLE: not yet ported.\n */\nconst x = 1;\n`,
     },
+    { code: `/** @internal @noRailsEquivalent CONVERGEABLE — a reason. */\nconst x = 1;\n` },
+    { code: `/** @noRailsEquivalent CONVERGEABLE @internal */\nconst x = 1;\n` },
+    { code: `// @internal @noRailsEquivalent PERMANENT\nconst x = 1;\n` },
     { code: `/** @missingRailsCall PERMANENT */\nconst x = 1;\n` },
     { code: `/** @missingRailsArgs CONVERGEABLE */\nconst x = 1;\n` },
     { code: `/** @missingRailsName throw — PERMANENT */\nconst x = 1;\n` },
@@ -59,6 +62,43 @@ tester.run("no-freeform-comments", rule, {
     { code: `// a licence header, and nothing else\n` },
   ],
   invalid: [
+    ...[
+      ["@internal helper. @noRailsEquivalent PERMANENT"],
+      ["@internal. @noRailsEquivalent PERMANENT"],
+      ["@internal as @noRailsEquivalent PERMANENT"],
+      ["@internal (@noRailsEquivalent PERMANENT)"],
+      ["@noRailsEquivalent PERMANENT — @internal", "@noRailsEquivalent PERMANENT", "@internal"],
+      [
+        "@noRailsEquivalent CONVERGEABLE a-b-c, @internal",
+        "@noRailsEquivalent CONVERGEABLE a-b-c",
+        "@internal",
+      ],
+      ["@noRailsEquivalent PERMANENT. @internal", "@noRailsEquivalent PERMANENT", "@internal"],
+    ].map(([line, first = "@internal", second = "@noRailsEquivalent PERMANENT"]) => ({
+      code: `/** ${line} */\nconst x = 1;\n`,
+      output: `/**\n * ${first}\n * ${second}\n */\nconst x = 1;\n`,
+      errors: prose,
+    })),
+    {
+      code: `/** @internal @noRailsEquivalent CONVERGEABLE some-tracked-story */\nconst x = 1;\n`,
+      output: `/**\n * @internal\n * @noRailsEquivalent CONVERGEABLE some-tracked-story\n */\nconst x = 1;\n`,
+      errors: prose,
+    },
+    {
+      code: `/** Prose. @internal @missingRailsCall merge! — CONVERGEABLE some-tracked-story @perf 2x — PERMANENT */\nconst x = 1;\n`,
+      output: `/**\n * @internal\n * @missingRailsCall merge! — CONVERGEABLE some-tracked-story\n * @perf 2x — PERMANENT\n */\nconst x = 1;\n`,
+      errors: prose,
+    },
+    {
+      code: `/** @noRailsEquivalent PERMANENT unlike the @internal one */\nconst x = 1;\n`,
+      output: `/** @noRailsEquivalent PERMANENT */\nconst x = 1;\n`,
+      errors: prose,
+    },
+    {
+      code: `/** @noRailsEquivalent PERMANENT: see \`@internal\`. */\nconst x = 1;\n`,
+      output: `/** @noRailsEquivalent PERMANENT */\nconst x = 1;\n`,
+      errors: prose,
+    },
     {
       code: `#!/usr/bin/env node\n// narration\nconst x = 1;\n`,
       errors: freeform,

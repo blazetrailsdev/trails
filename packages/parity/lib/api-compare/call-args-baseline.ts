@@ -51,6 +51,16 @@ export interface CallArgArtifact {
     /** A `naming` row's `@missingRailsName` receipts (RFC 0153). */
     receipts?: string[];
   })[];
+  /** Calls the port makes optionally (`x?.()`, `x?.m()`) and Ruby makes
+   *  unconditionally, less the ones `@missingRailsArgs` receipts. */
+  optionalCalls?: {
+    package: string;
+    rubyFile: string;
+    rubyName: string;
+    tsFile: string;
+    tsName: string;
+    call: string;
+  }[];
   /** `@missingRailsArgs` tags (RFC 0099) on a COMPARED pair that suppressed no
    *  mismatch. Absent on an artifact predating the field. */
   staleTags?: {
