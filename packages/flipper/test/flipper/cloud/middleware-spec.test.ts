@@ -88,9 +88,11 @@ describe("Flipper::Cloud::Middleware", () => {
     });
 
     it("uses instance to sync", async () => {
-      for (const name of ["admins", "staff", "basic", "plus", "premium"]) {
-        Flipper.register(name, () => false);
-      }
+      Flipper.register("admins", () => false);
+      Flipper.register("staff", () => false);
+      Flipper.register("basic", () => false);
+      Flipper.register("plus", () => false);
+      Flipper.register("premium", () => false);
 
       const stub = stubRequestForToken("regular");
       const env = { HTTP_FLIPPER_CLOUD_SIGNATURE: signatureHeaderValue() };
@@ -215,9 +217,11 @@ describe("Flipper::Cloud::Middleware", () => {
     });
 
     it("results in 402", async () => {
-      for (const name of ["admins", "staff", "basic", "plus", "premium"]) {
-        Flipper.register(name, () => false);
-      }
+      Flipper.register("admins", () => false);
+      Flipper.register("staff", () => false);
+      Flipper.register("basic", () => false);
+      Flipper.register("plus", () => false);
+      Flipper.register("premium", () => false);
 
       const stub = stubRequestForToken("regular", { status: 402 });
       const env = { HTTP_FLIPPER_CLOUD_SIGNATURE: signatureHeaderValue() };
@@ -240,9 +244,11 @@ describe("Flipper::Cloud::Middleware", () => {
     });
 
     it("results in 500", async () => {
-      for (const name of ["admins", "staff", "basic", "plus", "premium"]) {
-        Flipper.register(name, () => false);
-      }
+      Flipper.register("admins", () => false);
+      Flipper.register("staff", () => false);
+      Flipper.register("basic", () => false);
+      Flipper.register("plus", () => false);
+      Flipper.register("premium", () => false);
 
       const stub = stubRequestForToken("regular", { status: 503 });
       const env = { HTTP_FLIPPER_CLOUD_SIGNATURE: signatureHeaderValue() };
@@ -265,9 +271,11 @@ describe("Flipper::Cloud::Middleware", () => {
     });
 
     it("results in 500", async () => {
-      for (const name of ["admins", "staff", "basic", "plus", "premium"]) {
-        Flipper.register(name, () => false);
-      }
+      Flipper.register("admins", () => false);
+      Flipper.register("staff", () => false);
+      Flipper.register("basic", () => false);
+      Flipper.register("plus", () => false);
+      Flipper.register("premium", () => false);
 
       const stub = stubRequestForToken("regular", { status: "timeout" });
       const env = { HTTP_FLIPPER_CLOUD_SIGNATURE: signatureHeaderValue() };
@@ -381,9 +389,11 @@ describe("Flipper::Cloud::Middleware", () => {
     });
 
     it("uses instance to sync", async () => {
-      for (const name of ["admins", "staff", "basic", "plus", "premium"]) {
-        Flipper.register(name, () => false);
-      }
+      Flipper.register("admins", () => false);
+      Flipper.register("staff", () => false);
+      Flipper.register("basic", () => false);
+      Flipper.register("plus", () => false);
+      Flipper.register("premium", () => false);
 
       const stub = stubRequestForToken("regular");
       const env = { HTTP_FLIPPER_CLOUD_SIGNATURE: signatureHeaderValue() };
