@@ -25,8 +25,8 @@ export interface SanitizerVendor {
   fullSanitizer: SanitizerClass;
   linkSanitizer: SanitizerClass;
   safeListSanitizer: (new () => SafeListSanitizer) & {
-    allowedTags: Iterable<string>;
-    allowedAttributes: Iterable<string>;
+    allowedTags: Iterable<string> | null;
+    allowedAttributes: Iterable<string> | null;
   };
 }
 
@@ -95,11 +95,11 @@ export const ClassMethods = {
     return SanitizeHelper.sanitizerVendor;
   },
 
-  sanitizedAllowedTags(this: SanitizeHelperClass): Iterable<string> {
+  sanitizedAllowedTags(this: SanitizeHelperClass): Iterable<string> | null {
     return this.sanitizerVendor.safeListSanitizer.allowedTags;
   },
 
-  sanitizedAllowedAttributes(this: SanitizeHelperClass): Iterable<string> {
+  sanitizedAllowedAttributes(this: SanitizeHelperClass): Iterable<string> | null {
     return this.sanitizerVendor.safeListSanitizer.allowedAttributes;
   },
 

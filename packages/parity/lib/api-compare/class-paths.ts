@@ -472,6 +472,20 @@ function seatedFqn(source: string, tsName: string, fqns: string[]): string | und
 }
 
 /**
+ * Of several Ruby modules one file pairs with the same nested `export namespace`,
+ * the rows whose path ends in the namespace's own. None where a path has no nested name.
+ */
+export function nestedRows(
+  fqns: readonly string[],
+  nested: readonly (string | null)[],
+): { fqn: string; tsName: string }[] {
+  if (!nested.every((p) => p !== null && p.includes("."))) return [];
+  return fqns
+    .map((fqn, i) => ({ fqn, tsName: nested[i]! }))
+    .filter(({ fqn, tsName }) => fqn.endsWith(`::${tsName.replaceAll(".", "::")}`));
+}
+
+/**
  * A lazy file's table, named from its path under the prefix so same-named files do not collide.
  * A file under `testing/` keeps that segment, so its table is a testing export (RFC 0223).
  */
@@ -999,14 +1013,12 @@ export async function collectClassPaths(only?: string): Promise<Map<string, Clas
             ambiguous.get(key)!.map((fqn) => tsPath({ ...entry, fqn })),
           );
           const namespaced = new RegExp(`^\\s+export\\s+namespace\\s+${entry.tsName}\\b`, "m");
-          if (
-            namespaced.test(await read(entry.file)) &&
-            nested.every((p) => p !== null && p.includes("."))
-          ) {
-            ambiguous
-              .get(key)!
-              .forEach((fqn, i) => entries.push({ ...entry, fqn, tsName: nested[i]!, ...placed }));
-            continue;
+          if (namespaced.test(await read(entry.file))) {
+            const rows = nestedRows(ambiguous.get(key)!, nested);
+            if (rows.length > 0) {
+              entries.push(...rows.map((row) => ({ ...entry, ...row, ...placed })));
+              continue;
+            }
           }
           ambiguousUnseated.add(`${dir}/${entry.file}::${entry.tsName}`);
           continue;
