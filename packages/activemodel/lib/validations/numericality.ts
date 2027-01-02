@@ -216,7 +216,7 @@ export function isAllowOnlyInteger(
   record: ValidatableRecord,
 ): boolean {
   const resolved = this.resolveValue(record, this.options.onlyInteger);
-  return resolved !== undefined && resolved !== null && resolved !== false;
+  return rtest(resolved);
 }
 
 /** @internal */
@@ -244,7 +244,7 @@ export function prepareValueForValidation(
       rawValue = publicSend(r, beforeTypeCast);
     }
   }
-  return rawValue !== undefined && rawValue !== null && rawValue !== false ? rawValue : value;
+  return rtest(rawValue) ? rawValue : value;
 }
 
 interface RecordWithRawAttribute extends ValidatableRecord {

@@ -7269,11 +7269,7 @@ function overDeclared(held: MethodInfo, generated: MethodInfo): MethodInfo {
   return { ...written, ...generated, visibility: held.visibility };
 }
 
-/**
- * Every receipt tag written on an exported `const`, by name. The walker skips a
- * CONSTANT_CASE const and a data-only object literal before it reads any tag,
- * so this reads the tags apart from it (see `fileConstReceipts`).
- */
+/** Every receipt tag on an exported `const`, by name, measured or not (see `fileConstReceipts`). */
 export function extractConstReceipts(sourceFile: ts.SourceFile): Record<string, ConstReceiptTag[]> {
   const out: Record<string, ConstReceiptTag[]> = {};
   ts.forEachChild(sourceFile, (node) => {
