@@ -1,8 +1,8 @@
-<%! types: { remote_video: import("@blazetrails/lexxy/action-text/attachables/remote-video").RemoteVideo } !%><figure class="attachment attachment--preview attachment--video">
-  <%= tag().video({ controls: true, width: remote_video.width, height: remote_video.height }, () => { %>
-    <%= tag().source({ src: remote_video.url, type: remote_video.contentType }) %>
+<%! types: { remoteVideo: import("@blazetrails/lexxy/action-text/attachables/remote-video").RemoteVideo } !%><figure class="attachment attachment--preview attachment--video">
+  <%= tag().video({ controls: true, width: remoteVideo.width, height: remoteVideo.height }, () => { %>
+    <%= tag().source({ src: remoteVideo.url, type: remoteVideo.contentType }) %>
   <% }) %>
-  <% const caption = Tryable.try(remote_video, "caption"); %>
+  <% const caption = Tryable.try(remoteVideo, "caption"); %>
   <% if (caption != null && caption !== false) { %>
     <figcaption class="attachment__caption">
       <%= caption %>

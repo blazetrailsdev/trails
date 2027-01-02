@@ -53,4 +53,13 @@ describe("ScaffoldGeneratorCompiledViewsTest", () => {
       expect(content).toMatch('form.checkbox("open")');
     });
   });
+
+  it("names the partial's record in camelCase", async () => {
+    await t.runGenerator(["product_line", "title:string"]);
+    await t.assertFile("app/views/product-lines/_product_line.html.tse", (content) => {
+      expect(content).toMatch("<%= domId(productLine) %>");
+      expect(content).toMatch("<%= productLine.title %>");
+      expect(content).not.toMatch("product_line");
+    });
+  });
 });

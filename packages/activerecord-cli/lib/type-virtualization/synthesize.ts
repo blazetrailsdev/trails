@@ -1165,9 +1165,12 @@ function scopeLine(
     const others = called.filter((klass) => !known.includes(lastOf(klass)));
     const defaults = called.filter((klass) => lastOf(klass) === "default");
     const isCalled = [
-      ...new Set(returned.match(/typeof [\w$]+ extends \((\.\.\.args: any)?\) => infer/g)),
+      ...new Set(
+        returned.match(
+          /typeof [\w$]+(?= extends infer __F \? 0 extends 1 & __F \? any : \(__F extends \((\.\.\.args: any)?\) => infer)/g,
+        ),
+      ),
     ]
-      .map((text) => text.replace(/ extends.*/, ""))
       .map(
         (fn) =>
           `([unknown] extends [ReturnType<${fn}>] ? false : [__Return] extends [ReturnType<${fn}>] ? true : false) extends true ? false : `,

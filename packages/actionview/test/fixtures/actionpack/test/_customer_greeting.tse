@@ -1,1 +1,1 @@
-<%= greeting %>: <%= customer_greeting.name %>
+<%= greeting %>: <%= customerGreeting.name %>

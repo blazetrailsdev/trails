@@ -24,6 +24,7 @@ import {
   classesNamed,
   exportOf,
   exportsOf,
+  handedTo,
   heirsOf,
   importedBinding,
   importedNodes,
@@ -544,7 +545,12 @@ function flowOver(
       return isCalled(outer) && !isBound ? [...own, { call: outer, callback: parent }] : [{}];
     }
     if (ts.isBinaryExpression(parent) && writtenFrom(parent.left)?.value === node) {
-      return [...own, ...usesOf(keyOf(parent.left)).flatMap((use) => callsOf(useNode(use), seen))];
+      const isPattern = ts.isArrayLiteralExpression(parent.left);
+      const targets = isPattern
+        ? nodesIn(parent.left).filter((target) => writtenFrom(target)?.value === node)
+        : [parent.left];
+      const uses = targets.flatMap((target) => usesOf(keyOf(target)));
+      return [...own, ...uses.flatMap((use) => callsOf(useNode(use), seen))];
     }
     const outer = isAccess(parent) ? wrapping(parent).parent : parent;
     if (outer !== parent && isCalled(outer) && ITERATES.test(accessName(parent) ?? "")) {
@@ -669,6 +675,13 @@ function flowOver(
         : []) {
         self = memberAround(source);
         visit(source, true);
+        [origin, self] = outer;
+      }
+      const { parent: holder } = wrapping(fn);
+      const member = ts.isPropertyDeclaration(holder) ? holder : fn;
+      for (const source of link ? handedTo(member as ts.ClassElement, link) : []) {
+        self = memberAround(source);
+        visit(source, deep);
         [origin, self] = outer;
       }
       for (const { call, callback } of referencesTo(fn)) {

@@ -138,6 +138,22 @@ trails the method is camelCase, so `tag.fooBar` is `<foo-bar>`. The SVG
 elements whose own name is camelCase, such as `linearGradient`, keep it. Ruled
 by the operator on 2026-12-28.
 
+## A partial's locals are camelCase (`local_variable`, `retrieve_variable`)
+
+Rails names a partial's local after its file
+(`vendor/rails/v8.1.4.1/actionview/lib/action_view/renderer/abstract_renderer.rb:43-52`,
+`template.rb:207-211`) and adds `_counter` and `_iteration` for a collection
+(`renderer/collection_renderer.rb:148-151`). In trails `_line-item` and
+`_line_item` both give `lineItem`, `lineItemCounter` and `lineItemIteration`.
+An `as:` name is kept as written. Ruled by the operator on 2027-01-01.
+
+A record that reaches its partial another way gets the same name: Turbo's
+`broadcastRenderingWithDefaults`, Action Text's `renderActionTextAttachment`
+and `trixAttachmentContent`, and the TSE and jbuilder scaffold partials.
+`build-views` and `DeriveLocalName` derive it for the types. None of them use
+ActiveSupport's `camelize`: it reads the app's acronyms, which the types cannot
+see, so `_user-jwt` is `userJwt` everywhere.
+
 ## A block outlives a synchronous helper (`<% times(2, () => { %>`)
 
 A Ruby block has finished when the helper that yielded to it returns. In trails

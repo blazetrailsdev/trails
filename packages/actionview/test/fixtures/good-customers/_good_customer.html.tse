@@ -1,1 +1,1 @@
-<%= greeting %> good customer: <%= good_customer.name %><%= good_customer_counter %>
+<%= greeting %> good customer: <%= goodCustomer.name %><%= goodCustomerCounter %>

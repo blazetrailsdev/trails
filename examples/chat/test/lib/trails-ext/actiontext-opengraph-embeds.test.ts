@@ -52,7 +52,7 @@ async function renderEmbeds(details: Details): Promise<string[]> {
       String(
         await (ApplicationController as unknown as { render(o: object): Promise<unknown> }).render({
           partial: attachment.toPartialPath(),
-          locals: { opengraph_embed: attachment },
+          locals: { opengraphEmbed: attachment },
         }),
       ),
     );

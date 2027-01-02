@@ -73,9 +73,7 @@ export class MessagePusher {
     Omit<Relation<Subscription>, "then">
   > {
     return stripThenable(
-      (await this.relevantSubscriptions()).merge(
-        Membership.involvedInEverything(),
-      ) as Relation<Subscription>,
+      (await this.relevantSubscriptions()).merge(Membership.involvedInEverything()),
     );
   }
 
@@ -85,7 +83,7 @@ export class MessagePusher {
     return stripThenable(
       (await this.relevantSubscriptions())
         .merge(Membership.involvedInMentions())
-        .where({ user_id: await mentionees.ids() }) as Relation<Subscription>,
+        .where({ user_id: await mentionees.ids() }),
     );
   }
 
@@ -100,7 +98,7 @@ export class MessagePusher {
             .where({ room: this.room })
             .where()
             .not({ user: creator }),
-        ) as Relation<Subscription>,
+        ),
     );
   }
 

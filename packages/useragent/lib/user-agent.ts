@@ -12,6 +12,7 @@ import { Browsers as BrowsersSeat } from "./namespaces.js";
 import { Comparable } from "./comparable.js";
 import { Version } from "./version.js";
 import "./constants.generated.js";
+import "./namespaces.js";
 
 /* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include` / `delegate` (`user_agent.rb:51`); the class/interface merge is how the mixin surfaces on the type side. */
 export interface UserAgent extends Included<typeof Comparable> {}

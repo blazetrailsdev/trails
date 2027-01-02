@@ -316,7 +316,14 @@ describe("collectBaseDescendants", () => {
           text: `export default async function (ctx) {\n${table("posts")}${table("users")}}\n`,
         },
         undefined,
-        { timeZoneAwareAttributes: true, root: dir, paths: { "@app/*": [`${dir}/config/*`] } },
+        {
+          timeZoneAwareAttributes: true,
+          root: dir,
+          paths: { "@app/*": [`${dir}/config/*`] },
+          manifests: app["package.json"]
+            ? { [path.join(dir, "package.json")]: app["package.json"] }
+            : {},
+        },
       );
       const name = path.join(dir, `app/models/${model}.ts`);
       fs.rmSync(dir, { recursive: true, force: true });
@@ -946,6 +953,20 @@ export class Chains { constructor(private k: any) {} run() { new CallSets(this.k
       expectOnlyPost(linkedApp(write, third));
     });
 
+    const typed = `class H { s: any = new Logs(); constructor(o: { n: number }) { Object.assign(this, o); } go() { this.s.f(Post); } } const a = { n: 1, s: new S() }; new H(a).go();`;
+    const items = "const l: any[] = [new Logs()]; ";
+    const hidden = `${items}l[0] = new S(); l[0].f(Post); ## ${items}l.fill(new S()); l[0].f(Post);
+${items}l.push(...l, new S()); l[0].f(Post); ## ${items}l.splice(0, ...[1, new S()]); l[0].f(Post); ## ${items}l.splice(...[0, 1, new S()]); l[0].f(Post);
+${items}l.splice(0, 1, new S()); l[0].f(Post); ## ${items}[l[0]] = [new S()]; l[0].f(Post);
+const o: any = { a: { s: new Logs() } }; Object.assign(o, { a: { s: new S() } }); o.a.s.f(Post);
+const o: any = { a: { s: new Logs() } }; [o.a] = [{ s: new S() }]; o.a.s.f(Post);
+class H { a: any = { s: new Logs() }; constructor(o: any) { Object.assign(this, o); } go() { this.a.s.f(Post); } } new H({ a: { s: new S() } }).go();
+const o: any = { zs: [new Logs()] }; Object.assign(o, { zs: [new S()] }); o.zs[0].f(Post);
+const o: any = { c: Logs }; Object.assign(o, { c: S }); new o.c().f(Post);
+const o: any = { f(k: any) { log(k); } }; [o.f] = [N.clear]; o.f(Post);
+class H { s: any = new Logs(); use(v: any) { this.s = v; } go() { this.s.f(Post); } } const h = new H(); h.use(new S()); h.go();
+class H { constructor(private s: any = new Logs()) {} go() { this.s.f(Post); } } new H(new S()).go();
+function go(s: any = new Logs()) { s.f(Post); } go(new S());`;
     const linkedForms = `interface Hd { s: any } class K { h: Hd; constructor(h: any) { Object.assign(this, { h }); } go() { this.h.s = new S(); } } const o: any = { s: new Logs() }; new K(o).go(); o.s.f(Post);
 class CleanJob extends Actions { reset(k: any) { k.x = []; } } export { CleanJob }; export function go(a: Actions) { a.index(Post); }
 class H { s: any = new Logs(); constructor() { Object.assign(this, { s: new S() }); } go() { this.s.f(Post); } } new H().go();
@@ -977,7 +998,33 @@ const { s } = { s: new S() }; s.f(Post); s.g(User);
 ${logs}({ s: o.s } = { s: new S() }); o.s.f(Post); ## ${logs}const d: {} = { s: new S() }; ${assign}
 const r = new Resets(); r.model = Post; r.reset();
 ${logs}(o as any).s = new S(); o.s.f(Post); ## ${logs}o!.s = new S(); o.s.f(Post);
-${logs}(o).s = new S(); o.s.f(Post); ## ${logs}Reflect.set(o, "s", new S()); o.s.f(Post);`;
+${logs}(o).s = new S(); o.s.f(Post); ## ${logs}Reflect.set(o, "s", new S()); o.s.f(Post);
+${hidden}
+(await new Promise<any>((r) => r(new S()))).f(Post); ## const o: any = new Object(new S()); o.f(Post);
+const p = new Promise<any>((r) => r(new S())); p.then((s: any) => s.f(Post));
+class K { model(k: any) { k.x = []; } } class R { private as: Map<string, any> = new Map(); add() { this.as.get("a").fill(new K(), Post); } } new R().add();
+class K { model(k: any) { k.x = []; } } class R { private as: App[] = []; add() { this.as[0].fill(new K(), Post); } } new R().add();
+class K { model(k: any) { k.x = []; } } const as = Array.from(make()); as[0].fill(new K(), Post);
+class K { model(k: any) { k.x = []; } } const fs: any[] = make(); fs[0](new K(), Post);
+class K { model(k: any) { k.x = []; } } const { w = new Map() } = make(); w.fill(new K(), Post);
+class K { model(k: any) { k.x = []; } } export function go({ w = new Map() }: any) { w.fill(new K(), Post); }
+class K { model(k: any) { k.x = []; } } let w = new Map() as any; w = make(); w.fill(new K(), Post);
+class P { s: any = new Logs(); go() { this.s.f(Post); } } abstract class Q extends P { s = new S(); } class Z extends Q {} new Z().go();
+class P { s: any = new Logs(); go() { this.s.f(Post); } } class Q extends P { constructor(public s: any) { super(); } } new Q(new S()).go();
+class P { static s: any = new Logs(); static go() { this.s.f(Post); } } class Q extends P { static s: any = new S(); } Q.go();
+class P { s: any = new Logs(); go() { this.s.f(Post); } } class Q extends P { s: any = new Logs(); } class Z extends Q { constructor(public s: any) { super(); } } new Z(new S()).go();
+class P { s: any = new Logs(); } class Q extends P { constructor(public s: any) { super(); } run() { this.s.f(Post); } } new Q(new S()).run();
+function g(): Logs | App { return make(); } g().f(Post);
+class G { get s(): Logs | App { return make(); } } new G().s.f(Post);
+class H extends S { x = new Logs(); } const h = new H(); (h.x ?? h).f(Post);
+class H extends S { x = new Logs(); } function go(h: H) { (h.x ?? h).f(Post); } go(new H());
+class H extends S { x = new Logs(); } const h = new H(); for (const t of [h.x, h]) t.f(Post);
+class K { set model(k: any) { k.x = []; } } app.fill(new K(), Post); ## app.fill(Post, new S());
+class K { model(k: any) { k.x = []; } } app.fill(new K(), Post); ## app.fill(new Resets(), Post);
+class H { constructor(private s: any = new Logs()) {} go() { this.s.f(Post); } } new H(make()).go();
+function go(s: any = new Logs()) { s.f(Post); } go(make()); ## ${typed}
+const o = { s: new Logs(), ...opts }; o.s.f(Post); ## ${logs}(<any>o).s = new S(); o.s.f(Post);
+class P { s: any = new Logs(); go() { this.s.f(Post); } } class Q extends P { s = new S(); } new Q().go();`;
     test.each(linkedForms.split(/ ## |\n/))("%s in a linked file writes to one model", (write) => {
       expectOnlyPost(linkedApp(write, ""));
     });
@@ -1080,6 +1127,25 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
     });
 
     test.each([
+      'import { r } from "#config/time.js";\napp.use(r);',
+      'import * as t from "#config/time.js";\napp.use(t);',
+      'import { r } from "#time";\napp.use(r);',
+      'import { Fills } from "#config/resets.js";\napp.use(Fills);',
+    ])("%s through a package's imports may run the write", (third) => {
+      const isStatic = third.includes("Fills");
+      const write = isStatic ? "Fills.add(Post.x);" : "export const r = new Resets().use(Post);";
+      const imports = {
+        "#config/*.js": "./config/*.ts",
+        "#time": { import: "./config/time.ts" },
+      };
+      expectOnlyPost({
+        ...linkedApp(write, ""),
+        "package.json": JSON.stringify({ name: "app", type: "module", imports }),
+        "config/z.ts": `import { app } from "pkg";\n${third}\n`,
+      });
+    });
+
+    test.each([
       ["a kept model", `new A(Post);`],
       ["a kept model a method reads", `new A(Post).g();`],
       ["a kept model in a namespace", `namespace N { export const z = new A(Post); }\nN.z.g();`],
@@ -1125,6 +1191,158 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
       ["new this", `CallReads.call(Post);\nReads.call(Post);\nWrites.call({});`],
       ["a module's keys", `for (const n of Object.keys(ms)) (ms as any)[n].x.join();`],
       ["a static field nothing changes", `Fills.add(Post.x);`],
+      ...`${hidden}\n${typed}`
+        .split(/ ## |\n/)
+        .map((form) => form.replace("new S()", "new Logs()").replace("N.clear", "N.logs"))
+        .map((form) => form.replace("c: S ", "c: Logs "))
+        .map((form): [string, string] => [form, form]),
+      ["a value that always wins", `const o = { ...opts, s: new Logs() };\no.s.f(Post);`],
+      ["an angle bracket cast", `${logs}(<any>o).s = new Logs();\no.s.f(Post);`],
+      ["another list's item", `${items}const m: any[] = [];\nm[0] = new S();\nl[0].f(Post);`],
+      [
+        "another list's splice",
+        `${items}const m: any[] = [];\nm.splice(0, 1, new S());\nl[0].f(Post);`,
+      ],
+      [
+        "an unrelated class's field",
+        `class P { s: any = new Logs(); go() { this.s.f(Post); } }\nclass Q { s = new S(); }\nnew Q();\nnew P().go();`,
+      ],
+      [
+        "a Map",
+        `class K { model(k: any) { k.x = []; } }\nconst w = new Map();\nw.set(new K(), Post);`,
+      ],
+      [
+        "a WeakMap",
+        `class K { model(k: any) { k.x = []; } }\nconst w = new WeakMap();\nw.set(new K(), Post);`,
+      ],
+      [
+        "a typed Map",
+        `class K { model(k: any) { k.x = []; } }\nconst w: Map<any, any> = new Map();\nw.set(new K(), Post);`,
+      ],
+      [
+        "a typed Map from a call",
+        `class K { model(k: any) { k.x = []; } }\nconst w: Map<any, any> = make();\nw.set(new K(), Post);`,
+      ],
+      [
+        "a typed Map field",
+        `class K { model(k: any) { k.x = []; } }\nclass R { private m: Map<any, any> = new Map(); add() { this.m.set(new K(), Post); } }\nnew R().add();`,
+      ],
+      [
+        "a typed Map parameter",
+        `class K { model(k: any) { k.x = []; } }\nexport function add(m: Map<any, any>) { m.set(new K(), Post); }`,
+      ],
+      [
+        "a typed Set",
+        `class K { model(k: any) { k.x = []; } }\nconst w: Set<any> = new Set();\n(w as any).add(new K(), Post);`,
+      ],
+      [
+        "an Array type",
+        `class K { model(k: any) { k.x = []; } }\nconst w: Array<any> = [];\nw.push(new K(), Post);`,
+      ],
+      [
+        "an Array object",
+        `class K { model(k: any) { k.x = []; } }\nconst w = new Array();\nw.push(new K(), Post);`,
+      ],
+      [
+        "an array made from a list",
+        `class K { model(k: any) { k.x = []; } }\nconst w = Array.from([1]) as any[];\nw.push(new K(), Post);`,
+      ],
+      [
+        "a Map in a Map",
+        `class K { model(k: any) { k.x = []; } }\nconst w: Map<string, Map<any, any>> = new Map();\nw.get("a")!.set(new K(), Post);`,
+      ],
+      [
+        "a Map in a made Map",
+        `class K { model(k: any) { k.x = []; } }\nconst w = new Map<string, Map<any, any>>();\nw.get("a")!.set(new K(), Post);`,
+      ],
+      [
+        "an Array in a list field",
+        `class K { model(k: any) { k.x = []; } }\nclass R { w: Array<any>[] = []; go() { this.w[0].push(new K(), Post); } }\nnew R().go();`,
+      ],
+      [
+        "a Map in an object type",
+        `class K { model(k: any) { k.x = []; } }\nconst o: { w: Map<any, any> } = { w: new Map() };\no.w.set(new K(), Post);`,
+      ],
+      [
+        "a Map in an interface",
+        `class K { model(k: any) { k.x = []; } }\ninterface O { w: Map<any, any> }\nconst o: O = { w: new Map() };\no.w.set(new K(), Post);`,
+      ],
+      ["a typed local of an unread call", "const s: Logs = make();\ns.f(Post);"],
+      [
+        "a static Map of Maps",
+        `class K { model(k: any) { k.x = []; } }\nclass R { static w: Map<string, Map<any, any>> = new Map(); static go() { this.w.get("a")!.set(new K(), Post); } }\nR.go();`,
+      ],
+      [
+        "a Map in an object-typed field",
+        `class K { model(k: any) { k.x = []; } }\nclass R { o: { w: Map<any, any> } = { w: new Map() }; go() { this.o.w.set(new K(), Post); } }\nnew R().go();`,
+      ],
+      [
+        "a Map in an aliased type",
+        `class K { model(k: any) { k.x = []; } }\ntype O = { w: Map<any, any> };\nconst o: O = { w: new Map() };\no.w.set(new K(), Post);`,
+      ],
+      [
+        "an inherited Map member",
+        `class K { model(k: any) { k.x = []; } }\ninterface B { w: Map<any, any> }\ninterface O extends B {}\nconst o: O = { w: new Map() };\no.w.set(new K(), Post);`,
+      ],
+      [
+        "a Map in a Record",
+        `class K { model(k: any) { k.x = []; } }\nconst r: Record<string, Map<any, any>> = {};\nr.a.set(new K(), Post);`,
+      ],
+      [
+        "a Map under an index signature",
+        `class K { model(k: any) { k.x = []; } }\nconst r: { [k: string]: Map<any, any> } = {};\nr[k].set(new K(), Post);`,
+      ],
+      [
+        "a Map in a tuple",
+        `class K { model(k: any) { k.x = []; } }\nconst t: [Map<any, any>, number] = [new Map(), 1];\nt[0].set(new K(), Post);`,
+      ],
+      [
+        "a Map given to a callback",
+        `class K { model(k: any) { k.x = []; } }\nconst w: Map<string, Map<any, any>> = new Map();\nw.forEach((m) => m.set(new K(), Post));`,
+      ],
+      [
+        "a Map of an entry",
+        `class K { model(k: any) { k.x = []; } }\nconst w: Map<string, Map<any, any>> = new Map();\nfor (const [, m] of w) m.set(new K(), Post);`,
+      ],
+      [
+        "a Map or a new one",
+        `class K { model(k: any) { k.x = []; } }\nconst w: Map<string, Map<any, any>> = new Map();\n(w.get("a") ?? new Map()).set(new K(), Post);`,
+      ],
+      [
+        "a destructured Map",
+        `class K { model(k: any) { k.x = []; } }\nexport function go({ w }: { w: Map<any, any> }) { w.set(new K(), Post); }`,
+      ],
+      [
+        "a returned Map",
+        `class K { model(k: any) { k.x = []; } }\nfunction g(): Map<any, any> { return make(); }\ng().set(new K(), Post);`,
+      ],
+      [
+        "a typed field set to an unread call",
+        "class H { s!: Logs; constructor() { this.s = make(); } go() { this.s.f(Post); } }\nnew H().go();",
+      ],
+      ["a cast of an unread call", "(make() as Logs).f(Post);"],
+      ["a typed return of an unread call", "function g(): Logs { return make(); }\ng().f(Post);"],
+      [
+        "an unmade heir",
+        "class P { s: any = new Logs(); go() { this.s.f(Post); } }\nclass Q extends P { s = new S(); }\nclass Z extends Q {}\nnew P().go();",
+      ],
+      [
+        "a field of a typed local",
+        "class H { s = new Logs(); } const h: H = new H(); h.s.f(Post);",
+      ],
+      [
+        "a field of a typed field",
+        "class H { s = new Logs(); } class J { h: H = new H(); go() { this.h.s.f(Post); } } new J().go();",
+      ],
+      [
+        "a field of a typed return",
+        "class H { s = new Logs(); } function g(): H { return new H(); } g().s.f(Post);",
+      ],
+      [
+        "two fields of one holder",
+        "class H { a = new Logs(); b = new Logs(); } const h = new H(); (h.a ?? h.b).f(Post);",
+      ],
+      ["a model beside an instance that reads", `app.fill(new Logs(), Post);`],
       ["a static field a third file reads", `Fills.add(Post.x);`, `Fills.get().join();`],
     ])("%s in a linked file that only reads changes no column", (_, write, third = "") => {
       expect(readers(linkedApp(write, third), "post", SENT_AT)).toEqual([TWZ, TWZ]);
@@ -1841,8 +2059,13 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
     });
 
     const page = 'typeof import("./post/acc.js").Page';
+    const unlessAny = (type: string, pattern: string): string =>
+      `(${type} extends infer __F ? 0 extends 1 & __F ? any : (__F extends ${pattern} ? __R : unknown) : never)`;
     const returned = (holder: string, name: string): string =>
-      `((["${name}", NonNullable<${holder}>] extends [infer __K, infer __L] ? __K extends keyof __L ? __L[__K] : __K extends string ? unknown : __L extends Iterable<infer __R> ? __R : unknown : never) extends (...args: any) => infer __R ? __R : unknown)`;
+      unlessAny(
+        `(["${name}", NonNullable<${holder}>] extends [infer __K, infer __L] ? 0 extends 1 & __L ? any : __K extends keyof __L ? __L[__K] : __K extends string ? unknown : __L extends Iterable<infer __R> ? __R : unknown : never)`,
+        "(...args: any) => infer __R",
+      );
     const AR = 'import("@blazetrails/activerecord")';
     const MODEL = 'InstanceType<__R["model"]>';
     const called = (klass: string, name: string): string =>
@@ -1860,7 +2083,7 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
       ["nothing", "throw a;", "never"],
     ])("types an async scope that returns %s by its promise", (_, body, expected) => {
       const by = /static by: .*?\): \((.*?)\) extends infer __Return/;
-      const made = `(${page} extends abstract new (...args: any) => infer __R ? __R : unknown)`;
+      const made = unlessAny(page, "abstract new (...args: any) => infer __R");
       const awaited = expected.replace("PAGE", made);
       for (const annotation of ["", ": Promise<Hidden>"]) {
         const hook = `base.scope("by", async function (a: any)${annotation} { ${body} });`;
@@ -2007,7 +2230,7 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
       fs.rmSync(dir, { recursive: true, force: true });
     });
 
-    test("types a scope by the value each return form gives", () => {
+    test.each([0, 1, 2])("types a scope by the value each return form gives, part %i", (part) => {
       const chain = (levels: number, body: (i: number) => string, base = ""): string =>
         Array.from({ length: levels + 1 }, (_, i) => {
           return `class C${i}${i > 0 ? ` extends C${i - 1}` : base} { ${body(i)} }`;
@@ -2038,6 +2261,16 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         Array.from({ length: levels + 1 }, (_, i) =>
           i === 0 ? `class C0${base} { k = 1; }` : `class C${i}${base} { a = new C${i - 1}(); }`,
         ).join("\n");
+      const leveled = (levels: number, head: string, members: (made: string) => string) =>
+        Array.from(
+          { length: levels },
+          (_, i) => `class C${i + 1}${head} { ${members(`new C${i}()`)} }`,
+        ).reduce((all, text) => `${all}\n${text}`, "class C0 { v!: T; }");
+      const doubled = (levels: number) => leveled(levels, "", (c) => `a = ${c}; b = ${c};`);
+      const tripled = (levels: number) =>
+        leveled(levels, " extends Sec", (c) =>
+          ["a", "b", "c"].map((name) => `${name}() { return ${c}; }`).join(" "),
+        );
       const opened = (levels: number) =>
         Array.from({ length: levels + 1 }, (_, i) =>
           i === 0
@@ -2050,7 +2283,7 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
             ? "class C0<T> { v!: T; }"
             : `class C${i}<T> { a = new C${i - 1}<T>(); b = new C${i - 1}<T[]>(); }`,
         ).join("\n");
-      const forms: [body: string, type: string][] = [
+      const all: [body: string, type: string][] = [
         ["return a + 1;", "string | number | bigint"],
         ["return a + Page.named();", "string"],
         ['return Page.load()["title"];', "string"],
@@ -2818,7 +3051,29 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
           `${holders(6).replaceAll(" {", " extends Sec {")}\nreturn [new C6()][0]${".a".repeat(6)}.run();`,
           "number",
         ],
+        ["class L { g?: () => Page; }\nreturn new L().g!();", "Page"],
+        ["class L { g?: () => Page; }\nreturn new L()!.g?.();", "Page | undefined"],
+        [
+          "class L { a; constructor(k: 'x' | 'y') { switch (k) { case 'x': this.a = 1; return; case 'y': this.a = ''; return; } } }\nreturn new L('x').a;",
+          "unknown",
+        ],
+        [
+          "class L { a; constructor() { switch (n) { case 1: n; } this.a = 1; } }\nreturn new L().a;",
+          "number",
+        ],
+        [
+          "class L { a; constructor() { switch (n) { case 1: return; case 2: this.a = 1; return; } } }\nreturn new L().a;",
+          "number | undefined",
+        ],
+        ["return Page.any().zz();", "any"],
+        ["return new (Page.any().K)();", "any"],
+        ["for (const q of Page.any()) return q;", "any"],
+        ["return Page.any()[a];", "any"],
+        ["return { k: 1, ...Page.any() };", "any"],
+        [`return h(b!);\nfunction h<T>(v: T) { ${doubled(16)}\nreturn new C16(); }`, "any"],
+        [`return h(b!);\nfunction h<T>(v: T) { ${tripled(3)}\nreturn new C3(); }`, "any"],
       ];
+      const forms = all.filter((_, i) => i % 3 === part);
       const scopes = forms.map(
         ([body], i) =>
           `base.scope("s${i}", function (a: any, b?: Page, n = 1, p = new Page()) { ${body} });`,

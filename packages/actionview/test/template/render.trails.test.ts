@@ -18,7 +18,7 @@ describe("Base#render collection: inside a template", () => {
     const resolver = new FixtureResolver({
       "test/_customer.html.tse": "Hello: <%= customer.name %>",
       "test/_list.html.tse": '<%= render({ partial: "test/customer", collection: customers }) %>',
-      "test/_customer_with_var.html.tse": "<%= customer_with_var.name %>",
+      "test/_customer_with_var.html.tse": "<%= customerWithVar.name %>",
       "test/_prompt_item.html.tse": "<%= locals.groupName %>",
       "test/_strict_prompt_item.html.tse": "<%# locals: (locals:) -%><%= locals.groupName %>",
     });

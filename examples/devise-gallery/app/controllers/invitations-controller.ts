@@ -36,7 +36,7 @@ export class InvitationsController extends ApplicationController {
     }
 
     const invitation = await teammate.sentInvitations.pending().find(this.params.get("id"));
-    const invitee = (await invitation.invitable) as unknown as Teammate;
+    const invitee = (await invitation.invitable) as Teammate;
     let alert = "";
     await Teammate.transaction(async () => {
       await invitee.revokeInvitationBang();

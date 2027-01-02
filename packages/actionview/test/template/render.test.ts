@@ -68,15 +68,15 @@ const fixtures: Record<string, string> = {
   "test/_customer.html.tse":
     'Hello: <%= (() => { try { return customer.name; } catch { return "Anonymous"; } })() %>',
   "test/_template_not_named_customer.html.tse": "Hello: <%= customer.name %>\n",
-  "test/_object_inspector.tse": '<%= `[${object_inspector.join(", ")}]` -%>',
+  "test/_object_inspector.tse": '<%= `[${objectInspector.join(", ")}]` -%>',
   "test/_partial_name_in_local_assigns.tse":
-    '<%= Object.hasOwn(localAssigns, "partial_name_in_local_assigns") %>',
+    '<%= Object.hasOwn(localAssigns, "partialNameInLocalAssigns") %>',
   "test/_layout_for_partial.html.tse": "Before (<%= name %>)\n<%= yield %>\nAfter",
   "test/_b_layout_for_partial.html.tse": "<b><%= yield %></b>",
   "test/_b_layout_for_partial_with_object.html.tse":
     '<b class="<%= customer.name.toLowerCase() %>"><%= yield %></b>',
   "test/_b_layout_for_partial_with_object_counter.html.tse":
-    '<b data-counter="<%= customer_counter %>"><%= yield %></b>',
+    '<b data-counter="<%= customerCounter %>"><%= yield %></b>',
   "test/_customer_with_var.html.tse":
     "<%= customer.name %> <%= customer.name %> <%= customer.name %>",
   "test/_local_inspector.html.tse": '<%= Object.keys(localAssigns).sort().join(",") -%>',
@@ -146,15 +146,15 @@ const fixtures: Record<string, string> = {
   "test/_klass.tse":
     '<%= klass === null ? "NilClass" : klass === false ? "FalseClass" : klass.constructor.name %>',
   "test/_partial_iteration_1.tse":
-    '<%= typeof partial_iteration_1_iteration === "undefined" ? "" : "local-variable" %>\n',
+    '<%= typeof partialIteration1Iteration === "undefined" ? "" : "local-variable" %>\n',
   "test/_partial_iteration_2.tse":
-    '<%= typeof partial_iteration_2_iteration === "undefined" ? "" : "local-variable" -%>',
+    '<%= typeof partialIteration2Iteration === "undefined" ? "" : "local-variable" -%>',
   "customers/_customer.html.tse": "<%= greeting %>: <%= customer.name %>",
   "customers/_customer.xml.tse":
     "<greeting><%= greeting %></greeting><name><%= customer.name %></name>",
   "good-customers/_good_customer.html.tse":
-    "<%= greeting %> good customer: <%= good_customer.name %><%= good_customer_counter %>",
-  "test/_customer_greeting.tse": "<%= greeting %>: <%= customer_greeting.name %>",
+    "<%= greeting %> good customer: <%= goodCustomer.name %><%= goodCustomerCounter %>",
+  "test/_customer_greeting.tse": "<%= greeting %>: <%= customerGreeting.name %>",
   "test/_partial_name_local_variable.tse": "<%= partial_name_local_variable %>\n",
   "test/_layout_with_partial_and_yield.html.tse":
     'Before\n<%= render({ partial: "test/partial" }) %>\n<%= yield %>\nAfter\n',
@@ -199,9 +199,9 @@ const fixtures: Record<string, string> = {
     '<%= cache("foo", {}, () => { %>\n  <%= isCaching() ? "Cached!" : null %>\n<% }) %>\n',
   "test/caching_predicate_outside_cache.html.tse": '<%= isCaching() ? null : "Not cached!" %>\n',
   "test/_cached_customer.tse":
-    "<%= cache(cached_customer, {}, () => { %>\n  Hello: <%= cached_customer.name %>\n<% }) %>",
+    "<%= cache(cachedCustomer, {}, () => { %>\n  Hello: <%= cachedCustomer.name %>\n<% }) %>",
   "test/_cached_set.tse":
-    "<%= cached_set[0] %> | <%= cached_set[1] %> | <%= cached_set[2] %> | <%= cached_set[3] %> | <%= cached_set[4] %>\n",
+    "<%= cachedSet[0] %> | <%= cachedSet[1] %> | <%= cachedSet[2] %> | <%= cachedSet[3] %> | <%= cachedSet[4] %>\n",
   "test/malformed/malformed~": "",
   "test/malformed/malformed.tse~": "",
   "test/malformed/malformed.html.tse~": "",
@@ -550,7 +550,7 @@ describe("CachedViewRenderTest", () => {
       String(
         await view.render({ partial: "test/local_inspector", collection: [new Customer("mary")] }),
       ),
-    ).toBe("local_inspector,local_inspector_counter,local_inspector_iteration");
+    ).toBe("localInspector,localInspectorCounter,localInspectorIteration");
   });
 
   it("render partial with empty collection should return nil", async () => {
@@ -949,7 +949,7 @@ describe("CachedViewRenderTest", () => {
       String(
         await controllerView.render("customer_greeting", {
           greeting: "Hola",
-          customer_greeting: new Customer("david"),
+          customerGreeting: new Customer("david"),
         }),
       ),
     );

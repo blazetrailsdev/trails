@@ -1,1 +1,1 @@
-<%= greeting %>: <%= hash_greeting.first_name %>
+<%= greeting %>: <%= hashGreeting.first_name %>
