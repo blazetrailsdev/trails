@@ -2545,13 +2545,8 @@ function createHost(options: ts.CompilerOptions): ts.CompilerHost {
   const host = ts.createCompilerHost(options, true);
   const fileExists = host.fileExists.bind(host);
   const readFile = host.readFile.bind(host);
-  const getSourceFile = host.getSourceFile.bind(host);
   host.fileExists = (name) => name === TEMPORAL_FILE || fileExists(name);
   host.readFile = (name) => (name === TEMPORAL_FILE ? TEMPORAL_LIB : readFile(name));
-  host.getSourceFile = (name, languageVersion, ...rest) =>
-    name === TEMPORAL_FILE
-      ? ts.createSourceFile(name, TEMPORAL_LIB, languageVersion, true)
-      : getSourceFile(name, languageVersion, ...rest);
   return host;
 }
 
