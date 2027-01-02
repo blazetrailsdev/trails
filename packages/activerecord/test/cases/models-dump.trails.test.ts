@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,6 +7,7 @@ import { underscore } from "@blazetrails/activesupport";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { generateManifest } from "../../../activerecord-cli/lib/generate-manifest.js";
 import { generateModelFiles, generateModels } from "../../../activerecord-cli/lib/model-codegen.js";
+import { tsApi } from "../../../activerecord-cli/lib/type-virtualization/ts-api.js";
 import type { Base } from "../../lib/base.js";
 import { ForeignKeyDefinition } from "../../lib/connection-adapters/abstract/schema-definitions.js";
 import { categoriesPostsFixtureData } from "../fixtures/categories-posts.js";
@@ -24,6 +25,8 @@ function table(name: string, foreignKeys: Record<string, string> = {}) {
     ),
   };
 }
+
+afterAll(() => tsApi().close());
 
 describe("models that ar models:dump writes", () => {
   fixtures([

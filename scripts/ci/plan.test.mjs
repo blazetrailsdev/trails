@@ -105,7 +105,7 @@ describe("plan: SQL lanes", () => {
     for (const event of ["schedule", "workflow_dispatch"]) {
       expect(running({ event, changes: changes() })).toEqual([
         "bun-tests[1,2,3]",
-        "maria-prepared-tests[1,2,3]",
+        "maria-prepared-tests[1,2,3,4]",
         "maria-tests[1,2,3]",
         "postgres-tests[1,2,3]",
         "sqlite-mem-tests[1,2,3,4]",
@@ -115,7 +115,7 @@ describe("plan: SQL lanes", () => {
     const pr = (labels, over) => running({ ...READY_PR, labels, changes: changes(over) });
     expect(pr(["run-sqlite-mem"])).toContain("sqlite-mem-tests[1,2,3,4]");
     expect(pr([], { sqlite_mem_affected: "true" })).toContain("sqlite-mem-tests[1,2,3,4]");
-    expect(pr(["run-mysql-prepared"])).toContain("maria-prepared-tests[1,2,3]");
+    expect(pr(["run-mysql-prepared"])).toContain("maria-prepared-tests[1,2,3,4]");
     expect(pr(["run-bun"])).toContain("bun-tests[1,2,3]");
     expect(pr([])).not.toContain("sqlite-mem-tests[1,2,3,4]");
   });
@@ -130,7 +130,7 @@ describe("plan: SQL lanes", () => {
     expect(lane(["packages/activerecord/lib/base.ts"])).toBe(false);
     expect(lane(["scripts/ci/plan.mjs"])).toBe(false);
     expect(running({ event: "push", changes: changes({ mysql2_affected: "true" }) })).not.toContain(
-      "maria-prepared-tests[1,2,3]",
+      "maria-prepared-tests[1,2,3,4]",
     );
   });
 
@@ -146,7 +146,7 @@ describe("plan: SQL lanes", () => {
       running({ event: "schedule", schedule: NIGHTLY, changes: changes({ docs_only: "true" }) }),
     ).toEqual([
       "bun-tests[1,2,3]",
-      "maria-prepared-tests[1,2,3]",
+      "maria-prepared-tests[1,2,3,4]",
       "maria-tests[1,2,3]",
       "sqlite-mem-tests[1,2,3,4]",
     ]);
@@ -246,7 +246,7 @@ describe("plan CLI", () => {
     expect(out.ar_scope).toBe("packages/devise");
     const lanes = JSON.parse(out.lanes);
     expect(lanes["postgres-tests"]).toEqual({ run: true, matrix: { shard: [1] } });
-    expect(lanes["maria-prepared-tests"]).toEqual({ run: false, matrix: { shard: [1, 2, 3] } });
+    expect(lanes["maria-prepared-tests"]).toEqual({ run: false, matrix: { shard: [1, 2, 3, 4] } });
   });
 });
 
@@ -972,6 +972,28 @@ describe("example and website gates on a pull request", () => {
     expect(typechecks(["examples/chat/app/x.ts"], was, was)).toBe(true);
     expect(typechecks(["packages/website/docs/x.ts"], was, now)).toBe(false);
     expect(typechecks(["packages/browser-runtime/lib/generate.ts"], was, was)).toBe(true);
+  });
+
+  it("a change to a compiler's source type-checks the examples, and to its tests does not", () => {
+    const same = "export declare const a: string;";
+    for (const file of [
+      "packages/trails-tsc/lib/build-views.ts",
+      "packages/tsc-core/lib/program.ts",
+      "packages/tse-compiler/lib/compile.ts",
+      "packages/activerecord-cli/lib/type-virtualization/virtualize.ts",
+      "packages/activerecord-cli/lib/tsc-wrapper/cli.ts",
+    ]) {
+      expect(typechecks([file], same, same), file).toBe(true);
+    }
+    for (const file of [
+      "packages/trails-tsc/test/build-views.test.ts",
+      "packages/tsc-core/test/program.test.ts",
+      "packages/tse-compiler/test/compile.test.ts",
+      "packages/activerecord-cli/test/type-virtualization/virtualize.trails.test.ts",
+      "packages/activerecord-cli/lib/init.ts",
+    ]) {
+      expect(typechecks([file], same, same), file).toBe(false);
+    }
   });
 
   it("the nightly widens them to the packages they depend on", () => {

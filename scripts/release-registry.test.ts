@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { execFile } from "node:child_process";
-import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { parse as parseYaml } from "yaml";
 import { loadFailures } from "./release/registry-load.mjs";
 
 const RELEASE = fileURLToPath(new URL("release", import.meta.url));
@@ -33,6 +34,10 @@ describe("bootstrapped-check.sh", () => {
 url=\${!#}
 url=\${url%%\\?*}
 answer=$(grep -F "\${url#https://registry.npmjs.org/} " "$ANSWERS" | cut -d' ' -f2)
+[ "$answer" != stall ] || { echo "$*" >> "$ANSWERS.log"; printf '\\n000'; exit 28; }
+[ "$answer" != empty ] || { printf '\\n200'; exit 28; }
+[ "$answer" != partial ] || { printf '{"versi\\n200'; exit 28; }
+[ "$answer" != late ] || { echo >> "$ANSWERS.log"; [ "$(wc -l < "$ANSWERS.log")" -gt 1 ] || { printf '\\n000'; exit 28; }; }
 [ "$answer" != 503 ] || { printf 'unavailable\\n503'; exit; }
 [ -n "$answer" ] || { printf '"Not Found"\\n404'; exit; }
 printf '{"version":"%s"}\\n200' "$answer"
@@ -84,6 +89,85 @@ printf '{"version":"%s"}\\n200' "$answer"
       "::error::the registry answered 503 for @blazetrails/added@latest: unavailable",
     );
     expect(stdout).toBe("");
+  });
+
+  it("asks again after a request that times out", async () => {
+    expect((await check("@blazetrails%2fadded/latest late\n")).code).toBe(0);
+  });
+
+  it.each([
+    ["before the headers", "stall"],
+    ["after the headers", "empty"],
+    ["within the body", "partial"],
+  ])("names the package whose requests all time out %s", async (_, answer) => {
+    const { code, stderr } = await check(`@blazetrails%2fadded/latest ${answer}\n`);
+    expect(code).toBe(1);
+    expect(stderr).toContain(
+      "::error::the registry answered nothing for @blazetrails/added@latest: ",
+    );
+  });
+});
+
+describe("release.yml's npm queries", () => {
+  interface Step {
+    run?: string;
+  }
+
+  const steps = async (job: string): Promise<Step[]> => {
+    const workflow = new URL("../.github/workflows/release.yml", import.meta.url);
+    return parseYaml(await readFile(workflow, "utf8")).jobs[job].steps;
+  };
+
+  it("give every `npm view` a timeout", async () => {
+    const runs = [...(await steps("publish")), ...(await steps("latest"))].map((s) => s.run ?? "");
+    const views = runs.join("\n").match(/^.*npm view .*$/gm)!;
+    expect(views).toHaveLength(2);
+    for (const view of views) expect(view).toMatch(/--fetch-timeout=\d+ --fetch-retries=\d/);
+  });
+
+  it.each([
+    ["moves latest", "", 0, ""],
+    [
+      "names the package whose alpha is never served",
+      "b",
+      1,
+      "::error::@x/b: alpha is unset after",
+    ],
+  ])("Point latest at the alpha %s", async (_, stalled, code, error) => {
+    const script = (await steps("latest")).find((s) => s.run?.includes("dist-tag add"))!.run!;
+    const result = await inTmp(
+      {
+        "bin/npm": `#!/bin/bash
+[ "$1" != view ] || [ "$2" = "@x/$STALLED" ] || echo 1.0.0-alpha2
+[ "$1" != dist-tag ] || echo "tagged $3"
+`,
+        "bin/sleep": "#!/bin/bash\n",
+        "latest.sh": script,
+        "a/package/package.json": JSON.stringify({ name: "@x/a" }),
+        "b/package/package.json": JSON.stringify({ name: "@x/b" }),
+      },
+      async (dir) => {
+        for (const name of ["a", "b"]) {
+          const from = path.join(dir, name);
+          await run("tar", ["czf", path.join(dir, `${name}.tgz`), "-C", from, "package"]);
+        }
+        return run("bash", ["latest.sh"], {
+          cwd: dir,
+          env: {
+            ...process.env,
+            PATH: `${path.join(dir, "bin")}:${process.env.PATH}`,
+            GITHUB_REF_NAME: "v1.0.0-alpha2",
+            STALLED: stalled,
+          },
+        }).then(
+          ({ stdout }) => ({ code: 0, stdout }),
+          ({ code, stdout }) => ({ code, stdout }),
+        );
+      },
+    );
+    expect(result.code).toBe(code);
+    expect(result.stdout).toContain("tagged @x/a@1.0.0-alpha2");
+    expect(result.stdout).toContain(error);
   });
 });
 

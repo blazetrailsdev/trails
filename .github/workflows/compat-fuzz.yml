@@ -50,16 +50,22 @@ jobs:
         with:
           name: compat-fuzz-db
           path: compat-fuzz.db
-      - name: Open an issue for a red scheduled run
-        if: ${{ failure() && github.event_name == 'schedule' }}
+      - name: Open, comment on or close the scheduled run's issue
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
+          TITLE: Scheduled compat-fuzz failed
+          STATUS: ${{ job.status }}
         run: |
-          title="Scheduled compat-fuzz failed"
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number -q '.[0].number')
-          if [ -n "$open" ]; then
-            gh issue comment "$open" -R "$GITHUB_REPOSITORY" --body "$url"
+          open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$TITLE\" in:title" --json number,title -q '.[] | select(.title == env.TITLE) | .number')
+          if [ "$STATUS" = "success" ]; then
+            for issue in $open; do
+              gh issue close "$issue" -R "$GITHUB_REPOSITORY" --comment "Green again: $url"
+            done
+          elif [ -n "$open" ]; then
+            gh issue comment "${open%%$'\n'*}" -R "$GITHUB_REPOSITORY" --body "$url"
           else
-            gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "$url"
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" --body "$url"
           fi

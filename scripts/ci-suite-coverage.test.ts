@@ -271,11 +271,12 @@ function gateRegex(name: string): RegExp {
  *  wakes that job on a website-only PR, which otherwise skips it. The
  *  step reuses the job's install and build instead of a job of its own.
  *  On a PR it fires on the step's own inputs only: examples/, the guides,
- *  the playground, the checker and browser-runtime, whose published
- *  types are its source. Any other package-source change does not
+ *  the playground, the checker, browser-runtime, whose published
+ *  types are its source, and the compilers' source. Any other package-source change does not
  *  fire it; the nightly widens it to packages/ (EXAMPLES_DEPS_RE). The step
  *  also runs, under the plan's `examples-on-types`, when the job's
- *  parity:types:unknown:ci step finds a package's public types changed.
+ *  parity:types:unknown:ci step finds the public types changed of a package
+ *  that scripts/guides-typecheck/loaded-packages.ts says a program loads.
  *  chat_affected (CHAT_RE / CHAT_DEPS_RE) does the same for the chat jobs.
  *
  *  TSE_COMPILER_RE
@@ -1306,12 +1307,16 @@ describe("CI runs every tooling test suite", () => {
     const step = job.steps.find((s: { name?: string }) => s.name === "Examples type check");
     expect(step.if).toContain("['build-and-typecheck'].steps.examples");
     expect(step.if).toContain(
-      "['build-and-typecheck'].steps['examples-on-types'] && steps.types.outputs.changed == 'true'",
+      "['build-and-typecheck'].steps['examples-on-types'] && steps.loaded.outputs.changed == 'true'",
     );
     expect(step.run).toBe("pnpm examples:typecheck");
     const types = job.steps.find((s: { id?: string }) => s.id === "types");
     expect(types.run).toBe('pnpm parity:types:unknown:ci --types-changed "$GITHUB_OUTPUT"');
-    expect(job.steps.indexOf(types)).toBeLessThan(job.steps.indexOf(step));
+    const loaded = job.steps.find((s: { id?: string }) => s.id === "loaded");
+    expect(loaded.env.PACKAGES).toBe("${{ steps.types.outputs.packages }}");
+    expect(loaded.run).toContain("scripts/guides-typecheck/loaded-packages.ts");
+    expect(job.steps.indexOf(types)).toBeLessThan(job.steps.indexOf(loaded));
+    expect(job.steps.indexOf(loaded)).toBeLessThan(job.steps.indexOf(step));
     expect(wf.jobs["examples-typecheck"]).toBeUndefined();
     const examples = gateRegex("EXAMPLES_RE");
     for (const path of [
@@ -2657,6 +2662,126 @@ describe("CI runs every tooling test suite", () => {
     expect((await runGate("packages/activerecord/lib/relation.ts")).comparison_affected).toBe(
       "true",
     );
+  });
+
+  const withGh = async (gh: string, script: string, env: Record<string, string>) => {
+    const dir = await mkdtemp(path.join(tmpdir(), "ci-gh-"));
+    await writeFile(path.join(dir, "gh"), `#!/bin/bash\n${gh}`, { mode: 0o755 });
+    const output = path.join(dir, "output");
+    await writeFile(output, "");
+    const result = await execFileAsync("bash", ["-e", "-c", script], {
+      env: {
+        ...process.env,
+        PATH: `${dir}:${process.env.PATH}`,
+        GITHUB_OUTPUT: output,
+        GITHUB_REPOSITORY: "o/r",
+        GITHUB_RUN_ID: "1",
+        GITHUB_RUN_ATTEMPT: "1",
+        GITHUB_SERVER_URL: "https://github.com",
+        ...env,
+      },
+    }).then(
+      ({ stdout }) => ({ code: 0, stdout }),
+      ({ code, stdout }) => ({ code, stdout }),
+    );
+    return { ...result, output: await readFile(output, "utf8") };
+  };
+
+  const SUPERSEDED =
+    "Canceling since a higher priority waiting request for ci-CI-refs/pull/1/merge exists";
+  const TIMED_OUT = "The job has exceeded the maximum execution time of 20m0s";
+  const BY_HAND = "The run was canceled by @someone.";
+
+  it.each([
+    ["a superseded draft", true, { lint: "cancelled" }, [SUPERSEDED], 0, true],
+    ["a superseded ready PR", false, { lint: "cancelled" }, [SUPERSEDED], 1, false],
+    [
+      "a superseded draft with a failure",
+      true,
+      { lint: "failure", a: "cancelled" },
+      [SUPERSEDED],
+      1,
+      true,
+    ],
+    [
+      "a superseded draft with a timeout",
+      true,
+      { lint: "cancelled" },
+      [SUPERSEDED, TIMED_OUT],
+      1,
+      true,
+    ],
+    ["a draft job past its time limit", true, { lint: "cancelled" }, [TIMED_OUT], 1, false],
+    [
+      "a draft job cancelled for no known reason",
+      true,
+      { lint: "cancelled" },
+      ["The operation was canceled."],
+      1,
+      false,
+    ],
+    ["a draft run cancelled by hand", true, { lint: "cancelled" }, [BY_HAND], 1, true],
+    ["a cancelled draft GitHub says nothing of", true, { lint: "cancelled" }, null, 1, false],
+    ["a green draft", true, { lint: "success" }, [], 0, false],
+    ["a draft lane skipped off the plan", true, { lint: "skipped" }, [], 1, false],
+  ] as const)("the CI roll-up on %s", async (_, draft, needs, annotations, code, runCancelled) => {
+    const { steps } = parseYaml(await readFile(CI_YML, "utf8")).jobs.ci;
+    const step = steps.find((s: { id?: string }) => s.id === "verdict");
+    const gh =
+      annotations === null
+        ? "exit 1\n"
+        : `case "$*" in
+  *check-runs/*) id=$(sed 's|.*check-runs/\\([0-9]*\\)/.*|\\1|' <<<"$*"); sed -n "\${id}p" <<'EOF'
+${annotations.join("\n")}
+EOF
+  ;;
+  *) seq ${annotations.length} ;;
+esac
+`;
+    const result = await withGh(gh, step.run, {
+      NEEDS_JSON: JSON.stringify(
+        Object.fromEntries(Object.entries(needs).map(([job, result]) => [job, { result }])),
+      ),
+      PLAN_LANES: "{}",
+      DOCS_ONLY: "false",
+      DRAFT: String(draft),
+      GITHUB_EVENT_NAME: "pull_request",
+    });
+    expect(result.code, result.stdout).toBe(code);
+    expect(result.output).toBe(`run_cancelled=${runCancelled ? "true" : ""}\n`);
+  });
+
+  it("lets only the check named `CI (draft)` pass when superseded", async () => {
+    const { name, steps } = parseYaml(await readFile(CI_YML, "utf8")).jobs.ci;
+    const { env } = steps.find((s: { id?: string }) => s.id === "verdict");
+    const draft = env.DRAFT.replace(/^\$\{\{ | \}\}$/g, "");
+    expect(name).toBe(`\${{ (${draft}) && 'CI (draft)' || 'CI' }}`);
+  });
+
+  it.each([
+    ["ci.yml", "ci", "Nightly CI failed"],
+    ["compat-fuzz.yml", "fuzz", "Scheduled compat-fuzz failed"],
+  ])("%s keeps one issue for its red scheduled runs", async (file, job, title) => {
+    const yml = await readFile(path.join(REPO_ROOT, ".github/workflows", file), "utf8");
+    const { steps } = parseYaml(yml).jobs[job];
+    const step = steps.find((s: { env?: { TITLE?: string } }) => s.env?.TITLE === title);
+    const calls = async (STATUS: string, open: string) => {
+      const gh = `[ "$2" = list ] && { printf '${open}'; exit; }\necho "$2 $3"\n`;
+      const { stdout } = await withGh(gh, step.run, { TITLE: title, STATUS });
+      return stdout.trim();
+    };
+    expect(await calls("failure", "")).toBe("create -R");
+    expect(await calls("failure", "7\\n5\\n")).toBe("comment 7");
+    expect(await calls("success", "7\\n5\\n")).toBe("close 7\nclose 5");
+    expect(await calls("success", "")).toBe("");
+  });
+
+  it("a cancelled nightly neither opens nor closes the issue", async () => {
+    const { steps } = parseYaml(await readFile(CI_YML, "utf8")).jobs.ci;
+    const step = steps.find((s: { env?: { TITLE?: string } }) => s.env?.TITLE);
+    expect(step.if).toContain("github.event.schedule == '0 7 * * *'");
+    expect(step.if).toContain("job.status != 'cancelled'");
+    expect(step.if).toContain("steps.verdict.outputs.run_cancelled != 'true'");
   });
 
   it("keeps KNOWN_UNRUN free of entries CI already runs", async () => {

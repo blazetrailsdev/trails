@@ -609,14 +609,16 @@ The "Examples type check" step of the `Build & Type Check` CI job runs
 runs when:
 
 - the diff touches the examples, the guides, the playground, the checker or
-  `browser-runtime`, a private package that publishes its source (`examples_affected`); or
-- the published types of a package changed. `pnpm parity:types:unknown:ci` compares the
+  `browser-runtime`, a private package that publishes its source (`examples_affected`);
+- the diff touches the source of a compiler: `trails-tsc`, `tsc-core`, `tse-compiler`, or
+  activerecord-cli's `type-virtualization` and `tsc-wrapper`. What they emit for an app's own
+  files changes no declaration (`examples_affected` too; their tests do not count); or
+- the published types of a package that one of these programs loads changed. `pnpm parity:types:unknown:ci` compares the
   emitted declarations and the `package.json` entry points with the base's
   (`changedTypes`, `packages/parity/lib/unknown-count.ts`). Only comments are left out: an
   app calls and overrides `@internal` members, and a `private` one can break it too.
-
-A change to what `trails-tsc`, `tsc-core` or `tse-compiler` emits for an app's own files
-changes no declaration, so only the nightly sees it.
+  `scripts/guides-typecheck/loaded-packages.ts` reads which packages the programs load from
+  their sources and the declarations those import.
 
 The nightly runs it after any change under `packages/`. An app is only an API consumer, so a
 type-only break in a package's published surface (an export, a declaration, a writer

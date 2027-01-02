@@ -1,7 +1,8 @@
-import { expect } from "vitest";
+import { beforeAll, expect } from "vitest";
 import { getAllByLabelText, getAllByRole } from "@testing-library/dom";
 import { JSDOM } from "jsdom";
 import { IntegrationTest, type TestResponse } from "@blazetrails/actionpack/testing";
+import { teardown } from "./helpers.js";
 import { Time } from "@blazetrails/date";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
@@ -233,4 +234,13 @@ rbModDefineMethod(IntegrationTest, "followRedirects", async function (this: Host
     url = location!;
     await this.get(url, { headers: this.requestHeaders() });
   }
+});
+
+beforeAll(async () => {
+  const t = new IntegrationTest("first request") as IntegrationTest & RouteHelpers;
+  await t.beforeSetup();
+  await t.get(t.newUserSessionPath());
+  t.assertResponse(":success");
+  expect(t.findButton("Log In")).toBeDefined();
+  await teardown(t);
 });

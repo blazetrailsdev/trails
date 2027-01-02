@@ -79,6 +79,7 @@
     "scripts/fixtures-compare/compare.test.ts",
     "scripts/generate-tzdata-abbreviations.test.ts",
     "scripts/generate-tzdata-isdst.test.ts",
+    "scripts/guides-typecheck/loaded-packages.test.ts",
     "scripts/guides-typecheck/readmes.test.ts",
     "scripts/layout/no-src.test.ts",
     "scripts/layout/server-path-closure.test.ts",

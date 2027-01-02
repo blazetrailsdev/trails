@@ -24,7 +24,7 @@ export function activeRecordEncryption(model: VersionedModel): void {
     it("is versioned with encrypted values", async () => {
       const [originalSupplier, originalName] = [record.supplier, record.name];
 
-      await record.updateBang({ supplier: "XYZ", name: "Avocado" });
+      await record.updateBang({ supplier: "X-Z", name: "Avocado" });
 
       expect(await record.versions.count()).toBe(2);
       expect(await record.versions.pluck("event")).toEqual(
@@ -32,7 +32,7 @@ export function activeRecordEncryption(model: VersionedModel): void {
       );
 
       const object = (await record.versions.last())!.object as Record<string, string>;
-      expect(JSON.stringify(object)).not.toContain("XYZ");
+      expect(JSON.stringify(object)).not.toContain("X-Z");
       expect(object.supplier).not.toBe(originalSupplier);
       expect(object.name).toBe(originalName);
       expect(JSON.parse(object.supplier)).toEqual(encrypted);
@@ -41,8 +41,8 @@ export function activeRecordEncryption(model: VersionedModel): void {
         string,
         string[]
       >;
-      expect(JSON.stringify(objectChanges)).not.toContain("XYZ");
-      expect(objectChanges.supplier).not.toEqual([originalSupplier, "XYZ"]);
+      expect(JSON.stringify(objectChanges)).not.toContain("X-Z");
+      expect(objectChanges.supplier).not.toEqual([originalSupplier, "X-Z"]);
       expect(objectChanges.name).toEqual([originalName, "Avocado"]);
       for (const supplier of objectChanges.supplier) {
         expect(JSON.parse(supplier)).toEqual(encrypted);
