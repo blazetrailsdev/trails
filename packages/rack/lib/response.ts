@@ -28,7 +28,7 @@ function downcaseKey(key: string): string {
 export function raiseOnAsyncClose(closing: unknown, method: string): void {
   if (!(closing instanceof Promise)) return;
   new Thread(() => closing);
-  throw new RuntimeError(`${method} cannot wait for a body whose close is async`);
+  throw new RuntimeError(`${method} cannot wait for a body whose each or close is async`);
 }
 
 export abstract class Helpers {
