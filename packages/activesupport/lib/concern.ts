@@ -56,7 +56,6 @@ export const Concern = {
     Object.defineProperty(base, "_dependencies", { value: [], writable: true, configurable: true });
   },
 
-  /** @inventedArm for — PERMANENT */
   appendFeatures(this: ConcernHost, base: AnyClass | ConcernHost): boolean | void {
     if (Object.hasOwn(base, "_dependencies")) {
       (base as ConcernHost)._dependencies!.push(this);
