@@ -14,6 +14,7 @@ import { Set } from "@blazetrails/ruby-compat/set";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { casecmp } from "@blazetrails/ruby-compat/string/case-mapping";
 import { isValidEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { ReservedKeyError } from "../errors.js";
 import { Flipper } from "../flipper.js";
 import type { FlipperInstance } from "../middleware/setup-env.js";
@@ -343,6 +344,6 @@ export class Action {
 
   /** @internal */
   private requestMediaType(): string {
-    return rbObjAsString(this.request.env["CONTENT_TYPE"]).split(";", 2)[0].trim();
+    return strip(rbObjAsString(this.request.env["CONTENT_TYPE"]).split(";", 2)[0]);
   }
 }

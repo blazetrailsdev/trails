@@ -1,11 +1,12 @@
 import type { Middleware } from "@blazetrails/actionpack";
+import { Base } from "@blazetrails/activerecord";
 import { Dependencies, Logger, Notifications } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { CONTENT_TYPE, MockRequest, type RackEnv, type RackResponse } from "@blazetrails/rack";
 import { Session } from "@blazetrails/rack-test";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { rbObjDig } from "@blazetrails/ruby-compat/hash";
-import { constSet } from "@blazetrails/ruby-compat/include";
+import { constSet, rbModAncestors } from "@blazetrails/ruby-compat/include";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { rbInspect, rbProcCall, TopLevel } from "@blazetrails/ruby-compat/object";
 import { env as ENV, setEnv, stdout } from "@blazetrails/ruby-compat/process-adapter";
@@ -27,6 +28,7 @@ import { DSL } from "../../lib/dsl.js";
 import "../../lib/engine.js";
 import type { FlipperOptions } from "../../lib/engine.js";
 import { Flipper as FlipperModule } from "../../lib/flipper.js";
+import { ActiveRecord } from "../../lib/model/active-record.js";
 import type { NamedCloudOptions, NamedConfiguration } from "../../lib/named-configuration.js";
 import type { NamedProxy } from "../../lib/named-proxy.js";
 import { TestHelp } from "../../lib/test-help.js";
@@ -768,6 +770,11 @@ describe("Flipper::Engine", () => {
       expect(ENV["FLIPPER_CLOUD_SYNC_SECRET"]).toEqual("credentials-secret");
       expect(Flipper.instance).toBeInstanceOf(CloudDSL);
     });
+  });
+
+  it("includes model methods", async () => {
+    await subject();
+    expect(rbModAncestors(Base)).toContain(ActiveRecord);
   });
 
   describe("config.actor_limit", () => {

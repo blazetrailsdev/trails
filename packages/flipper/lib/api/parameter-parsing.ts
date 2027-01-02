@@ -1,4 +1,11 @@
-import { Multipart, QueryParser, Rack, Utils, type Params, type RackEnv } from "@blazetrails/rack";
+import {
+  Multipart,
+  Rack,
+  Utils,
+  type Params,
+  type QueryParser,
+  type RackEnv,
+} from "@blazetrails/rack";
 import { deleteIf } from "@blazetrails/ruby-compat/hash";
 import { classModule, constDefined } from "@blazetrails/ruby-compat/include";
 import { isPlainHash, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -134,7 +141,7 @@ export class ParameterParsing {
 
   static parseNestedQuery(data: string): Record<string, unknown> {
     const parsed = Utils.parseNestedQuery(data);
-    const parts = data.split(QueryParser.DEFAULT_SEP);
+    const parts = data.split(Utils.DEFAULT_SEP);
     if (parts.length > 1) {
       Utils.parseNestedQuery(parts.reverse().join("&"));
     }

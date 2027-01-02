@@ -88,6 +88,14 @@ describe("Flipper::Api", () => {
     it.for<[string, () => RackEnv]>([
       ["a body over 1 MiB", () => json("/x", `{"a":"${"x".repeat(1024 * 1024)}"}`)],
       ["a gzip content encoding", () => json("/x", "{}", { HTTP_CONTENT_ENCODING: "gzip" })],
+      [
+        "a content type Ruby strips and an encoding it does not",
+        () =>
+          json("/x", "{}", {
+            CONTENT_TYPE: " application/json ;a",
+            HTTP_CONTENT_ENCODING: "identity\u00a0",
+          }),
+      ],
       ["malformed json", () => json("/x", "{")],
       ["a json array", () => json("/x", "[]")],
       ["a hash in the query and a string in the body", () => json("/x?a[b]=1", '{"a":"1"}')],

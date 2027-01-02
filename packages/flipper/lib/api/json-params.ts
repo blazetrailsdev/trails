@@ -6,7 +6,9 @@ import {
   type RackMiddleware,
   type RackResponse,
 } from "@blazetrails/rack";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { fetch } from "@blazetrails/ruby-compat/hash";
+import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { JSON } from "@blazetrails/ruby-compat/json";
 import {
   isPlainHash,
@@ -18,6 +20,7 @@ import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { casecmp } from "@blazetrails/ruby-compat/string/case-mapping";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { Flipper } from "../flipper.js";
 import { Typecast } from "../typecast.js";
 import { ErrorResponse, type Error } from "./error-response.js";
@@ -27,7 +30,14 @@ type Shape = typeof Object | typeof Array | typeof String;
 
 class InvalidRequestBody extends StandardError {}
 
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include`; the class/interface merge surfaces the mixin. */
+export interface JsonParams extends Pick<Included<typeof Utils>, "parseQuery" | "buildQuery"> {}
+
 export class JsonParams {
+  static {
+    include(this, Utils);
+  }
+
   static readonly CONTENT_TYPE = "CONTENT_TYPE";
   static readonly CONTENT_ENCODING = "HTTP_CONTENT_ENCODING";
   static readonly PATH_INFO = "PATH_INFO";
@@ -158,11 +168,10 @@ export class JsonParams {
     { strict }: { strict: boolean },
   ): ReturnType<typeof Utils.parseQuery> | null {
     try {
-      return Utils.parseQuery(data);
+      return this.parseQuery(data);
     } catch (e) {
       if (!(
-        ParameterParsing.errors().some((klass) => e instanceof klass) ||
-        e instanceof Utils.ArgumentError
+        ParameterParsing.errors().some((klass) => e instanceof klass) || e instanceof ArgumentError
       ))
         throw e;
       if (strict) throw new InvalidRequestBody(undefined, { cause: e });
@@ -177,7 +186,7 @@ export class JsonParams {
     { strict }: { strict: boolean },
   ): string | null {
     try {
-      return Utils.buildQuery(params);
+      return this.buildQuery(params);
     } catch (e) {
       if (!ParameterParsing.errors().some((klass) => e instanceof klass)) throw e;
       if (strict) throw new InvalidRequestBody(undefined, { cause: e });
@@ -248,7 +257,7 @@ export class JsonParams {
 
   /** @internal */
   private mediaType(env: RackEnv): string {
-    return rbObjAsString(env[JsonParams.CONTENT_TYPE]).split(";", 2)[0].trim();
+    return strip(rbObjAsString(env[JsonParams.CONTENT_TYPE]).split(";", 2)[0]);
   }
 
   /** @internal */
@@ -258,7 +267,7 @@ export class JsonParams {
 
   /** @internal */
   private isSupportedContentEncoding(env: RackEnv): boolean {
-    const contentEncoding = rbObjAsString(env[JsonParams.CONTENT_ENCODING]).trim().toLowerCase();
+    const contentEncoding = strip(rbObjAsString(env[JsonParams.CONTENT_ENCODING])).toLowerCase();
     return contentEncoding === "" || contentEncoding === "identity";
   }
 

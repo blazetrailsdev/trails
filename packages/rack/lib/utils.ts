@@ -27,6 +27,8 @@ export { STATUS_WITH_NO_ENTITY_BODY };
 export { ParameterTypeError, InvalidParameterError, QueryLimitError, ParamsTooDeepError };
 export { QueryParser, Params };
 
+export const DEFAULT_SEP = QueryParser.DEFAULT_SEP;
+
 let _defaultQueryParser = QueryParser.makeDefault(32);
 let _multipartFileLimit = 128;
 let _multipartTotalPartLimit = 4096;
