@@ -92,18 +92,14 @@ const IMPORT_TYPE =
 const OPTIONAL = /\([^()]*\)/;
 const TEMPORAL_FILE = "/__trails_openapi_temporal.d.ts";
 const TEMPORAL_LIB = `declare namespace Temporal {
-${[
-  "Duration",
-  "Instant",
-  "PlainDate",
-  "PlainDateTime",
-  "PlainMonthDay",
-  "PlainTime",
-  "PlainYearMonth",
-  "ZonedDateTime",
-]
-  .map((name) => `  type ${name} = string;`)
-  .join("\n")}
+  type Duration = string;
+  type Instant = string;
+  type PlainDate = string;
+  type PlainDateTime = string;
+  type PlainMonthDay = string;
+  type PlainTime = string;
+  type PlainYearMonth = string;
+  type ZonedDateTime = string;
 }`;
 const UNTYPED = new Set(["unknown", "any", "Record<string, unknown>", "Record<string, any>"]);
 
