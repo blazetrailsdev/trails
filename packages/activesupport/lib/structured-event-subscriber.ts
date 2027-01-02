@@ -1,3 +1,4 @@
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { isNone } from "@blazetrails/ruby-compat/enumerable";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { ActiveSupport } from "./active-support.js";
@@ -94,7 +95,9 @@ export class StructuredEventSubscriber extends Subscriber {
   }
 
   private handleEventError(name: unknown, error: Error): unknown {
-    return ActiveSupport.errorReporter.report(error, { source: name as string });
+    const reported = ActiveSupport.errorReporter.report(error, { source: name as string });
+    if (reported instanceof Promise) new Thread(() => reported);
+    return null;
   }
 }
 

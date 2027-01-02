@@ -569,8 +569,9 @@ export class ConnectionPool implements ReapablePool {
             if (conn.isInUse()) {
               conn.stealBang();
 
-              ActiveSupport.errorReporter.handle({ source: "active_record.connection_pool" }, () =>
-                this.checkin(conn),
+              await ActiveSupport.errorReporter.handle(
+                { source: "active_record.connection_pool" },
+                () => this.checkin(conn),
               );
             }
 
@@ -991,9 +992,9 @@ export class ConnectionPool implements ReapablePool {
             const error = new RuntimeError(
               "withConnectionSync borrowed a busy connection; its block must not go async",
             );
-            value.catch((reason: Error) => {
-              ActiveSupport.errorReporter.report(reason, { handled: true });
-            });
+            value.catch((reason: Error) =>
+              ActiveSupport.errorReporter.report(reason, { handled: true }),
+            );
             throw error;
           }
           return ensure(false, value);
@@ -1080,9 +1081,7 @@ export class ConnectionPool implements ReapablePool {
         const error = new RuntimeError(
           "Async :checkout callback on a synchronous connection lease",
         );
-        ran.catch((reason: Error) => {
-          ActiveSupport.errorReporter.report(reason, { handled: true });
-        });
+        ran.catch((reason: Error) => ActiveSupport.errorReporter.report(reason, { handled: true }));
         throw error;
       }
       conn._queryCache ||= this.queryCache;

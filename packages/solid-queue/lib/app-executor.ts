@@ -10,16 +10,17 @@ export const AppExecutor = {
     }
   },
 
-  handleThreadError(error: unknown): void {
+  handleThreadError(error: unknown): unknown {
     SolidQueue.instrument("thread_error", { error: error });
 
     if (SolidQueue.onThreadError) {
-      SolidQueue.onThreadError.call(undefined, error);
+      return SolidQueue.onThreadError.call(undefined, error);
     }
+    return null;
   },
 
   createThread<R>(
-    this: { name: string; handleThreadError(error: unknown): void },
+    this: { name: string; handleThreadError(error: unknown): unknown },
     block: () => R,
   ): Thread<Promise<R>> {
     return new Thread(async () => {
@@ -27,7 +28,7 @@ export const AppExecutor = {
       try {
         return await block();
       } catch (exception) {
-        this.handleThreadError(exception);
+        await this.handleThreadError(exception);
         throw exception;
       }
     });

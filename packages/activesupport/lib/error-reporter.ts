@@ -26,7 +26,7 @@ export interface ErrorSubscriber {
       context: ErrorContext;
       source: string;
     },
-  ): void;
+  ): void | Promise<void>;
 }
 
 type ErrorReporterLogger = { fatal(message?: string | (() => string)): unknown };
@@ -75,11 +75,16 @@ export class ErrorReporter {
     this.contextMiddlewares = new ErrorContextMiddlewareStack();
   }
 
-  handle<T>(...args: [fn: () => T]): T | null;
-  handle<T>(...args: [opts: HandleOptions, fn: () => T]): T | null;
-  handle<T>(...args: [...errorClasses: ErrorClass[], fn: () => T]): T | null;
-  handle<T>(...args: [...errorClasses: ErrorClass[], opts: HandleOptions, fn: () => T]): T | null;
-  handle<T>(...args: unknown[]): T | null {
+  /** @inventedArm if — PERMANENT */
+  handle<T>(...args: [fn: () => T]): T | null | Promise<Awaited<T> | null>;
+  handle<T>(...args: [opts: HandleOptions, fn: () => T]): T | null | Promise<Awaited<T> | null>;
+  handle<T>(
+    ...args: [...errorClasses: ErrorClass[], fn: () => T]
+  ): T | null | Promise<Awaited<T> | null>;
+  handle<T>(
+    ...args: [...errorClasses: ErrorClass[], opts: HandleOptions, fn: () => T]
+  ): T | null | Promise<Awaited<T> | null>;
+  handle<T>(...args: unknown[]): T | null | Promise<Awaited<T> | null> {
     const [errorClasses, opts, fn] = splitBlockArgs<HandleOptions, T>(args);
     const {
       severity = "warning",
@@ -88,10 +93,13 @@ export class ErrorReporter {
       source = ErrorReporter.DEFAULT_SOURCE,
     } = opts;
 
-    const rescue = (error: unknown): T | null => {
+    const rescue = (error: unknown): T | null | Promise<Awaited<T> | null> => {
       if (!rescues(errorClasses, error)) throw error;
-      this.report(error, { handled: true, severity, context, source });
-      return fallback != null && fallback !== false ? (fallback as () => T)() : null;
+      const reported = this.report(error, { handled: true, severity, context, source });
+      const value = () => (fallback != null && fallback !== false ? (fallback as () => T)() : null);
+      return reported instanceof Promise
+        ? (reported.then(value) as Promise<Awaited<T> | null>)
+        : value();
     };
     try {
       const result = fn();
@@ -101,17 +109,25 @@ export class ErrorReporter {
     }
   }
 
-  record<T>(...args: [fn: () => T]): T;
-  record<T>(...args: [opts: RecordOptions, fn: () => T]): T;
-  record<T>(...args: [...errorClasses: ErrorClass[], fn: () => T]): T;
-  record<T>(...args: [...errorClasses: ErrorClass[], opts: RecordOptions, fn: () => T]): T;
-  record<T>(...args: unknown[]): T {
+  /** @inventedArm if — PERMANENT */
+  record<T>(...args: [fn: () => T]): T | Promise<Awaited<T>>;
+  record<T>(...args: [opts: RecordOptions, fn: () => T]): T | Promise<Awaited<T>>;
+  record<T>(...args: [...errorClasses: ErrorClass[], fn: () => T]): T | Promise<Awaited<T>>;
+  record<T>(
+    ...args: [...errorClasses: ErrorClass[], opts: RecordOptions, fn: () => T]
+  ): T | Promise<Awaited<T>>;
+  record<T>(...args: unknown[]): T | Promise<Awaited<T>> {
     const [errorClasses, opts, fn] = splitBlockArgs<RecordOptions, T>(args);
     const { severity = "error", context = {}, source = ErrorReporter.DEFAULT_SOURCE } = opts;
 
-    const rescue = (error: unknown): never => {
+    const rescue = (error: unknown): Promise<never> => {
       if (!rescues(errorClasses, error)) throw error;
-      this.report(error, { handled: false, severity, context, source });
+      const reported = this.report(error, { handled: false, severity, context, source });
+      if (reported instanceof Promise) {
+        return reported.then(() => {
+          throw error;
+        });
+      }
       throw error;
     };
     try {
@@ -129,7 +145,7 @@ export class ErrorReporter {
       context = {},
       source = ErrorReporter.DEFAULT_SOURCE,
     }: { severity?: ErrorSeverity; context?: ErrorContext; source?: string } = {},
-  ): null {
+  ): null | Promise<null> {
     if (typeof error === "string") error = new RuntimeError(error);
 
     if (this.debugMode) {
@@ -176,6 +192,7 @@ export class ErrorReporter {
     return this.contextMiddlewares.use(middleware);
   }
 
+  /** @inventedArm if — PERMANENT */
   report(
     error: Error,
     {
@@ -189,8 +206,11 @@ export class ErrorReporter {
       context?: ErrorContext | null;
       source?: string;
     } = {},
-  ): null {
-    if ((error as unknown as Record<symbol, unknown>)?.[TRAILS_ERROR_REPORTED] !== undefined)
+  ): null | Promise<null> {
+    if (
+      (error as unknown as Record<symbol, unknown>)?.[TRAILS_ERROR_REPORTED] !== undefined ||
+      pendingErrors.has(error)
+    )
       return null;
     if (!(error instanceof Error)) {
       throw new ArgumentError(`Reported error must be an Exception, got: ${rbInspect(error)}`);
@@ -212,33 +232,60 @@ export class ErrorReporter {
     });
 
     const disabledSubscribers =
-      IsolatedExecutionState.get<Array<ErrorSubscriber | ErrorSubscriberClass>>(this);
-    for (const subscriber of this.subscribers) {
-      try {
-        if (!disabledSubscribers?.some((s) => caseEquals(s, subscriber))) {
-          subscriber.report(error, { handled, severity, context: fullContext, source });
-        }
-      } catch (subscriberError) {
-        if (this.logger) {
-          this.logger.fatal(
-            `Error subscriber raised an error: ${(subscriberError as Error).message} (${(subscriberError as Error).name})\n` +
-              ((subscriberError as Error).stack ?? ""),
-          );
-        } else {
-          throw subscriberError;
+      IsolatedExecutionState.get<Array<ErrorSubscriber | ErrorSubscriberClass>>(this)?.slice();
+    const rescue = (subscriberError: unknown): void => {
+      if (this.logger) {
+        this.logger.fatal(
+          `Error subscriber raised an error: ${(subscriberError as Error).message} (${(subscriberError as Error).name})\n` +
+            ((subscriberError as Error).stack ?? ""),
+        );
+      } else {
+        throw subscriberError;
+      }
+    };
+    const eachSubscriber = (subscribers: ErrorSubscriber[]): void | Promise<void> => {
+      for (const [i, subscriber] of subscribers.entries()) {
+        try {
+          if (!disabledSubscribers?.some((s) => caseEquals(s, subscriber))) {
+            const reported = subscriber.report(error, {
+              handled,
+              severity,
+              context: fullContext,
+              source,
+            });
+            if (typeof reported?.then === "function") {
+              const rest = subscribers.slice(i + 1);
+              return Promise.resolve(reported)
+                .catch(rescue)
+                .then(() => eachSubscriber(rest));
+            }
+          }
+        } catch (subscriberError) {
+          rescue(subscriberError);
         }
       }
-    }
-
-    let marked: unknown = error;
-    while (marked != null) {
-      if (!Object.isFrozen(marked)) {
+    };
+    const eachCause = (block: (error: object) => void): null => {
+      let marked: unknown = error;
+      while (marked != null) {
+        if (!Object.isFrozen(marked)) block(marked);
+        marked = (marked as { cause?: unknown }).cause;
+      }
+      return null;
+    };
+    const mark = (): null =>
+      eachCause((marked) => {
         (marked as Record<symbol, unknown>)[TRAILS_ERROR_REPORTED] = true;
-      }
-      marked = (marked as { cause?: unknown }).cause;
-    }
+      });
 
-    return null;
+    const reported = eachSubscriber(this.subscribers);
+    if (reported instanceof Promise) {
+      eachCause((marked) => pendingErrors.add(marked));
+      return reported.then(mark).finally(() => {
+        eachCause((marked) => pendingErrors.delete(marked));
+      });
+    }
+    return mark();
   }
 
   private ensureBacktrace(error: Error): void {
@@ -319,6 +366,8 @@ export interface RecordOptions {
 }
 
 const TRAILS_ERROR_REPORTED = Symbol.for("__trails_error_reported");
+
+const pendingErrors = new WeakSet<object>();
 
 function caseEquals(subscriber: unknown, s: unknown): boolean {
   if (typeof subscriber === "function") return s instanceof (subscriber as ErrorSubscriberClass);

@@ -419,6 +419,7 @@ file. Read the one a task or a citation names.
 - [Every promise has an owner; async `initialize` is an awaited `static new` (RFC 0234)](docs/porting/promises.md#every-promise-has-an-owner-async-initialize-is-an-awaited-static-new-rfc-0234)
 - [A thread-local block stack forks per async block (`IsolatedExecutionState.fork`)](docs/porting/promises.md#a-thread-local-block-stack-forks-per-async-block-isolatedexecutionstatefork)
 - [A block that may return a promise is checked inline (`instanceof Promise`)](docs/porting/promises.md#a-block-that-may-return-a-promise-is-checked-inline-instanceof-promise)
+- [An error subscriber may be async, and `report` is then awaited (`ErrorReporter#report`)](docs/porting/promises.md#an-error-subscriber-may-be-async-errorreporterreport)
 - [A `direct` block may be async (`CustomUrlHelper#call`)](docs/porting/promises.md#a-direct-block-may-be-async-customurlhelpercall)
 - [Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)](docs/porting/visibility.md#method-visibility-is-compile-time-only-moduleprivate-basic_obj_respond_tos-pub)
 - [Ruby Strings are JS string primitives (no mutable String carrier)](docs/porting/strings.md#ruby-strings-are-js-string-primitives-no-mutable-string-carrier)

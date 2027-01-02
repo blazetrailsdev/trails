@@ -17,7 +17,11 @@ export const Execution = {
       } catch (exception) {
         const errorHandler = this.errorHandler;
         if (errorHandler != null) {
-          rbProcCall(errorHandler, { method: "async", exception: exception, returning: null });
+          await rbProcCall(errorHandler, {
+            method: "async",
+            exception: exception,
+            returning: null,
+          });
         }
       }
     });

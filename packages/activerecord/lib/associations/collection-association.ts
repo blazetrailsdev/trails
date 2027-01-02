@@ -44,9 +44,9 @@ export abstract class CollectionAssociation extends Association {
     } else {
       const replaced = this.replaceOnTarget(record, true, { replace: true, inversing: true });
       if (isThenable(replaced)) {
-        replaced.catch((error: Error) => {
-          ActiveSupport.errorReporter.report(error, { handled: true });
-        });
+        replaced.catch((error: Error) =>
+          ActiveSupport.errorReporter.report(error, { handled: true }),
+        );
       }
     }
   }
@@ -525,9 +525,9 @@ export abstract class CollectionAssociation extends Association {
     if (this.isStaleTarget()) {
       const reloaded = this.reload();
       if (reloaded instanceof Promise) {
-        reloaded.catch((error: Error) => {
-          ActiveSupport.errorReporter.report(error, { handled: true });
-        });
+        reloaded.catch((error: Error) =>
+          ActiveSupport.errorReporter.report(error, { handled: true }),
+        );
       }
     }
 

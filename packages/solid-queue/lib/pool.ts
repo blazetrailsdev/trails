@@ -97,7 +97,7 @@ export class Pool {
       await this.wrapInAppExecutor(() => execution.perform());
     } catch (error) {
       this.handleUnrecoverableError(error);
-      this.handleThreadError(error);
+      await this.handleThreadError(error);
     } finally {
       await this.restoreCapacity();
     }
@@ -136,5 +136,5 @@ export interface Pool {
   waitForTermination(timeout?: number | null): Promise<unknown>;
   createThread<R>(block: () => R | Promise<R>): Thread<Promise<R>>;
   wrapInAppExecutor<T>(block: () => T): T;
-  handleThreadError(error: unknown): void;
+  handleThreadError(error: unknown): unknown;
 }

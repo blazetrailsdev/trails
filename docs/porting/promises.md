@@ -110,6 +110,28 @@ path and template it swaps around a template
 (`vendor/rails/v8.1.4.1/actionview/lib/action_view/base.rb:264-285`), so two
 renders of one view in one `Promise.all` do not write into each other.
 
+## An error subscriber may be async (`ErrorReporter#report`)
+
+`ActiveSupport::ErrorReporter#report`
+(`vendor/rails/v8.1.4.1/activesupport/lib/active_support/error_reporter.rb`)
+finishes each subscriber before it calls the next, and a subscriber that writes
+to a database or sends over HTTP answers a promise in trails. So `report`
+answers `null`, or a `Promise<null>` when a subscriber answered a promise, and
+**the caller awaits it**. `unexpected`, `handle`, `record` and a synchronous
+`ExecutionWrapper.wrap` answer a promise in the same case. A rejection is
+rescued as a raise is: logged with a logger, re-raised without one.
+
+A caller Rails keeps synchronous, and whose answer cannot be a promise
+(`Type::Json#deserialize`, a deprecation behavior, a log subscriber), checks
+inline and gives the promise to a ruby-compat `Thread`:
+
+```ts
+const reported = ActiveSupport.errorReporter.report(e, { source });
+if (reported instanceof Promise) new Thread(() => reported);
+```
+
+Ruled by the operator on 2027-01-01.
+
 ## A `direct` block may be async (`CustomUrlHelper#call`)
 
 A Rails URL block reads an association where it stands

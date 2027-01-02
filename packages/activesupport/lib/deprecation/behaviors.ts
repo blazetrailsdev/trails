@@ -1,3 +1,4 @@
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { excSetBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
 import { wrap } from "../core-ext/array/wrap.js";
 import { currentErrorReporter } from "../error-reporter.js";
@@ -63,7 +64,8 @@ export const DEFAULT_BEHAVIORS: Readonly<Record<DeprecationBehavior, Deprecation
         error,
         callstack.map((l) => String(l)),
       );
-      currentErrorReporter.report(error);
+      const reported = currentErrorReporter.report(error);
+      if (reported instanceof Promise) new Thread(() => reported);
     },
   };
 

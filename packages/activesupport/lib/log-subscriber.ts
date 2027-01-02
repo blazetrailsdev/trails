@@ -1,3 +1,4 @@
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { currentErrorReporter } from "./error-reporter.js";
 import { Subscriber } from "./subscriber.js";
 import type { Event } from "./notifications/instrumenter.js";
@@ -230,7 +231,8 @@ export class LogSubscriber extends Subscriber {
   }
 
   private _logException(name: string, e: Error): boolean | null {
-    currentErrorReporter.report(e, { source: name });
+    const reported = currentErrorReporter.report(e, { source: name });
+    if (reported instanceof Promise) new Thread(() => reported);
 
     const l = this.logger;
     if (l) {

@@ -47,47 +47,47 @@ describe("ErrorReporterTest", () => {
     error = new Error("Oops");
   });
 
-  it("receives the execution context", () => {
+  it("receives the execution context", async () => {
     reporter.setContext({ section: "admin" });
     const error = new Error("Oops");
-    reporter.report(error, { handled: true });
+    await reporter.report(error, { handled: true });
     expect(subscriber.events).toEqual([
       [error, true, "warning", "application", { section: "admin" }],
     ]);
   });
 
-  it("passed context has priority over the execution context", () => {
+  it("passed context has priority over the execution context", async () => {
     reporter.setContext({ section: "admin" });
     const error = new Error("Oops");
-    reporter.report(error, { handled: true, context: { section: "public" } });
+    await reporter.report(error, { handled: true, context: { section: "public" } });
     expect(subscriber.events).toEqual([
       [error, true, "warning", "application", { section: "public" }],
     ]);
   });
 
-  it("passed source is forwarded", () => {
+  it("passed source is forwarded", async () => {
     const error = new Error("Oops");
-    reporter.report(error, { handled: true, source: "my_gem" });
+    await reporter.report(error, { handled: true, source: "my_gem" });
     expect(subscriber.events).toEqual([[error, true, "warning", "my_gem", {}]]);
   });
 
-  it("#disable allow to skip a subscriber", () => {
-    reporter.disable(subscriber, () => {
-      reporter.report(new Error("Oops"), { handled: true });
+  it("#disable allow to skip a subscriber", async () => {
+    await reporter.disable(subscriber, async () => {
+      await reporter.report(new Error("Oops"), { handled: true });
     });
     expect(subscriber.events).toEqual([]);
   });
 
-  it("#disable allow to skip a subscribers per class", () => {
-    reporter.disable(ErrorSubscriber, () => {
-      reporter.report(new Error("Oops"), { handled: true });
+  it("#disable allow to skip a subscribers per class", async () => {
+    await reporter.disable(ErrorSubscriber, async () => {
+      await reporter.report(new Error("Oops"), { handled: true });
     });
     expect(subscriber.events).toEqual([]);
   });
 
-  it("#handle swallow and report any unhandled error", () => {
+  it("#handle swallow and report any unhandled error", async () => {
     const error = new Error("Oops");
-    reporter.handle(() => {
+    await reporter.handle(() => {
       throw error;
     });
     expect(subscriber.events).toEqual([[error, true, "warning", "application", {}]]);
@@ -111,9 +111,9 @@ describe("ErrorReporterTest", () => {
     expect(subscriber.events).toEqual([]);
   });
 
-  it("#handle swallows and reports matching errors", () => {
+  it("#handle swallows and reports matching errors", async () => {
     const error = new RangeError("Oops");
-    reporter.handle(TypeError, RangeError, () => {
+    await reporter.handle(TypeError, RangeError, () => {
       throw error;
     });
     expect(subscriber.events).toEqual([[error, true, "warning", "application", {}]]);
@@ -200,13 +200,13 @@ describe("ErrorReporterTest", () => {
     expect(subscriber.events).toEqual([[error, false, "error", "application", {}]]);
   });
 
-  it("#report assigns a backtrace if it's missing", () => {
+  it("#report assigns a backtrace if it's missing", async () => {
     const error = new Error("Oops");
     delete (error as { stack?: string }).stack;
     expect(error.stack).toBeUndefined();
     expect(error.stack?.split("\n").slice(1)).toBeUndefined();
 
-    reporter.report(error);
+    await reporter.report(error);
 
     const __FILE__ = getPath().fileURLToPath!(import.meta.url);
     expect(excBacktrace(error)![0].startsWith(__FILE__)).toBeTruthy();
@@ -214,14 +214,14 @@ describe("ErrorReporterTest", () => {
   });
 
   // PERMANENT-SKIP: JS has no `$!`, so a raise inside `report` cannot read the exception its caller is rescuing (packages/actionpack/CLAUDE.md, "`$!` is passed explicitly").
-  it.skip("#report assigns a cause if it's missing", () => {
+  it.skip("#report assigns a cause if it's missing", async () => {
     try {
       throw new RuntimeError("the original cause");
     } catch (cause) {
       const newError = new Error("A new error that should wrap the StandardError");
       assertNil(newError.cause);
 
-      reporter.report(newError);
+      await reporter.report(newError);
 
       assertSame(cause, newError.cause);
     }
@@ -255,8 +255,8 @@ describe("ErrorReporterTest", () => {
   it("#unexpected re-raise errors in development and test", async () => {
     reporter.debugMode = true;
     const error = new RuntimeError("Oops");
-    const raisedError = await assertRaises([ErrorReporter.UnexpectedError], {}, () => {
-      reporter.unexpected(error);
+    const raisedError = await assertRaises([ErrorReporter.UnexpectedError], {}, async () => {
+      await reporter.unexpected(error);
     });
     expect(raisedError.message).toContain("RuntimeError: Oops");
     assertNotNil(raisedError.cause);
@@ -264,26 +264,26 @@ describe("ErrorReporterTest", () => {
     expect(raisedError.stack!.split("\n")[1]).toContain(`${import.meta.url.split("/").pop()}`);
   });
 
-  it("can have multiple subscribers", () => {
+  it("can have multiple subscribers", async () => {
     const secondSubscriber = new ErrorSubscriber();
     reporter.subscribe(secondSubscriber);
 
     const error = new Error("Oops");
-    reporter.report(error, { handled: true });
+    await reporter.report(error, { handled: true });
 
     expect(subscriber.events.length).toBe(1);
     expect(secondSubscriber.events.length).toBe(1);
   });
 
-  it("can unsubscribe", () => {
+  it("can unsubscribe", async () => {
     const secondSubscriber = new ErrorSubscriber();
     reporter.subscribe(secondSubscriber);
 
-    reporter.report(new Error("Oops"), { handled: true });
+    await reporter.report(new Error("Oops"), { handled: true });
 
     reporter.unsubscribe(secondSubscriber);
 
-    reporter.report(new Error("Oops 2"), { handled: true });
+    await reporter.report(new Error("Oops 2"), { handled: true });
 
     expect(subscriber.events.length).toBe(2);
     expect(secondSubscriber.events.length).toBe(1);
@@ -291,27 +291,27 @@ describe("ErrorReporterTest", () => {
     reporter.subscribe(secondSubscriber);
     reporter.unsubscribe(ErrorSubscriber);
 
-    reporter.report(new Error("Oops 3"), { handled: true });
+    await reporter.report(new Error("Oops 3"), { handled: true });
 
     expect(subscriber.events.length).toBe(2);
     expect(secondSubscriber.events.length).toBe(1);
   });
 
-  it("handled errors default to :warning severity", () => {
-    reporter.report(error, { handled: true });
+  it("handled errors default to :warning severity", async () => {
+    await reporter.report(error, { handled: true });
     expect(subscriber.events[0][2]).toBe("warning");
   });
 
-  it("unhandled errors default to :error severity", () => {
-    reporter.report(error, { handled: false });
+  it("unhandled errors default to :error severity", async () => {
+    await reporter.report(error, { handled: false });
     expect(subscriber.events[0][2]).toBe("error");
   });
 
-  it("errors be reported with valid severity", () => {
-    ErrorReporter.SEVERITIES.forEach((severity) => {
-      reporter.report(new Error(), { severity });
+  it("errors be reported with valid severity", async () => {
+    for (const severity of ErrorReporter.SEVERITIES) {
+      await reporter.report(new Error(), { severity });
       expect(subscriber.events.at(-1)![2]).toBe(severity);
-    });
+    }
   });
 
   it("errors with invalid severity raise", () => {
@@ -321,21 +321,21 @@ describe("ErrorReporterTest", () => {
   });
 
   it("report raises if passed an argument that is not an Exception", async () => {
-    const error = await assertRaises([ArgumentError], {}, () => {
-      reporter.report(new Object() as Error);
+    const error = await assertRaises([ArgumentError], {}, async () => {
+      await reporter.report(new Object() as Error);
     });
     expect(error.message).toContain("Reported error must be an Exception");
   });
 
   it("report raises if passed a String", async () => {
-    const error = await assertRaises([ArgumentError], {}, () => {
-      reporter.report("An error message" as unknown as Error);
+    const error = await assertRaises([ArgumentError], {}, async () => {
+      await reporter.report("An error message" as unknown as Error);
     });
     expect(error.message).toContain("Reported error must be an Exception");
   });
 
-  it("report accepts context as nil", () => {
-    reporter.report(error, { context: null });
+  it("report accepts context as nil", async () => {
+    await reporter.report(error, { context: null });
     expect(subscriber.events.at(-1)![4]).toEqual({});
   });
 
@@ -344,17 +344,17 @@ describe("ErrorReporterTest", () => {
       () => subscriber.events.length,
       +1,
       null,
-      () => {
-        reporter.report(error, { handled: false });
+      async () => {
+        await reporter.report(error, { handled: false });
       },
     );
 
     await assertNoDifference(
       () => subscriber.events.length,
       null,
-      () => {
+      async () => {
         for (let i = 0; i < 3; i++) {
-          reporter.report(error, { handled: false });
+          await reporter.report(error, { handled: false });
         }
       },
     );
@@ -369,17 +369,17 @@ describe("ErrorReporterTest", () => {
       () => subscriber.events.length,
       +1,
       null,
-      () => {
-        reporter.report(error, { handled: false });
+      async () => {
+        await reporter.report(error, { handled: false });
       },
     );
 
     await assertNoDifference(
       () => subscriber.events.length,
       null,
-      () => {
+      async () => {
         for (let i = 0; i < 3; i++) {
-          reporter.report((error.cause as Error).cause as Error, { handled: false });
+          await reporter.report((error.cause as Error).cause as Error, { handled: false });
         }
       },
     );
@@ -390,8 +390,8 @@ describe("ErrorReporterTest", () => {
       () => subscriber.events.length,
       +1,
       null,
-      () => {
-        reporter.report(Object.freeze(error), { handled: false });
+      async () => {
+        await reporter.report(Object.freeze(error), { handled: false });
       },
     );
   });
@@ -402,18 +402,18 @@ describe("ErrorReporterTest", () => {
     expect(() => reporter.report(error, { handled: true })).toThrow(FailingErrorSubscriber.Error);
   });
 
-  it("subscriber errors are logged if a logger is set", () => {
+  it("subscriber errors are logged if a logger is set", async () => {
     const subscriberError = new FailingErrorSubscriber.Error("Big Oopsie");
     reporter.subscribe(new FailingErrorSubscriber(subscriberError));
     const log: string[] = [];
     reporter.logger = { fatal: (message) => log.push(String(message)) };
-    reporter.report(error, { handled: true });
+    await reporter.report(error, { handled: true });
 
     const expected = "Error subscriber raised an error: Big Oopsie (FailingErrorSubscriber::Error)";
     expect(log[0].split("\n")[0]).toBe(expected);
   });
 
-  it("error context middleware can mutate context hash", () => {
+  it("error context middleware can mutate context hash", async () => {
     const middleware = (_: Error, { context }: { context: ErrorContext }) => ({
       ...context,
       foo: "bar",
@@ -422,7 +422,7 @@ describe("ErrorReporterTest", () => {
     const error = new ArgumentError("Oops");
 
     reporter.addMiddleware(middleware);
-    reporter.report(error);
+    await reporter.report(error);
 
     expect(subscriber.events).toEqual([[error, true, "warning", "application", { foo: "bar" }]]);
   });
@@ -433,28 +433,28 @@ describe("ErrorReporterTest", () => {
     }
   }
 
-  it("can have multiple error context middlewares", () => {
+  it("can have multiple error context middlewares", async () => {
     reporter.addMiddleware((_, { context }) => ({ ...context, foo: "bar" }));
     reporter.addMiddleware(new MyErrorContextMiddleware());
 
     const error = new ArgumentError("Oops");
-    reporter.report(error);
+    await reporter.report(error);
 
     expect(subscriber.events).toEqual([
       [error, true, "warning", "application", { foo: "bar", bar: "baz" }],
     ]);
   });
 
-  it("last error context middleware to update a key wins", () => {
+  it("last error context middleware to update a key wins", async () => {
     reporter.addMiddleware((_, { context }) => ({ ...context, foo: "bar" }));
     reporter.addMiddleware((_, { context }) => ({ ...context, foo: "baz" }));
     const error = new ArgumentError("Oops");
-    reporter.report(error);
+    await reporter.report(error);
 
     expect(subscriber.events).toEqual([[error, true, "warning", "application", { foo: "baz" }]]);
   });
 
-  it("error context middleware receives same parameters as #report", () => {
+  it("error context middleware receives same parameters as #report", async () => {
     const reportedError = new ArgumentError("Oops");
     reporter.addMiddleware((error, { context, handled, severity, source }) => {
       expect(error).toBe(reportedError);
@@ -466,7 +466,7 @@ describe("ErrorReporterTest", () => {
       return { ...context, foo: "bar" };
     });
 
-    reporter.report(reportedError);
+    await reporter.report(reportedError);
 
     expect(subscriber.events).toEqual([
       [reportedError, true, "warning", "application", { foo: "bar" }],

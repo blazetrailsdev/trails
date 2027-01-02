@@ -7,7 +7,7 @@ interface InterruptibleHost {
   _queue?: Queue<boolean>;
   queue(): Queue<boolean>;
   interrupt(): Promise<void>;
-  handleThreadError(error: unknown): void;
+  handleThreadError(error: unknown): unknown;
 }
 
 export const Interruptible = {
@@ -30,7 +30,7 @@ export const Interruptible = {
         `Interruptible#interruptible_sleep - ${(e as Error).constructor.name}: ${(e as Error).message}`,
       );
       wrappedException.stack = (e as Error).stack;
-      this.handleThreadError(wrappedException);
+      await this.handleThreadError(wrappedException);
     }
 
     return null;

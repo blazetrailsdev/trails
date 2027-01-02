@@ -116,7 +116,7 @@ export class SSRRenderer {
     if (this._configuration.onSsrError) {
       await this._configuration.onSsrError(error, this._page as unknown as Record<string, unknown>);
     } else if (!rtest(this._configuration.ssrRaiseOnError)) {
-      this.reportError(error);
+      await this.reportError(error);
     }
 
     if (rtest(this._configuration.ssrRaiseOnError)) throw error;
@@ -128,7 +128,7 @@ export class SSRRenderer {
    * @internal
    * @missingRailsCall new — PERMANENT
    */
-  private reportError(error: SSRError): void {
+  private async reportError(error: SSRError): Promise<void> {
     if (!rbObjRespondTo(Trails, "error")) return;
 
     const context = {
@@ -138,7 +138,7 @@ export class SSRRenderer {
       ssrStack: error.stack,
       ssrSourceLocation: error.sourceLocation,
     };
-    Trails.error.report(error, {
+    await Trails.error.report(error, {
       handled: true,
       context: Object.fromEntries(Object.entries(context).filter(([, value]) => value != null)),
       source: "inertia_rails",

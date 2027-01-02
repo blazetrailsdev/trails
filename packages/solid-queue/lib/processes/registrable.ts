@@ -1,3 +1,4 @@
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { RecordNotFound } from "@blazetrails/activerecord";
 import { compact, included, isPresent } from "@blazetrails/activesupport";
 import { TimerTask } from "@blazetrails/ruby-compat/concurrent/timer-task";
@@ -17,7 +18,7 @@ interface RegistrableHost {
   supervisor?: unknown;
   metadata(): Promise<Record<string, unknown>>;
   wrapInAppExecutor<T>(block: () => T): T;
-  handleThreadError(error: unknown): void;
+  handleThreadError(error: unknown): unknown;
   heartbeat(): Promise<void>;
   isPresumedDead(): boolean;
   stopToBeReplaced(): Promise<void>;
@@ -79,7 +80,10 @@ export class Registrable {
     );
 
     this._heartbeatTask.addObserver((_, __, error) => {
-      if (error != null) this.handleThreadError(error);
+      if (error != null) {
+        const handled = this.handleThreadError(error);
+        if (handled instanceof Promise) new Thread(() => handled);
+      }
     });
 
     this._heartbeatTask.execute();

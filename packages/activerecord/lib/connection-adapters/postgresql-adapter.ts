@@ -469,7 +469,7 @@ export class PostgreSQLAdapter
   performQuery = pgPerformQuery;
 
   /** @internal */
-  declare handleWarnings: (result: unknown, sql: string) => void;
+  declare handleWarnings: (result: unknown, sql: string) => Promise<void>;
 
   async supportsInsertConflictTarget(): Promise<boolean> {
     return await this.supportsInsertOnConflict();

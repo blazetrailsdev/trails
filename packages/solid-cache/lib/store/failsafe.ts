@@ -49,8 +49,15 @@ export const Failsafe = {
       return await block();
     } catch (error) {
       if (!TRANSIENT_ACTIVE_RECORD_ERRORS.some((klass) => error instanceof klass)) throw error;
-      ActiveSupport.errorReporter?.report(error as Error, { handled: true, severity: "warning" });
-      this.errorHandler?.({ method: method, exception: error as Error, returning: returning });
+      await ActiveSupport.errorReporter?.report(error as Error, {
+        handled: true,
+        severity: "warning",
+      });
+      await this.errorHandler?.({
+        method: method,
+        exception: error as Error,
+        returning: returning,
+      });
       return returning;
     }
   },

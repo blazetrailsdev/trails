@@ -1132,7 +1132,7 @@ WHERE fk.referenced_column_name IS NOT NULL
       if (this.isWarningIgnored(warning as unknown as { level?: string; message: string }))
         continue;
 
-      dbWarningsAction()!.call(this, warning);
+      await dbWarningsAction()!.call(this, warning);
     }
   }
 

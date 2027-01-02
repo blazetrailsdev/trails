@@ -221,7 +221,7 @@ export class EventReporter {
               try {
                 await matched;
               } catch (error) {
-                currentErrorReporter.report(error as Error, { handled: true });
+                await currentErrorReporter.report(error as Error, { handled: true });
               }
             });
             throw new ArgumentError("an event filter must answer synchronously");
@@ -235,7 +235,7 @@ export class EventReporter {
             try {
               await emitted;
             } catch (error) {
-              currentErrorReporter.report(error as Error, { handled: true });
+              await currentErrorReporter.report(error as Error, { handled: true });
             }
           });
           throw new ArgumentError("an event subscriber's emit must answer synchronously");
@@ -245,7 +245,8 @@ export class EventReporter {
         if (this.isRaiseOnError()) {
           throw subscriberError;
         } else {
-          currentErrorReporter.report(subscriberError, { handled: true });
+          const reported = currentErrorReporter.report(subscriberError, { handled: true });
+          if (reported instanceof Promise) new Thread(() => reported);
         }
       }
     }
@@ -369,7 +370,8 @@ export class EventReporter {
     if (this.isRaiseOnError()) {
       throw new ArgumentError(message);
     } else {
-      currentErrorReporter.report(new ArgumentError(message), { handled: true });
+      const reported = currentErrorReporter.report(new ArgumentError(message), { handled: true });
+      if (reported instanceof Promise) new Thread(() => reported);
     }
   }
 }

@@ -130,7 +130,7 @@ export class ExecutionWrapper {
           try {
             return await block();
           } catch (error) {
-            this.errorReporter().report(error as Error, { handled: false, source });
+            await this.errorReporter().report(error as Error, { handled: false, source });
             throw error;
           } finally {
             await ran.completeBang();
@@ -148,15 +148,26 @@ export class ExecutionWrapper {
               return value;
             },
             async (error: unknown) => {
-              this.errorReporter().report(error as Error, { handled: false, source });
-              await instance.completeBang();
+              try {
+                await this.errorReporter().report(error as Error, { handled: false, source });
+              } finally {
+                await instance.completeBang();
+              }
               throw error;
             },
           );
         }
         return result;
       } catch (error) {
-        this.errorReporter().report(error as Error, { handled: false, source });
+        const reported = this.errorReporter().report(error as Error, { handled: false, source });
+        if (reported instanceof Promise) {
+          deferred = true;
+          return reported
+            .finally(() => instance.completeBang())
+            .then(() => {
+              throw error;
+            });
+        }
         throw error;
       } finally {
         if (!deferred) instance.completeBang();

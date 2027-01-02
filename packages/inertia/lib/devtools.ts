@@ -59,14 +59,14 @@ export class Devtools {
       return await block();
     } catch (e) {
       if (e instanceof Exception && !(e instanceof StandardError)) throw e;
-      this.report(e as Error);
+      await this.report(e as Error);
       return null;
     }
   }
 
-  static report(error: Error): void {
+  static report(error: Error): void | null | Promise<null> {
     if (rbObjRespondTo(Trails, "error")) {
-      Trails.error.report(error, { handled: true });
+      return Trails.error.report(error, { handled: true });
     } else {
       Trails.logger?.error(
         `[inertia-rails] DevTools recording failed: ${rbObjClassname(error)}: ${error.message}`,

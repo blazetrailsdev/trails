@@ -1,3 +1,4 @@
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Mutable, ValueType } from "@blazetrails/activemodel";
 import { include } from "@blazetrails/activesupport";
 
@@ -21,7 +22,10 @@ export class Json extends ValueType<unknown> {
       return ActiveSupportJSON.decode(value);
     } catch (e) {
       if (!(e instanceof ActiveSupportJSON.parseError())) throw e;
-      ActiveSupport.errorReporter.report(e, { source: "application.active_record" });
+      const reported = ActiveSupport.errorReporter.report(e, {
+        source: "application.active_record",
+      });
+      if (reported instanceof Promise) new Thread(() => reported);
       return null;
     }
   }

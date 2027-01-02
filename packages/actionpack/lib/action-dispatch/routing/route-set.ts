@@ -1283,9 +1283,7 @@ export class RouteSet {
     const helper = new CustomUrlHelper(klass, options, function (...args) {
       const target = block.apply(this, args);
       if (!(target instanceof Promise)) return target;
-      target.catch((error: Error) => {
-        ActiveSupport.errorReporter.report(error, { handled: true });
-      });
+      target.catch((error: Error) => ActiveSupport.errorReporter.report(error, { handled: true }));
       throw new ArgumentError(
         "A `resolve` block must answer its URL at once, and this one is async. " +
           "Read the association before the call, or draw a `direct` route and await its helper.",

@@ -59,6 +59,25 @@ raises and the reporter has a `logger`, the failure is logged at `fatal`
 level and the next subscriber still runs; with no logger, the subscriber's
 error propagates.
 
+A subscriber's `report` may be async, for example to write the error to a
+database or send it over HTTP:
+
+```ts
+import { Trails } from "@blazetrails/trailties";
+
+Trails.error.subscribe({
+  async report(error: Error): Promise<void> {
+    await fetch("https://errors.example.com/", { method: "POST", body: error.message });
+  },
+});
+```
+
+`Trails.error.report` then answers a promise, so `await` it. Each subscriber
+finishes before the next one starts, and a rejection is treated like a raise.
+`unexpected`, `handle` and `record` also answer a promise when they report to
+an async subscriber: await them too. `await` is harmless when every subscriber
+is synchronous, so write it wherever you can.
+
 Error-tracking services usually ship a subscriber of their own, so for them
 subscribing is the whole integration.
 
@@ -75,7 +94,7 @@ The call answers the function's result, or `null` when it raised:
 ```ts
 import { Trails } from "@blazetrails/trailties";
 
-const total = Trails.error.handle(() => 1 + 1);
+const total = await Trails.error.handle(() => 1 + 1);
 ```
 
 Pass `fallback` to answer something other than `null` on failure. A function
@@ -86,7 +105,7 @@ import { Trails } from "@blazetrails/trailties";
 
 declare function loadPreferences(): Record<string, unknown>;
 
-const preferences = Trails.error.handle({ fallback: () => ({}) }, () => loadPreferences());
+const preferences = await Trails.error.handle({ fallback: () => ({}) }, () => loadPreferences());
 ```
 
 An error reported by `handle` is reported with `handled: true` and, by
@@ -102,7 +121,7 @@ import { Trails } from "@blazetrails/trailties";
 
 declare function chargeCard(): string;
 
-const receipt = Trails.error.record(() => chargeCard());
+const receipt = await Trails.error.record(() => chargeCard());
 ```
 
 The report is sent with `handled: false` and severity `"error"`. Use it where
@@ -122,7 +141,7 @@ declare function syncInventory(): void;
 try {
   syncInventory();
 } catch (error) {
-  Trails.error.report(error as Error, { handled: true, context: { warehouse: "east" } });
+  await Trails.error.report(error as Error, { handled: true, context: { warehouse: "east" } });
 }
 ```
 
@@ -147,7 +166,7 @@ import { Trails } from "@blazetrails/trailties";
 declare const status: string;
 
 if (status !== "open" && status !== "closed") {
-  Trails.error.unexpected(`unknown status ${status}`);
+  await Trails.error.unexpected(`unknown status ${status}`);
 }
 ```
 
@@ -170,8 +189,9 @@ A string is wrapped in a `RuntimeError`. The default severity is `"warning"`.
 ```ts
 import { Trails } from "@blazetrails/trailties";
 
-Trails.error.handle({ severity: "info", context: { feature: "search" }, source: "search" }, () =>
-  JSON.parse("{}"),
+await Trails.error.handle(
+  { severity: "info", context: { feature: "search" }, source: "search" },
+  () => JSON.parse("{}"),
 );
 ```
 
@@ -184,7 +204,7 @@ such as the signed-in user's id:
 import { Trails } from "@blazetrails/trailties";
 
 Trails.error.setContext({ section: "checkout" });
-Trails.error.handle({ context: { step: "payment" } }, () => null);
+await Trails.error.handle({ context: { step: "payment" } }, () => null);
 // The subscriber receives { section: "checkout", step: "payment" }.
 ```
 
@@ -204,7 +224,9 @@ import { ArgumentError } from "@blazetrails/ruby-compat";
 
 declare function parseFilter(): string[];
 
-const filters = Trails.error.handle(ArgumentError, { fallback: () => [] }, () => parseFilter());
+const filters = await Trails.error.handle(ArgumentError, { fallback: () => [] }, () =>
+  parseFilter(),
+);
 ```
 
 ### Disabling Notifications
@@ -219,11 +241,11 @@ declare class ErrorSubscriber {
   report(error: Error): void;
 }
 
-Trails.error.disable(ErrorSubscriber, () => {
+await Trails.error.disable(ErrorSubscriber, () =>
   Trails.error.handle(() => {
     throw new Error("not sent to ErrorSubscriber");
-  });
-});
+  }),
+);
 ```
 
 Silencing lasts only for the function, and only for the current execution.
@@ -246,7 +268,7 @@ const reporter = new ErrorReporter({
   },
 });
 
-reporter.handle(() => {
+await reporter.handle(() => {
   throw new Error("reported to the subscriber above");
 });
 ```

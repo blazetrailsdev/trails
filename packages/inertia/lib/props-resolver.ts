@@ -298,7 +298,7 @@ export class PropsResolver {
       return await asJson(resolved);
     } catch (e) {
       if (e instanceof Exception && !(e instanceof StandardError)) throw e;
-      this.reportRescuedError(e as Error);
+      await this.reportRescuedError(e as Error);
       this._rescued.push(this.path);
       delete this._live[this.path];
       return SKIP;
@@ -406,9 +406,9 @@ export class PropsResolver {
   }
 
   /** @internal */
-  private reportRescuedError(error: Error): void {
+  private async reportRescuedError(error: Error): Promise<void> {
     if (rbObjRespondTo(Trails, "error")) {
-      Trails.error.report(error, { handled: true });
+      await Trails.error.report(error, { handled: true });
     } else {
       Trails.logger?.error(
         `[inertia-rails] Rescued deferred prop error: ${rbObjClassname(error)}: ${error.message}`,

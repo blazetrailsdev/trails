@@ -375,7 +375,7 @@ export class MachineMethods {
             await kernelCatch(":halt", () => deferred.call(object, {}, [transition]));
           } catch (e) {
             if (throwDataP(e) || (e instanceof Exception && !(e instanceof StandardError))) throw e;
-            ActiveSupport.errorReporter.report(e as Error, {
+            await ActiveSupport.errorReporter.report(e as Error, {
               handled: false,
               source: "state_machines-activerecord",
             });
