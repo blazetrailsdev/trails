@@ -1694,6 +1694,20 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
       expect(found).toEqual([expected, expected]);
     });
 
+    test.each([
+      ["a superclass", "sent", `this.belongsTo("sent", { foreignKey: "sent_at" });`, ""],
+      ["a superclass's concern", "sent", "include(this, Acc);", "sent"],
+    ])("types the belongsTo of %s by the class's own table", (_, name, parent, hook) => {
+      const app = concern("", "", "");
+      app["app/models/post/acc.ts"] =
+        `export const Acc = extend({}, Concern);\nAcc.included(null, function () { ${hook && `this.belongsTo("${hook}", { foreignKey: "sent_at" });`} });\n`;
+      app["app/models/application-record.ts"] =
+        `import { Acc } from "./post/acc.js";\n${record(` static { ${parent} } `)}`;
+      const reader = RegExp(`get (${name})\\(\\): NonNullable<Exclude<InstanceType<typeof App`);
+      expect(readers(app, "post", reader)).toEqual([name, name]);
+      expect(readers(app, "application-record", / (null) \| import/)).toEqual(["null", "null"]);
+    });
+
     test("leaves what a superclass's concern adds to the superclass", () => {
       const inherits = (hook: string, own: string, pattern: RegExp): (string | undefined)[] => {
         const app = concern("");

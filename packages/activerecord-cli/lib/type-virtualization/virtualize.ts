@@ -233,6 +233,7 @@ export function virtualize(
         : ancestorsOf
             .get(info)
             ?.reduceRight<InheritedDeclarations | undefined>(inheritDeclarations, undefined),
+      tableNamePrefixes: options.tableNamePrefixes,
       superNameOf,
       superName: directSuperName(info.classDecl),
       modelMacros: options.modelMacros,

@@ -20,6 +20,7 @@ export interface InheritedDeclarations {
   declaring?: readonly CallingClass[];
   writtenStatics?: readonly string[];
   reflections?: readonly Reflection[];
+  associating?: readonly AssociatingClass[];
   columnCalls?: readonly ColumnCall[];
   writtenMembers?: readonly string[];
   ancestors?: readonly SkippingAncestor[];
@@ -32,6 +33,11 @@ export interface InheritedDeclarations {
 type SkipListKeys = "skipTimeZoneConversionForAttributes" | "mutatesInheritedList";
 /** @noRailsEquivalent PERMANENT */
 export type SkippingAncestor = Pick<ClassInfo, "name" | SkipListKeys>;
+
+/** @noRailsEquivalent PERMANENT */
+export type AssociatingClass = Pick<ClassInfo, "name" | "fileName" | "tableName"> & {
+  calls: readonly AssociationCall[];
+};
 
 /** @noRailsEquivalent PERMANENT */
 export interface Reflection {
@@ -84,6 +90,15 @@ export function inheritDeclarations(
       },
       ...(inherited?.ancestors ?? []),
     ],
+    associating: [
+      {
+        name: info.name,
+        fileName: info.fileName,
+        tableName: info.tableName,
+        calls: info.calls.filter(isAssociationCall),
+      },
+      ...(inherited?.associating ?? []),
+    ],
     columnCalls: applyColumnCalls(inherited?.columnCalls, info.calls),
     writtenMembers: [...(inherited?.writtenMembers ?? []), ...info.existingMembers],
     writtenStatics: [
@@ -130,7 +145,7 @@ export function declaresInheritedColumns(
   return [...superKeys.values()].some(
     (key) =>
       superKeys.has(key) &&
-      /\b(aliasAttribute|attribute|serialize|enum)\(/.test(
+      /\b(aliasAttribute|attribute|serialize|enum|belongsTo)\(/.test(
         textOf(key.slice(0, key.lastIndexOf("#"))) ?? "",
       ),
   );
@@ -231,6 +246,7 @@ export function inheritedDeclarations(
       writtenMembers: [...(above.writtenMembers ?? []), ...(own.writtenMembers ?? [])],
       writtenStatics: [...(above.writtenStatics ?? []), ...(own.writtenStatics ?? [])],
       reflections: [...(own.reflections ?? []), ...(above.reflections ?? [])],
+      associating: [...(own.associating ?? []), ...(above.associating ?? [])],
       columnCalls: applyColumnCalls(above.columnCalls, own.columnCalls),
       ancestors: [...(own.ancestors ?? []), ...(above.ancestors ?? [])],
     };
@@ -241,7 +257,8 @@ export function inheritedDeclarations(
   for (const key of superKeys.keys()) {
     const chain = chainOf(key);
     const reflections = [...(ownOf(key)?.reflections ?? []), ...(chain.reflections ?? [])];
-    const { ancestors = [], columnCalls = [] } = chain;
+    const { ancestors = [], associating = [], columnCalls = [] } = chain;
+    const hasAssociations = associating.some(({ calls }) => calls.length > 0);
     const skips = [...(ownOf(key)?.ancestors ?? []), ...ancestors].some(
       (klass) => klass.skipTimeZoneConversionForAttributes,
     );
@@ -261,7 +278,9 @@ export function inheritedDeclarations(
     const above = {
       reflections,
       ancestors,
-      ...(columnCalls.length > 0 && { columnCalls, writtenMembers: chain.writtenMembers }),
+      ...(hasAssociations && { associating }),
+      ...(columnCalls.length > 0 && { columnCalls }),
+      ...((hasAssociations || columnCalls.length > 0) && { writtenMembers: chain.writtenMembers }),
       ...(hasMacros && {
         superclasses: chain.superclasses,
         declaring: registered(declaredBy(key)),

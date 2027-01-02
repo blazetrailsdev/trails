@@ -9,7 +9,7 @@ import { assignSynchronously, awaitingAssignment } from "@blazetrails/activemode
 declare const preload: unique symbol;
 
 export interface AssociationNotLoaded<T, Hint extends string> extends Promise<T> {
-  readonly [preload]?: Hint;
+  readonly [preload]?: string;
 }
 
 export type Preloaded<T, K extends keyof T> = T & {
