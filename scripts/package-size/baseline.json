@@ -114,8 +114,8 @@
       "reason": "Logger's file rotation and SSL certificate files (trails#12156), == that answers a promise raising in Array and Hash searches (trails#12160), trails#12154 and trails#12158 add 5,485 together; drift already on main at 3bfc205c5b (1281424) is left out of the value"
     },
     "unpacked": {
-      "value": 6305397,
-      "reason": "A reopened module's include reaching its live includers, a callable Pathname and Socket.ipAddressList add 13,533 with their .d.ts and maps (RFC 0489); drift already on main at 24012d8159 (6353711) is left out of the value"
+      "value": 6308016,
+      "reason": "A reopened module's include reaching its live includers, a callable Pathname and Socket.ipAddressList add 13,533 with their .d.ts and maps (RFC 0489); Errno::ENOTSOCK and a Thread asleep on a contended Mutex add 2,619 (RFC 0407); drift already on main at 24012d8159 (6353711) is left out of the value"
     },
     "entries": {
       "value": 705,

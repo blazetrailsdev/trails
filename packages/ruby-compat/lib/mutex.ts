@@ -116,8 +116,11 @@ export class Mutex {
     data.chain = tail;
 
     if (predecessor) {
+      const th = Thread.current();
+      if (th.status === "run") th.status = "sleep";
       const adapter = getAsyncContext();
       await (adapter.blocking ? adapter.blocking(predecessor) : predecessor);
+      if (th.status === "sleep") th.status = "run";
     }
 
     data.fiber = Symbol("mutex");
@@ -276,9 +279,14 @@ export class Mutex {
     };
 
     if (!predecessor) return locked();
+    const th = Thread.current();
+    if (th.status === "run") th.status = "sleep";
     const adapter = getAsyncContext();
     return Promise.resolve(adapter.blocking ? adapter.blocking(predecessor) : predecessor).then(
-      locked,
+      () => {
+        if (th.status === "sleep") th.status = "run";
+        return locked();
+      },
     );
   }
 }

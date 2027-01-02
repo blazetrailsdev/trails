@@ -1,15 +1,19 @@
 import { Dependencies, Logger, Notifications } from "@blazetrails/activesupport";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Base } from "@blazetrails/activerecord";
+import { Time } from "@blazetrails/date";
+import { Session } from "@blazetrails/rack-test";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { Application, Trails } from "@blazetrails/trailties";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Memoizable } from "../../lib/adapters/memoizable.js";
+import { Cloud } from "../../lib/cloud.js";
 import { Engine } from "../../lib/engine.js";
 import { Flipper } from "../../lib/flipper.js";
 import { ActiveRecord } from "../../lib/model/active-record.js";
 import { TestHelp } from "../../lib/test-help.js";
 import "../spec-helper.js";
+import { stubRequest } from "../support/webmock.js";
 
 const { ActorLimit, Strict } = Flipper.Adapters;
 
@@ -161,11 +165,50 @@ describe("Flipper::Engine", () => {
     );
   });
 
-  it("raises when FLIPPER_CLOUD_TOKEN asks for Cloud, which is not ported yet", async () => {
-    setEnv("FLIPPER_CLOUD_TOKEN", "token");
-    await expect(newApplication().initializeBang()).rejects.toThrow(
-      "cannot load such file -- flipper/cloud",
-    );
+  describe("with Cloud", () => {
+    beforeEach(() => {
+      stubRequest("GET", /flippercloud\.io/, { body: '{"features": []}' });
+    });
+
+    const webhook = async (app: Application, path: string, secret: string) => {
+      const timestamp = Time.now();
+      const verifier = new Cloud.MessageVerifier({ secret });
+      const header = verifier.header(verifier.generate("{}", timestamp), timestamp);
+      const session = new Session(app.routes());
+      const { status } = await session.post(path, "{}", { HTTP_FLIPPER_CLOUD_SIGNATURE: header });
+      return status;
+    };
+
+    it.each([
+      ["a token and a sync secret", "token", "secret", 200],
+      ["a token", "token", null, 404],
+      ["a token and an empty sync secret", "token", "", 404],
+      ["a sync secret", null, "secret", 404],
+    ])("with %s, answers a signed webhook: %s %s %i", async (_, token, secret, status) => {
+      setEnv("FLIPPER_CLOUD_TOKEN", token);
+      setEnv("FLIPPER_CLOUD_SYNC_SECRET", secret);
+      const app = newApplication();
+      await app.initializeBang();
+      expect(Flipper.instance instanceof Cloud.DSL).toBe(token != null);
+      expect(await webhook(app, "/_flipper", "secret")).toBe(status);
+    });
+
+    it("mounts a named instance's webhook, the longest path first", async () => {
+      const app = newApplication(() => {
+        Flipper.configure((config) => {
+          for (const [name, path] of [
+            ["cross_app", "_cloud"],
+            ["people", "_cloud/people"],
+          ]) {
+            config.named(name, (named) => named.cloud({ token: name, syncSecret: name, path }));
+          }
+        });
+      });
+      await app.initializeBang();
+      expect(await webhook(app, "/_cloud", "cross_app")).toBe(200);
+      expect(await webhook(app, "/_cloud/people", "people")).toBe(200);
+      expect(await webhook(app, "/_cloud/people", "cross_app")).toBe(400);
+    });
   });
 
   it("gives Active Record models flipperId and flipperProperties", async () => {

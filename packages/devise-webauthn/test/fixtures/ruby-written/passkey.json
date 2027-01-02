@@ -1,0 +1,33 @@
+{
+  "origin": "http://localhost:9292",
+  "account": {
+    "email": "ana@example.com",
+    "encrypted_password": "$2a$04$YuPEp8pN/uwFFT4HlNtk2uTaanMAuk1Xd5AJjsHe7r7ojqqvkd31C",
+    "webauthn_id": "J8IhE69cqP23CUE5fQYHOas-ZowY8rPCufowohwRylvbc-lw1gWKBQNcslxoTPDPi4ad8aEIoK_2xPegilEhdg"
+  },
+  "webauthn_credential": {
+    "external_id": "sFdcR1YFwNnZPdOdx7m0cg",
+    "name": "From Rails",
+    "public_key": "pQMmIAEhWCA00tG-PLbRQwKxRQtFUmnqnLfGMBiDiLx_JlMfeCLMKAECIlgg5cpa7j7faOKbyxME7qSTmkWglJlNrEKhz23igtoVp54",
+    "sign_count": 0,
+    "authentication_factor": 0,
+    "discoverable": 1,
+    "uv_initialized": 1,
+    "created_at": "2027-01-01 23:12:07.994660",
+    "updated_at": "2027-01-01 23:12:07.994660"
+  },
+  "challenge": "Qsu6i-n6gOyzoDtKCN7HyN1xJlylYAf6sVbi9uwwd98",
+  "sign_in": {
+    "type": "public-key",
+    "id": "sFdcR1YFwNnZPdOdx7m0cg",
+    "rawId": "sFdcR1YFwNnZPdOdx7m0cg",
+    "clientExtensionResults": null,
+    "authenticatorAttachment": "platform",
+    "response": {
+      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiUXN1NmktbjZnT3l6b0R0S0NON0h5TjF4Smx5bFlBZjZzVmJpOXV3d2Q5OCIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3Q6OTI5MiJ9",
+      "authenticatorData": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2MFAAAABw",
+      "signature": "MEYCIQDHTUCTTD12UL1n3Hdv7Y0mPYJ-ON1Tu97yf4LI1uBiUAIhAN5JUFwpwkQKh3fDqd1bu77h19VW2AEF2Z5dM43f57i5",
+      "userHandle": "J8IhE69cqP23CUE5fQYHOas-ZowY8rPCufowohwRylvbc-lw1gWKBQNcslxoTPDPi4ad8aEIoK_2xPegilEhdg"
+    }
+  }
+}

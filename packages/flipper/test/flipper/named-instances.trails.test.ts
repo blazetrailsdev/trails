@@ -45,7 +45,7 @@ describe("NamedProxy", () => {
     expect(await Promise.resolve(crossApp)).toBe(crossApp);
   });
 
-  it("raises for a Cloud instance, which is not ported yet", () => {
+  it("raises for a Cloud instance until flipper/cloud is imported", () => {
     Flipper.configuration.named("cross_app").cloud({ token: "token" });
     expect(() => Flipper.crossApp.instance).toThrow("cannot load such file -- flipper/cloud");
   });

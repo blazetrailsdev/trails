@@ -104,13 +104,12 @@ have one spelling (`app_2` and `app2`), `Flipper.app2` is the first one configur
 `Flipper.named` tells them apart. `NamedProxy` forwards to the thread's DSL through
 `methodMissingPrototype`.
 
-A named instance configured with `cloud` raises `LoadError` when it is built, until
-`flipper/cloud` is ported.
-
-With `FLIPPER_CLOUD_TOKEN` set, the engine raises the same `LoadError` at boot. It
-raises where Ruby requires `flipper/cloud`, so an app never runs on its local adapter
-while it is meant to sync. The engine's `paths["config/routes.rb"]` mounts
-`flipper/cloud/routes`, so it comes with that file.
+Ruby's `require "flipper/cloud"` inside a method has no sync form in ES modules. The
+engine awaits `import("./cloud.js")` when `FLIPPER_CLOUD_TOKEN` is set, and otherwise
+after the app's initializers, for the named instances they configure with `cloud`. Until
+then, and anywhere outside an app, such an instance raises `LoadError` when it is used.
+It never falls back to its local adapter. A file that uses one that early, such as an
+initializer that checks a flag, imports `@blazetrails/flipper/cloud` first.
 
 ## `flipper:setup` loads the Active Record adapter itself (`Flipper::Adapters::ActiveRecord`)
 

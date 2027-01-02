@@ -580,6 +580,30 @@ class ENETUNREACH extends SystemCallError {
 }
 
 /**
+ * `Errno::ENOTSOCK`, defined by `set_syserr` (`vendor/ruby/v3.3.11/error.c:2700-2737`)
+ * as {@link ENOTTY} is: the host's own error carrying `code: "ENOTSOCK"` is this
+ * class to `rescue Errno::ENOTSOCK`.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+class ENOTSOCK extends SystemCallError {
+  static readonly Errno = 88;
+  readonly code = "ENOTSOCK";
+
+  constructor(mesg?: string) {
+    super(
+      mesg == null ? "Socket operation on non-socket" : `Socket operation on non-socket - ${mesg}`,
+    );
+    this.name = "Errno::ENOTSOCK";
+    this.errno = ENOTSOCK.Errno;
+  }
+
+  static [Symbol.hasInstance](error: unknown): boolean {
+    return (error as { code?: unknown } | null | undefined)?.code === "ENOTSOCK";
+  }
+}
+
+/**
  * `Errno::E2BIG`, defined by `set_syserr` (`vendor/ruby/v3.3.11/error.c:2700-2737`) as
  * {@link ENOTTY} is: an errno `execve(2)` or `fork(2)` reports for a spawn.
  *
@@ -793,6 +817,7 @@ export const Errno = {
   ENOEXEC,
   ENOMEM,
   ENOTDIR,
+  ENOTSOCK,
   ENOTTY,
   EPERM,
   EPIPE,
