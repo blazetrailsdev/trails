@@ -308,8 +308,6 @@ function memberHead(head: string, opened: Map<number, number>): string {
 
 const TYPE_NEXT_RE = /(?:[|&<,:([?]|=>|(?<![\w$.])(?:as|satisfies|extends|is|keyof|readonly))$/;
 
-const CALL_MEMBER_RE = /:\s*(?!(?:new|import)\s*\()[\w$.]+\s*\(/;
-
 const TYPE_ARGUMENTS_CLOSE_RE = /^[^;()]*(?<!=)>\s*\(/;
 
 function isTypeLiteral(code: string, opened: Map<number, number>, brace: number): boolean {
@@ -331,8 +329,7 @@ function isTypeLiteral(code: string, opened: Map<number, number>, brace: number)
     else if (ch === "<" && depth > 0) depth--;
     else if (ch === "<") {
       const close = [...opened].find(([, open]) => open === brace)?.[0] ?? brace;
-      const isValued = CALL_MEMBER_RE.test(code.slice(brace, close));
-      if (isSeparated && !isValued && TYPE_ARGUMENTS_CLOSE_RE.test(code.slice(close))) return true;
+      if (isSeparated && TYPE_ARGUMENTS_CLOSE_RE.test(code.slice(close))) return true;
       isSeparated = false;
     } else if (ch === "(" || ch === "[") {
       if (isTyped && !isValue) return true;
