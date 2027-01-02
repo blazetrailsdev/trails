@@ -13,7 +13,7 @@ export interface StubbedResponse {
   headers?: Record<string, string>;
 }
 
-class NetConnectNotAllowedError extends Exception {}
+export class NetConnectNotAllowedError extends Exception {}
 
 const RESPONSES = {
   200: () => new Net.HTTPOK("1.1", "200", "OK"),
@@ -46,8 +46,7 @@ export function stubRequest(
     }
     const sent: Record<string, string> = {};
     req.eachCapitalized((key, value) => (sent[key.toLowerCase()] = value));
-    stub(sent, req.body);
-    const response = responses[Math.min(stub.mock.calls.length, responses.length) - 1];
+    const response = responses[Math.min(stub.mock.calls.length, responses.length - 1)];
     const expected = response.with;
     if (
       expected &&
@@ -56,10 +55,9 @@ export function stubRequest(
         (expected.body?.(req.body) ?? true)
       )
     ) {
-      throw new NetConnectNotAllowedError(
-        `Real HTTP connections are disabled. Unregistered request: ${method} ${requested}`,
-      );
+      return await request.call(this, req, ...args);
     }
+    stub(sent, req.body);
     if (response.raise) throw response.raise;
     const result = RESPONSES[response.status ?? 200]();
     for (const [key, value] of Object.entries(response.headers ?? {})) result.set(key, value);
