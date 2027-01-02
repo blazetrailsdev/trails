@@ -1,3 +1,5 @@
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   assertChanges,
@@ -33,6 +35,7 @@ import {
 import { Rollback } from "../../../lib/errors.js";
 import { Author } from "../../models/author.js";
 import { College } from "../../models/college.js";
+import { Base } from "@blazetrails/activerecord";
 import { Comment } from "../../models/comment.js";
 import { Company } from "../../models/company.js";
 import { Contract } from "../../models/contract.js";
@@ -1026,6 +1029,43 @@ describe("assertCalledWith on a relation", () => {
       }
     });
 
+    it("holds a preload through an association whose source scope takes the owner", async () => {
+      class AuthorWithMentions extends Author {
+        static {
+          this.tableName = "authors";
+          this.hasMany("posts", { className: "PostWithMentions", foreignKey: "author_id" });
+          this.hasMany("mentions", { through: "posts", source: "mentions" });
+        }
+      }
+      class PostWithMentions extends Base {
+        static {
+          this.tableName = "posts";
+          this.inheritanceColumn = "disabled";
+          this.hasMany(
+            "mentions",
+            function (post: Base | null) {
+              return post ? this.where({ body: post.readAttribute("title") }) : this;
+            },
+            { className: "Comment", foreignKey: "post_id" },
+          );
+        }
+      }
+      constSet(TopLevel, "PostWithMentions", PostWithMentions);
+      const comment = (await Comment.where({ post_id: 1 }).order("id").first())!;
+      await Post.where({ id: 1 }).updateAll({ title: comment.body });
+      const author = await AuthorWithMentions.find(1);
+      const relation = AuthorWithMentions.where({ id: 1 }).includes("mentions");
+      const [loaded] = await AuthorWithMentions.where({ id: 1 }).includes("mentions");
+      await assertCalledWith(object, "foo", [[author]], {}, async () => {
+        object.foo(relation);
+        await Comment.deleteAll();
+      });
+      const [record] = await relation.records();
+      const ids = (record.association("mentions").target as Comment[]).map(({ id }) => id);
+      expect(ids).toEqual([comment.id]);
+      expect(record.association("posts").isLoaded()).toBe(loaded.association("posts").isLoaded());
+    });
+
     it("holds the preloads of every argument", async () => {
       const author = (await Author.first())!;
       const count = (await Post.where({ author_id: author.id })).length;
@@ -1898,6 +1938,50 @@ describe("assertCalledWith on a relation", () => {
         called();
         await transaction;
       });
+    });
+
+    it("reads a second call while the first still holds its databases", async () => {
+      const mock = new Mock();
+      const entrant = [await Entrant.find(1)];
+      const college = await CollegeWithEntrants.find(1);
+      await Course.where({ id: 1 }).updateAll({ college_id: 1 });
+      const ids = (await college.association("entrants").scope().records()).map(
+        (record: Entrant) => record.id,
+      );
+      expect(ids).not.toEqual([]);
+      const relations = [1, 2, 3].map(() => Entrant.where({ id: 1 }).includes("course"));
+      for (const relation of relations) {
+        mock.expect("call", null, [entrant]);
+        mock.call(relation);
+        await Promise.resolve();
+      }
+      const selected = (college as unknown as Held).entrants.select("id", "course_id").order("id");
+      mock.expect("call", null, [await Entrant.where({ id: ids }).order("id")]);
+      mock.call(selected);
+      await Course.deleteAll();
+      await mock.awaitComparisons();
+      for (const relation of relations) {
+        const [record] = await relation.records();
+        expect((record.association("course").target as Course).id).toBe(1);
+      }
+    });
+
+    it("queues a second call behind another flow that waits for the first", async () => {
+      const mock = new Mock();
+      const entrant = [await Entrant.find(1)];
+      const entrants = () => Entrant.where({ id: 1 }).includes("course");
+      mock.expect("call", null, [entrant]);
+      mock.call(entrants());
+      const other = Course.transaction(async () => {
+        await Entrant.where({ id: 1 }).records();
+        await Course.where({ id: 1 }).updateAll({ name: "renamed" });
+      });
+      await Promise.resolve();
+      mock.expect("call", null, [entrant]);
+      mock.call(entrants());
+      await other;
+      await mock.awaitComparisons();
+      expect(mock.verify()).toBe(true);
     });
 
     it("compares a second call while the first still preloads", async () => {

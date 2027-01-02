@@ -1296,7 +1296,12 @@ interface RecordLike {
   _attributes: { writeFromUser(name: string, value: unknown): unknown };
   attributes: Record<string, unknown>;
   changedAttributeNamesToSave: string[];
-  association(name: string): { klass: AsyncRelation["model"] | null; target: unknown };
+  association(name: string): {
+    klass: AsyncRelation["model"] | null;
+    target: unknown;
+    isLoaded(): boolean;
+    reset(): void;
+  };
   inspect(): string;
   isPersisted(): boolean;
 }
@@ -1361,8 +1366,8 @@ export interface AsyncRelation {
   preloadValues: unknown[];
   selectValues: unknown[];
   groupValues: unknown[];
-  limitValue: unknown;
-  offsetValue: unknown;
+  limitValue: number | string | null;
+  offsetValue: number | string | null;
   isEagerLoading: boolean;
   whereClause: { predicates: DeferredIds[] };
   target?: RecordLike[];
