@@ -15,6 +15,24 @@ class Telegram extends TrafficLight {
   }
 }
 
+class Beacon extends TrafficLight {
+  static {
+    this.attribute("id", "date");
+  }
+}
+
+class Token extends SignalRecord {
+  static {
+    this.attribute("id", "uuid");
+  }
+}
+
+class CountedToken extends Token {
+  static {
+    this.attribute("id", "integer");
+  }
+}
+
 interface Parcel {
   weigh(): number;
 }
@@ -80,6 +98,13 @@ describe("a subclass that changes an inherited attribute's type", () => {
     expectTypeOf(new TrafficLight().long_state).toEqualTypeOf<string>();
   });
 
+  it("is typed by its own call where the attribute is the primary key", () => {
+    expectTypeOf(new TrafficLight().id).toEqualTypeOf<number>();
+    expectTypeOf(new Beacon().id).toEqualTypeOf<Temporal.PlainDate>();
+    expectTypeOf(new Token().id).toEqualTypeOf<string>();
+    expectTypeOf(new CountedToken().id).toEqualTypeOf<number>();
+  });
+
   it("redefines a superclass's enum", () => {
     expectTypeOf(new Telegram().rank).toEqualTypeOf<"low" | "urgent">();
   });
@@ -97,6 +122,10 @@ describe("a subclass that changes an inherited attribute's type", () => {
     ).resolves.toEqualTypeOf<Telegram | null>();
     // @ts-expect-error Book is not a SignalRecord
     void Book.all().recent();
+    // @ts-expect-error Telegram is not a Book
+    void Telegram.all().top(1);
+    // @ts-expect-error Telegram is not a Book
+    void Telegram.all().limitBy(1);
     expectTypeOf(TrafficLight.all().inState(1).take()).resolves.toExtend<SignalRecord | null>();
     void Misfit;
   });

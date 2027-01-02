@@ -491,6 +491,30 @@ describe("virtualize — a retyped attribute", () => {
     expect(first(run(own, "export interface Post {}\n"))).toMatch(ignored);
   });
 
+  test("a member of a union is not narrowed from an array of the union", () => {
+    const { text } = virtualize(
+      'export class User extends Base {}\nexport class Admin extends User {\n  static { this.attribute("nums", "integer"); }\n}\n',
+      "user.ts",
+      {
+        baseNames: ["Base", "User"],
+        schemaColumnsByTable: {
+          users: { nums: { type: "array", null: false, arrayElementType: "bigint" } },
+        },
+      },
+    );
+    expect(text).toContain("get nums(): (number | bigint)[];");
+    expect(text).toMatch(/@ts-ignore \*\/\nexport interface Admin/);
+  });
+
+  test.each([
+    ["the same type", "string", false],
+    ["another type", "number", true],
+  ])("a member a superclass writes with %s", (_, type, ignored) => {
+    const src = `class Record extends Base {\n  get nick(): ${type} { return null!; }\n}\nexport class Post extends Record {\n  static { this.attribute("nick", "string"); }\n}\n`;
+    const { text } = virtualize(src, "post.ts", { baseNames: ["Base", "Record"] });
+    expect(text.includes("@ts-ignore")).toBe(ignored);
+  });
+
   test("a narrowed attribute carries none", () => {
     expect(run('this.enum("nick", { a: 0 });')).not.toContain("@ts-ignore");
   });
@@ -1203,6 +1227,12 @@ describe("virtualize — deltas", () => {
       undefined,
     ],
     ["a named key", 'class Post extends Base { static primaryKey = "code"; }', {}, undefined],
+    [
+      "a static getter for its key",
+      'class Post extends Base { static get primaryKey() { return ["a", "b"]; } }',
+      {},
+      undefined,
+    ],
     [
       "a composite key",
       'class Post extends Base { static { this.primaryKey = ["a", "b"]; } }',

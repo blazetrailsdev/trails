@@ -243,7 +243,8 @@ export function virtualize(
     const { classLines, interfaceLines, macros, retypesAttribute } = synthesized;
     if (retypesAttribute) {
       retypingClasses.add(info.name);
-      const written = precedingInterface(info.classDecl);
+      classLines.push(...writtenProperties(info.classDecl));
+      const written = writtenInterfaces(info.classDecl).find((st) => st.pos < info.classDecl.pos);
       if (written) {
         const pos = written.getStart();
         const exported = isExported(written) ? "export " : "";
@@ -430,12 +431,24 @@ function canMergeInterface(cls: ts.ClassDeclaration): boolean {
   return !(cls.modifiers ?? []).some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
 }
 
-function precedingInterface(cls: ts.ClassDeclaration): ts.InterfaceDeclaration | undefined {
+function writtenInterfaces(cls: ts.ClassDeclaration): ts.InterfaceDeclaration[] {
   const { statements } = cls.parent as ts.SourceFile | ts.ModuleBlock | ts.Block;
   return statements
-    .slice(0, statements.indexOf(cls))
     .filter(ts.isInterfaceDeclaration)
-    .find((st) => st.name.text === cls.name?.text);
+    .filter((st) => st.name.text === cls.name?.text);
+}
+
+function writtenProperties(cls: ts.ClassDeclaration): string[] {
+  const members = new Set(
+    cls.members.map((m) => (m as Partial<ts.NamedMemberBase>).name?.getText()),
+  );
+  return writtenInterfaces(cls)
+    .flatMap((st) => [...st.members])
+    .filter((m) => m.kind === ts.SyntaxKind.PropertySignature)
+    .map((m) => ({ name: (m as Partial<ts.NamedMemberBase>).name?.getText(), text: m.getText() }))
+    .filter(({ name }) => name !== undefined && name !== "constructor" && !members.has(name))
+    .map(({ text }) => `  declare ${text.replace(/[;,]?$/, ";")}`)
+    .flatMap((text) => text.split("\n"));
 }
 
 function isExported(cls: ts.ClassDeclaration | ts.InterfaceDeclaration): boolean {

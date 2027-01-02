@@ -102,16 +102,22 @@ export function synthesizeDeclares(
     renderInheritedAttributes(classes, inheritedBelongsTo.superclasses, opts);
   const { ancestors = [] } = opts.inheritedDeclarations ?? {};
   const inheritedTypes = inheritedAttributeTypes(inheritedLines(ancestors), opts);
+  const inheritedKey = inheritedPrimaryKeyType(inheritedBelongsTo.superclasses, opts);
+  if (inheritedKey !== undefined) inheritedTypes.set("id", inheritedKey);
   const ownAttributes = new Set(
     info.calls.filter((c) => c.kind === "attribute").map(({ name }) => name),
   );
   const writtenMembers = new Set(opts.inheritedDeclarations?.writtenMembers);
-  const isRetyped = ({ declaredName, attribute }: RenderedLine): boolean => {
-    if (!attribute?.attributeMethods) return false;
-    if (writtenMembers.has(declaredName)) return ownAttributes.has(declaredName);
-    const inherited = inheritedTypes.get(declaredName);
-    return inherited !== undefined && !isNarrowed(attribute.readerType, inherited);
+  const isRetypedAs = (name: string, type: string): boolean => {
+    const isWritten = writtenMembers.has(name);
+    if (isWritten && !ownAttributes.has(name)) return false;
+    const inherited = isWritten
+      ? opts.inheritedDeclarations?.writtenMemberTypes?.get(name)
+      : inheritedTypes.get(name);
+    return inherited === undefined ? isWritten : !isNarrowed(type, inherited);
   };
+  const isRetyped = ({ declaredName, attribute }: RenderedLine): boolean =>
+    attribute?.attributeMethods === true && isRetypedAs(declaredName, attribute.readerType);
   let retypesAttribute = false;
   const attributeTypes = new Map<string, NonNullable<RenderedLine["attribute"]>>();
   const declaredNames = new Set(info.existingMembers);
@@ -229,6 +235,17 @@ export function synthesizeDeclares(
     emit(line);
     synthesizedInstanceNames.add(line.declaredName);
   }
+  const key = renderPrimaryKey(info, inheritedBelongsTo.superclasses, opts);
+  if (key && !synthesizedInstanceNames.has("id") && !info.existingMembers.has("id")) {
+    declaredNames.add("id");
+    const isRetypedKey = key.isOwn && isRetypedAs("id", key.type);
+    if (isRetypedKey) retypesAttribute = true;
+    if (mergeAttributeInterface && !key.column) interfaceLines.push(`${INDENT}id: ${key.type};`);
+    else {
+      if (isRetypedKey) out.push(INDENT + TS_IGNORE);
+      out.push(`${INDENT}declare id: ${key.type};`);
+    }
+  }
   for (const line of renderSchemaColumnDeclares(
     info,
     synthesizedInstanceNames,
@@ -236,12 +253,6 @@ export function synthesizeDeclares(
     columnCalls,
   )) {
     emit(line);
-  }
-  const id = renderDefaultPrimaryKey(info, inheritedBelongsTo.superclasses, opts, columnCalls);
-  if (id !== undefined && !synthesizedInstanceNames.has("id")) {
-    declaredNames.add("id");
-    if (mergeAttributeInterface) interfaceLines.push(`${INDENT}id: ${id};`);
-    else out.push(`${INDENT}declare id: ${id};`);
   }
   const columns = Object.keys(opts.schemaColumnsByTable?.[tableNameFor(info)] ?? {}).sort();
   if (columns.length > 0) {
@@ -291,8 +302,8 @@ export function synthesizeDeclares(
   }
   if (retypesAttribute) {
     const superType = `InstanceType<typeof ${opts.superName ?? AR_BASE}>`;
-    const retyped = `${superType} extends { _retypes(): infer __R } ? __R & ${superType} : ${superType}`;
-    out.push(`${INDENT}declare _retypes: () => ${retyped};`);
+    const above = `(${superType} extends { _retypes: infer __R } ? __R : unknown)`;
+    out.push(`${INDENT}declare _retypes: (() => ${superType}) & ${above};`);
   }
   const classMethodLines = [...info.classMethods].flatMap(([name, declarations]) => {
     const overloads = declarations.filter((m) => m.body === undefined);
@@ -458,14 +469,27 @@ function inheritedAttributeTypes(
 }
 
 function isNarrowed(type: string, inherited: string): boolean {
-  const members = (union: string): string[] => union.replace(/[()]/g, "").split(" | ");
-  const accepted = members(inherited);
+  const accepted = unionMembers(inherited);
   return (
     accepted.includes("unknown") ||
-    members(type).every(
+    unionMembers(type).every(
       (member) =>
         accepted.includes(member) || (member.startsWith('"') && accepted.includes("string")),
     )
+  );
+}
+
+function unionMembers(type: string): string[] {
+  const members = [""];
+  let depth = 0;
+  for (const [token] of type.matchAll(/"(?:[^"\\]|\\.)*"| \| |[^]/g)) {
+    if (/^[([{<]$/.test(token)) depth++;
+    if (/^[)\]}>]$/.test(token)) depth--;
+    if (token === " | " && depth === 0) members.push("");
+    else members[members.length - 1] += token;
+  }
+  return members.flatMap((member) =>
+    /^\(.*\)$/.test(member) ? unionMembers(member.slice(1, -1)) : [member],
   );
 }
 
@@ -525,26 +549,6 @@ function renderSchemaColumnDeclares(
   );
   const classes = skippingClasses(info, opts);
   const composedCols = opts.composedOfColumns?.get(info.name);
-  const pkTypes = Object.values(cols)
-    .filter(
-      (value): value is Extract<SchemaColumnValue, object> & { primaryKey: number } =>
-        typeof value !== "string" && value.primaryKey !== undefined,
-    )
-    .sort((a, b) => a.primaryKey - b.primaryKey)
-    .map((value) => primaryKeyTsType(value.type));
-  if (
-    pkTypes.length > 0 &&
-    !synthesizedInstanceNames.has("id") &&
-    !info.existingMembers.has("id")
-  ) {
-    out.push(
-      line(
-        `declare id: ${pkTypes.length === 1 ? pkTypes[0] : `[${pkTypes.join(", ")}]`};`,
-        "id",
-        false,
-      ),
-    );
-  }
   for (const [col, value] of entries) {
     if (synthesizedInstanceNames.has(col)) continue;
     if (info.existingMembers.has(col)) continue;
@@ -574,28 +578,77 @@ function renderSchemaColumn(
   return attributeLine(renderDeclaredMemberName(col), tsType, col, writerType);
 }
 
-function renderDefaultPrimaryKey(
+function primaryKeyColumns(
+  klass: TableClass,
+  opts: SynthesizeOptions,
+): [name: string, type: string][] | undefined {
+  const columns = opts.schemaColumnsByTable?.[tableNameFor(klass)];
+  return (
+    columns &&
+    Object.entries(columns)
+      .flatMap(([name, value]) =>
+        typeof value !== "string" && value.primaryKey !== undefined
+          ? [{ name, type: value.type, position: value.primaryKey }]
+          : [],
+      )
+      .sort((a, b) => a.position - b.position)
+      .map(({ name, type }) => [name, type])
+  );
+}
+
+function primaryKeyType(
+  [klass, ...superclasses]: readonly TableClass[],
+  columnCalls: readonly RuntimeCall[],
+  opts: SynthesizeOptions,
+): { type: string; column: boolean; attribute?: AttributeCall } | undefined {
+  const keys = primaryKeyColumns(klass, opts);
+  if (keys && keys.length > 1) {
+    return { type: `[${keys.map(([, type]) => primaryKeyTsType(type)).join(", ")}]`, column: true };
+  }
+  const configured = [klass, ...superclasses].find((c) => c.primaryKey !== undefined);
+  const name = keys?.[0]?.[0] ?? (configured ? configured.primaryKey : "id");
+  const attribute = columnCalls.filter((c) => c.kind === "attribute").find((c) => c.name === name);
+  const column = keys?.length === 1;
+  if (!column && klass.abstract) return undefined;
+  if (attribute) return { type: primaryKeyTsType(attribute.trailsType), column, attribute };
+  if (keys?.[0]) return { type: primaryKeyTsType(keys[0][1]), column };
+  const id = opts.schemaColumnsByTable?.[tableNameFor(klass)]?.id;
+  const isDefault = keys === undefined || (id !== undefined && isIntegerType(columnType(id)));
+  return name === "id" && isDefault ? { type: KEY_TYPE, column } : undefined;
+}
+
+function inheritedPrimaryKeyType(
+  superclasses: readonly TableClass[],
+  opts: SynthesizeOptions,
+): string | undefined {
+  const { columnCalls = [] } = opts.inheritedDeclarations ?? {};
+  const keys = superclasses.flatMap(
+    (_, i) => primaryKeyType(superclasses.slice(i), columnCalls, opts) ?? [],
+  );
+  return (keys.find((key) => key.column || key.attribute) ?? keys[0])?.type;
+}
+
+function renderPrimaryKey(
   info: ClassInfo,
   superclasses: readonly TableClass[],
   opts: SynthesizeOptions,
-  columnCalls: readonly ColumnCall[],
-): string | undefined {
-  if (info.abstract || info.existingMembers.has("id") || opts.superName === undefined) return;
-  const configured = [info, ...superclasses].find((klass) => klass.primaryKey !== undefined);
-  if (configured && configured.primaryKey !== "id") return;
-  const attribute = columnCalls.filter((c) => c.kind === "attribute").find((c) => c.name === "id");
-  const columns = opts.schemaColumnsByTable?.[tableNameFor(info)];
-  if (columns) {
-    const isKey = (value: SchemaColumnValue): boolean =>
-      typeof value !== "string" && value.primaryKey !== undefined;
-    if (Object.values(columns).some(isKey)) return;
-    if (!attribute && !(columns.id && isIntegerType(columnType(columns.id)))) return;
+): { type: string; column: boolean; isOwn: boolean } | undefined {
+  const { columnCalls } = opts.inheritedDeclarations ?? {};
+  const key = primaryKeyType(
+    [info, ...superclasses],
+    applyColumnCalls(columnCalls, info.calls),
+    opts,
+  );
+  if (!key) return undefined;
+  const { type, column, attribute } = key;
+  const isOwn = column || (attribute !== undefined && info.calls.includes(attribute));
+  if (isOwn || (superclasses.length === 0 && opts.superName === "Base")) {
+    return { type, column, isOwn };
   }
-  const type = attribute ? primaryKeyTsType(attribute.trailsType) : KEY_TYPE;
+  if (opts.superName === undefined) return undefined;
   const inherited = `InstanceType<typeof ${opts.superName}>["id"]`;
   const isUndeclared = `[${AR_IMPORT}.PrimaryKeyValue] extends [${inherited}]`;
-  const isBase = superclasses.length === 0 && opts.superName === "Base";
-  return isBase ? type : `${isUndeclared} ? ${type} : ${inherited}`;
+  return { type: `${isUndeclared} ? ${type} : ${inherited}`, column, isOwn };
 }
 
 function skippingClasses(info: ClassInfo, opts: SynthesizeOptions): SkippingAncestor[] {
@@ -649,7 +702,8 @@ export function defaultTableName(className: string, prefix = ""): string {
   return `${prefix}${pluralize(underscore(className))}`;
 }
 
-type TableClass = Pick<ClassInfo, "name" | "tableName" | "tableNamePrefix" | "primaryKey">;
+type TableClass = Pick<ClassInfo, "name" | "tableName" | "tableNamePrefix" | "primaryKey"> &
+  Partial<Pick<ClassInfo, "abstract">>;
 
 export function tableNameFor(info: TableClass): string {
   return info.tableName ?? defaultTableName(info.name, info.tableNamePrefix);

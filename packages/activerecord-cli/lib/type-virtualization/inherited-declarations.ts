@@ -23,6 +23,7 @@ export interface InheritedDeclarations {
   associating?: readonly AssociatingClass[];
   columnCalls?: readonly ColumnCall[];
   writtenMembers?: readonly string[];
+  writtenMemberTypes?: ReadonlyMap<string, string>;
   ancestors?: readonly SkippingAncestor[];
   skipTimeZoneConversionForAttributes?: SkippedAttributes;
   includedCalls?: readonly RuntimeCall[];
@@ -35,7 +36,10 @@ type SkipListKeys = "skipTimeZoneConversionForAttributes" | "mutatesInheritedLis
 export type SkippingAncestor = Pick<ClassInfo, "name" | SkipListKeys>;
 
 /** @noRailsEquivalent PERMANENT */
-export type AssociatingClass = Pick<ClassInfo, "name" | "fileName" | "tableName" | "primaryKey"> & {
+export type AssociatingClass = Pick<
+  ClassInfo,
+  "name" | "fileName" | "tableName" | "primaryKey" | "abstract"
+> & {
   calls: readonly AssociationCall[];
 };
 
@@ -96,12 +100,17 @@ export function inheritDeclarations(
         fileName: info.fileName,
         tableName: info.tableName,
         primaryKey: info.primaryKey,
+        abstract: info.abstract,
         calls: info.calls.filter(isAssociationCall),
       },
       ...(inherited?.associating ?? []),
     ],
     columnCalls: applyColumnCalls(inherited?.columnCalls, info.calls),
     writtenMembers: [...(inherited?.writtenMembers ?? []), ...info.existingMembers],
+    writtenMemberTypes: new Map([
+      ...(inherited?.writtenMemberTypes ?? []),
+      ...info.existingMemberTypes,
+    ]),
     writtenStatics: [
       ...(inherited?.writtenStatics ?? []),
       ...info.existingStaticMembers,
@@ -247,6 +256,10 @@ export function inheritedDeclarations(
     const chain = {
       superclasses: [...(above.superclasses ?? []), ...registered(own)],
       writtenMembers: [...(above.writtenMembers ?? []), ...(own.writtenMembers ?? [])],
+      writtenMemberTypes: new Map([
+        ...(above.writtenMemberTypes ?? []),
+        ...(own.writtenMemberTypes ?? []),
+      ]),
       writtenStatics: [...(above.writtenStatics ?? []), ...(own.writtenStatics ?? [])],
       reflections: [...(own.reflections ?? []), ...(above.reflections ?? [])],
       associating: [...(own.associating ?? []), ...(above.associating ?? [])],
@@ -280,7 +293,11 @@ export function inheritedDeclarations(
     const above = {
       reflections,
       ancestors,
-      ...(associating.length > 0 && { associating, writtenMembers: chain.writtenMembers }),
+      ...(associating.length > 0 && {
+        associating,
+        writtenMembers: chain.writtenMembers,
+        writtenMemberTypes: chain.writtenMemberTypes,
+      }),
       ...(columnCalls.length > 0 && { columnCalls }),
       ...(hasMacros && {
         superclasses: chain.superclasses,

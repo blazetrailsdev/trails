@@ -1416,6 +1416,11 @@ function recordExistingMember(m: ts.ClassElement, info: ClassInfo): void {
     info.classMethods.set(name, [...(info.classMethods.get(name) ?? []), m]);
   }
 
+  if (isStatic && name === "primaryKey") info.primaryKey = null;
+  const { type } = m as { type?: ts.TypeNode };
+  if (!isStatic && m.kind === ts.SyntaxKind.GetAccessor && type) {
+    info.existingMemberTypes.set(name, type.getText());
+  }
   if (!ts.isPropertyDeclaration(m)) return;
   if (isStatic && m.initializer) readStaticValue(name, m.initializer, info);
   if (!isStatic && m.type) info.existingMemberTypes.set(name, m.type.getText());
