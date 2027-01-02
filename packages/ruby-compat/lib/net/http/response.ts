@@ -14,6 +14,10 @@ import { rbModName } from "../../object.js";
  * @noRailsEquivalent PERMANENT — Ruby stdlib, which Rails calls without defining.
  */
 export class HTTPResponse {
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/net/http/header.rb:182`. */
+  static readonly MAX_KEY_LENGTH = HTTPHeader.MAX_KEY_LENGTH;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/net/http/header.rb:183`. */
+  static readonly MAX_FIELD_LENGTH = HTTPHeader.MAX_FIELD_LENGTH;
   /** @noRailsEquivalent PERMANENT */
   static readonly HAS_BODY: boolean;
   /** @noRailsEquivalent PERMANENT */
@@ -87,7 +91,11 @@ export class HTTPResponse {
   /** @noRailsEquivalent PERMANENT */
   ignoreEof = true;
   private _uri: URIHTTP | null = null;
-  private _body: Uint8Array | ReadAdapter | { append(str: Uint8Array): unknown } | null = null;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _body: Uint8Array | ReadAdapter | { append(str: Uint8Array): unknown } | null = null;
   private _read = false;
   private _socket: BufferedIO | null = null;
   private _bodyExist = false;
@@ -292,6 +300,11 @@ export class HTTPResponse {
    */
   get body(): Uint8Array | ReadAdapter | { append(str: Uint8Array): unknown } | null {
     return this._body;
+  }
+
+  /** @noRailsEquivalent PERMANENT — `HTTPResponse#body=` (`vendor/ruby/v3.3.11/lib/net/http/response.rb:405-407`). */
+  set body(value: HTTPResponse["_body"]) {
+    this._body = value;
   }
 }
 

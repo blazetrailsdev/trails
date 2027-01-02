@@ -8,7 +8,7 @@ import { verbose } from "../../verbose.js";
 import { IO } from "../../io.js";
 import { kernelThrow } from "../../kernel-catch.js";
 import { Net, type BufferedIO } from "../protocol.js";
-import { HTTPHeader } from "./header.js";
+import { HTTPHeader, type FormParams } from "./header.js";
 import { URI } from "../../uri/common.js";
 import { SecureRandom } from "../../secure-random.js";
 import { Tempfile } from "../../tempfile.js";
@@ -46,6 +46,10 @@ class Chunker {
  * @noRailsEquivalent PERMANENT — Ruby stdlib, which Rails calls without defining.
  */
 export class HTTPRequest {
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/net/http/header.rb:182`. */
+  static readonly MAX_KEY_LENGTH = HTTPHeader.MAX_KEY_LENGTH;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/net/http/header.rb:183`. */
+  static readonly MAX_FIELD_LENGTH = HTTPHeader.MAX_FIELD_LENGTH;
   /** @noRailsEquivalent PERMANENT */
   static readonly METHOD: string;
   /** @noRailsEquivalent PERMANENT */
@@ -61,14 +65,26 @@ export class HTTPRequest {
   uri: URIHTTP | null;
   /** @noRailsEquivalent PERMANENT */
   readonly decodeContent: boolean;
-  private _body: string | Uint8Array | null = null;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _body: string | Uint8Array | null = null;
   /** @noRailsEquivalent PERMANENT */
   bodyStream:
     | { read(length?: number): string | Uint8Array | null | Promise<string | Uint8Array | null> }
     | IO
     | null = null;
-  private _bodyData: FormParams | null = null;
-  private _formOption: { boundary?: string; charset?: string } = {};
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _bodyData: FormParams | null = null;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _formOption: { boundary?: string; charset?: string } = {};
   private readonly _requestHasBody: boolean;
   private readonly _responseHasBody: boolean;
 
@@ -117,39 +133,6 @@ export class HTTPRequest {
     if (this.get("Accept") == null) this.set("Accept", "*/*");
     if (this.get("User-Agent") == null) this.set("User-Agent", "Ruby");
     if (host != null && this.get("Host") == null) this.set("Host", host);
-  }
-
-  /** @noRailsEquivalent PERMANENT — `HTTPHeader#set_form_data` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:812-817`). */
-  setFormData(params: Record<string, unknown> | [string, unknown][], sep = "&"): void {
-    let query = URI.encodeWwwForm(params);
-    if (sep !== "&") query = query.replace(/&/g, sep);
-    this.body = query;
-    this.contentType = "application/x-www-form-urlencoded";
-  }
-
-  /** @noRailsEquivalent PERMANENT — `alias form_data= set_form_data` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:819`). */
-  set formData(params: Record<string, unknown> | [string, unknown][]) {
-    this.setFormData(params);
-  }
-
-  /** @noRailsEquivalent PERMANENT — `HTTPHeader#set_form` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:928-940`). */
-  setForm(
-    params: FormParams,
-    enctype = "application/x-www-form-urlencoded",
-    formopt: { boundary?: string; charset?: string } = {},
-  ): void {
-    this._bodyData = params;
-    this._body = null;
-    this.bodyStream = null;
-    this._formOption = formopt;
-    if (
-      /^application\/x-www-form-urlencoded$/i.test(enctype) ||
-      /^multipart\/form-data$/i.test(enctype)
-    ) {
-      this.contentType = enctype;
-    } else {
-      throw new ArgumentError(`invalid enctype: ${enctype}`);
-    }
   }
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/net/http/generic_request.rb:120-122`. */
@@ -444,10 +427,6 @@ export class HTTPRequest {
 export interface HTTPRequest extends HTTPHeader {}
 
 include(HTTPRequest, HTTPHeader);
-
-/** @noRailsEquivalent PERMANENT — the `params` `set_form` takes (`vendor/ruby/v3.3.11/lib/net/http/header.rb:928`). */
-export type FormParams =
-  Record<string, unknown> | [string, unknown, { filename?: string; contentType?: string }?][];
 
 type FormOut = { write(str: string | Uint8Array): unknown };
 

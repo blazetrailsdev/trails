@@ -10,7 +10,9 @@ import { ArgumentError } from "../../lib/argument-error.js";
 import { Errno, SystemCallError } from "../../lib/errno.js";
 import { Hash } from "../../lib/hash.js";
 import { rbObjIsKindOf } from "../../lib/include.js";
+import { rbDbl2num } from "../../lib/numeric.js";
 import { OpenSSL } from "../../lib/openssl.js";
+import { Range } from "../../lib/range.js";
 import { type BasicSocket, Socket, SocketError, TCPSocket, UNIXSocket } from "../../lib/socket.js";
 import { HTTPS, URI } from "../../lib/uri.js";
 import { HTTPHeader } from "../../lib/net/http/header.js";
@@ -688,9 +690,34 @@ describe("Net::HTTP surface rack-proxy reaches", () => {
     res.set("X-Num", 5);
     res.addField("X-Num", [6, null]);
     expect(res.toHash()["x-num"]).toEqual(["5", "6", ""]);
+    res.set("X-Num", rbDbl2num(5));
+    res.addField("X-Num", rbDbl2num(6));
+    expect(res.toHash()["x-num"]).toEqual(["5.0", "6.0"]);
     res.set("X-Foo", null);
     expect(res.isKey("X-Foo")).toBe(false);
     expect(res.get("X-Foo")).toBeNull();
+  });
+
+  it("answers Content-Range as a Range", () => {
+    const res = new Net.HTTPResponse("1.1", "206", "Partial Content");
+    expect(res.contentRange()).toBeNull();
+    expect(res.rangeLength()).toBeNull();
+    res.set("Content-Range", "bytes 0-499/1000");
+    expect(res.contentRange()).toEqual(new Range(0, 499));
+    expect(res.rangeLength()).toBe(500);
+  });
+
+  it("reads the header limits and sets form data on a response", () => {
+    expect(Net.HTTPResponse.MAX_KEY_LENGTH).toBe(1024);
+    expect(Net.HTTPResponse.MAX_FIELD_LENGTH).toBe(65536);
+    expect(Net.HTTP.Post.MAX_KEY_LENGTH).toBe(1024);
+    const res = new Net.HTTPResponse("1.1", "200", "OK");
+    res.setFormData({ a: "1", b: "2" });
+    expect(res.body).toBe("a=1&b=2");
+    expect(res.contentType).toBe("application/x-www-form-urlencoded");
+    res.setForm([["a", "1"]], "multipart/form-data");
+    expect(res.body).toBeNull();
+    expect(res.contentType).toBe("multipart/form-data");
   });
 
   it("a request and a response include Net::HTTPHeader", () => {

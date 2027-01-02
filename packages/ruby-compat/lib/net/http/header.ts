@@ -7,6 +7,8 @@ import { classModule } from "../../class-module.js";
 import { warn } from "../../kernel-warn.js";
 import { toS } from "../../object.js";
 import { verbose } from "../../verbose.js";
+import { Range } from "../../range.js";
+import { URI } from "../../uri/common.js";
 import { Net } from "../protocol.js";
 
 /**
@@ -28,6 +30,25 @@ export class HTTPHeader {
    * @noRailsEquivalent PERMANENT
    */
   declare _header: Record<string, string[]>;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  declare _bodyData: FormParams | null;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  declare _body: unknown;
+  /** @noRailsEquivalent PERMANENT */
+  declare bodyStream: unknown;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  declare _formOption: { boundary?: string; charset?: string };
+  /** @noRailsEquivalent PERMANENT */
+  declare body: unknown;
 
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#initialize_http_header` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:185-205`). */
   initializeHttpHeader(initheader: Record<string, string | null> | null): void {
@@ -86,7 +107,7 @@ export class HTTPHeader {
 
   /** @internal @noRailsEquivalent PERMANENT — `HTTPHeader#set_field` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:270-283`). */
   setField(key: string, val: HeaderFieldValue): void {
-    if (typeof val === "object" && val !== null) {
+    if (Array.isArray(val)) {
       const ary: string[] = [];
       this.appendFieldValue(ary, val);
       this._header[key.toLowerCase()] = ary;
@@ -101,7 +122,7 @@ export class HTTPHeader {
 
   /** @internal @noRailsEquivalent PERMANENT — `HTTPHeader#append_field_value` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:285-296`). */
   appendFieldValue(ary: string[], val: HeaderFieldValue): void {
-    if (typeof val === "object" && val !== null) {
+    if (Array.isArray(val)) {
       for (const x of val) this.appendFieldValue(ary, x);
     } else {
       const str = toS(val);
@@ -179,20 +200,19 @@ export class HTTPHeader {
   }
 
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#content_range` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:670-676`). */
-  contentRange(): [number, number] | null {
-    const field = this.get("content-range");
-    if (field == null) return null;
-    const m = /^\s*(\w+)\s+(\d+)-(\d+)\/(\d+|\*)/.exec(field);
+  contentRange(): Range<number> | null {
+    if (this._header["content-range"] == null) return null;
+    const m = /^\s*(\w+)\s+(\d+)-(\d+)\/(\d+|\*)/.exec(this.get("Content-Range")!);
     if (m == null) throw new Net.HTTPHeaderSyntaxError("wrong Content-Range format");
     if (m[1] !== "bytes") return null;
-    return [Number(m[2]), Number(m[3])];
+    return new Range(Number(m[2]), Number(m[3]));
   }
 
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#range_length` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:687-690`). */
   rangeLength(): number | null {
     const r = this.contentRange();
     if (r == null) return null;
-    return r[1] - r[0] + 1;
+    return r.end! - r.begin! + 1;
   }
 
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#content_type` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:701-711`). */
@@ -206,11 +226,6 @@ export class HTTPHeader {
     } else {
       return main;
     }
-  }
-
-  /** @noRailsEquivalent PERMANENT — `HTTPHeader#content_type=` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:776`). */
-  set contentType(type: string) {
-    this.setContentType(type);
   }
 
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#main_type` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:723-726`). */
@@ -235,6 +250,44 @@ export class HTTPHeader {
         .map(([k, v]) => `; ${k}=${v}`)
         .join("");
     this._header["content-type"] = [value];
+  }
+
+  /** @noRailsEquivalent PERMANENT — `HTTPHeader#content_type=` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:776`). */
+  set contentType(type: string) {
+    this.setContentType(type);
+  }
+
+  /** @noRailsEquivalent PERMANENT — `HTTPHeader#set_form_data` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:812-817`). */
+  setFormData(params: Record<string, unknown> | [string, unknown][], sep = "&"): void {
+    let query = URI.encodeWwwForm(params);
+    if (sep !== "&") query = query.replace(/&/g, sep);
+    this.body = query;
+    this.contentType = "application/x-www-form-urlencoded";
+  }
+
+  /** @noRailsEquivalent PERMANENT — `alias form_data= set_form_data` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:819`). */
+  set formData(params: Record<string, unknown> | [string, unknown][]) {
+    this.setFormData(params);
+  }
+
+  /** @noRailsEquivalent PERMANENT — `HTTPHeader#set_form` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:928-940`). */
+  setForm(
+    params: FormParams,
+    enctype = "application/x-www-form-urlencoded",
+    formopt: { boundary?: string; charset?: string } = {},
+  ): void {
+    this._bodyData = params;
+    this._body = null;
+    this.bodyStream = null;
+    this._formOption = formopt;
+    if (
+      /^application\/x-www-form-urlencoded$/i.test(enctype) ||
+      /^multipart\/form-data$/i.test(enctype)
+    ) {
+      this.contentType = enctype;
+    } else {
+      throw new ArgumentError(`invalid enctype: ${enctype}`);
+    }
   }
 
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#basic_auth` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:945-947`). */
@@ -271,3 +324,7 @@ export class HTTPHeader {
 
 /** @noRailsEquivalent PERMANENT */
 export type HeaderFieldValue = string | number | null | readonly HeaderFieldValue[];
+
+/** @noRailsEquivalent PERMANENT — the `params` `set_form` takes (`vendor/ruby/v3.3.11/lib/net/http/header.rb:928`). */
+export type FormParams =
+  Record<string, unknown> | [string, unknown, { filename?: string; contentType?: string }?][];

@@ -1,4 +1,4 @@
-import { FLOAT_DIG } from "@blazetrails/ruby-compat/numeric";
+import { FLOAT_DIG, rbDbl2num } from "@blazetrails/ruby-compat/numeric";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { isInclude } from "@blazetrails/ruby-compat/hash";
 import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
@@ -269,7 +269,7 @@ export function isRecordAttributeChangedInPlace(
 /** @internal */
 function parseFloat(num: number, precision: number, scale?: number | null): number {
   if (!Number.isFinite(num)) return num;
-  return Number(new BigDecimal(round(num, scale), precision).toString("F"));
+  return Number(new BigDecimal(rbDbl2num(round(num, scale)), precision).toString("F"));
 }
 
 function respondTo(obj: object, method: string): boolean {
