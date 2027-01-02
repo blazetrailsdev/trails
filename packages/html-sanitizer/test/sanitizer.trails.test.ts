@@ -99,4 +99,23 @@ describe("HTML::Concern", () => {
     }
     expect(HTML4.SafeListSanitizer.allowedTags).not.toBe(HTML5.SafeListSanitizer.allowedTags);
   });
+
+  test.each([HTML4.SafeListSanitizer, HTML5.SafeListSanitizer])(
+    "a SafeList subclass does not read its parent's allowed tags",
+    (parent: typeof HTML4.SafeListSanitizer) => {
+      class Subclass extends parent {}
+      const input = '<custom>a</custom><b id="x">c</b>';
+
+      expect(Subclass.allowedTags).toBeNull();
+      expect(Subclass.allowedAttributes).toBeNull();
+      expect(new Subclass().sanitize(input)).toBe('a<b id="x">c</b>');
+      expect(new parent().sanitize(input)).toBe("a<b>c</b>");
+
+      const allowed = new Set(["custom"]);
+      Subclass.allowedTags = allowed;
+      expect(Subclass.allowedTags).toBe(allowed);
+      expect(parent.allowedTags).not.toBe(allowed);
+      expect(new Subclass().sanitize(input)).toBe("<custom>a</custom>c");
+    },
+  );
 });

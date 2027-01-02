@@ -83,14 +83,16 @@ interface LinkHost {
 }
 
 interface SafeListClass {
-  allowedTags: Iterable<string>;
-  allowedAttributes: Iterable<string>;
+  allowedTags: Iterable<string> | null;
+  allowedAttributes: Iterable<string> | null;
+  _allowedTags?: Iterable<string> | null;
+  _allowedAttributes?: Iterable<string> | null;
 }
 
 interface SafeListHost {
   readonly _prune: boolean;
-  allowedTags(options: SanitizeOptions): Iterable<string>;
-  allowedAttributes(options: SanitizeOptions): Iterable<string>;
+  allowedTags(options: SanitizeOptions): Iterable<string> | null;
+  allowedAttributes(options: SanitizeOptions): Iterable<string> | null;
 }
 
 interface SerializeHost {
@@ -240,7 +242,7 @@ export namespace Concern {
       export function allowedTags(
         this: { constructor: unknown },
         options: SanitizeOptions,
-      ): Iterable<string> {
+      ): Iterable<string> | null {
         return options.tags != null && (options.tags as unknown) !== false
           ? options.tags
           : (this.constructor as SafeListClass).allowedTags;
@@ -250,7 +252,7 @@ export namespace Concern {
       export function allowedAttributes(
         this: { constructor: unknown },
         options: SanitizeOptions,
-      ): Iterable<string> {
+      ): Iterable<string> | null {
         return options.attributes != null && (options.attributes as unknown) !== false
           ? options.attributes
           : (this.constructor as SafeListClass).allowedAttributes;
@@ -269,6 +271,27 @@ export namespace Concern {
 
 Object.defineProperty(Concern.Scrubber.SafeList, included, {
   value(klass: SafeListClass): void {
+    Object.defineProperties(klass, {
+      allowedTags: {
+        get(this: SafeListClass) {
+          return Object.hasOwn(this, "_allowedTags") ? this._allowedTags : null;
+        },
+        set(this: SafeListClass, allowedTags: Iterable<string> | null) {
+          this._allowedTags = allowedTags;
+        },
+        configurable: true,
+      },
+      allowedAttributes: {
+        get(this: SafeListClass) {
+          return Object.hasOwn(this, "_allowedAttributes") ? this._allowedAttributes : null;
+        },
+        set(this: SafeListClass, allowedAttributes: Iterable<string> | null) {
+          this._allowedAttributes = allowedAttributes;
+        },
+        configurable: true,
+      },
+    });
+
     klass.allowedTags = rbObjDup(Concern.Scrubber.SafeList.DEFAULT_ALLOWED_TAGS);
     klass.allowedAttributes = rbObjDup(Concern.Scrubber.SafeList.DEFAULT_ALLOWED_ATTRIBUTES);
   },
