@@ -106,10 +106,7 @@ export function nokoIoWrite(
 
 type SaxState = { rbSaxParser: Parser; exception: { error: unknown } | null };
 
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
+/** @internal */
 export const saxStates = new Map<number, SaxState>();
 
 /**

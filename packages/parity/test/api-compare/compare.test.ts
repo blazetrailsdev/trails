@@ -26,6 +26,9 @@ import {
   reopeningMethodCreditedToOwnFile,
   resolveModuleName,
   buildModuleIncluderFqns,
+  betterClaim,
+  isGeneratedEntry,
+  type TsMemberClaim,
   dedupeRubyMethodInto,
   rubyLevelKey,
   tsDeclaresOnLevel,
@@ -737,13 +740,13 @@ describe("significantMissingCalls", () => {
   it("significantCallsForReceivers drops Array#prepend for a TS body with an unshift() call", () => {
     const unshifted = new Set(["unshift"]);
     expect(
-      significantCallsForReceivers({ prepend: ["expr"] }, undefined, unshifted).has("prepend"),
+      significantCallsForReceivers({ prepend: ["array"] }, undefined, unshifted).has("prepend"),
     ).toBe(false);
-    expect(significantCallsForReceivers({ prepend: ["expr"] }).has("prepend")).toBe(true);
+    expect(significantCallsForReceivers({ prepend: ["array"] }).has("prepend")).toBe(true);
     expect(significantCallsForReceivers({}, undefined, unshifted).has("prepend")).toBe(true);
-    for (const kind of ["self", "const"]) {
+    for (const kind of ["self", "const", "local", "ivar", "expr"]) {
       expect(
-        significantCallsForReceivers({ prepend: ["expr", kind] }, undefined, unshifted).has(
+        significantCallsForReceivers({ prepend: ["array", kind] }, undefined, unshifted).has(
           "prepend",
         ),
       ).toBe(true);
@@ -2411,6 +2414,27 @@ describe("buildModuleIncluderFqns", () => {
   });
 });
 
+describe("betterClaim", () => {
+  const claim = (self: string, candidate: number, conventional: boolean): TsMemberClaim => ({
+    self,
+    candidate,
+    conventional,
+  });
+
+  it("prefers the primary spelling, then the conventional file, then the earlier claim", () => {
+    const fallback = claim("a.rb#content_for?", 1, true);
+    const primary = claim("b.rb#content_for", 0, false);
+    const conventional = claim("c.rb#content_for", 0, true);
+    const later = claim("d.rb#content_for", 0, true);
+    expect(betterClaim(undefined, fallback)).toBe(fallback);
+    expect(betterClaim(fallback, primary)).toBe(primary);
+    expect(betterClaim(primary, fallback)).toBe(primary);
+    expect(betterClaim(primary, conventional)).toBe(conventional);
+    expect(betterClaim(conventional, primary)).toBe(conventional);
+    expect(betterClaim(conventional, later)).toBe(conventional);
+  });
+});
+
 describe("dedupeRubyMethodInto", () => {
   function rm(name: string): MethodInfo {
     return {
@@ -2459,7 +2483,13 @@ describe("dedupeRubyMethodInto", () => {
       rubyName: "invert",
       rubyModule: "Foo::A",
       definedInFile: "x.rb",
+      generated: true,
     });
+  });
+  it("marks a macro-defined entry, and no `def`", () => {
+    expect(isGeneratedEntry(rm("name"))).toBe(true);
+    expect(isGeneratedEntry({ ...rm("year"), notes: "define_method", bodyDigest: "d" })).toBe(true);
+    expect(isGeneratedEntry({ ...rm("name"), bodyDigest: "d" })).toBe(false);
   });
   it("expects a copy hook only where its package is enrolled", () => {
     const enrolled = [...PROTOCOL_DEFINITION_ENROLLED_PACKAGES][0];

@@ -31,7 +31,6 @@
 {"package":"zeitwerk","rubyFile":"loader.rb","rubyName":"eager_load_all","digest":"3ad6bad0e115fec3","ref":"v2.7.2"},
 {"package":"zeitwerk","rubyFile":"loader.rb","rubyName":"eager_load_namespace","digest":"d44d48f2a967b193","ref":"v2.7.2"},
 {"package":"zeitwerk","rubyFile":"loader.rb","rubyName":"initialize","digest":"f73a215839a6e4b2","ref":"v2.8.1"},
-{"package":"zeitwerk","rubyFile":"loader.rb","rubyName":"internal","digest":"010dd1cd9649c1f0","ref":"v2.7.2"},
 {"package":"zeitwerk","rubyFile":"loader.rb","rubyName":"log","digest":"d873ec35f1cbe4a2","ref":"v2.8.1"},
 {"package":"zeitwerk","rubyFile":"loader.rb","rubyName":"nsfile=","digest":"fea3cbc2848c7636","ref":"v2.8.1"},
 {"package":"zeitwerk","rubyFile":"loader.rb","rubyName":"promote_namespace_from_implicit_to_explicit","digest":"4b059a093519c856","ref":"v2.8.1"},

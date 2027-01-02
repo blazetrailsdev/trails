@@ -21,7 +21,6 @@
 {"package":"i18n","rubyFile":"backend/base.rb","rubyName":"subtrees?","digest":"357b923f2251ef17","ref":"v1.14.8"},
 {"package":"i18n","rubyFile":"backend/base.rb","rubyName":"translate","digest":"b317429c65250ad0","ref":"v1.14.8"},
 {"package":"i18n","rubyFile":"backend/base.rb","rubyName":"translate_localization_format","digest":"681bbd394be52838","ref":"v1.14.8"},
-{"package":"i18n","rubyFile":"backend/base.rb","rubyName":"transliterate","digest":"2532b64bd2ad94b2","ref":"v1.14.8"},
 {"package":"i18n","rubyFile":"backend/cache_file.rb","rubyName":"load_file","digest":"9c7654edd3935a10","ref":"v1.14.8"},
 {"package":"i18n","rubyFile":"backend/cache_file.rb","rubyName":"normalized_path","digest":"bc99e42ba02d3d92","ref":"v1.14.8"},
 {"package":"i18n","rubyFile":"backend/cascade.rb","rubyName":"lookup","digest":"8a241711e7e1d618","ref":"v1.14.8"},

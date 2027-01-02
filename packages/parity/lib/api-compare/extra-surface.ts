@@ -94,6 +94,7 @@ import type {
   InlinedFrom,
   MethodInfo,
   PackageInfo,
+  ConstReceiptTag,
 } from "@blazetrails/parity/types";
 import { OUTPUT_DIR, TS_ONLY_PACKAGES, unitsWith } from "./config.js";
 import {
@@ -623,6 +624,8 @@ export interface TaggedEntry {
    * `parity:api:naming-shape`, so it is never stale here.
    */
   namingShapeReceipt?: boolean;
+  /** The tag, on an entry of {@link unmeasuredConstReceipts}. */
+  unmeasured?: ConstReceiptTag;
 }
 
 /**
@@ -787,11 +790,13 @@ export function allowKeyOf(e: { package: string; tsFile: string; name: string })
  * extra with one allowed/novel verdict, so at most one reason can ever be
  * reported for them — namespacing a kind's key would simply stop it matching.
  * The tie-break is first-push-wins, and members are pushed before the
- * container so the more specific reason is the one kept.
+ * container so the more specific reason is the one kept. A WRITTEN tag replaces
+ * an inherited one whatever the order: the gates judge written tags only, so a
+ * mixin property's copy must not hide the tag it was copied from.
  */
 export function collectTaggedEntries(ts: ApiManifest): TaggedEntry[] {
   const out: TaggedEntry[] = [];
-  const seen = new Set<string>();
+  const seen = new Map<string, number>();
   const push = (
     pkg: string,
     tsFile: string,
@@ -810,8 +815,12 @@ export function collectTaggedEntries(ts: ApiManifest): TaggedEntry[] {
       ...(namingShapeReceipt ? { namingShapeReceipt } : {}),
     };
     const key = allowKeyOf(entry);
-    if (seen.has(key)) return;
-    seen.add(key);
+    const at = seen.get(key);
+    if (at !== undefined) {
+      if (out[at].inherited && !inherited) out[at] = entry;
+      return;
+    }
+    seen.set(key, out.length);
     out.push(entry);
   };
   const pushMethod = (pkg: string, tsFile: string, m: MethodInfo): void =>
@@ -873,8 +882,62 @@ export function collectTaggedEntries(ts: ApiManifest): TaggedEntry[] {
     for (const [file, reason] of Object.entries(tsPkg.fileNoRailsEquivalent ?? {})) {
       const entry: TaggedEntry = { package: pkg, tsFile: file, name: FILE_TAG_NAME, reason };
       if (seen.has(allowKeyOf(entry))) continue;
-      seen.add(allowKeyOf(entry));
+      seen.set(allowKeyOf(entry), out.length);
       out.push({ ...entry, fileLevel: true });
+    }
+  }
+  return out;
+}
+
+/**
+ * The package whose every exported const must carry a receipt beside its MRI
+ * citation, measured or not (`blazetrails/ruby-compat-needs-mri-citation`).
+ */
+const RECEIPT_PER_EXPORT_PACKAGE = "ruby-compat";
+
+/**
+ * Every receipt written on an exported `const` the extractor never measures: a
+ * CONSTANT_CASE const holding no literal, a data-only object literal, a
+ * `new Map()`. Nothing can flag such a name, so the receipt suppresses nothing.
+ * A const a mixin literal lists (`{ configuration }`) lends that property its
+ * receipt, which is then measured there.
+ * A `_`-prefixed name keeps its receipt: `parity:api:naming-shape` reads it.
+ */
+export function unmeasuredConstReceipts(
+  ts: ApiManifest,
+  tagged: readonly TaggedEntry[] = collectTaggedEntries(ts),
+): TaggedEntry[] {
+  const reached = new Set(tagged.map(allowKeyOf));
+  const copied = new Set(tagged.filter((e) => e.inherited).map((e) => `${e.package}#${e.name}`));
+  const out: TaggedEntry[] = [];
+  for (const [pkg, tsPkg] of Object.entries(ts.packages)) {
+    if (pkg === RECEIPT_PER_EXPORT_PACKAGE) continue;
+    const declared = new Map<string, Set<string>>();
+    const declare = (file: string, names: readonly string[]): void => {
+      const held = declared.get(file) ?? declared.set(file, new Set()).get(file)!;
+      for (const name of names) held.add(name);
+    };
+    for (const c of [...Object.values(tsPkg.classes), ...Object.values(tsPkg.modules)]) {
+      if (c.file) declare(c.file, [c.name]);
+    }
+    for (const [file, fns] of Object.entries(tsPkg.fileFunctions ?? {})) {
+      declare(
+        file,
+        fns.map((fn) => fn.name),
+      );
+    }
+    for (const [tsFile, receipts] of Object.entries(tsPkg.fileConstReceipts ?? {})) {
+      for (const [name, tags] of Object.entries(receipts)) {
+        if (name.startsWith("_")) continue;
+        for (const tag of tags) {
+          const entry: TaggedEntry = { package: pkg, tsFile, name, reason: "", unmeasured: tag };
+          const measured =
+            tag === "noRailsEquivalent"
+              ? reached.has(allowKeyOf(entry)) || copied.has(`${pkg}#${name}`)
+              : declared.get(tsFile)?.has(name) === true;
+          if (!measured) out.push(entry);
+        }
+      }
     }
   }
   return out;
@@ -3537,7 +3600,10 @@ export function buildReport(
     total: written.length,
     matched: matchedTagKeys.size - inheritedMatched,
     inheritedMatched,
-    stale: staleTagged,
+    stale: [
+      ...staleTagged,
+      ...unmeasuredConstReceipts(ts, tagged).filter((e) => scannedPkgs.has(e.package)),
+    ],
     redundant: redundantTagged,
     scored: tagged.filter(
       (e) =>
@@ -3617,6 +3683,11 @@ export function gateFileTagRejections(rejections: readonly FileTagRejection[]): 
  */
 export function gateStale(tagged: TaggedSummary): string | null {
   if (tagged.stale.length === 0) return null;
+  const unmeasured = ({ unmeasured: tag }: TaggedEntry): string =>
+    tag === undefined
+      ? ""
+      : `  (@${tag}: the declaration is never measured — a CONSTANT_CASE const or an object ` +
+        "literal with no methods)";
   return (
     `\nextra-surface: ${tagged.stale.length} STALE @noRailsEquivalent tag(s) on ` +
     "methods that no longer flag as extra surface — Rails gained the method, " +
@@ -3626,7 +3697,10 @@ export function gateStale(tagged: TaggedSummary): string | null {
     "(misplaced) port that belongs in its Rails-layout file. Delete the tag " +
     "next to the code:\n" +
     tagged.stale
-      .map((e) => `  - ${e.package}  ${e.tsFile}  ${e.fileLevel ? "(file-level tag)" : e.name}`)
+      .map(
+        (e) =>
+          `  - ${e.package}  ${e.tsFile}  ${e.fileLevel ? "(file-level tag)" : e.name}${unmeasured(e)}`,
+      )
       .join("\n") +
     "\n"
   );

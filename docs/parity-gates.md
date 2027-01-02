@@ -101,7 +101,11 @@ one or, when `classifyPair` files that pair permanent, receipted with
 `@missingRailsName <ruby_identifier> — PERMANENT|CONVERGEABLE <story-id>` on
 the enclosing declaration. A receipt on a convergeable pair, or one matching
 no row, reds the same gate. Everywhere else they remain report-only via
-`pnpm parity:api:calls:args:report`. New `shape` row? Pass what Rails
+`pnpm parity:api:calls:args:report`. The same gate counts a call the port makes
+optionally (`x?.()`, `x?.m()`) where Ruby makes it unconditionally, per Ruby
+file, in `packages/<pkg>/parity/optional-call-mark.json`. Drop the `?.`, or
+receipt the call with `@missingRailsArgs`. Narrow a mark above its count with
+`pnpm parity:api:calls:args:tighten`. New `shape` row? Pass what Rails
 passes; baselining is the fallback and costs a one-line `reason` on the
 baseline row. A single argument-shape deviation can instead carry a
 `@missingRailsArgs <ruby_call> — PERMANENT|CONVERGEABLE <story-id>` JSDoc tag

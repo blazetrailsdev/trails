@@ -431,6 +431,41 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
     }
   });
 
+  it("reads a paren-less run_load_hooks and a constant target resolved from its namespace", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hooks-rb-"));
+    try {
+      fs.writeFileSync(
+        path.join(dir, "request.rb"),
+        `
+        module ActionDispatch
+          class Request
+          end
+          class Response
+          end
+          ActiveSupport.run_load_hooks(:action_dispatch_response, Response)
+          ActiveSupport.run_load_hooks(:unknown_constant, Missing)
+          ActiveSupport.run_load_hooks(:no_target)
+        end
+        ActiveSupport.run_load_hooks :action_dispatch_request, ActionDispatch::Request
+        ActiveSupport.run_load_hooks :unknown, ActionDispatch::Missing
+      `,
+      );
+      const driver = `
+        require_relative ${JSON.stringify(RUBY_SCRIPT)}
+        require "json"
+        ex = ApiExtractor.new
+        ex.process_file(File.join(${JSON.stringify(dir)}, "request.rb"), ${JSON.stringify(dir)})
+        puts JSON.generate(ex.load_hook_targets)
+      `;
+      expect(JSON.parse(execFileSync("ruby", ["-e", driver], { encoding: "utf-8" }))).toEqual({
+        action_dispatch_response: ["ActionDispatch::Response"],
+        action_dispatch_request: ["ActionDispatch::Request"],
+      });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("still attributes a class-body include to the enclosing class", () => {
     const includes = rubyIncludes({
       "base.rb": `
@@ -4029,7 +4064,7 @@ describe("Ruby extractor call-argument capture", { timeout: RUBY_SUBPROCESS_TIME
     });
     const encode = c["Foo#m"]!.find((site) => site.name === "encode");
     expect(encode).toEqual({ name: "encode", args: ["id:a"], flags: ["weak"], recv: "str:" });
-    expect(argsOf(c["Foo#m"], "visit")).toEqual(["unarystr:"]);
+    expect(argsOf(c["Foo#m"], "visit")).toEqual(["unary:+str:"]);
   });
 
   it("describes a frozen String literal as its literal", () => {
@@ -4089,8 +4124,52 @@ describe("Ruby extractor call-argument capture", { timeout: RUBY_SUBPROCESS_TIME
     expect(argsOf(c["Foo#m"], "visit")).toEqual([
       "num:-1",
       "num:-2.5",
-      "unaryconst:INFINITY",
-      "unaryid:a",
+      "unary:-const:INFINITY",
+      "unary:-id:a",
+    ]);
+  });
+
+  it("flags a call whose receiver or definition the body guards", () => {
+    const c = rubyCallArgs({
+      "foo.rb": `
+        class Foo
+          def safe(a) = a&.visit(1)
+          def asked(a)
+            a.visit(1) if a.respond_to?(:visit)
+          end
+          def tested(a, b)
+            a.visit(1) if a
+            b.accept(1)
+          end
+          def bare
+            setup
+            super
+          end
+        end
+      `,
+    });
+    const guarded = (name: string) =>
+      c[name]!.filter((s) => s.flags.includes("guarded")).map((s) => s.name);
+    expect(guarded("Foo#safe")).toEqual(["visit"]);
+    expect(guarded("Foo#asked")).toContain("visit");
+    expect(guarded("Foo#tested")).toEqual(["visit"]);
+    expect(guarded("Foo#bare")).toEqual([]);
+  });
+
+  it("records each unary operator over its operand", () => {
+    const c = rubyCallArgs({
+      "foo.rb": `
+        class Foo
+          def m(x)
+            visit(!x, ~x, -x.size)
+          end
+        end
+      `,
+    });
+    expect(argsOf(c["Foo#m"], "visit")!.map((d) => d.slice(0, 7))).toEqual([
+      "unary:!",
+      "unary:~",
+      "unary:-",
     ]);
   });
 
@@ -4109,7 +4188,7 @@ describe("Ruby extractor call-argument capture", { timeout: RUBY_SUBPROCESS_TIME
       "hash",
       "str-interp",
       "binop:+",
-      "unaryid:a",
+      "unary:-id:a",
       "ternary",
     ]);
   });

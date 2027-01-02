@@ -122,7 +122,6 @@ export class PluginRegistry {
   }
 }
 
-/** @noRailsEquivalent PERMANENT */
 export const Plugins = new PluginRegistry();
 
 /** @noRailsEquivalent PERMANENT */

@@ -8,7 +8,6 @@ import type { IO } from "./parser/context.js";
 import { Context as XPathContext } from "./xpath/context.js";
 import type { Object as XPathObject } from "./xpath/object.js";
 
-/** @noRailsEquivalent PERMANENT */
 export const registry: WeakMap<XmlDocument, Document> = new WeakMap();
 
 export class Document {

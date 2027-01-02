@@ -1,6 +1,5 @@
 import { membersOf } from "@blazetrails/devise/macro-members.js";
 
-/** @noRailsEquivalent PERMANENT */
 export const CLASS_METHODS = {
   invitable: [
     "invitedByClassName",

@@ -1,7 +1,6 @@
 import type { Connection } from "./connection.js";
 import { PG } from "./namespaces.js";
 
-/** @noRailsEquivalent PERMANENT */
 export const Constants = {
   CONNECTION_OK: 0,
   CONNECTION_BAD: 1,

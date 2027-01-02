@@ -73,10 +73,7 @@ export function requirementEntries(options: Requirements): Map<unknown, unknown>
   return options instanceof Map ? new Map(options) : new Map(Object.entries(options));
 }
 
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
+/** @internal */
 export const GUARD_KEYS: readonly string[] = ["if", "unless", ...GUARD_TYPES];
 
 /**

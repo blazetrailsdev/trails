@@ -7,6 +7,7 @@ import {
   compareCallArgs,
   normalizeArg,
   normalizeArgs,
+  callsOptionally,
   pairCallSites,
   resolveCalleeSigs,
   VISIBILITY_PARAMS,
@@ -124,9 +125,31 @@ describe("normalizeArg", () => {
   });
 
   it("is uncomparable for an opaque descriptor", () => {
-    for (const opaque of ["?", "array", "hash", "str-interp", "ternary", "binop:+", "unaryid:x"]) {
+    for (const opaque of [
+      "?",
+      "array",
+      "hash",
+      "str-interp",
+      "ternary",
+      "binop:+",
+      "unary:!id:x",
+      "unary:~id:x",
+      "unary:-id:x",
+    ]) {
       expect(normalizeArg(opaque)).toBeNull();
     }
+  });
+
+  it("reads a negated infinity as NEGATIVE_INFINITY, and never as the positive one", () => {
+    const ruby = normalizeArg("unary:-const:INFINITY");
+    expect(ruby).toBe("num:-Infinity");
+    expect(normalizeArg("unary:-const:Infinity")).toBe(ruby);
+    expect(normalizeArg("const:NEGATIVE_INFINITY")).toBe(ruby);
+    expect(normalizeArg("const:Infinity")).not.toBe(ruby);
+    expect(normalizeArg("unary:-const:LIMIT")).toBeNull();
+    expect(
+      compareCallArgs(site("clamp", ["unary:-const:INFINITY"]), site("clamp", ["const:Infinity"])),
+    ).toMatchObject({ verdict: "mismatch", class: "shape" });
   });
 
   it("is uncomparable for an opaque descriptor nested inside kwargs", () => {
@@ -1155,6 +1178,21 @@ describe("a native-form row's quantity argument (Kernel#sleep)", () => {
   it("skips an interval neither side can describe as a product", () => {
     const result = compareCallArgs(sleep, site("setTimeout", ["id:resolve", "binop:+"]));
     expect(result).toMatchObject({ verdict: "skip", reason: "opaqueTsArg" });
+  });
+});
+
+describe("callsOptionally", () => {
+  it("reports superMethod(...)?.() against a bare super", () => {
+    const [pair] = pairCallSites(
+      [site("super", [], ["zsuper"])],
+      [site("super", [], ["optional"])],
+    );
+    expect(callsOptionally(pair.ruby, pair.ts)).toBe(true);
+  });
+
+  it("passes an unconditional port and a guarded Ruby call", () => {
+    expect(callsOptionally(site("a", []), site("a", []))).toBe(false);
+    expect(callsOptionally(site("a", [], ["guarded"]), site("a", [], ["optional"]))).toBe(false);
   });
 });
 

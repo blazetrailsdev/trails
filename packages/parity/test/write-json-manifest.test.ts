@@ -2,8 +2,9 @@ import { describe, it, expect } from "vitest";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { execFileSync } from "child_process";
+import { execFile, execFileSync } from "child_process";
 import { fileURLToPath } from "url";
+import { promisify } from "util";
 import {
   writeJsonManifest,
   beginManifestBatch,
@@ -125,6 +126,21 @@ describe("writeJsonManifest", () => {
     const strays = fs.readdirSync(path.dirname(out)).filter((f) => f.includes(".tmp."));
     expect(strays).toEqual([]);
   });
+
+  it("lets two processes commit the same manifest at once", async () => {
+    const out = tmpManifest();
+    const helper = new URL("../lib/write-json-manifest.ts", import.meta.url).href;
+    const script =
+      `import(${JSON.stringify(helper)}).then((m) => { for (let i = 0; i < 3; i++) ` +
+      `m.writeJsonManifest(${JSON.stringify(out)}, ${JSON.stringify(SAMPLE)}); })`;
+    const commit = () =>
+      promisify(execFile)("node", ["--import", import.meta.resolve("tsx"), "-e", script], {
+        cwd: REPO_ROOT,
+      });
+    await Promise.all([commit(), commit()]);
+    expect(JSON.parse(fs.readFileSync(out, "utf8"))).toEqual(SAMPLE);
+    expect(fs.readdirSync(path.dirname(out))).toEqual(["manifest.json"]);
+  }, 60_000);
 
   it("batches to output byte-identical to the immediate path", () => {
     const immediate = tmpManifest();

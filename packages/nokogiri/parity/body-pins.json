@@ -159,7 +159,6 @@
 {"package":"nokogiri","rubyFile":"xml/node.rb","rubyName":"values","digest":"587f4752abce54bc","ref":"v1.18.3"},
 {"package":"nokogiri","rubyFile":"xml/node.rb","rubyName":"write_to","digest":"bc911c0a55cc0d5d","ref":"v1.18.3"},
 {"package":"nokogiri","rubyFile":"xml/node/save_options.rb","rubyName":"initialize","digest":"2e066eefee6ed8ce","ref":"v1.18.3"},
-{"package":"nokogiri","rubyFile":"xml/node_set.rb","rubyName":"at_css","digest":"9303280ca4f52289","ref":"v1.18.3"},
 {"package":"nokogiri","rubyFile":"xml/node_set.rb","rubyName":"css","digest":"361678a96bfda282","ref":"v1.18.3"},
 {"package":"nokogiri","rubyFile":"xml/node_set.rb","rubyName":"deconstruct","digest":"f9b85e59e2c7b6b8","ref":"v1.18.3"},
 {"package":"nokogiri","rubyFile":"xml/node_set.rb","rubyName":"each","digest":"fce56b899a176e4b","ref":"v1.18.3"},

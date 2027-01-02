@@ -11,7 +11,6 @@ import { Error } from "./error.js";
 import { Context } from "./xpath/context.js";
 import type { Object as XPathObject } from "./xpath/object.js";
 
-/** @noRailsEquivalent PERMANENT */
 export const libxml2Globals = { xmlSaveNoEmptyTags: false };
 
 /** @noRailsEquivalent PERMANENT */

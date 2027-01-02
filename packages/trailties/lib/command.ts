@@ -166,10 +166,7 @@ async function invokeRake(
   await (await findByNamespace("rake"))!.perform(task, args, config);
 }
 
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
+/** @internal */
 export const EXTENSION = /\.[cm]?[tj]s$/.exec(import.meta.url)![0];
 
 let _commandType: string | undefined;

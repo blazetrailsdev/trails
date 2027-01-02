@@ -20,7 +20,12 @@ import {
   TRAILS_CONVENTIONS,
 } from "@blazetrails/parity/conventions";
 import { stripThis, isReceiverParam } from "./arity.js";
-import { decodeRubyString, normalizeConstantSpelling, normalizeLiteral } from "./literals.js";
+import {
+  decodeRubyString,
+  normalizeConstantSpelling,
+  normalizeLiteral,
+  normalizeNegatedConstantSpelling,
+} from "./literals.js";
 import { normalizeRubyKey } from "./options-keys.js";
 import {
   JS_ENUMERABLE_ALIASES,
@@ -402,6 +407,13 @@ interface ArgFailure {
 const OPAQUE: ArgFailure = { failure: "opaque" };
 const UNPARSEABLE_LITERAL: ArgFailure = { failure: "unparseableLiteral" };
 
+/** `-Float::INFINITY` / `-Infinity`: a negated constant whose spelling the table
+ *  knows, as the negated number. Every other unary has no key. */
+function negatedConstant(descriptor: string): string | null {
+  const constant = /^unary:-const:(.*)$/.exec(descriptor)?.[1];
+  return constant === undefined ? null : normalizeNegatedConstantSpelling(constant);
+}
+
 /**
  * The canonical comparison key for one argument descriptor, or null when the
  * descriptor is opaque and the site therefore uncomparable.
@@ -414,7 +426,8 @@ function normalizeArgOrFailure(descriptor: string, conventions: Conventions): st
   if (OPAQUE_DESCRIPTORS.has(descriptor)) return OPAQUE;
   if (descriptor === "nil") return "nil";
   if (descriptor.startsWith("kwargs{")) return normalizeKwargs(descriptor, conventions);
-  if (descriptor.startsWith("binop:") || descriptor.startsWith("unary")) return OPAQUE;
+  if (descriptor.startsWith("unary:")) return negatedConstant(descriptor) ?? OPAQUE;
+  if (descriptor.startsWith("binop:")) return OPAQUE;
 
   const sep = descriptor.indexOf(":");
   if (sep === -1) return OPAQUE;
@@ -1316,6 +1329,13 @@ function isSelfReaderAgainstLocalSend(ruby: CallSite, ts: CallSite): boolean {
     ts.args.length > 0 &&
     ts.recv?.startsWith("id:") === true
   );
+}
+
+/** The port writes `x?.()` / `x?.m()` for a call Ruby makes unconditionally.
+ *  The Ruby extractor flags `guarded` a site written `&.`, one whose body asks
+ *  `respond_to?` / `defined?`, and one whose receiver the body tests. */
+export function callsOptionally(ruby: CallSite, ts: CallSite): boolean {
+  return ts.flags.includes("optional") && !ruby.flags.includes("guarded");
 }
 
 /**

@@ -127,8 +127,17 @@ function keptLineLeadingTag(line) {
 }
 
 /** The same tags anywhere in the line, for a one-line block that has no
- *  leading position to occupy: `/** Mirrors: X. @internal *\/`. */
+ *  leading position to occupy: `/** Mirrors: X. @internal *\/`. A later tag of
+ *  the line opens where whitespace precedes it, as TypeScript reads it, so a
+ *  tag quoted in a reason (`` `@internal` ``) is prose. */
 const INLINE_KEPT_TAG_RE = new RegExp(`@(${KEPT_TAG_NAMES})\\b`, "u");
+const INLINE_NEXT_TAG_RE = new RegExp(`\\s(?=@(?:${KEPT_TAG_NAMES})\\b)`, "u");
+
+/** A one-line comment split into one line per tag it holds. */
+function splitInlineTags(line) {
+  const first = INLINE_KEPT_TAG_RE.exec(line);
+  return first === null ? [line] : line.slice(first.index).split(INLINE_NEXT_TAG_RE);
+}
 
 /**
  * The permanence token `parity:api:extra` and `lint-missing-rails-call-reasons`
@@ -254,7 +263,7 @@ function keptLines(comment) {
           return m === null ? null : { name: m[1], text: line.slice(m.index + m[0].length) };
         }
       : keptLineLeadingTag;
-  for (const line of lines) {
+  for (const line of lines.length === 1 ? splitInlineTags(lines[0]) : lines) {
     if (DIRECTIVE_RE.test(line)) {
       flush();
       kept.push(line);
@@ -357,7 +366,9 @@ function removalRange(group, sourceCode) {
  */
 function renderComment(comment, kept) {
   if (kept.length === 0) return null;
-  if (comment.type === "Line") return `//${kept[0].replace(/^[\s*]*/u, " ")}`;
+  if (comment.type === "Line") {
+    return `//${kept.map((line) => line.replace(/^[\s*]*/u, " ")).join("")}`;
+  }
   const indent = " ".repeat(comment.loc.start.column);
   const open = isJsDoc(comment) ? "/**" : "/*";
   const bodies = kept.map((line) => line.replace(/^[\s*]*/u, ""));

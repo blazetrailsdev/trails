@@ -148,6 +148,7 @@ import {
   compareCallArgs,
   comparableRubySites,
   foldReaderProcCalls,
+  callsOptionally,
   pairCallSites,
   resolveCalleeSigs,
   type CallArgClass,
@@ -931,6 +932,24 @@ function isCoreNewWithNoNewExpression(
       k === "string-new" ||
       (k === "hwia-new" && tsNativeForms.has("object")),
   );
+}
+
+/** One Ruby member's claim on a TS member; see `tsMemberClaims`. */
+export interface TsMemberClaim {
+  /** `${rubyFile}#${rubyName}`. */
+  self: string;
+  /** Index of the matched name in the Ruby name's candidate list: 0 is its primary spelling. */
+  candidate: number;
+  /** The TS file is the one the Ruby file maps to, not a mixin or misplaced-cluster credit. */
+  conventional: boolean;
+}
+
+/** The claim that answers for the TS member. An even contest keeps the earlier
+ *  one, and the Ruby files claim in filename order. */
+export function betterClaim(held: TsMemberClaim | undefined, next: TsMemberClaim): TsMemberClaim {
+  if (held === undefined) return next;
+  if (next.candidate !== held.candidate) return next.candidate < held.candidate ? next : held;
+  return next.conventional && !held.conventional ? next : held;
 }
 
 function hasNativeFormAnalogue(
@@ -3318,6 +3337,9 @@ interface CallArgMismatch {
   receipts?: string[];
 }
 
+/** A call the port makes optionally and Ruby makes unconditionally. */
+type OptionalCall = Omit<CallArgMismatch, "class" | "rubyArgs" | "tsArgs" | "receipts">;
+
 interface CallArgsResult {
   compared: number;
   mismatched: number;
@@ -3326,6 +3348,7 @@ interface CallArgsResult {
    *  that shrinks the comparable set is countable rather than silent. */
   skipped: Record<CallArgSkipReason, number>;
   mismatches: CallArgMismatch[];
+  optionalCalls: OptionalCall[];
   /** `@missingRailsArgs` tags on a COMPARED pair that suppressed nothing —
    *  the tag's only-shrink half, read by lint-call-args.ts. */
   staleTags: StaleCallTag[];
@@ -4445,8 +4468,20 @@ export function dedupeRubyMethodInto(
       notes: rm.notes,
       mixinFile: rm.mixinFile,
       definedInFile: rm.file,
+      generated: isGeneratedEntry(rm),
     });
   }
+}
+
+/**
+ * Whether a Ruby macro defines the method (`attr_accessor`, `Struct.new`,
+ * `scope`, `delegate`, `alias`, a looped `define_method`) rather than a `def`.
+ * Its port is as generated as it is, so a `declare` class property is the one
+ * static form it can have, and there is no Ruby body whose calls the
+ * declaration could hide ({@link declarationOnlyInFile}).
+ */
+export function isGeneratedEntry(rm: Pick<MethodInfo, "bodyDigest" | "notes">): boolean {
+  return rm.bodyDigest === undefined || rm.notes === "define_method";
 }
 
 /**
@@ -4687,6 +4722,8 @@ export interface SeenRubyMethod {
   mixinFile?: string;
   /** The Ruby file that actually defines it — see `reopeningMethodCreditedToOwnFile`. */
   definedInFile?: string;
+  /** See {@link isGeneratedEntry}. */
+  generated?: boolean;
   /** A scoped skip's `tsMirrorName` spellings, which replace the mapped candidates. */
   tsMirrorNames?: string[];
 }
@@ -5293,6 +5330,7 @@ function compareUnder(
     const tsBodylessOwnersByFileName = new Map<string, Map<string, Set<string>>>();
     const tsBodiedOwnersByFileName = new Map<string, Map<string, Set<string>>>();
     const tsAliasNamesByFileName = new Map<string, Set<string>>();
+    const tsDeclaredNamesByFileName = new Map<string, Set<string>>();
     const tsAdmitsBooleanByFileName = new Map<string, Map<string, (boolean | undefined)[]>>();
     const tsColumnReadersByFile = new Map<string, Set<string>>();
     // Same call-sets unioned by NAME across this package and its deps. Consulted ONLY by the delegation-transparency
@@ -5393,6 +5431,10 @@ function compareUnder(
         const aliasNames = tsAliasNamesByFileName.get(file) ?? new Set<string>();
         aliasNames.add(m.name);
         tsAliasNamesByFileName.set(file, aliasNames);
+      }
+      if (m.declared === true) {
+        const declaredNames = tsDeclaredNamesByFileName.get(file) ?? new Set<string>();
+        tsDeclaredNamesByFileName.set(file, declaredNames.add(m.name));
       }
       const admits =
         tsAdmitsBooleanByFileName.get(file) ?? new Map<string, (boolean | undefined)[]>();
@@ -5855,6 +5897,7 @@ function compareUnder(
     let callArgsCompared = 0;
     const callArgsSkipped = emptySkipTally();
     const callArgMismatches: CallArgMismatch[] = [];
+    const optionalCalls: OptionalCall[] = [];
     const bodyHashRecords: BodyHashRecord[] = [];
     const fileResults: FileResult[] = [];
 
@@ -5866,15 +5909,17 @@ function compareUnder(
      * names resolving to the same TS name — `content_for?` onto its bare
      * sibling's port (`capture_helper.rb:172,215`), `delete` defined in both
      * `base.rb` and `persistence.rb` — otherwise both get scored against that
-     * single body. First claimer wins; the file loop is sorted and `seen`
-     * preserves Ruby source order, so the winner is stable across runs. The
-     * loser keeps its name-match credit (the name IS ported, once) but is held
-     * out of the CALL gates through `checkArity`'s `skipCalls`.
+     * single body. The better match wins (`betterClaim`), which is known only
+     * once every Ruby file has been paired, so the loop below pairs and claims
+     * and the checks run after it (`scoring`). The loser keeps its name-match
+     * credit (the name IS ported, once) but is held out of the CALL gates
+     * through `checkArity`'s `skipCalls`.
      *
      * The reader/writer flag keeps `name` and `name=` apart: both spell the
      * same TS name, and a get/set pair really is two ports under one name.
      */
-    const tsMemberClaims = new Map<string, string>();
+    const tsMemberClaims = new Map<string, TsMemberClaim>();
+    const scoring: (() => void)[] = [];
 
     for (const [rubyFile, items] of [...byFile.entries()].sort(([a], [b]) => a.localeCompare(b))) {
       const expectedTs = rubyFileToTs(rubyFile, pkg, true, conventions);
@@ -6772,6 +6817,29 @@ function compareUnder(
         );
         const tagKey = callTagKey(tsFile, tsClass ?? "*", bodyName);
         for (const { ruby, ts } of pairCallSites(rubySites, tsSites, conventions)) {
+          if (callsOptionally(ruby, ts)) {
+            seedComparedTagKey(argTagsUsed, argTags, tagKey);
+            if (argTags?.has(ruby.name)) {
+              argTagsUsed.get(tagKey)!.add(ruby.name);
+              suppressedArgCalls.push({
+                tsFile,
+                rubyName,
+                ...tsMemberOf(bodyName),
+                tsClass,
+                call: ruby.name,
+                reason: argTags.get(ruby.name) ?? "",
+              });
+            } else {
+              optionalCalls.push({
+                rubyFile,
+                rubyModule,
+                tsFile,
+                rubyName,
+                ...tsMemberOf(bodyName),
+                call: ruby.name,
+              });
+            }
+          }
           const result = compareCallArgs(
             ruby,
             ts,
@@ -7096,7 +7164,7 @@ function compareUnder(
       const copyHookClaims = new Set<string>();
       for (const [
         _dedupeKey,
-        { level, rubyName, rubyModule, notes, mixinFile, definedInFile, tsMirrorNames },
+        { level, rubyName, rubyModule, notes, mixinFile, definedInFile, generated, tsMirrorNames },
       ] of seen) {
         // Null once the sibling set is known (`new` beside `initialize`), so it
         // is dropped the way `seen`'s own no-candidate gate drops one.
@@ -7131,6 +7199,21 @@ function compareUnder(
                   conventions,
                 );
         if (mirrorCandidates === null) continue;
+        const self = `${rubyFile}#${rubyName}`;
+        const claimTsMember = (tsFile: string, tsName: string): (() => string | undefined) => {
+          const key = `${tsFile}#${tsName}#${rubyName.endsWith("=") ? "w" : "r"}`;
+          const candidate = tsCandidates.indexOf(tsName);
+          const claim: TsMemberClaim = {
+            self,
+            candidate: candidate === -1 ? tsCandidates.length : candidate,
+            conventional: tsFile === expectedTs,
+          };
+          tsMemberClaims.set(key, betterClaim(tsMemberClaims.get(key), claim));
+          return () => {
+            const winner = tsMemberClaims.get(key)!.self;
+            return winner === self ? undefined : winner;
+          };
+        };
         const besideInitialize =
           ownNew &&
           (rubyPkg.classes[rubyModule] as unknown as ClassInfo | undefined)?.instanceMethods.some(
@@ -7176,6 +7259,7 @@ function compareUnder(
           return true;
         });
         const isDeclOnly = (c: string) =>
+          !(generated === true && tsDeclaredNamesByFileName.get(expectedTs)?.has(c) === true) &&
           declarationOnlyInFile(
             expectedTs,
             c,
@@ -7217,11 +7301,6 @@ function compareUnder(
           fileMatched++;
           if (besideInitialize && directMatch === "constructor") continue;
           notePredicateKind(expectedTs, directMatch);
-          const claimKey = `${expectedTs}#${directMatch}#${rubyName.endsWith("=") ? "w" : "r"}`;
-          const self = `${rubyFile}#${rubyName}`;
-          const claimant = tsMemberClaims.get(claimKey);
-          if (claimant === undefined) tsMemberClaims.set(claimKey, self);
-          const claimedByAnother = claimant !== undefined && claimant !== self;
           // A method Ruby flattened onto this host through `include` is ported
           // ONCE, in the file mirroring the mixin's own — `PostgreSQL::Quoting`
           // (`postgresql/quoting.rb:143`) into postgresql/quoting.ts — and the
@@ -7237,36 +7316,31 @@ function compareUnder(
             conventions,
           );
           const seam = mixinCredit !== null;
-          checkArity(
-            rubyName,
-            directMatch,
-            expectedTs,
-            rubyModule,
+          const sharesBody =
             seam ||
-              claimedByAnother ||
-              writerPairedWithReader(
-                rubyName,
-                directMatch,
-                siblingRubyNames,
-                isTsWriter(expectedTs, directMatch),
-                conventions,
-              ),
-            false,
-            level,
-            underscoredHostHomonym(directMatch, rubyName, mixinCredit),
-            claimedByAnother ? claimant : mixinCredit?.tsFile,
-          );
-          if (
-            !seam &&
-            !claimedByAnother &&
-            !writerPairedWithReader(
+            writerPairedWithReader(
               rubyName,
               directMatch,
               siblingRubyNames,
               isTsWriter(expectedTs, directMatch),
               conventions,
-            )
-          ) {
+            );
+          const claimedBy = sharesBody ? () => undefined : claimTsMember(expectedTs, directMatch);
+          scoring.push(() => {
+            const claimant = claimedBy();
+            const skipCalls = sharesBody || claimant !== undefined;
+            checkArity(
+              rubyName,
+              directMatch,
+              expectedTs,
+              rubyModule,
+              skipCalls,
+              false,
+              level,
+              underscoredHostHomonym(directMatch, rubyName, mixinCredit),
+              claimant ?? mixinCredit?.tsFile,
+            );
+            if (skipCalls) return;
             const tsOwners = tsOwnersByFileName.get(expectedTs)?.get(directMatch);
             for (const other of rubyOwnersByName.get(rubyName) ?? []) {
               if (other === rubyModule) continue;
@@ -7279,7 +7353,7 @@ function compareUnder(
               checkCalls(rubyName, directMatch, expectedTs, other, otherLevel);
               checkOptionKeys(rubyName, directMatch, expectedTs, other, otherLevel);
             }
-          }
+          });
           continue;
         }
 
@@ -7370,40 +7444,38 @@ function compareUnder(
             notePredicateKind(credit.compared!.tsFile, credit.compared!.tsName);
           }
           if (credit.compared !== null) {
-            checkArity(
-              rubyName,
-              credit.compared.tsName,
-              credit.compared.tsFile,
-              rubyModule,
+            const { tsName, tsFile } = credit.compared;
+            const sharesBody =
               credit.arm === "include" &&
-                (includeCreditPairsAnOverride(
+              (includeCreditPairsAnOverride(mixinFile, rubyNamesByMirrorTs.get(tsFile), rubyName) ||
+                includeCreditPairsACopy(
                   mixinFile,
-                  rubyNamesByMirrorTs.get(credit.compared.tsFile),
-                  rubyName,
+                  declFileFor(tsMixedInFromByFileNameOwner, tsFile, tsName, undefined),
+                  pkg,
+                  conventions,
                 ) ||
-                  includeCreditPairsACopy(
-                    mixinFile,
-                    declFileFor(
-                      tsMixedInFromByFileNameOwner,
-                      credit.compared.tsFile,
-                      credit.compared.tsName,
-                      undefined,
-                    ),
-                    pkg,
-                    conventions,
-                  ) ||
-                  writerPairedWithReader(
-                    rubyName,
-                    credit.compared.tsName,
-                    siblingRubyNames,
-                    isTsWriter(credit.compared.tsFile, credit.compared.tsName),
-                    conventions,
-                  )),
-              false,
-              level,
-              false,
-              credit.compared.tsFile,
-            );
+                writerPairedWithReader(
+                  rubyName,
+                  tsName,
+                  siblingRubyNames,
+                  isTsWriter(tsFile, tsName),
+                  conventions,
+                ));
+            const claimedBy = sharesBody ? () => undefined : claimTsMember(tsFile, tsName);
+            scoring.push(() => {
+              const claimant = claimedBy();
+              checkArity(
+                rubyName,
+                tsName,
+                tsFile,
+                rubyModule,
+                sharesBody || claimant !== undefined,
+                false,
+                level,
+                false,
+                claimant ?? tsFile,
+              );
+            });
           }
           moves.push({
             tsName: credit.move.tsName,
@@ -7433,17 +7505,23 @@ function compareUnder(
           const misplacedMatch = verdict.kind === "match" ? verdict.tsName : undefined;
           if (misplacedMatch) {
             fileMatched++;
-            checkArity(
-              rubyName,
-              misplacedMatch,
-              misplacedActualFile!,
-              rubyModule,
-              rubyNamesByMirrorTs.get(misplacedActualFile!)?.has(rubyName) === true,
-              true,
-              level,
-              false,
-              misplacedActualFile!,
-            );
+            const tsFile = misplacedActualFile!;
+            const sharesBody = rubyNamesByMirrorTs.get(tsFile)?.has(rubyName) === true;
+            const claimedBy = sharesBody ? () => undefined : claimTsMember(tsFile, misplacedMatch);
+            scoring.push(() => {
+              const claimant = claimedBy();
+              checkArity(
+                rubyName,
+                misplacedMatch,
+                tsFile,
+                rubyModule,
+                sharesBody || claimant !== undefined,
+                true,
+                level,
+                false,
+                claimant ?? tsFile,
+              );
+            });
             moves.push({
               tsName: misplacedMatch,
               rubyName,
@@ -7492,53 +7570,55 @@ function compareUnder(
         if (declOnly) declarationOnly.push(missed);
       }
 
-      for (const { fqn } of items) {
-        if (
-          !isInitializeLessTaggedClass(
-            fqn,
-            rubyPkg.classes,
-            rubyFqnsDefiningInitialize,
-            tsInlinedFromByFileOwner.get(expectedTs),
-            inlinedTagsCompared,
-            expectedTs,
-            (rubyModule) => taggedOwnerOf(rubyModule, expectedTs),
-          )
-        ) {
-          continue;
+      scoring.push(() => {
+        for (const { fqn } of items) {
+          if (
+            !isInitializeLessTaggedClass(
+              fqn,
+              rubyPkg.classes,
+              rubyFqnsDefiningInitialize,
+              tsInlinedFromByFileOwner.get(expectedTs),
+              inlinedTagsCompared,
+              expectedTs,
+              (rubyModule) => taggedOwnerOf(rubyModule, expectedTs),
+            )
+          ) {
+            continue;
+          }
+          checkCalls("initialize", "constructor", expectedTs, fqn, "instance");
+          checkCallArgs("initialize", "constructor", expectedTs, fqn, "instance");
         }
-        checkCalls("initialize", "constructor", expectedTs, fqn, "instance");
-        checkCallArgs("initialize", "constructor", expectedTs, fqn, "instance");
-      }
-      for (const [owner, tags] of tsInlinedFromByFileOwner.get(expectedTs) ?? []) {
-        if (inlinedTagsCompared.has(`${expectedTs} ${owner}`)) continue;
-        if (!tags.every((tag) => tag.guarded === true)) continue;
-        const fqn = items.find(
-          (item) =>
-            resolveOwner("initialize", "constructor", expectedTs, item.fqn, "instance").tsClass ===
-            owner,
-        )?.fqn;
-        if (fqn === undefined) continue;
-        guardedOnly.set(`${expectedTs} ${fqn}`, { owner, tags });
-        checkCalls("initialize", "constructor", expectedTs, fqn, "instance");
-        checkCallArgs("initialize", "constructor", expectedTs, fqn, "instance");
-      }
-      for (const [fqn, owner] of includerConstructors) {
-        if (inlinedTagsCompared.has(`${expectedTs} ${owner}`)) continue;
-        checkCalls("initialize", "constructor", expectedTs, fqn, "instance");
-        checkCallArgs("initialize", "constructor", expectedTs, fqn, "instance");
-      }
-      for (const [key, tags] of tsInlinedMethodTagsByFile.get(expectedTs) ?? []) {
-        if (inlinedTagsCompared.has(`${expectedTs} ${key}`)) continue;
-        const [owner, tsName] = key.split("#");
-        const rubyName = tags[0].hook;
-        const fqn = items.find(
-          (item) =>
-            resolveOwner(rubyName, tsName, expectedTs, item.fqn, "instance").tsClass === owner,
-        )?.fqn;
-        if (fqn === undefined) continue;
-        checkCalls(rubyName, tsName, expectedTs, fqn, "instance");
-        checkCallArgs(rubyName, tsName, expectedTs, fqn, "instance");
-      }
+        for (const [owner, tags] of tsInlinedFromByFileOwner.get(expectedTs) ?? []) {
+          if (inlinedTagsCompared.has(`${expectedTs} ${owner}`)) continue;
+          if (!tags.every((tag) => tag.guarded === true)) continue;
+          const fqn = items.find(
+            (item) =>
+              resolveOwner("initialize", "constructor", expectedTs, item.fqn, "instance")
+                .tsClass === owner,
+          )?.fqn;
+          if (fqn === undefined) continue;
+          guardedOnly.set(`${expectedTs} ${fqn}`, { owner, tags });
+          checkCalls("initialize", "constructor", expectedTs, fqn, "instance");
+          checkCallArgs("initialize", "constructor", expectedTs, fqn, "instance");
+        }
+        for (const [fqn, owner] of includerConstructors) {
+          if (inlinedTagsCompared.has(`${expectedTs} ${owner}`)) continue;
+          checkCalls("initialize", "constructor", expectedTs, fqn, "instance");
+          checkCallArgs("initialize", "constructor", expectedTs, fqn, "instance");
+        }
+        for (const [key, tags] of tsInlinedMethodTagsByFile.get(expectedTs) ?? []) {
+          if (inlinedTagsCompared.has(`${expectedTs} ${key}`)) continue;
+          const [owner, tsName] = key.split("#");
+          const rubyName = tags[0].hook;
+          const fqn = items.find(
+            (item) =>
+              resolveOwner(rubyName, tsName, expectedTs, item.fqn, "instance").tsClass === owner,
+          )?.fqn;
+          if (fqn === undefined) continue;
+          checkCalls(rubyName, tsName, expectedTs, fqn, "instance");
+          checkCallArgs(rubyName, tsName, expectedTs, fqn, "instance");
+        }
+      });
 
       const total = fileMatched + fileMissing;
       if (total === 0) continue;
@@ -7587,6 +7667,8 @@ function compareUnder(
         filesExist++;
       }
     }
+
+    for (const score of scoring) score();
 
     // Diff each Ruby file's literal constants against same-named TS constants.
     for (const [rubyFile, rubyConsts] of Object.entries(rubyPkg.fileConstants ?? {})) {
@@ -7839,6 +7921,7 @@ function compareUnder(
         mismatched: callArgMismatches.length,
         skipped: callArgsSkipped,
         mismatches: callArgMismatches,
+        optionalCalls,
         staleTags: staleCallTags(
           tsMissingArgTagsByFileName,
           argTagsUsed,
@@ -8083,6 +8166,9 @@ function compareUnder(
             ]),
           ),
           mismatches: callArgsFlat,
+          optionalCalls: results.flatMap((r) =>
+            r.callArgs.optionalCalls.map((c) => ({ package: r.package, ...c })),
+          ),
           staleTags: staleArgTagsFlat,
           uncomparedTags: results.flatMap((r) =>
             r.callArgs.uncomparedTags.map((t) => ({ package: r.package, ...t })),

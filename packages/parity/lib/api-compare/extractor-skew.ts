@@ -37,7 +37,7 @@ export const CALL_ARG_DESCRIPTOR_VOCABULARY = [
   "hash",
   "str-interp",
   "binop:",
-  "unary",
+  "unary:",
   "ternary",
   "*splat",
   "**splat",

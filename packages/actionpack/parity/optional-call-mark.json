@@ -1,0 +1,21 @@
+{
+  "abstractcontroller": {
+    "total": 1,
+    "byFile": {
+      "base.rb": 1
+    }
+  },
+  "actioncontroller": {
+    "total": 6,
+    "byFile": {
+      "log_subscriber.rb": 1,
+      "metal/implicit_render.rb": 5
+    }
+  },
+  "actiondispatch": {
+    "total": 1,
+    "byFile": {
+      "journey/route.rb": 1
+    }
+  }
+}

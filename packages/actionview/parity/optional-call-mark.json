@@ -1,0 +1,9 @@
+{
+  "actionview": {
+    "total": 3,
+    "byFile": {
+      "helpers/asset_tag_helper.rb": 2,
+      "renderer/template_renderer.rb": 1
+    }
+  }
+}

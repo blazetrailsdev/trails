@@ -91,7 +91,7 @@ describe("legacy compare-script name gate", () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "trails-legacy-names-"));
     try {
       const text = `"${spell("api", "compare")}"\n`;
-      await fs.writeFile(path.join(root, "manifest.json.1.tmp.json"), text);
+      await fs.writeFile(path.join(root, "manifest.json.4242.1.tmp.json"), text);
       expect(await findLegacyScriptNames(root)).toEqual([]);
 
       const gone = path.join(root, "manifest.json");

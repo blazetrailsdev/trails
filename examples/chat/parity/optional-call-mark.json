@@ -1,0 +1,10 @@
+{
+  "chat": {
+    "total": 4,
+    "byFile": {
+      "helpers/messages_helper.rb": 2,
+      "models/message/attachment.rb": 1,
+      "models/user.rb": 1
+    }
+  }
+}

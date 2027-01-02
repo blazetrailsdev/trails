@@ -714,6 +714,7 @@ class ApiExtractor
     when :command
       process_command(node)
     when :command_call
+      record_load_hook_target(node)
       process_command(node)
     when :fcall
       process_fcall(node)
@@ -1835,14 +1836,27 @@ class ApiExtractor
     (@hook_mixins ||= []) << { hook: hook, statement: { kind: "include", names: names } }
   end
 
+  # The class a `run_load_hooks` call hands its hook: `self`, or a constant
+  # resolved from the enclosing namespace
+  # (`ActiveSupport.run_load_hooks :action_dispatch_request, ActionDispatch::Request`,
+  # action_dispatch/http/request.rb:546).
   def record_load_hook_target(node)
-    return unless node[1].is_a?(Array) && node[1][0] == :call && ident_name(node[1][3]) == "run_load_hooks"
-    args = node[2].is_a?(Array) && node[2][0] == :arg_paren ? node[2][1] : nil
+    call, args =
+      case node[0]
+      when :command_call then [node, node[4]]
+      when :method_add_arg then [node[1], node[2].is_a?(Array) && node[2][0] == :arg_paren ? node[2][1] : nil]
+      end
+    return unless call.is_a?(Array) && %i[call command_call].include?(call[0]) && ident_name(call[3]) == "run_load_hooks"
     args = args[1] if args.is_a?(Array) && args[0] == :args_add_block
     return unless args.is_a?(Array) && args.length == 2
     hook = args[0].is_a?(Array) && args[0][0] == :symbol_literal ? ident_name(args[0][1][1]) : nil
-    return unless hook && args[1].is_a?(Array) && args[1][0] == :var_ref && args[1][1][1] == "self"
-    fqn = current_fqn
+    return unless hook && args[1].is_a?(Array)
+    fqn =
+      if args[1][0] == :var_ref && args[1][1][1] == "self"
+        current_fqn
+      elsif (name = qualified_const_name(args[1]))
+        lookup_ancestor(name, current_fqn.to_s, @modules.merge(@classes))&.first
+      end
     ((@load_hook_targets ||= {})[hook] ||= []) << fqn if @classes[fqn] || @modules[fqn]
   end
 
@@ -4309,6 +4323,11 @@ class ApiExtractor
   # extractor has seen (no vendored gem defines `zip` or `sort`).
   CORE_ARRAY_RETURNING_CHAIN_METHODS = %w[split scan zip sort].freeze
 
+  # ActiveSupport's `Class#descendants` (core_ext/class/subclasses.rb:19) and
+  # `DescendantsTracker.descendants` (descendants_tracker.rb:89) both answer an
+  # Array, which `__update_callbacks` prepends to (callbacks.rb:694).
+  ARRAY_RETURNING_CLASS_METHODS = %w[descendants].freeze
+
   # Hash core methods whose return is Array WHEN the receiver is already
   # proven `hash` — `Hash#keys`, `Hash#values` (`vendor/ruby/v3.3.11/hash.c`). Unlike
   # {@link CORE_ARRAY_RETURNING_CHAIN_METHODS} these need their OWN receiver
@@ -4345,7 +4364,7 @@ class ApiExtractor
     name = ident_name(call_node[3])
     return "expr" if name.nil?
     return "class" if name == "class"
-    return "array" if CORE_ARRAY_RETURNING_CHAIN_METHODS.include?(name)
+    return "array" if CORE_ARRAY_RETURNING_CHAIN_METHODS.include?(name) || ARRAY_RETURNING_CLASS_METHODS.include?(name)
     return "array" if HASH_TO_ARRAY_CHAIN_METHODS.include?(name) && hash_receiver_kind_no_chain?(call_node[1])
 
     "expr"
@@ -4597,7 +4616,27 @@ class ApiExtractor
     with_capture_locals do
       with_call_receivers(body_node, params_node) { walk_for_call_args(body_node, sites) }
     end
+    tested = []
+    body_guards = guard_tests(body_node, tested)
+    sites.each do |site|
+      site[:flags] |= ["guarded"] if body_guards || tested.include?(site[:recv])
+    end
     sites
+  end
+
+  CONDITION_NODES = %i[if elsif unless if_mod unless_mod ifop while until while_mod until_mod].freeze
+
+  # Whether the body asks `respond_to?` / `defined?` anywhere; the receivers it
+  # tests for truth are collected into `tested`. A call either one covers is not
+  # an unconditional one, so the port may write it `x?.m()`.
+  def guard_tests(node, tested)
+    return false unless node.is_a?(Array)
+
+    if CONDITION_NODES.include?(node[0]) || (node[0] == :binary && SKELETON_LOGICAL_OPS.key?(node[2]))
+      tested << describe_arg(node[1], [])&.sub(/~[a-z]+\z/, "")
+    end
+    asks = node[0] == :defined || (node[0] == :@ident && node[1] == "respond_to?")
+    node.map { |child| guard_tests(child, tested) }.any? || asks
   end
 
   SKELETON_IF_NODES = %i[if elsif unless if_mod unless_mod ifop when in].freeze
@@ -5788,6 +5827,7 @@ class ApiExtractor
     end
     if name
       site_flags = flags.dup
+      site_flags << "guarded" if callee[2].is_a?(Array) && callee[2][1] == "&."
       # The per-SITE half of walk_for_calls' `weak` tally, from the same
       # inert_receiver? verdict: `xs.map` says nothing about the port. Recorded
       # per site rather than folded into a per-method weak NAME set, because a
@@ -5870,7 +5910,7 @@ class ApiExtractor
     end
   end
 
-  # `unary<desc>`, `binop:<op>`, `ternary`, `array`, `hash`, `str-interp` and
+  # `unary:<op><desc>`, `binop:<op>`, `ternary`, `array`, `hash`, `str-interp` and
   # `?` are the OPAQUE descriptors of RFC 0025 §1 — emitted as-is so the
   # comparator can recognise and skip the site rather than guess at it.
   def describe_arg(node, flags)
@@ -5946,13 +5986,15 @@ class ApiExtractor
   # Ripper splits `-1` into `[:unary, :-@, [:@int, "1"]]`. Fold the negation
   # back into the value — the fold `literal_value` already applies on the
   # DEFAULT path — so `foo(-1)` compares as `num:-1` rather than taking the
-  # whole call site out of the argument gate. Any other unary stays opaque.
+  # whole call site out of the argument gate. Any other unary records its
+  # operator, which call-args.ts reads over a constant.
   def describe_unary(node, flags)
     inner = node[2]
     if node[1] == :-@ && inner.is_a?(Array) && [:@int, :@float].include?(inner[0])
       "num:-#{inner[1]}"
     else
-      "unary#{describe_arg(inner, flags)}"
+      operator = node[1] == :not ? "!" : node[1].to_s.delete_suffix("@")
+      "unary:#{operator}#{describe_arg(inner, flags)}"
     end
   end
 

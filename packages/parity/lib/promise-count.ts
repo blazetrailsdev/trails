@@ -326,20 +326,40 @@ function lintTargets(pkg: string): string[] {
   return [pkg === "scripts" ? "scripts" : `packages/${pkg}`];
 }
 
-/** The findings of `packages`, linted in this process. */
+/** One `file:line message` row per fatal ESLint message: the file was not parsed, so it has no count. */
+export function unparsed(
+  results: readonly {
+    file: string;
+    messages: readonly { fatal?: boolean; line?: number; message: string }[];
+  }[],
+): string[] {
+  return results.flatMap(({ file, messages }) =>
+    messages
+      .filter((m) => m.fatal === true)
+      .map((m) => `${file}${m.line === undefined ? "" : `:${m.line}`} ${m.message}`),
+  );
+}
+
+/** The findings of `packages`, linted in this process; a file ESLint cannot parse throws. */
 export async function measureHere(packages: readonly string[]): Promise<Counts> {
   const eslint = new ESLint({
     cwd: ROOT_DIR,
     errorOnUnmatchedPattern: false,
     ruleFilter: ({ ruleId }) => (RULES as readonly string[]).includes(ruleId),
   });
-  const results = await eslint.lintFiles(packages.flatMap(lintTargets));
-  return tally(
-    results.map((r) => ({
-      file: path.relative(ROOT_DIR, r.filePath),
-      ruleIds: r.messages.map((m) => m.ruleId),
-    })),
-  );
+  const results = (await eslint.lintFiles(packages.flatMap(lintTargets))).map((r) => ({
+    file: path.relative(ROOT_DIR, r.filePath),
+    messages: r.messages,
+    ruleIds: r.messages.map((m) => m.ruleId),
+  }));
+  const failed = unparsed(results);
+  if (failed.length > 0) {
+    throw gateError(
+      `promise-count gate: ESLint could not parse ${failed.length} file(s), so nothing counted them:\n` +
+        failed.map((row) => `  ${row}`).join("\n"),
+    );
+  }
+  return tally(results);
 }
 
 const GB = 2 ** 30;

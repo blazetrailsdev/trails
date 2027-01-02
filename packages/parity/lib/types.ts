@@ -343,7 +343,7 @@ export interface MethodInfo {
   mixinFile?: string;
   /**
    * TS-side only (RFC 0126): the declaration carries no body — an interface
-   * method/property signature, or an object-literal member that is a bare
+   * method/property signature, a `declare` class property, or an object-literal member that is a bare
    * reference to a function declared elsewhere (`export const ClassMethods =
    * { attributeMethodQ }`). Such a declaration records no `calls` / `callArgs`,
    * so pairing a Ruby body with it retires every call-parity finding for the
@@ -353,6 +353,8 @@ export interface MethodInfo {
    * `ownersWithBodies` in compare.ts.
    */
   bodyless?: boolean;
+  /** TS-side only: the `bodyless` declaration is a `declare` class property. */
+  declared?: boolean;
   /**
    * TS-side only: a private or `@internal`, non-callable `_name` instance field, which is how
    * TS spells the ivar `@name`. It holds state and ports no method, so
@@ -686,6 +688,8 @@ export interface ClassInfo {
   noRailsEquivalent?: string;
 }
 
+export type ConstReceiptTag = "noRailsEquivalent" | "missingRailsCall" | "missingRailsArgs";
+
 export interface PackageInfo {
   classes: Record<string, ClassInfo>;
   modules: Record<string, ClassInfo>;
@@ -706,6 +710,12 @@ export interface PackageInfo {
    * the way a receipted member is.
    */
   fileConstantNoRailsEquivalent?: Record<string, Record<string, string>>;
+  /**
+   * TS-side only: file → exported `const` name → the receipt tags written on
+   * it, read from the source whether or not the declaration was harvested as
+   * surface. extra-surface.ts reports the ones nothing measures.
+   */
+  fileConstReceipts?: Record<string, Record<string, ConstReceiptTag[]>>;
   /**
    * Ruby-side only: file → the literal Hash KEY names declared in it — the keys
    * of a Hash-constant assignment and the Symbol keys an options hash is read

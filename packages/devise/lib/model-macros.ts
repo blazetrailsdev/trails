@@ -1,6 +1,5 @@
 import { membersOf } from "./macro-members.js";
 
-/** @noRailsEquivalent PERMANENT */
 export const CLASS_METHODS = {
   lockable: [
     "sendUnlockInstructions",

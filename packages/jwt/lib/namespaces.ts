@@ -4,7 +4,6 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 type Namespace = { name: string } & Record<string, unknown>;
 
 export const JWT: Namespace = { name: "JWT" };
-/** @noRailsEquivalent PERMANENT */
 export const Claims: Namespace = { name: "JWT::Claims" };
 export const JWA: Namespace = { name: "JWT::JWA" };
 export const JWK: Namespace = { name: "JWT::JWK" };

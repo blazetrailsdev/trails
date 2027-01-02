@@ -494,7 +494,6 @@ const ANSWER = ["_tseA = (", "/*_tseA*/)"] as const;
 
 const SITES = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
-/** @noRailsEquivalent PERMANENT */
 export const INSERTIONS: readonly string[] = [
   `let ${AWAITED_VALUE} = Object();`,
   `${AWAITED_VALUE} = `,

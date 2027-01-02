@@ -1,0 +1,10 @@
+{
+  "actionmailbox": {
+    "total": 3,
+    "byFile": {
+      "ingresses/mandrill/inbound_emails_controller.rb": 1,
+      "ingresses/postmark/inbound_emails_controller.rb": 1,
+      "ingresses/sendgrid/inbound_emails_controller.rb": 1
+    }
+  }
+}
