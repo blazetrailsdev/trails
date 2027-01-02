@@ -348,7 +348,9 @@ export class AmbiguousSourceReflectionForThroughAssociation extends ActiveRecord
     const exampleOptions = new Map(
       Object.entries(options).map(([key, value]) => [
         Symbol.for(key),
-        typeof value === "string" ? Symbol.for(value) : value,
+        typeof value === "string" && !["className", "sourceType"].includes(key)
+          ? Symbol.for(value)
+          : value,
       ]),
     );
     exampleOptions.set(Symbol.for("source"), Symbol.for(possibleSources[0]));

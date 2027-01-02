@@ -34,6 +34,11 @@ export async function load(adapterName: string | undefined): Promise<void> {
   }
 }
 
+/**
+ * @missingRailsRaise AdapterNotFound — PERMANENT
+ * @missingRailsRaise LoadError — PERMANENT
+ * @missingRailsRaise LoadError — PERMANENT
+ */
 export function resolve(adapterName: string | undefined): AdapterClass {
   const [className, pathToAdapter] = ConnectionAdapters.adapters.get(adapterName ?? "") ?? [];
 

@@ -368,7 +368,7 @@ describe("AmbiguousSourceReflectionForThroughAssociation", () => {
       static {
         this.tableName = "posts";
         this.hasMany("taggings", { anonymousClass: AmbiguousTagging } as never);
-        this.hasMany("people", { through: "taggings" });
+        this.hasMany("people", { through: "taggings", className: "Person" });
       }
     }
     const reflection = reflectOnAssociation(AmbiguousPost, "people") as ThroughReflection;
@@ -377,7 +377,7 @@ describe("AmbiguousSourceReflectionForThroughAssociation", () => {
         "AmbiguousPost",
         "hasMany",
         "people",
-        { through: "taggings" },
+        { through: "taggings", className: "Person" },
         ["person", "people"],
       ),
     );
@@ -385,7 +385,7 @@ describe("AmbiguousSourceReflectionForThroughAssociation", () => {
       "Ambiguous source reflection for through association. Please specify a :source directive on your declaration like:\n" +
         "\n" +
         "  class AmbiguousPost < ActiveRecord::Base\n" +
-        "    hasMany :people, {:through=>:taggings, :source=>:person}\n" +
+        '    hasMany :people, {:through=>:taggings, :className=>"Person", :source=>:person}\n' +
         "  end",
     );
   });

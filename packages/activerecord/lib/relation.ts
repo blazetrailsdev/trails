@@ -1,4 +1,4 @@
-import { numericAbs, type Float } from "@blazetrails/ruby-compat/numeric";
+import { numericAbs as abs, type Float } from "@blazetrails/ruby-compat/numeric";
 import { Time as RubyTime } from "@blazetrails/date";
 import { loadSerializedAttributes } from "./type/serialized.js";
 import {
@@ -2003,8 +2003,8 @@ export class Relation<
     });
   }
 
-  private async _substituteValues(values: [string | symbol, unknown][]): Promise<[any, any][]> {
-    const substitutes: [any, any][] = [];
+  private async _substituteValues(values: [string | symbol, unknown][]): Promise<[any, unknown][]> {
+    const substitutes: [any, unknown][] = [];
     for (const [name, uncast] of values) {
       let value = uncast;
       const attr = this.table.get(toS(name));
@@ -2024,7 +2024,7 @@ export class Relation<
   }
 
   private _incrementAttribute(attribute: any, value = 1): any {
-    const bind = this.predicateBuilder.buildBindAttribute(attribute.name, numericAbs(value));
+    const bind = this.predicateBuilder.buildBindAttribute(attribute.name, abs(value));
     let expr: Nodes.NamedFunction | Nodes.Grouping = this.table.coalesce(attribute, 0);
     expr = value < 0 ? expr.subtract(bind) : expr.add(bind);
     return expr.expr;

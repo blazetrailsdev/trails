@@ -777,7 +777,10 @@ export function keepIf<T>(hash: Record<string, T>, block: PairBlock<T>): Record<
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#reject` (`vendor/ruby/v3.3.11/hash.c:2626`).
  */
 export function reject<T>(hash: Record<string, T>, block: PairBlock<T>): Record<string, T> {
-  if (hash instanceof Hash) return hash.reject(block) as unknown as Record<string, T>;
+  if (hash instanceof Hash) {
+    const result: object = hash.reject(block);
+    return result as Record<string, T>;
+  }
   return deleteIf(dup(hash), block);
 }
 

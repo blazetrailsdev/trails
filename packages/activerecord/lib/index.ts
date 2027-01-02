@@ -1,3 +1,4 @@
+/** @noRailsEquivalent PERMANENT */
 export * as Arel from "@blazetrails/arel";
 export { Base } from "./base.js";
 export type { AbstractModel, PrimaryKeyScalar, PrimaryKeyValue } from "./base.js";
