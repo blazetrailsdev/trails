@@ -1057,9 +1057,7 @@ describe("virtualize — deltas", () => {
       "  }\n" +
       "}\n";
     const { text } = virtualize(src, "membership.ts", { attributesNullable: true });
-    expect(text).toMatch(
-      /get club_id\(\): import\("@blazetrails\/activerecord"\)\.PrimaryKeyValue;/,
-    );
+    expect(text).toMatch(/get club_id\(\): string \| number \| bigint \| null \| undefined;/);
     expect(text).toMatch(/get rank\(\): number \| null;/);
   });
 
@@ -1170,14 +1168,10 @@ describe("virtualize — deltas", () => {
         },
       },
     });
+    expect(text).toMatch(/get club_id\(\): string \| number \| bigint \| null \| undefined;/);
+    expect(text).toMatch(/get member_id\(\): string \| number \| bigint \| null \| undefined;/);
     expect(text).toMatch(
-      /get club_id\(\): import\("@blazetrails\/activerecord"\)\.PrimaryKeyValue;/,
-    );
-    expect(text).toMatch(
-      /get member_id\(\): import\("@blazetrails\/activerecord"\)\.PrimaryKeyValue;/,
-    );
-    expect(text).toMatch(
-      /get favorite_things_id\(\): import\("@blazetrails\/activerecord"\)\.PrimaryKeyValue;/,
+      /get favorite_things_id\(\): string \| number \| bigint \| null \| undefined;/,
     );
     expect(text).toMatch(/get rank\(\): number \| null;/);
   });
@@ -1856,7 +1850,7 @@ describe("virtualize — attribute accessor pairs", () => {
     const { text } = virtualize("export class Region extends Base {}\n", "region.ts", {
       schemaColumnsByTable: { regions: { code: { type: "bigint", null: false, primaryKey: 0 } } },
     });
-    expect(text).toMatch(/get code\(\): import\("@blazetrails\/activerecord"\)\.PrimaryKeyValue;/);
+    expect(text).toMatch(/get code\(\): string \| number \| bigint \| null \| undefined;/);
   });
 });
 

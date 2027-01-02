@@ -1,6 +1,6 @@
 import { describe, it, expectTypeOf } from "vitest";
 import type { Duration } from "@blazetrails/activesupport";
-import { Base, type Relation, type PrimaryKeyValue } from "@blazetrails/activerecord";
+import { Base, type Relation } from "@blazetrails/activerecord";
 
 declare const NAME: string;
 declare const TYPES: string[];
@@ -165,7 +165,7 @@ describe("delegatedType", () => {
     expectTypeOf(Entry.all().accessNoticeMessages()).toEqualTypeOf<Relation<Entry>>();
     expectTypeOf(entry.isMessage()).toEqualTypeOf<boolean>();
     expectTypeOf(entry.isAccessNoticeMessage()).toEqualTypeOf<boolean>();
-    expectTypeOf(entry.messageId).toEqualTypeOf<PrimaryKeyValue | null>();
+    expectTypeOf(entry.messageId).toEqualTypeOf<string | number | bigint | null | undefined>();
     expectTypeOf(entry.message).extract<Base | null>().toEqualTypeOf<Base | null>();
     // @ts-expect-error Comment is not one of the types
     void entry.isComment;

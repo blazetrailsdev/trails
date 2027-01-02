@@ -926,13 +926,14 @@ end`,
         "rails/config/routes.rb": `Rails.application.routes.draw do
   devise_for :users, :admins, controllers: {}
   scope(as: :shop) { devise_for :clerk }
+  scope(as: "") { devise_for :clerks }
   devise_for :people, singular: :person
 end`,
         "rails/app/models/user.rb":
           "class User < ApplicationRecord; devise :x; broadcasts_to :y; end",
         "rails/app/controllers/users_controller.rb": `class UsersController < ApplicationController
   before_action { authenticate_user! }
-  def show = [sign_in(1), current_user, user_signed_in?, current_shop_clerk, person_session, admin_signed_in?, current_nobody]
+  def show = [sign_in(1), current_user, user_signed_in?, current_shop_clerk, current_clerk, person_session, admin_signed_in?, current_nobody]
 end`,
         "rails/app/views/users/show.html.erb": "<%= current_user %><%= signed_in? %>",
       };
@@ -941,7 +942,7 @@ end`,
       expect(covered(levels.models!)).toEqual({ devise: "devise", broadcasts_to: "turbo-rails" });
       expect(namesOf(levels.models!)).toEqual([]);
       const helpers = ["sign_in", "authenticate_user!", "current_user", "user_signed_in?"];
-      const others = ["current_shop_clerk", "person_session", "admin_signed_in?"];
+      const others = ["current_shop_clerk", "current_clerk", "person_session", "admin_signed_in?"];
       expect(Object.keys(covered(levels.controllers!)).sort()).toEqual(
         [...helpers, ...others].sort(),
       );

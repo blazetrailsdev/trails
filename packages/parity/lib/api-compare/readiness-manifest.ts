@@ -138,6 +138,11 @@ const LOAD_HOOKS: Readonly<Record<string, readonly LoadHook[]>> = {
     ["ActionController::Base", "includes", "InertiaRails::Controller"],
     ["ActionView::Base", "includes", "InertiaRails::Helper"],
     ["ActionDispatch::IntegrationTest", "includes", "InertiaRails::Minitest::Helpers"],
+    ["ActionDispatch::Flash::FlashHash", "includes", "InertiaRails::FlashExtension"],
+    ["ActionDispatch::Flash::FlashNow", "includes", "InertiaRails::FlashExtension"],
+    ["ActionDispatch::Request", "includes", "InertiaRails::InertiaRequest"],
+    ["ActionDispatch::Routing::Mapper", "includes", "InertiaRails::InertiaMapper"],
+    ["ActionDispatch::DebugExceptions", "includes", "InertiaRails::InertiaDebugExceptions"],
   ],
   jbuilder: [
     ["ActionController::API", "includes", "ActionController::Helpers"],
@@ -146,9 +151,31 @@ const LOAD_HOOKS: Readonly<Record<string, readonly LoadHook[]>> = {
   kaminari: [
     ["ActionView::Base", "includes", "Kaminari::Helpers::HelperMethods"],
     ["ActiveRecord::Base", "includes", "Kaminari::ActiveRecordExtension"],
+    [
+      "ActionView::LogSubscriber",
+      "includes",
+      "Kaminari::ActionViewExtension::LogSubscriberSilencer",
+    ],
   ],
-  kredis: [["ActiveRecord::Base", "includes", "Kredis::Attributes"]],
-  lexxy: [["ActiveStorage::Blob", "includes", "ActiveStorage::BlobWithPreviewUrl"]],
+  kredis: [
+    ["ActiveRecord::Base", "includes", "Kredis::Attributes"],
+    ["ActiveModel::Model", "includes", "Kredis::Attributes"],
+  ],
+  lexxy: [
+    ["ActiveStorage::Blob", "includes", "ActiveStorage::BlobWithPreviewUrl"],
+    ["ActionText::TagHelper", "includes", "Lexxy::TagHelper"],
+    ["ActionView::Helpers::FormHelper", "includes", "Lexxy::FormHelper"],
+    ["ActionView::Helpers::FormBuilder", "includes", "Lexxy::FormBuilder"],
+    ["ActionView::Helpers::Tags::ActionText", "includes", "Lexxy::ActionTextTag"],
+  ],
+  lograge: [
+    [
+      "ActionCable::Connection::Base",
+      "includes",
+      "Lograge::ActionCable::ConnectionInstrumentation",
+    ],
+    ["ActionCable::Channel::Base", "includes", "Lograge::ActionCable::ChannelInstrumentation"],
+  ],
   orm_adapter: [["ActiveRecord::Base", "extends", "OrmAdapter::ToAdapter"]],
   paper_trail: [
     ...inControllers("PaperTrail::Rails::Controller"),
@@ -208,7 +235,7 @@ const LOAD_HOOKS: Readonly<Record<string, readonly LoadHook[]>> = {
  * `CONFIGURED_SUPERCLASSES` is what a gem reads from its configuration, as the gem sets it:
  * vendor/devise/v5.0.4/lib/devise.rb:243 and :249, vendor/inertia_rails/v3.24.0/lib/inertia_rails/configuration.rb:59
  * and vendor/inertia_rails/v3.24.0/lib/inertia_rails/devtools/config.rb:15.
- * `LOAD_HOOKS` is what a gem adds to a Rails class in an `ActiveSupport.on_load` block; `helper` and `helper_method` add to
+ * `LOAD_HOOKS` is what a gem adds to a Rails class in an `ActiveSupport.on_load` block, an initializer or a file it requires; `helper` and `helper_method` add to
  * `ActionView::Base`:
  * vendor/devise/v5.0.4/lib/devise.rb:468 and :473, called at vendor/devise/v5.0.4/lib/devise/rails.rb:23 and :35,
  * vendor/devise/v5.0.4/lib/devise/controllers/helpers.rb:13, vendor/devise/v5.0.4/lib/devise/orm/active_record.rb:5,
@@ -217,12 +244,15 @@ const LOAD_HOOKS: Readonly<Record<string, readonly LoadHook[]>> = {
  * vendor/devise_invitable/v3.1.0/lib/devise_invitable/rails.rb:14, vendor/flipper/v1.5.1/lib/flipper/engine.rb:34,
  * vendor/flipper/v1.5.1/lib/flipper/test_help.rb:91, vendor/geared_pagination/v1.2.0/lib/geared_pagination/engine.rb:6,
  * vendor/globalid/v1.3.0/lib/global_id/railtie.rb:35 and :40,
- * vendor/inertia_rails/v3.24.0/lib/inertia_rails/engine.rb:26 and :32,
+ * vendor/inertia_rails/v3.24.0/lib/inertia_rails/engine.rb:26, :32, :61, :62, :67, :72 and :84,
  * vendor/inertia_rails/v3.24.0/lib/inertia_rails/controller.rb:8,
  * vendor/inertia_rails/v3.24.0/lib/inertia_rails/minitest.rb:129, vendor/jbuilder/v2.15.0/lib/jbuilder/railtie.rb:20,
  * vendor/kaminari/v1.3.3/kaminari-actionview/lib/kaminari/actionview.rb:6,
- * vendor/kaminari/v1.3.3/kaminari-activerecord/lib/kaminari/activerecord.rb:6, vendor/kredis/v1.8.0/lib/kredis/railtie.rb:31,
- * vendor/lexxy/v0.9.24/lib/lexxy/engine.rb:65, vendor/orm_adapter/v0.5.0/lib/orm_adapter/adapters/active_record.rb:79,
+ * vendor/kaminari/v1.3.3/kaminari-activerecord/lib/kaminari/activerecord.rb:6, vendor/kredis/v1.8.0/lib/kredis/railtie.rb:28 and :31,
+ * vendor/lexxy/v0.9.24/lib/lexxy/engine.rb:29 and :65,
+ * vendor/kaminari/v1.3.3/kaminari-actionview/lib/kaminari/actionview/action_view_extension.rb:23,
+ * vendor/lograge/v0.16.0/lib/lograge/rails_ext/action_cable/connection/base.rb:21,
+ * vendor/lograge/v0.16.0/lib/lograge/rails_ext/action_cable/channel/base.rb:25, vendor/orm_adapter/v0.5.0/lib/orm_adapter/adapters/active_record.rb:79,
  * vendor/paper-trail/v17.0.1/lib/paper_trail/frameworks/rails/railtie.rb:17 and :25,
  * vendor/rails-controller-testing/v1.0.5/lib/rails/controller/testing.rb:10, :15 and :21,
  * vendor/responders/v3.2.1/lib/responders.rb:38, vendor/responders/v3.2.1/lib/responders/controller_method.rb:40,

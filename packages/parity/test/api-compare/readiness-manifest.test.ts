@@ -86,6 +86,11 @@ it("keeps the public classes and modules of a gem, with the names of their metho
   expect(found.devise["ActiveRecord::Base"]).toMatchObject({
     ...{ includes: [], extends: ["Devise::Models"], instance: [] },
   });
+  const inertia = { packages: { gem: { classes: {}, modules: {} } } };
+  const { inertia_rails } = gemEntities(inertia as never, { gem: "inertia_rails" });
+  expect(inertia_rails["ActionDispatch::Request"].includes).toEqual([
+    "InertiaRails::InertiaRequest",
+  ]);
   expect(found.devise.DeviseController.superclass).toBe("ApplicationController");
   expect(found.devise.M).toMatchObject({
     ...{ instance: ["go"], class: ["included"], included: ["kept", "aasm"], scopes: ["kept"] },

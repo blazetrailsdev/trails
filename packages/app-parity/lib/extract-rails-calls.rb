@@ -117,7 +117,8 @@ class RouteVisitor < Prism::Visitor
     when :direct then @names.concat(named.first(1))
     when :devise_for
       singular = text_of(options["singular"])
-      @devise_scopes.concat(named.map { |name| singular || "<#{merge(as || @scope[:as], name).tr("/", "_")}>" })
+      scoped = as || @scope[:as]&.then { |prefix| prefix unless prefix.empty? }
+      @devise_scopes.concat(named.map { |name| singular || "<#{merge(scoped, name).tr("/", "_")}>" })
     when :root then route(name_of(options, "root"), "root")
     when :mount
       app = args.grep_v(Prism::KeywordHashNode).first&.then { |arg| text_of(arg) || "" } || options.keys.grep(CONSTANT).first

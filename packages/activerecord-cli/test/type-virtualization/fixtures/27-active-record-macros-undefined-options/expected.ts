@@ -25,7 +25,7 @@ export class Account extends Base {
   declare static messages: { <__Class extends { prototype: import("@blazetrails/activerecord").Base }>(this: __Class): import("@blazetrails/activerecord").Relation<__Class["prototype"]>; <__Class extends { prototype: import("@blazetrails/activerecord").Base }>(this: __Class): import("@blazetrails/activerecord").Relation<__Class["prototype"]> };
   declare isMessage: () => boolean;
   declare message: import("@blazetrails/activerecord").Base | null | import("@blazetrails/activerecord").AssociationNotLoaded<import("@blazetrails/activerecord").Base | null, ".includes('entryable') in the controller, typed Preloaded<Account, 'entryable'>">;
-  declare messageId: import("@blazetrails/activerecord").PrimaryKeyValue | null;
+  declare messageId: string | number | bigint | null | undefined;
   declare protected _isAAccount: void;
 
   static {

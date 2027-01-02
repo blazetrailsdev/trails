@@ -14,13 +14,7 @@ import {
   type InheritedDeclarations,
   type Reflection,
 } from "../type-virtualization/inherited-declarations.js";
-import { AR_BASE, stripQuotes } from "../type-virtualization/resolve-target.js";
-import type {
-  AssociationCall,
-  ClassInfo,
-  RuntimeCall,
-  WalkOptions,
-} from "../type-virtualization/walker.js";
+import type { AssociationCall, RuntimeCall, WalkOptions } from "../type-virtualization/walker.js";
 import {
   computeType,
   computeRelativeImport,
@@ -184,24 +178,6 @@ function macroReflections(classes: readonly CallingClass[], options: MacroOption
   return classes.flatMap((klass, i) => macroReflectionsOf(klass, classes.slice(0, i), options));
 }
 
-function withUnresolvedThroughs(
-  classes: readonly Pick<ClassInfo, "name" | "calls">[],
-  targets: Map<string, string>,
-): Map<string, string> {
-  for (const { name, calls } of classes) {
-    const associations = calls.filter(isAssociationCall);
-    for (const { name: association, options } of associations) {
-      const { through, className, sourceType } = options;
-      if (!through || className || sourceType || targets.has(`${name}#${association}`)) continue;
-      const via = associations.find((call) => call.name === stripQuotes(through));
-      if (!via?.options["className"]?.includes("::") || targets.has(`${name}#${via.name}`))
-        continue;
-      targets.set(`${name}#${association}`, AR_BASE);
-    }
-  }
-  return targets;
-}
-
 /** @noRailsEquivalent PERMANENT */
 export function associationTargetsOf(
   constantTable: ConstantTableRows | undefined,
@@ -257,17 +233,14 @@ export function associationTargetsOf(
     return [...reflections, ...[...first.values()].filter(isNamed)];
   };
   if (constantTable !== undefined) {
-    return withUnresolvedThroughs(
+    return constantTableTargets(
+      constantTable,
+      filePath,
       classes,
-      constantTableTargets(
-        constantTable,
-        filePath,
-        classes,
-        computeRelativeImport,
-        isModel,
-        reflectionsOf,
-        targets,
-      ),
+      computeRelativeImport,
+      isModel,
+      reflectionsOf,
+      targets,
     );
   }
   const named = selfNamedTargets(classes, filePath, modelRegistry, defaultModels, { root });
@@ -291,7 +264,7 @@ export function associationTargetsOf(
       if (target && isNamedByPath(call)) named.set(`${name}#${call.name}`, target);
     }
   }
-  return withUnresolvedThroughs(classes, new Map([...named, ...targets]));
+  return new Map([...named, ...targets]);
 }
 
 export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {

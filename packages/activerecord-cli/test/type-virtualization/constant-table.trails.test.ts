@@ -333,6 +333,39 @@ describe("a className that is a Ruby constant path, without a table", () => {
     expect(text).not.toContain("import type");
   });
 
+  test("types a chain of throughs from an unknown path as Base, inherited ones included", () => {
+    const gone = 'this.belongsTo("gone", { className: "::Gone::Shelf" });';
+    const other = 'this.hasOne("other", { through: "gone" });';
+    const models = {
+      "app/models/other.ts": "",
+      "app/models/home/other.ts": "",
+      "app/models/shop/shelf.ts": 'this.belongsTo("other", { className: "::Gone::Other" });',
+      "app/models/home/parent.ts": gone,
+      "app/models/home/child.ts": `${other}\nthis.hasOne("nowhere", { through: "gone" });`,
+      [BOX]:
+        `${gone}\nthis.hasOne("mid", { through: "gone" });\n` +
+        'this.hasOne("other", { through: "mid" });\n' +
+        'this.belongsTo("shelf", { className: "::Shop::Shelf" });\n' +
+        'this.hasOne("another", { through: "shelf", source: "other" });',
+    };
+    const base = 'import("@blazetrails/activerecord").Base | null |';
+    const box = typed(models, BOX);
+    for (const name of ["gone", "mid", "other", "another"]) {
+      expect(box).toContain(`get ${name}(): ${base}`);
+    }
+    const dir = dirs.at(-1)!;
+    const child = path.join(dir, "app/models/home/child.ts");
+    const source = fs.readFileSync(child, "utf8");
+    fs.writeFileSync(
+      child,
+      source
+        .replace('{ Base } from "@blazetrails/activerecord"', '{ Parent } from "./parent.js"')
+        .replace("extends Base", "extends Parent"),
+    );
+    const text = virtualize(dir, "app/models/home/child.ts", dir);
+    for (const name of ["other", "nowhere"]) expect(text).toContain(`get ${name}(): ${base}`);
+  });
+
   test("with a table, types a path the table does not hold as Base", () => {
     const dir = writeApp(true);
     dirs.push(dir);

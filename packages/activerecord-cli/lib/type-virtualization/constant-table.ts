@@ -1,7 +1,7 @@
 import * as ts from "./ts-ast.js";
 import { camelize, demodulize, singularize } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
-import { stripQuotes } from "./resolve-target.js";
+import { AR_BASE, stripQuotes } from "./resolve-target.js";
 import { isAssociationCall, type Reflection } from "./inherited-declarations.js";
 import { classKey, classKeyName } from "./transitive-extends-walker.js";
 import type { AssociationCall, ClassInfo } from "./walker.js";
@@ -164,12 +164,37 @@ export function constantTableTargets(
     const row = cpath === undefined ? null : rows.get(cpath);
     return row != null && isModel(row.fileName, localNameOf(row)) ? cpath : undefined;
   };
+  const reflectionNamed = (file: string, owner: string, names: string[]) =>
+    names
+      .map((name) => reflections?.(file, owner)?.find(({ call }) => call.name === name))
+      .find((reflection) => reflection !== undefined);
+  const isUnresolved = (reflection: Reflection, seen: readonly AssociationCall[] = []): boolean => {
+    const { call } = reflection;
+    const { through, source, className, sourceType, polymorphic } = call.options;
+    if (seen.includes(call) || polymorphic === "true" || call.klass !== undefined) return false;
+    if (klassOf(reflection) !== undefined) return false;
+    const explicit = className ?? (through && sourceType);
+    if (explicit) return stripQuotes(explicit).includes("::");
+    if (!through) return false;
+    const via = reflectionNamed(reflection.fileName, reflection.className, [stripQuotes(through)]);
+    if (via === undefined) return false;
+    if (isUnresolved(via, [...seen, call])) return true;
+    const row = rows.get(klassOf(via) ?? "");
+    if (row == null) return false;
+    const names = source ? [stripQuotes(source)] : [singularize(call.name), call.name];
+    const found = reflectionNamed(row.fileName, localNameOf(row), names);
+    return found !== undefined && isUnresolved(found, [...seen, call]);
+  };
   for (const info of classes) {
-    if (cpathOf(rows, fileName, info.name) === undefined) continue;
     for (const call of info.calls) {
       if (!isAssociationCall(call)) continue;
       const name = `${info.name}#${call.name}`;
       if (targets.has(name)) continue;
+      if (call.options["through"] && isUnresolved({ fileName, className: info.name, call })) {
+        targets.set(name, AR_BASE);
+        continue;
+      }
+      if (cpathOf(rows, fileName, info.name) === undefined) continue;
       const { through, source, className, sourceType } = call.options;
       const cpath = klassOf({ fileName, className: info.name, call });
       if (cpath !== undefined) {
