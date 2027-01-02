@@ -3,7 +3,7 @@ import type { TestProject } from "vitest/node";
 
 const root = `${import.meta.dirname}/../..`;
 
-const ADAPTER_URL_IMPORTS = 3;
+const ADAPTER_URL_IMPORTS = 4;
 let adapterUrlImports = 0;
 
 const keepModuleUrls: Plugin = {

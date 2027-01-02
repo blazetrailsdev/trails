@@ -2778,7 +2778,6 @@ const plainObjectIvars = new WeakMap<object, Set<string>>();
 /**
  * Read by `r_ivar` (`vendor/ruby/v3.3.11/marshal.c:1762`).
  *
- * @internal
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
