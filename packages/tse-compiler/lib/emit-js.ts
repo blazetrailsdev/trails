@@ -328,7 +328,8 @@ function isTypeLiteral(code: string, opened: Map<number, number>, brace: number)
     else if (ch === ">") isArrow = true;
     else if (ch === "<" && depth > 0) depth--;
     else if (ch === "<") {
-      if (isSeparated && TYPE_ARGUMENTS_CLOSE_RE.test(code.slice(brace))) return true;
+      const close = [...opened].find(([, open]) => open === brace)?.[0] ?? brace;
+      if (isSeparated && TYPE_ARGUMENTS_CLOSE_RE.test(code.slice(close))) return true;
       isSeparated = false;
     } else if (ch === "(" || ch === "[") {
       if (isTyped && !isValue) return true;
