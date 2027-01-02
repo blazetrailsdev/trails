@@ -27,7 +27,7 @@ describe("pg-free install", () => {
       resolved: {
         error: "LoadError",
         message: expect.stringMatching(
-          /^Error loading the 'postgresql' Active Record adapter\. Missing a gem it depends on\? Cannot find package '@blazetrails\/pg'/,
+          /^Error loading the 'postgresql' Active Record adapter\. Missing a package it depends on\? Cannot find package '@blazetrails\/pg'/,
         ),
       },
     });

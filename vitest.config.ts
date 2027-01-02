@@ -1372,7 +1372,6 @@ export default defineConfig({
             // `ActiveSupport::TestCase`'s include list (test_case.rb:144-153),
             // which helper.rb picks up by requiring active_support/test_case.
             "./packages/activesupport/lib/testing/autorun.ts",
-            "./packages/activerecord/test/support/setup-destroy-association-async-job.ts",
             "./packages/activerecord/test/cases/helper.ts",
             "./packages/bcrypt/lib/index.ts",
             "./packages/actionview/test/support/setup-compile-template.ts",

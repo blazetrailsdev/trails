@@ -471,7 +471,7 @@ describe("trails-tsc scopes and enums", () => {
       }
       node.forEachChild(visit);
     });
-    expect(probed["chained"]).toBe("Relation<Post, false, Post>");
+    expect(probed["chained"]).toBe("Relation<Post, false, Post, unknown[]>");
     expect(probed["status"]).toBe('"archived" | "draft"');
   });
 });
@@ -511,14 +511,14 @@ describe("trails-tsc state machines", () => {
       humanStateName: "string",
       humanStateEventName: "string",
       humanStatusName: "string",
-      withState: "Relation<Vehicle, false, Vehicle>",
-      withStates: "Relation<Vehicle, false, Vehicle>",
-      withoutState: "Relation<Vehicle, false, Vehicle>",
-      carWithState: "Relation<Car, false, Car>",
-      carRelation: "Relation<Car, false, Car>",
-      writtenWithState: "Relation<WrittenVehicle, false, WrittenVehicle>",
-      withAlarms: "Relation<Truck, false, Truck>",
-      withoutAlarmState: "Relation<Tanker, false, Tanker>",
+      withState: "Relation<Vehicle, false, Vehicle, unknown[]>",
+      withStates: "Relation<Vehicle, false, Vehicle, unknown[]>",
+      withoutState: "Relation<Vehicle, false, Vehicle, unknown[]>",
+      carWithState: "Relation<Car, false, Car, unknown[]>",
+      carRelation: "Relation<Car, false, Car, unknown[]>",
+      writtenWithState: "Relation<WrittenVehicle, false, WrittenVehicle, unknown[]>",
+      withAlarms: "Relation<Truck, false, Truck, unknown[]>",
+      withoutAlarmState: "Relation<Tanker, false, Tanker, unknown[]>",
       ownWithoutStatuses: "string",
       inheritedWithoutStatuses: "string",
     });
@@ -552,14 +552,14 @@ describe("trails-tsc aasm", () => {
       isReviewApproved: "boolean",
       approveReview: "Promise<boolean>",
       currentState: "string | null",
-      running: "Relation<Job, false, Job>",
-      reviewApproved: "Relation<Job, false, Job>",
-      approved: "Relation<Job, false, Job>",
+      running: "Relation<Job, false, Job, unknown[]>",
+      reviewApproved: "Relation<Job, false, Job, unknown[]>",
+      approved: "Relation<Job, false, Job, unknown[]>",
       stateRunning: '"running"',
       stateReviewApproved: '"approved"',
       rejectReview: "Promise<boolean>",
       isReviewRejected: "boolean",
-      reviewRejected: "Relation<NightJob, false, NightJob>",
+      reviewRejected: "Relation<NightJob, false, NightJob, unknown[]>",
     });
     expect(
       promiseConditionDiagnostics([consumer], checker).map((d) => d.sourceLines![0].text.trim()),
