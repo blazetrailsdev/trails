@@ -387,6 +387,7 @@ export class Range<T = unknown> {
     let hash = this.excludeEnd ? 1 : 0;
     hash = Math.imul(hash ^ rbHash(this.begin), 0x01000193);
     hash = Math.imul(hash ^ rbHash(this.end), 0x01000193);
+    hash = Math.imul(hash ^ ((this.excludeEnd ? 1 : 0) << 24), 0x01000193);
     return hash >>> 0;
   }
 

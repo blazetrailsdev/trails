@@ -685,6 +685,9 @@ describe("Net::HTTP surface rack-proxy reaches", () => {
       expect(() => res.addField("X-Bar", value)).toThrow(new ArgumentError(message));
       expect(() => res.set("X-Foo", value)).toThrow(new ArgumentError(message));
     }
+    res.set("X-Num", 5);
+    res.addField("X-Num", [6, null]);
+    expect(res.toHash()["x-num"]).toEqual(["5", "6", ""]);
     res.set("X-Foo", null);
     expect(res.isKey("X-Foo")).toBe(false);
     expect(res.get("X-Foo")).toBeNull();

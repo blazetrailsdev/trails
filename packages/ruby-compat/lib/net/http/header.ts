@@ -5,6 +5,7 @@ import { ArgumentError } from "../../argument-error.js";
 import { Base64 } from "../../base64.js";
 import { classModule } from "../../class-module.js";
 import { warn } from "../../kernel-warn.js";
+import { toS } from "../../object.js";
 import { verbose } from "../../verbose.js";
 import { Net } from "../protocol.js";
 
@@ -65,7 +66,7 @@ export class HTTPHeader {
   }
 
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#[]=` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:240-246`). */
-  set(key: string, val: HeaderFieldValue | null): void {
+  set(key: string, val: HeaderFieldValue): void {
     if (val == null) {
       delete this._header[key.toLowerCase()];
       return;
@@ -73,7 +74,7 @@ export class HTTPHeader {
     this.setField(key, val);
   }
 
-  /** @noRailsEquivalent PERMANENT */
+  /** @noRailsEquivalent PERMANENT — `HTTPHeader#add_field` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:261-268`). */
   addField(key: string, val: HeaderFieldValue): void {
     const stringifiedDowncasedKey = key.toLowerCase();
     if (Object.hasOwn(this._header, stringifiedDowncasedKey)) {
@@ -83,35 +84,31 @@ export class HTTPHeader {
     }
   }
 
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @internal @noRailsEquivalent PERMANENT — `HTTPHeader#set_field` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:270-283`). */
   setField(key: string, val: HeaderFieldValue): void {
-    if (typeof val === "object") {
+    if (typeof val === "object" && val !== null) {
       const ary: string[] = [];
       this.appendFieldValue(ary, val);
       this._header[key.toLowerCase()] = ary;
     } else {
-      if (/[\r\n]/.test(val)) {
+      const str = toS(val);
+      if (/[\r\n]/.test(str)) {
         throw new ArgumentError("header field value cannot include CR/LF");
       }
-      this._header[key.toLowerCase()] = [val];
+      this._header[key.toLowerCase()] = [str];
     }
   }
 
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @internal @noRailsEquivalent PERMANENT — `HTTPHeader#append_field_value` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:285-296`). */
   appendFieldValue(ary: string[], val: HeaderFieldValue): void {
-    if (typeof val === "object") {
+    if (typeof val === "object" && val !== null) {
       for (const x of val) this.appendFieldValue(ary, x);
     } else {
-      if (/[\r\n]/.test(val)) {
+      const str = toS(val);
+      if (/[\r\n]/.test(str)) {
         throw new ArgumentError("header field value cannot include CR/LF");
       }
-      ary.push(val);
+      ary.push(str);
     }
   }
 
@@ -273,4 +270,4 @@ export class HTTPHeader {
 }
 
 /** @noRailsEquivalent PERMANENT */
-export type HeaderFieldValue = string | readonly HeaderFieldValue[];
+export type HeaderFieldValue = string | number | null | readonly HeaderFieldValue[];
