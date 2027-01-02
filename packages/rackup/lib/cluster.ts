@@ -82,10 +82,6 @@ export interface ClusterStats {
   };
 }
 
-function utcIso8601(val: Date): string {
-  return val.toISOString().replace(/\.\d+Z$/, "Z");
-}
-
 /** @noRailsEquivalent PERMANENT */
 export class Cluster {
   /** @noRailsEquivalent PERMANENT */
@@ -373,6 +369,7 @@ export class Cluster {
 
   /** @noRailsEquivalent PERMANENT */
   stats(): ClusterStats {
+    const utcIso8601 = (val: Date): string => val.toISOString().replace(/\.\d+Z$/, "Z");
     const oldWorkerCount = this.workers.filter((w) => w.phase !== this.phase).length;
     const now = Process.clockGettime(Process.CLOCK_MONOTONIC);
     const workerStatus = this.workers.map((w) => {

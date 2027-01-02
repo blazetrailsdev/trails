@@ -523,7 +523,9 @@ export class Node {
           res.socket?.destroy();
           return;
         }
-        res.writeHead(errorStatus(error), { "content-length": "0" });
+        const isForced = error instanceof _ForceShutdown;
+        if (isForced) stdout.write("Detected force shutdown of a thread\n");
+        res.writeHead(isForced ? 503 : 500, { "content-length": "0" });
         res.end();
       });
     });
@@ -668,7 +670,7 @@ export class Node {
           io.close((error) => (error ? reject(error) : resolve()));
         });
       });
-      const closed = Promise.all(closing);
+      const closed = new Thread(async () => void (await Promise.all(closing)));
       await Thread.pass();
       for (const [socket, count] of handler.outstanding) {
         if (count > 0) continue;
@@ -676,61 +678,26 @@ export class Node {
         else socket.setTimeout?.(Math.max(handler.firstDataTimeout * 1000, 1));
       }
       let timeout = handler.forceShutdownAfter;
-      if (timeout === -1) {
-        await closed;
-      } else {
-        await within(closed, timeout);
+      await closed.join(timeout === -1 ? null : timeout);
+      if (timeout !== -1) {
         timeout -= Process.clockGettime(Process.CLOCK_MONOTONIC) - start;
         timeout = Math.max(timeout, 0);
       }
       await new Thread(async () => handler.threadPool.shutdown(timeout)).value();
       for (const socket of handler.outstanding.keys()) socket.destroySoon();
-      await within(closed, 1);
+      await closed.join(1);
       for (const socket of handler.outstanding.keys()) socket.destroy();
-      await closed;
+      await closed.value();
     })());
   }
 
   static #stopped: Promise<void> = Promise.resolve();
 
   /** @noRailsEquivalent PERMANENT */
-  async #finish(req: HttpRequest, res: HttpResponse): Promise<Uint8Array | null> {
-    if (req.headers["content-length"] == null && req.headers["transfer-encoding"] == null) {
-      return readBody(req);
-    }
-    const timeout = (): void => {
-      if (res.headersSent) return;
-      res.writeHead(408, { "content-length": "0", connection: "close" });
-      res.end();
-    };
-    try {
-      const { body } = await this.threadPool.withForceShutdown(() =>
-        Thread.blockingRegion<{ body: Promise<Uint8Array | null> | null }>((wake) => {
-          req.setTimeout?.(Math.max(this.firstDataTimeout * 1000, 1), () => {
-            timeout();
-            wake({ body: null });
-          });
-          const body = readBody(req);
-          const finished = (): void => wake({ body });
-          body.then(finished, finished);
-          return () => {};
-        }),
-      );
-      return await body;
-    } catch (error) {
-      if (!(error instanceof _ForceShutdown)) throw error;
-      timeout();
-      return null;
-    } finally {
-      res.socket?.setTimeout?.(0);
-    }
-  }
-
-  /** @noRailsEquivalent PERMANENT */
   service(req: HttpRequest, res: HttpResponse): Promise<void> {
     return this._process(res.socket ?? null, async (): Promise<void> => {
       this.#requestsCount += 1;
-      const input = await this.#finish(req, res);
+      const input = await readBody(req, res, this);
       if (input === null) return;
       const env = await this.requestEnv(req, new StringIO(input));
       const socket = res.socket;
@@ -953,7 +920,9 @@ export class Node {
         if (hijacked) return;
         if (socket.writableEnded) return;
         if (started) return void socket.destroy();
-        socket.write(responseHead(errorStatus(error), { "content-length": "0" }));
+        const isForced = error instanceof _ForceShutdown;
+        if (isForced) stdout.write("Detected force shutdown of a thread\n");
+        socket.write(responseHead(isForced ? 503 : 500, { "content-length": "0" }));
         tcp.destroySoon();
       }
     });
@@ -1056,18 +1025,6 @@ function _chunks(ary: unknown): (string | Uint8Array)[] | null {
   return ary.map((str) => (typeof str !== "string" || str.isWellFormed() ? str : b(str)));
 }
 
-function errorStatus(error: unknown): number {
-  if (!(error instanceof _ForceShutdown)) return 500;
-  stdout.write("Detected force shutdown of a thread\n");
-  return 503;
-}
-
-async function within(promise: Promise<unknown>, timeout: number): Promise<void> {
-  let timer: ReturnType<typeof setTimeout>;
-  const expired = new Promise<void>((resolve) => (timer = setTimeout(resolve, timeout * 1000)));
-  await Promise.race([promise, expired]).finally(() => clearTimeout(timer));
-}
-
 function sentHeaders(headers: RackResponse[1]): Record<string, string | string[]> {
   const sent: Record<string, string | string[]> = {};
   const latin1 = (v: unknown) =>
@@ -1129,40 +1086,74 @@ function header(req: HttpRequest, name: string): string | undefined {
 /** @noRailsEquivalent PERMANENT */
 const MAX_BODY_SIZE = 10 * 1024 * 1024;
 
-function readBody(req: HttpRequest): Promise<Uint8Array | null> {
-  return new Promise((resolve, reject) => {
-    if (req.destroyed && !req.readableEnded) {
-      resolve(null);
-      return;
-    }
-    const chunks: Uint8Array[] = [];
-    let totalLength = 0;
-    req.on("data", (chunk) => {
-      totalLength += chunk.length;
-      if (totalLength > MAX_BODY_SIZE) {
-        req.destroy();
-        reject(new Error("Request body too large"));
+async function readBody(
+  req: HttpRequest,
+  res: HttpResponse,
+  { firstDataTimeout, threadPool }: Node,
+): Promise<Uint8Array | null> {
+  const finish = (): Promise<Uint8Array | null> =>
+    new Promise((resolve, reject) => {
+      if (req.destroyed && !req.readableEnded) {
+        resolve(null);
         return;
       }
-      chunks.push(chunk);
+      const chunks: Uint8Array[] = [];
+      let totalLength = 0;
+      req.on("data", (chunk) => {
+        totalLength += chunk.length;
+        if (totalLength > MAX_BODY_SIZE) {
+          req.destroy();
+          reject(new Error("Request body too large"));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      req.on("end", () => {
+        const body = new Uint8Array(totalLength);
+        let offset = 0;
+        for (const chunk of chunks) {
+          body.set(chunk, offset);
+          offset += chunk.length;
+        }
+        resolve(body);
+      });
+      req.on("error", (error) => {
+        if (req.destroyed && !req.readableEnded) resolve(null);
+        else reject(error);
+      });
+      req.on("close", () => {
+        if (!req.readableEnded) resolve(null);
+      });
     });
-    req.on("end", () => {
-      const body = new Uint8Array(totalLength);
-      let offset = 0;
-      for (const chunk of chunks) {
-        body.set(chunk, offset);
-        offset += chunk.length;
-      }
-      resolve(body);
-    });
-    req.on("error", (error) => {
-      if (req.destroyed && !req.readableEnded) resolve(null);
-      else reject(error);
-    });
-    req.on("close", () => {
-      if (!req.readableEnded) resolve(null);
-    });
-  });
+  if (req.headers["content-length"] == null && req.headers["transfer-encoding"] == null) {
+    return finish();
+  }
+  const timeout = (): void => {
+    if (res.headersSent) return;
+    res.writeHead(408, { "content-length": "0", connection: "close" });
+    res.end();
+  };
+  try {
+    const { body } = await threadPool.withForceShutdown(() =>
+      Thread.blockingRegion<{ body: Promise<Uint8Array | null> | null }>((wake) => {
+        req.setTimeout?.(Math.max(firstDataTimeout * 1000, 1), () => {
+          timeout();
+          wake({ body: null });
+        });
+        const body = finish();
+        const finished = (): void => wake({ body });
+        body.then(finished, finished);
+        return () => {};
+      }),
+    );
+    return await body;
+  } catch (error) {
+    if (!(error instanceof _ForceShutdown)) throw error;
+    timeout();
+    return null;
+  } finally {
+    res.socket?.setTimeout?.(0);
+  }
 }
 
 Handler.Node = Node;
