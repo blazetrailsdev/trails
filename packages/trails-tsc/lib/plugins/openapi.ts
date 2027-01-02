@@ -33,7 +33,7 @@ export interface OpenapiResult {
 
 interface Body {
   alias: string;
-  text: string;
+  text: () => string;
   component?: string;
   array?: boolean;
   type?: ts.Type;
@@ -69,6 +69,7 @@ const PRINT = ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseFullyQuali
 const SCOPED = ts.TypeFormatFlags.NoTruncation;
 const ALIAS = "TrailsOpenapi";
 const INVALID = "invalid";
+const TRUNCATED = "__trailsOpenapiTruncated";
 const QUERY_VERBS = new Set(["GET", "HEAD", "DELETE"]);
 const PARAMS_READS = new Set(["get", "fetch", "has", "hasKey", "isKey", "include", "require"]);
 const LOOKUPS = new Set(["find", "findBy", "findByBang"]);
@@ -151,8 +152,20 @@ export function openapiDocument(
     if (bound === undefined && !shaped(checker, body)) {
       return checker.typeToString(body, node, SCOPED);
     }
-    if (depth > 8) return "unknown";
+    if (depth > 8) return `{ ${TRUNCATED}: true }`;
     const inner = (member: ts.Type): string => print(member, node, depth + 1);
+    const value = mapValue(checker, body);
+    if (value !== undefined) return `{ [key: string]: ${inner(value)} }`;
+    if (checker.isTupleType(body)) {
+      const { elementFlags } = (body as ts.TypeReference).target as ts.TupleType;
+      const elements = checker.getTypeArguments(body as ts.TypeReference).map((element, index) => {
+        if (elementFlags[index] & ts.ElementFlags.Rest) return `...(${inner(element)})[]`;
+        return elementFlags[index] & ts.ElementFlags.Optional
+          ? `(${inner(element)})?`
+          : inner(element);
+      });
+      return `[${elements.join(", ")}]`;
+    }
     if (checker.isArrayType(body)) {
       return `(${inner(checker.getTypeArguments(body as ts.TypeReference)[0])})[]`;
     }
@@ -164,10 +177,7 @@ export function openapiDocument(
         .join(" | ");
     }
     if (body.isIntersection()) return `(${body.types.map(inner).join(" & ")})`;
-    const props = checker
-      .getPropertiesOfType(body)
-      .filter((prop) => !(prop.flags & ts.SymbolFlags.Method));
-    const members = props.map((prop) => {
+    const members = serialized(checker, body).map((prop) => {
       const optional = prop.flags & ts.SymbolFlags.Optional ? "?" : "";
       const member = bound?.get(prop.name) ?? checker.getTypeOfSymbol(prop);
       return `${JSON.stringify(prop.name)}${optional}: ${inner(member)}`;
@@ -177,6 +187,8 @@ export function openapiDocument(
     }
     return `{ ${members.join("; ")} }`;
   };
+  const describe = (type: ts.Type, node: ts.Node): string =>
+    checker.typeToString(type, node, ts.TypeFormatFlags.None);
   const source = (text: string, node: ts.Node): string => {
     const alias = `${ALIAS}${sources.length}`;
     sources.push({
@@ -207,13 +219,20 @@ export function openapiDocument(
   const body = ({ type: rendered, node }: Render, text: string): Body => {
     const json = encoded(checker, rendered);
     const type = json === settled(checker, rendered) ? rendered : json;
+    const named = (): string => describe(rendered, node);
     const model = componentFor(checker, type);
     if (!model) {
       for (const inner of nestedModels(checker, type)) component(inner, node);
-      return { alias: source(text, node), text, type };
+      return { alias: source(text, node), text: named, type };
     }
     const name = component(model, node);
-    return { alias: components.get(name)!.alias, text, component: name, array: model.array, type };
+    return {
+      alias: components.get(name)!.alias,
+      text: named,
+      component: name,
+      array: model.array,
+      type,
+    };
   };
 
   for (const route of routes) {
@@ -405,7 +424,7 @@ export function openapiDocument(
           restore(schema as Node);
           return { [type]: { schema: binaryFormat(schema, binary) } };
         },
-        aliases: [{ alias: source(text, method!), text }],
+        aliases: [{ alias: source(text, method!), text: () => text }],
         where,
       });
     } else if (raw) {
@@ -437,7 +456,7 @@ export function openapiDocument(
         const model = untypedModel(checker, type, members);
         if (model !== undefined) {
           warnings.push(
-            `${where}: json body type cannot be named (${text}): ${untypedReason(checker, model)}`,
+            `${where}: json body type cannot be named (${describe(type, render.node)}): ${untypedReason(checker, model)}`,
           );
           aliases.length = 0;
           break;
@@ -575,11 +594,22 @@ export function openapiDocument(
         const [element] = checker.getTypeArguments(type as ts.TypeReference);
         return { ...node, items: hoist(element, node.items, depth + 1) };
       }
+      if (checker.isTupleType(type) && Array.isArray(node.items)) {
+        const elements = checker.getTypeArguments(type as ts.TypeReference);
+        const items = node.items.map((item, index) => hoist(elements[index], item, depth + 1));
+        return node.additionalItems === undefined
+          ? { ...node, items }
+          : {
+              ...node,
+              items,
+              additionalItems: hoist(elements[items.length], node.additionalItems, depth + 1),
+            };
+      }
       if (!(type.flags & ts.TypeFlags.Object)) return schema;
-      const [info] = checker.getIndexInfosOfType(type);
+      const value = mapValue(checker, type) ?? checker.getIndexInfosOfType(type)[0]?.type;
       const indexed =
-        info && node.additionalProperties !== null && typeof node.additionalProperties === "object"
-          ? { additionalProperties: hoist(info.type, node.additionalProperties, depth + 1) }
+        value && node.additionalProperties !== null && typeof node.additionalProperties === "object"
+          ? { additionalProperties: hoist(value, node.additionalProperties, depth + 1) }
           : {};
       if (node.properties === undefined) return { ...node, ...indexed };
       const properties = { ...(node.properties as Record<string, unknown>) };
@@ -599,10 +629,19 @@ export function openapiDocument(
       used[name] = null;
       used[name] = hoist(type, schemas[alias]);
     };
+    const truncated = (schema: unknown, seen: Set<string> = new Set()): boolean => {
+      const text = JSON.stringify(schema);
+      if (text.includes(TRUNCATED) || text.includes('"#/definitions/')) return true;
+      return [...text.matchAll(/"#\/components\/schemas\/([^"]+)"/g)].some(([, name]) => {
+        if (seen.has(name)) return false;
+        seen.add(name);
+        return truncated(used[name], seen);
+      });
+    };
     for (const { target, key, wrap, aliases, where, compose } of pending) {
       const unnamed = aliases.find(({ alias }) => schemas[alias] === undefined);
       if (unnamed) {
-        warnings.push(`${where}: json body type cannot be named (${unnamed.text})`);
+        warnings.push(`${where}: json body type cannot be named (${unnamed.text()})`);
         continue;
       }
       const bodies = aliases.map(({ alias, component, array, type }) => {
@@ -611,6 +650,13 @@ export function openapiDocument(
         const ref = { $ref: `#/components/schemas/${component}` };
         return array ? { type: "array", items: ref } : ref;
       });
+      const recursive = aliases.find((_, index) => truncated(bodies[index]));
+      if (recursive) {
+        warnings.push(
+          `${where}: json body type cannot be named (${recursive.text()}): it nests itself or too deeply; declare it as an interface`,
+        );
+        continue;
+      }
       if (compose) {
         target[key] = wrap(compose(bodies));
         continue;
@@ -1037,7 +1083,8 @@ function formatKeys(
   const node = schema as Record<string, unknown>;
   if (Array.isArray(schema) || node.$ref !== undefined) return schema;
   const body = type && checker.getNonNullableType(settled(checker, type));
-  if (body && (body.symbol?.flags ?? 0) & ts.SymbolFlags.Class) return schema;
+  const mapped = body && mapValue(checker, body);
+  if (!mapped && (body?.symbol?.flags ?? 0) & ts.SymbolFlags.Class) return schema;
   const arms = body?.isUnion() ? body.types : undefined;
   const inner = (at: ts.Type | undefined, value: unknown): unknown =>
     Array.isArray(value)
@@ -1067,7 +1114,7 @@ function formatKeys(
       formatted[key] = inner(element, value);
     } else if (key === "additionalProperties") {
       formatted[key] = inner(
-        body && !arms ? checker.getIndexInfosOfType(body)[0]?.type : undefined,
+        mapped ?? (body && !arms ? checker.getIndexInfosOfType(body)[0]?.type : undefined),
         value,
       );
     } else if (key === "anyOf" || key === "oneOf") {
@@ -1145,6 +1192,62 @@ function isTime(type: ts.Type): boolean {
   );
 }
 
+function mapValue(checker: ts.TypeChecker, type: ts.Type): ts.Type | undefined {
+  const isMap = (klass: ts.Type, depth = 0): boolean => {
+    if (depth > 8 || !(klass.flags & ts.TypeFlags.Object)) return false;
+    const symbol = klass.getSymbol();
+    if (symbol?.name === "Map" || symbol?.name === "ReadonlyMap") {
+      return (symbol.declarations ?? []).some((declaration) =>
+        /\/lib\.[^/]+\.d\.ts$/.test(declaration.getSourceFile().fileName.replace(/\\/g, "/")),
+      );
+    }
+    const target = (klass as ts.TypeReference).target ?? klass;
+    if (!(target.objectFlags & (ts.ObjectFlags.Class | ts.ObjectFlags.Interface))) return false;
+    return (checker.getBaseTypes(target) ?? []).some((base) => isMap(base, depth + 1));
+  };
+  if (!isMap(type)) return undefined;
+  const signature = (name: string): ts.Signature | undefined => {
+    const method = type.getProperty(name);
+    return method && checker.getTypeOfSymbol(method).getCallSignatures()[0];
+  };
+  const value = signature("set")?.getParameters()[1];
+  if (value !== undefined) return checker.getTypeOfSymbol(value);
+  const values = signature("values")?.getReturnType();
+  return values && checker.getTypeArguments(values as ts.TypeReference)[0];
+}
+
+function serialized(checker: ts.TypeChecker, type: ts.Type): ts.Symbol[] {
+  const klass = (type.symbol?.flags ?? 0) & ts.SymbolFlags.Class;
+  const hidden = ts.ModifierFlags.Private | ts.ModifierFlags.Protected;
+  return checker.getPropertiesOfType(type).filter((prop) => {
+    if (prop.flags & ts.SymbolFlags.Method) return false;
+    if (!klass) return true;
+    return (
+      !(prop.flags & ts.SymbolFlags.Accessor) &&
+      !(prop.declarations ?? []).some(
+        (declaration) =>
+          ts.getCombinedModifierFlags(declaration) & hidden ||
+          (ts.isPropertyDeclaration(declaration) && ts.isPrivateIdentifier(declaration.name)),
+      )
+    );
+  });
+}
+
+function contained(
+  checker: ts.TypeChecker,
+  type: ts.Type,
+  bound?: ReadonlyMap<string, ts.Type>,
+): ts.Type[] {
+  const value = mapValue(checker, type);
+  if (value !== undefined) return [value];
+  return [
+    ...serialized(checker, type).map(
+      (prop) => bound?.get(prop.name) ?? checker.getTypeOfSymbol(prop),
+    ),
+    ...checker.getIndexInfosOfType(type).map((info) => info.type),
+  ];
+}
+
 function encodesMember(
   checker: ts.TypeChecker,
   type: ts.Type,
@@ -1152,26 +1255,30 @@ function encodesMember(
 ): boolean {
   const name = type.symbol?.escapedName;
   const literal = name === ts.InternalSymbolName.Object || name === ts.InternalSymbolName.Type;
-  if (!literal && (!isModel(type) || type.symbol.flags & ts.SymbolFlags.Class)) return false;
+  if (!literal && (!isModel(type) || type.getProperty("asJson"))) return false;
   if (seen.has(type) || !(type.flags & ts.TypeFlags.Object)) return false;
   if ((type as ts.ObjectType).objectFlags & ts.ObjectFlags.Mapped) return false;
   seen.add(type);
   const encodes = (member: ts.Type): boolean => {
     const body = settled(checker, member);
-    if (checker.isArrayType(body)) {
-      return encodes(checker.getTypeArguments(body as ts.TypeReference)[0]);
+    if (checker.isArrayType(body) || checker.isTupleType(body)) {
+      return checker.getTypeArguments(body as ts.TypeReference).some(encodes);
     }
     if (body.isUnion()) return body.types.some(encodes);
-    return encoded(checker, body) !== body || encodesMember(checker, body, seen);
+    if (encoded(checker, body) !== body || mapValue(checker, body) !== undefined) return true;
+    return encodesMember(checker, body, seen);
   };
-  return checker.getPropertiesOfType(type).some((prop) => encodes(checker.getTypeOfSymbol(prop)));
+  return contained(checker, type).some(encodes);
 }
 
 function shaped(checker: ts.TypeChecker, type: ts.Type): boolean {
   const body = encoded(checker, type);
   if (body !== settled(checker, type) || encodesMember(checker, body)) return true;
-  if (checker.isArrayType(body)) {
-    return shaped(checker, checker.getTypeArguments(body as ts.TypeReference)[0]);
+  if (mapValue(checker, body) !== undefined) return true;
+  if (checker.isArrayType(body) || checker.isTupleType(body)) {
+    return checker
+      .getTypeArguments(body as ts.TypeReference)
+      .some((element) => shaped(checker, element));
   }
   if (body.isUnionOrIntersection()) return body.types.some((member) => shaped(checker, member));
   if (!(body.flags & ts.TypeFlags.Object)) return false;
@@ -1205,7 +1312,9 @@ function componentFor(
     const name = options === "" ? model.symbol.name : `${model.symbol.name}_${fnv(options)}`;
     return { name, type, array };
   }
-  return isModel(type) ? { name: type.symbol.name, type, array } : undefined;
+  return isModel(type) && mapValue(checker, type) === undefined
+    ? { name: type.symbol.name, type, array }
+    : undefined;
 }
 
 function nestedModels(
@@ -1229,6 +1338,11 @@ function nestedModels(
         found.push(model);
         continue;
       }
+      const value = mapValue(checker, inner);
+      if (value !== undefined) {
+        visit(value, depth + 1);
+        continue;
+      }
       if (inner.symbol?.declarations?.some((d) => d.getSourceFile().isDeclarationFile)) continue;
       for (const prop of checker.getPropertiesOfType(inner)) {
         visit(checker.getTypeOfSymbol(prop), depth + 1);
@@ -1236,7 +1350,10 @@ function nestedModels(
       for (const info of checker.getIndexInfosOfType(inner)) visit(info.type, depth + 1);
     }
   };
-  if (root.flags & ts.TypeFlags.Object) {
+  const value = mapValue(checker, root);
+  if (value !== undefined) {
+    visit(value, 1);
+  } else if (root.flags & ts.TypeFlags.Object) {
     for (const prop of checker.getPropertiesOfType(root)) visit(checker.getTypeOfSymbol(prop), 1);
     for (const info of checker.getIndexInfosOfType(root)) visit(info.type, 1);
   }
@@ -1283,17 +1400,16 @@ function untypedModel(
       return first(checker.getTypeArguments(type as ts.TypeReference), depth + 1);
     }
     if (extendsModel(checker, type)) return type;
-    const symbol = type.getSymbol();
-    if ((symbol?.flags ?? 0) & ts.SymbolFlags.Class) return undefined;
+    const declarations = type.getSymbol()?.declarations ?? [];
     const mapped = (type as ts.ObjectType).objectFlags & ts.ObjectFlags.Mapped;
-    if (!mapped && symbol?.declarations?.some((d) => d.getSourceFile().isDeclarationFile)) {
+    if (
+      !mapped &&
+      mapValue(checker, type) === undefined &&
+      declarations.some((declaration) => declaration.getSourceFile().isDeclarationFile)
+    ) {
       return undefined;
     }
-    const members = checker
-      .getPropertiesOfType(type)
-      .map((prop) => (depth === 0 && bound?.get(prop.name)) || checker.getTypeOfSymbol(prop));
-    const values = checker.getIndexInfosOfType(type).map((info) => info.type);
-    return first([...members, ...values], depth + 1);
+    return first(contained(checker, type, depth === 0 ? bound : undefined), depth + 1);
   };
   return visit(root, 0);
 }
@@ -1324,7 +1440,9 @@ function untypedReason(checker: ts.TypeChecker, model: ts.Type): string {
 function unencoded(checker: ts.TypeChecker, render: Render): Render[] {
   const body = settled(checker, render.type);
   const arms = body.isUnion() ? body.types : [body];
-  const kept = arms.filter((arm) => !(arm.flags & ts.TypeFlags.StringLike));
+  const isString = (arm: ts.Type): boolean =>
+    arm.isIntersection() ? arm.types.some(isString) : (arm.flags & ts.TypeFlags.StringLike) !== 0;
+  const kept = arms.filter((arm) => !isString(arm));
   if (kept.length === arms.length) return [render];
   const nullish = ts.TypeFlags.Null | ts.TypeFlags.Undefined;
   if (kept.every((arm) => arm.flags & nullish)) return [];

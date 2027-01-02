@@ -74,6 +74,20 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         ],
         "type": "object",
       },
+      "Dictionary": {
+        "additionalProperties": {
+          "properties": {
+            "url": {
+              "type": "string",
+            },
+          },
+          "required": [
+            "url",
+          ],
+          "type": "object",
+        },
+        "type": "object",
+      },
       "Feed": {
         "properties": {
           "titles": {
@@ -190,6 +204,29 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
           "at",
           "link",
           "parent",
+        ],
+        "type": "object",
+      },
+      "Row": {
+        "properties": {
+          "at": {
+            "type": "string",
+          },
+          "link": {
+            "properties": {
+              "url": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "url",
+            ],
+            "type": "object",
+          },
+        },
+        "required": [
+          "at",
+          "link",
         ],
         "type": "object",
       },
@@ -2123,6 +2160,326 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
           "200": {
             "content": {
               "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/branch": {
+      "get": {
+        "operationId": "shapes#branch",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/branded": {
+      "get": {
+        "operationId": "shapes#branded",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/dictionary": {
+      "get": {
+        "operationId": "shapes#dictionary",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dictionary",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/errors": {
+      "get": {
+        "operationId": "shapes#errors",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "items": {
+                      "type": "string",
+                    },
+                    "type": "array",
+                  },
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/failure": {
+      "get": {
+        "operationId": "shapes#failure",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "errors": {
+                      "additionalProperties": {
+                        "items": {
+                          "type": "string",
+                        },
+                        "type": "array",
+                      },
+                      "type": "object",
+                    },
+                  },
+                  "required": [
+                    "errors",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/forest": {
+      "get": {
+        "operationId": "shapes#forest",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/holder": {
+      "get": {
+        "operationId": "shapes#holder",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/links": {
+      "get": {
+        "operationId": "shapes#links",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "links": {
+                      "additionalProperties": {
+                        "properties": {
+                          "url": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "url",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "object",
+                    },
+                  },
+                  "required": [
+                    "links",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/metas": {
+      "get": {
+        "operationId": "shapes#metas",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/pair": {
+      "get": {
+        "operationId": "shapes#pair",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": [
+                    {
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "url",
+                      ],
+                      "type": "object",
+                    },
+                    {
+                      "type": "number",
+                    },
+                  ],
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "type": "array",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/rest": {
+      "get": {
+        "operationId": "shapes#rest",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalItems": {
+                    "properties": {
+                      "url": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "url",
+                    ],
+                    "type": "object",
+                  },
+                  "items": [
+                    {
+                      "type": "string",
+                    },
+                  ],
+                  "minItems": 1,
+                  "type": "array",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/ring": {
+      "get": {
+        "operationId": "shapes#ring",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/row": {
+      "get": {
+        "operationId": "shapes#row",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "row": {
+                      "$ref": "#/components/schemas/Row",
+                    },
+                  },
+                  "required": [
+                    "row",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/tree": {
+      "get": {
+        "operationId": "shapes#tree",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/written": {
+      "get": {
+        "operationId": "shapes#written",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "properties": {
+                      "url": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "url",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "object",
+                },
+              },
             },
             "description": "200",
           },

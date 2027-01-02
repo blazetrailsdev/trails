@@ -10,6 +10,7 @@ export class Shell extends Model {}
 export class NutsController {
   declare pair: [Nut, Nut];
   declare shell: Shell;
+  declare index: Map<string, { nut_id: number }>;
   declare nut: Nut;
   declare nuts: Nut[];
 
@@ -42,4 +43,6 @@ export class NutsController {
   shared(): void {}
 
   shelled(): void {}
+
+  mapped(): void {}
 }

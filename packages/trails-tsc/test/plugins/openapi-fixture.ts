@@ -74,6 +74,25 @@ export function routeSet(): RouteSet {
     ]) {
       this.get(`renders/${action}`, { to: `renders#${action}` });
     }
+    for (const action of [
+      "errors",
+      "failure",
+      "links",
+      "metas",
+      "written",
+      "dictionary",
+      "pair",
+      "rest",
+      "tree",
+      "forest",
+      "branch",
+      "ring",
+      "branded",
+      "holder",
+      "row",
+    ]) {
+      this.get(`shapes/${action}`, { to: `shapes#${action}` });
+    }
     this.get("hooks/search", { to: "hooks#search" });
     this.resources("hooks", { only: ["create", "destroy"] });
     this.namespace("admin", function (this: Mapper) {

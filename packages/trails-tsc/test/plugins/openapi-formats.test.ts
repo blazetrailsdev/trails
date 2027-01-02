@@ -41,6 +41,7 @@ async function generate(extra: string[] = []): Promise<ReturnType<typeof openapi
       "deep",
       "shared",
       "shelled",
+      "mapped",
     ]) {
       this.get(`nuts/${action}`, { to: `nuts#${action}` });
     }
@@ -444,6 +445,9 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
     expect(schema("collection")).toEqual({ type: "array", items: nut });
     expect(schema("inline")).toEqual(object({ nut }));
     expect(schema("inlines")).toEqual(object({ nuts: { type: "array", items: nut } }));
+    expect(schema("mapped")).toEqual(
+      object({ index: { type: "object", additionalProperties: object({ nutId: id }) } }),
+    );
     expect(schema("paired")).toEqual(object({ nuts: { type: "array", items: nut } }));
     expect(warnings.filter((w) => w.startsWith("NutsController"))).toEqual([
       "NutsController#late: json body is untyped (app/views/nuts/late.json.jbuilder)",

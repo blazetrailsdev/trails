@@ -71,6 +71,13 @@ describe("openapi", { timeout: 60_000 }, () => {
       "RendersController#nested: json body type cannot be named ({ pages: { meta: Metadata; }[]; }): Object#asJson serializes the instance variables of Metadata, which its type does not name; declare asJson on Metadata",
       "RendersController#indexed: json body type cannot be named (Record<string, Metadata>): Object#asJson serializes the instance variables of Metadata, which its type does not name; declare asJson on Metadata",
       "RendersController#opaque: json body type cannot be named (Opaque): Opaque#asJson is declared to return unknown",
+      "ShapesController#metas: json body type cannot be named (Map<string, Metadata>): Object#asJson serializes the instance variables of Metadata, which its type does not name; declare asJson on Metadata",
+      "ShapesController#branded: json body is untyped (string)",
+      "ShapesController#holder: json body type cannot be named (Holder): Object#asJson serializes the instance variables of Metadata, which its type does not name; declare asJson on Metadata",
+      "ShapesController#tree: json body type cannot be named (Tree): it nests itself or too deeply; declare it as an interface",
+      "ShapesController#forest: json body type cannot be named ({ trees: Tree[]; }): it nests itself or too deeply; declare it as an interface",
+      "ShapesController#branch: json body type cannot be named (Branch): it nests itself or too deeply; declare it as an interface",
+      "ShapesController#ring: json body type cannot be named (Ring): it nests itself or too deeply; declare it as an interface",
     ]);
   });
 
@@ -144,6 +151,39 @@ describe("openapi", { timeout: 60_000 }, () => {
       properties: { at: { type: "string" }, link, parent: { anyOf: [preview, { type: "null" }] } },
       required: ["at", "link", "parent"],
     });
+  });
+
+  it("types a Hash, a Map, a tuple and a class by the values they hold", () => {
+    const { document } = generate();
+    const paths = document.paths as Paths;
+    const { schemas } = document.components as { schemas: Record<string, unknown> };
+    const schema = (action: string) =>
+      (
+        paths[`/shapes/${action}`].get.responses["200"] as {
+          content: Record<string, { schema?: unknown }>;
+        }
+      ).content["application/json"].schema;
+    const object = (properties: Record<string, unknown>) => ({
+      type: "object",
+      properties,
+      required: Object.keys(properties),
+    });
+    const hash = (value: unknown) => ({ type: "object", additionalProperties: value });
+    const link = object({ url: { type: "string" } });
+    const errors = hash({ type: "array", items: { type: "string" } });
+    expect(schema("errors")).toEqual(errors);
+    expect(schema("failure")).toEqual(object({ errors }));
+    expect(schema("links")).toEqual(object({ links: hash(link) }));
+    expect(schema("written")).toEqual(hash(link));
+    expect(schema("dictionary")).toEqual({ $ref: "#/components/schemas/Dictionary" });
+    expect(schemas.Dictionary).toEqual(hash(link));
+    expect(schema("pair")).toMatchObject({ type: "array", items: [link, { type: "number" }] });
+    expect(schema("rest")).toMatchObject({ items: [{ type: "string" }], additionalItems: link });
+    expect(schema("row")).toEqual(object({ row: { $ref: "#/components/schemas/Row" } }));
+    expect(schemas.Row).toEqual(object({ at: { type: "string" }, link }));
+    for (const action of ["metas", "holder", "branded", "tree", "forest", "branch", "ring"]) {
+      expect(schema(action)).toBeUndefined();
+    }
   });
 
   it("emits a request body from a raw body read", () => {
