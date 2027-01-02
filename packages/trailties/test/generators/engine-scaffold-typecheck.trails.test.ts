@@ -93,8 +93,11 @@ describe("ScaffoldGeneratorEngineTypecheckTest", { timeout: 600_000 }, () => {
             await rbFBackquote("bin/trails db:migrate");
             await appendTo(
               "test/dummy/config/environments/test.ts",
-              `import { constGet } from "@blazetrails/ruby-compat/variable";
-              Trails.application.config.toPrepare(() => void constGet(Object, "Bukkits::ProductLine"));\n`,
+              `import { constGet, rbAutoloadLoad } from "@blazetrails/ruby-compat/variable";
+              Trails.application.config.toPrepare(async () => {
+                await rbAutoloadLoad(constGet(Object, "Bukkits") as object, "ProductLine");
+                constGet(Object, "Bukkits::ProductLine");
+              });\n`,
             );
           }
           expect(await rbFBackquote("TRAILS_ENV=test bin/trails build 2>&1")).toBe("");

@@ -1675,6 +1675,10 @@ describe("a layout yield in an output tag", () => {
       ["take(a as B, { yield })", "take(a as B, { yield: (await yield) })"],
       ["a as B || { yield }", "a as B || { yield: (await yield) }"],
       ["(a as B)({ yield })", "(a as B)({ yield: (await yield) })"],
+      ["a ? b as C : { yield }", "a ? b as C : { yield: (await yield) }"],
+      ["take(a ? b as C : { yield })", "take(a ? b as C : { yield: (await yield) })"],
+      ["take(a ? b satisfies C : { yield })", "take(a ? b satisfies C : { yield: (await yield) })"],
+      ["take(a ? b as C : { f: { yield } })", "take(a ? b as C : { f: { yield: (await yield) } })"],
       ["take({ a: b as C, d: { yield } })", "take({ a: b as C, d: { yield: (await yield) } })"],
       [
         "take(a ? { yield } : { yield })",

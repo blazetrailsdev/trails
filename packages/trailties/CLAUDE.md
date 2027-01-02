@@ -161,7 +161,7 @@ Reading a constant under a `do_not_eager_load` path raises `NameError` until
 `eager_load!` (`finisher.rb:46`, `:72-81`). A block may therefore patch an engine's
 class before an app class extends it. A block that looks up an app constant awaits
 the load itself, with `rbAutoloadLoad` or `eagerLoadDir`; a synchronous `constGet`
-of it raises `NameError`. Ruled by the operator on 2027-01-01. Two consequences
+of it raises `NameError`. Ruled by the operator on 2027-01-01. Four consequences
 follow on a reload, which keeps boot's order (unload, prepare, load, routes):
 
 - `eager_load!` registers the main loader's `eagerLoad` as the last `to_prepare`
@@ -170,9 +170,18 @@ follow on a reload, which keeps boot's order (unload, prepare, load, routes):
   constants are back.
 - `set_routes_reloader_hook`'s `to_run` block is an `after` one that runs after the
   `to_prepare` blocks, because a routes file reads app constants synchronously.
+- With `config.reload_classes_only_on_change` off, the unload is the first `to_run`
+  block too, where Rails unloads in `to_complete` (`finisher.rb:216-218`). Rails
+  autoloads the next reference; here an unload between two requests would leave an
+  overlapping one with no constants.
+- `reloader.check` also answers true while the main loader is not eager loaded. A
+  reload whose `to_prepare` block or app file raised is therefore run again by the
+  next request, where Rails would autoload.
 
 The reloader holds the unload lock until all four steps are done, as
 `Reloader#run!` does, so no other request runs while the constants are unloaded.
+`trails build` loads the app a second time for its table name prefixes, and runs
+the `to_prepare` blocks before that load as well.
 
 The forced eager load stays, ruled by the operator on 2026-12-09 (RFC 0286
 open question 2, option (a)); the main loader's one exception is `config.deferBootEagerLoad`,

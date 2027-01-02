@@ -153,7 +153,7 @@ import { Trails } from "@blazetrails/trailties";
 
 Trails.application!.config.toPrepare(async () => {
   await rbAutoloadLoad(Object, "User");
-  Registry.userClass = constGet(Object, "User");
+  Trails.application!.config.x.userClass = constGet(Object, "User");
 });
 ```
 

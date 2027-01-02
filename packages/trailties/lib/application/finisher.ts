@@ -59,7 +59,6 @@ export interface FinisherReloader {
     block: (this: FinisherReloaderInstance) => unknown,
     options?: { prepend?: boolean },
   ): void;
-  toComplete(block: (this: FinisherReloaderInstance) => unknown): void;
   prepareBang(): void | Promise<void>;
 }
 
@@ -308,6 +307,7 @@ Finisher.initializer(
         this.reloader.check = () => {
           return this.reloaders
             .map((r) => (r as { isUpdated(): boolean }).isUpdated())
+            .concat(!this.autoloaders.main._eagerLoaded)
             .some((u) => u);
         };
       } else {
@@ -336,9 +336,12 @@ Finisher.initializer(
           { prepend: true },
         );
       } else {
-        this.reloader.toComplete(function (this: FinisherReloaderInstance) {
-          return this.classUnloadBang(callback);
-        });
+        this.reloader.toRun(
+          function (this: FinisherReloaderInstance) {
+            return this.classUnloadBang(callback);
+          },
+          { prepend: true },
+        );
       }
     } else {
       DescendantsTracker.disableClearBang();

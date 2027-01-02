@@ -58,10 +58,14 @@ export class Reloader extends ExecutionWrapper {
       let ran: unknown;
       try {
         ran = instance.runBang();
-      } finally {
-        if (!isThenable(ran)) instance.completeBang();
+      } catch (error) {
+        const completed = instance.completeBang();
+        if (isThenable(completed))
+          return Promise.resolve(completed).then(() => Promise.reject(error));
+        throw error;
       }
       if (isThenable(ran)) return Promise.resolve(ran).finally(() => instance.completeBang());
+      return instance.completeBang();
     });
     if (isThenable(wrapped)) return Promise.resolve(wrapped).then(() => this.prepareBang());
     return this.prepareBang();
@@ -91,17 +95,21 @@ export class Reloader extends ExecutionWrapper {
           }
         })() as T;
       }
-      let deferred = false;
+      let result: T;
       try {
-        const result = block();
-        if (isThenable(result)) {
-          deferred = true;
-          return Promise.resolve(result).finally(() => instance.completeBang()) as T;
+        result = block();
+      } catch (error) {
+        const completed = instance.completeBang();
+        if (isThenable(completed)) {
+          return Promise.resolve(completed).then(() => Promise.reject(error)) as T;
         }
-        return result;
-      } finally {
-        if (!deferred) instance.completeBang();
+        throw error;
       }
+      if (isThenable(result)) {
+        return Promise.resolve(result).finally(() => instance.completeBang()) as T;
+      }
+      const completed = instance.completeBang();
+      return isThenable(completed) ? (Promise.resolve(completed).then(() => result) as T) : result;
     }, kwargs);
   }
 

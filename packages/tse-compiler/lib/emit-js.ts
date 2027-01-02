@@ -337,7 +337,7 @@ function isTypeLiteral(code: string, opened: Map<number, number>, brace: number)
     else if (ch === ":" && !isSeparated) isTyped = true;
     else if (/^(?:&&|\|\||[;+*/%^!]|=(?!>)|\?(?!\s*:))/.test(code.slice(at, brace))) isValue = true;
     else if (/(?<![\w$.])(?:as|satisfies)$/.test(code.slice(0, at + 1))) {
-      if (!/^[\w$]/.test(code.slice(at + 1))) return !isSeparated && !isValue;
+      if (!/^[\w$]/.test(code.slice(at + 1))) return !isSeparated && !isTyped && !isValue;
     }
   }
   return false;

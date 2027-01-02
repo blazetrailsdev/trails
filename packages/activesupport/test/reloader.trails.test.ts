@@ -67,6 +67,31 @@ describe("Reloader (trails)", () => {
     expect(called).toEqual(["run", "prepare", "complete", "prepare"]);
   });
 
+  it("reload! and wrap await a class_unload! in to_complete after sync run callbacks", async () => {
+    class AppReloader extends Reloader {}
+    AppReloader.check = () => true;
+    AppReloader.executor = class extends Executor {};
+    const called: string[] = [];
+    AppReloader.toPrepare(() => void called.push("prepare"));
+    AppReloader.toComplete(function (this: Reloader) {
+      return this.classUnloadBang(() => called.push("unload"));
+    });
+
+    await AppReloader.reloadBang();
+    expect(called).toEqual(["prepare", "unload", "prepare"]);
+
+    called.length = 0;
+    expect(await AppReloader.wrap(() => called.push("body"))).toBe(2);
+    expect(called).toEqual(["prepare", "body", "unload"]);
+
+    called.length = 0;
+    const raised = AppReloader.wrap(() => {
+      throw new Error("bad");
+    });
+    await expect(raised).rejects.toThrow("bad");
+    expect(called).toEqual(["prepare", "unload"]);
+  });
+
   it("run!(reset: true) awaits the lost instance's async to_complete before running", async () => {
     class AppReloader extends Reloader {}
     AppReloader.check = () => true;

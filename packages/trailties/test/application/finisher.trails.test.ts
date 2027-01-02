@@ -127,13 +127,11 @@ class TestApp {
     return this._routes;
   }
   toRun: Array<(this: FinisherReloaderInstance) => unknown> = [];
-  toComplete: Array<(this: FinisherReloaderInstance) => unknown> = [];
   reloader: FinisherReloader = {
     check: () => false,
     toPrepare: (block) => this.toPrepared.push(block),
     toRun: (...args: unknown[]) =>
       this.toRun.push(args.find((arg) => typeof arg === "function") as (typeof this.toRun)[0]),
-    toComplete: (block) => this.toComplete.push(block),
     prepareBang: () => {
       this.calls.push("prepare!");
     },
@@ -561,6 +559,7 @@ describe("Finisher", () => {
       const file = `${tmp}/index.html.tse`;
       FileUtils.touch(file, { mtime: new Date(Date.now() - 10_000) });
       const watcher = new FileUpdateChecker([file], {}, () => {});
+      app.autoloaders.main._eagerLoaded = true;
       app.reloaders.push(watcher);
       app.reloader = class extends Reloader {} as unknown as FinisherReloader;
       await run(app, "set_clear_dependencies_hook");
@@ -579,6 +578,7 @@ describe("Finisher", () => {
       const file = `${tmp}/user.ts`;
       FileUtils.touch(file, { mtime: new Date(Date.now() - 10_000) });
       app.watchableFiles = [file];
+      app.autoloaders.main._eagerLoaded = true;
       const klass = class extends Reloader {};
       const order: string[] = [];
       klass.toRun(() => void order.push("view"));
@@ -611,7 +611,83 @@ describe("Finisher", () => {
       await run(app, "set_clear_dependencies_hook");
       expect(app.reloader.check()).toBe(true);
       expect(app.reloaders).toEqual([]);
-      expect(app.toComplete).toHaveLength(1);
+      expect(app.toRun).toHaveLength(1);
+    });
+
+    const reloadingApp = async (reloadClassesOnlyOnChange: boolean) => {
+      const app = new TestApp();
+      app.reloadingEnabled = true;
+      app.config.reloadClassesOnlyOnChange = reloadClassesOnlyOnChange;
+      const file = `${tmp}/user.ts`;
+      FileUtils.touch(file, { mtime: new Date(Date.now() - 10_000) });
+      app.watchableFiles = [file];
+      const { main } = app.autoloaders;
+      main.eagerLoad = async () => {
+        if (main._eagerLoaded) return;
+        await new Promise((resolve) => setTimeout(resolve, 3));
+        main._eagerLoaded = true;
+      };
+      const clear = vi.spyOn(Dependencies, "clear").mockImplementation(async () => {
+        main._eagerLoaded = false;
+      });
+      const tracker = vi.spyOn(DescendantsTracker, "clear").mockImplementation(() => {});
+      onTestFinished(() => {
+        clear.mockRestore();
+        tracker.mockRestore();
+      });
+      const executor = class extends Executor {};
+      executor.registerHook(InterlockHook, { outer: true });
+      const klass = class extends Reloader {};
+      klass.executor = executor;
+      app.reloader = klass as unknown as FinisherReloader;
+      await run(app, "eager_load!");
+      await run(app, "set_routes_reloader_hook");
+      app.reloaders.length = 0;
+      await run(app, "set_clear_dependencies_hook");
+      return { app, klass, main, file };
+    };
+
+    it.each([0, 2, 5, 10])(
+      "overlapping requests %sms apart find the constants loaded when reload_classes_only_on_change is false",
+      async (delay) => {
+        const { app, klass, main } = await reloadingApp(false);
+        const loaded: [string, boolean][] = [];
+        app.routesReloader().execute = () => void loaded.push(["routes", main._eagerLoaded]);
+        const request = (name: string) =>
+          new Thread(() =>
+            klass.wrap(async () => {
+              loaded.push([`${name} start`, main._eagerLoaded]);
+              await new Promise((resolve) => setTimeout(resolve, 5));
+              loaded.push([`${name} end`, main._eagerLoaded]);
+            }),
+          );
+        const first = request("first");
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        const second = request("second");
+        await first.join();
+        await second.join();
+        expect(loaded).toHaveLength(6);
+        expect(loaded.filter(([, isLoaded]) => !isLoaded)).toEqual([]);
+      },
+    );
+
+    it("reloads again on the request after a to_prepare block raised", async () => {
+      const { klass, main, file } = await reloadingApp(true);
+      let raises = true;
+      klass.toPrepare(
+        () => {
+          if (raises) throw new Error("bad");
+        },
+        { prepend: true },
+      );
+      expect(klass.check()).toBe(false);
+      FileUtils.touch(file);
+      await expect(klass.wrap(() => {})).rejects.toThrow("bad");
+      expect(main._eagerLoaded).toBe(false);
+
+      raises = false;
+      expect(await klass.wrap(() => main._eagerLoaded)).toBe(true);
+      expect(klass.check()).toBe(false);
     });
 
     it("never reloads when reloading is disabled", async () => {
