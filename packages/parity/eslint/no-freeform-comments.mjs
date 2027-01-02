@@ -129,7 +129,10 @@ function keptLineLeadingTag(line) {
 /** The same tags anywhere in the line, for a one-line block that has no
  *  leading position to occupy: `/** Mirrors: X. @internal *\/`. */
 const INLINE_KEPT_TAG_RE = new RegExp(`@(${KEPT_TAG_NAMES})\\b`, "u");
-const INLINE_NEXT_TAG_RE = new RegExp(`\\s(?=@(?:${KEPT_TAG_NAMES})\\b)`, "u");
+const INLINE_NEXT_TAG_RE = new RegExp(
+  `(?<=@(?:${KEPT_TAG_NAMES})|\\b(?:PERMANENT|CONVERGEABLE(?:\\s+[a-z0-9]+(?:-[a-z0-9]+){2,})?))\\s+(?=@(?:${KEPT_TAG_NAMES})\\b)`,
+  "u",
+);
 
 function splitInlineTags(line) {
   const first = INLINE_KEPT_TAG_RE.exec(line);

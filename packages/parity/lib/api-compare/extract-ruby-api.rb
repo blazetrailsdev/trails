@@ -1850,7 +1850,7 @@ class ApiExtractor
     fqn =
       if args[1][0] == :var_ref && args[1][1][1] == "self"
         current_fqn
-      elsif (name = qualified_const_name(args[1]))
+      elsif %i[var_ref const_path_ref top_const_ref].include?(args[1][0]) && (name = qualified_const_name(args[1]))
         lookup_ancestor(name, current_fqn.to_s, @modules.merge(@classes))&.first
       end
     ((@load_hook_targets ||= {})[hook] ||= []) << fqn if @classes[fqn] || @modules[fqn]
@@ -2952,7 +2952,7 @@ class ApiExtractor
         next unless name
         if kind == "define_method"
           record_metaprogrammed_method(fqn, target, name, extract_params(params_node, method(:string_opener_at)), "define_method",
-                                       body: body, params_node: params_node)
+                                       body: body, params_node: params_node, looped: true)
         else
           old = list[1] && unrolled_name(list[1], loop_var, member)
           record_metaprogrammed_method(fqn, target, name, [], "alias", alias_target: old)
@@ -3153,7 +3153,7 @@ class ApiExtractor
     @replaying_const_loops = false
   end
 
-  def record_metaprogrammed_method(fqn, target, name, params, notes, alias_target: nil, body: nil, params_node: nil)
+  def record_metaprogrammed_method(fqn, target, name, params, notes, alias_target: nil, body: nil, params_node: nil, looped: false)
     entry = {
       name: name,
       visibility: current_visibility.to_s,
@@ -3163,6 +3163,7 @@ class ApiExtractor
       notes: notes,
     }
     entry[:signatureUnknown] = true if notes == "define_method" && body.nil?
+    entry[:looped] = true if looped
     record_body_facts(entry, body, params_node, fqn) if body
     collect_assigned_ivars(body, @in_sclass ? (target[:classIvars] ||= Set.new) : (target[:ivars] ||= Set.new)) if body
     # Same as process_alias_method: the alias inherits the target's arity, so
@@ -4612,21 +4613,51 @@ class ApiExtractor
     tested = []
     body_guards = guard_tests(body_node, tested)
     sites.each do |site|
-      site[:flags] |= ["guarded"] if body_guards || tested.include?(site[:recv])
+      receiver = site.delete(:recv_node)
+      site[:flags] |= ["guarded"] if body_guards || (receiver && tested.include?(strip_sexp_positions(receiver)))
     end
     sites
   end
 
   CONDITION_NODES = %i[if elsif unless if_mod unless_mod ifop while until while_mod until_mod].freeze
+  PRESENCE_PREDICATES = %w[nil? present? blank? presence is_a? kind_of? instance_of?].freeze
 
   def guard_tests(node, tested)
     return false unless node.is_a?(Array)
 
     if CONDITION_NODES.include?(node[0]) || (node[0] == :binary && SKELETON_LOGICAL_OPS.key?(node[2]))
-      tested << describe_arg(node[1], [])&.sub(/~[a-z]+\z/, "")
+      tested.concat(tested_receivers(node[1]))
     end
     asks = node[0] == :defined || (node[0] == :@ident && node[1] == "respond_to?")
     node.map { |child| guard_tests(child, tested) }.any? || asks
+  end
+
+  def tested_receivers(condition)
+    return [] unless condition.is_a?(Array)
+
+    case condition[0]
+    when :paren then tested_receivers(condition[1].is_a?(Array) && condition[1][0].is_a?(Array) ? condition[1].last : condition[1])
+    when :unary then condition[1] == :! || condition[1] == :not ? tested_receivers(condition[2]) : []
+    when :binary
+      if SKELETON_LOGICAL_OPS.key?(condition[2])
+        tested_receivers(condition[1]) + tested_receivers(condition[3])
+      elsif %i[== !=].include?(condition[2])
+        [condition[1], condition[3]].map { |side| strip_sexp_positions(side) }
+      else
+        []
+      end
+    when :assign
+      condition[1][0] == :var_field ? [strip_sexp_positions([:var_ref, condition[1][1]])] : []
+    when :method_add_arg then tested_predicate_receiver(condition[1])
+    when :call, :command_call then tested_predicate_receiver(condition) + [strip_sexp_positions(condition)]
+    else [strip_sexp_positions(condition)]
+    end
+  end
+
+  def tested_predicate_receiver(call)
+    return [] unless %i[call command_call].include?(call[0]) && call[3].is_a?(Array)
+
+    PRESENCE_PREDICATES.include?(ident_name(call[3])) ? [strip_sexp_positions(call[1])] : []
   end
 
   SKELETON_IF_NODES = %i[if elsif unless if_mod unless_mod ifop when in].freeze
@@ -5818,6 +5849,7 @@ class ApiExtractor
     if name
       site_flags = flags.dup
       site_flags << "guarded" if callee[2].is_a?(Array) && callee[2][1] == "&."
+      site_flags << "underscored" if name.start_with?("_")
       # The per-SITE half of walk_for_calls' `weak` tally, from the same
       # inert_receiver? verdict: `xs.map` says nothing about the port. Recorded
       # per site rather than folded into a per-method weak NAME set, because a
@@ -5832,6 +5864,7 @@ class ApiExtractor
       if callee[0] == :call || callee[0] == :command_call
         recv = describe_arg(unfrozen_literal_receiver(callee[1]), site_flags)&.sub(/~[a-z]+\z/, "")
         site[:recv] = recv if recv && recv != "?"
+        site[:recv_node] = callee[1]
       end
       sites << site
     end
@@ -5867,7 +5900,7 @@ class ApiExtractor
       else
         ident_name(callee[1])
       end
-    return nil unless name && !name.start_with?("_") && name =~ /\A[a-z]/
+    return nil unless name && name =~ /\A_*[a-z]/
     name
   end
 

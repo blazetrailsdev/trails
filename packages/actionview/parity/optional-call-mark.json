@@ -1,9 +1,12 @@
 {
   "actionview": {
-    "total": 3,
+    "total": 6,
     "byFile": {
       "helpers/asset_tag_helper.rb": 2,
-      "renderer/template_renderer.rb": 1
+      "lookup_context.rb": 1,
+      "renderer/streaming_template_renderer.rb": 1,
+      "renderer/template_renderer.rb": 1,
+      "rendering.rb": 1
     }
   }
 }

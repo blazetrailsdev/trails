@@ -73,6 +73,11 @@ tester.run("no-freeform-comments", rule, {
       errors: prose,
     },
     {
+      code: `/** @noRailsEquivalent PERMANENT unlike the @internal one */\nconst x = 1;\n`,
+      output: `/** @noRailsEquivalent PERMANENT */\nconst x = 1;\n`,
+      errors: prose,
+    },
+    {
       code: `/** @noRailsEquivalent PERMANENT: see \`@internal\`. */\nconst x = 1;\n`,
       output: `/** @noRailsEquivalent PERMANENT */\nconst x = 1;\n`,
       errors: prose,

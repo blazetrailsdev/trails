@@ -445,6 +445,8 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
           ActiveSupport.run_load_hooks(:action_dispatch_response, Response)
           ActiveSupport.run_load_hooks(:unknown_constant, Missing)
           ActiveSupport.run_load_hooks(:no_target)
+          ActiveSupport.run_load_hooks(:config, Request.config)
+          ActiveSupport.run_load_hooks(:instance, Request.new)
         end
         ActiveSupport.run_load_hooks :action_dispatch_request, ActionDispatch::Request
         ActiveSupport.run_load_hooks :unknown, ActionDispatch::Missing
@@ -4141,6 +4143,24 @@ describe("Ruby extractor call-argument capture", { timeout: RUBY_SUBPROCESS_TIME
             a.visit(1) if a
             b.accept(1)
           end
+          def conjoined(a, b)
+            b.visit(1) if a && b
+          end
+          def negated(a)
+            return if !a
+            a.visit(1)
+          end
+          def empty(a)
+            return if a.nil?
+            a.visit(1)
+          end
+          def present(a)
+            a.visit(1) if a.present?
+          end
+          def other(a, b)
+            return unless a.size
+            b.size.visit(1)
+          end
           def bare
             setup
             super
@@ -4153,6 +4173,10 @@ describe("Ruby extractor call-argument capture", { timeout: RUBY_SUBPROCESS_TIME
     expect(guarded("Foo#safe")).toEqual(["visit"]);
     expect(guarded("Foo#asked")).toContain("visit");
     expect(guarded("Foo#tested")).toEqual(["visit"]);
+    for (const name of ["conjoined", "negated", "empty", "present"]) {
+      expect(guarded(`Foo#${name}`), name).toContain("visit");
+    }
+    expect(guarded("Foo#other")).toEqual([]);
     expect(guarded("Foo#bare")).toEqual([]);
   });
 
@@ -4631,7 +4655,11 @@ describe(
         end
       `,
       });
-      expect(c["Branch#preloaders_for_reflection"].sites).toEqual(["class", "association"]);
+      expect(c["Branch#preloaders_for_reflection"].sites).toEqual([
+        "class",
+        "_reflect_on_association",
+        "association",
+      ]);
     });
 
     it("keeps a bare call whose name is an attr_reader on a NESTED class only", () => {

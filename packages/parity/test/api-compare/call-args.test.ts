@@ -8,6 +8,7 @@ import {
   normalizeArg,
   normalizeArgs,
   callsOptionally,
+  optionalCallsOf,
   pairCallSites,
   resolveCalleeSigs,
   VISIBILITY_PARAMS,
@@ -1182,6 +1183,15 @@ describe("a native-form row's quantity argument (Kernel#sleep)", () => {
 });
 
 describe("callsOptionally", () => {
+  it("reports an underscored call and a call on a local, which the argument gate drops", () => {
+    const ruby = [site("_read_attribute", [], ["underscored"]), site("type_cast", [], ["weak"])];
+    const ts = [
+      site("_readAttribute", [], ["optional", "underscored"]),
+      site("typeCast", [], ["optional"]),
+    ];
+    expect(optionalCallsOf(ruby, ts).map((s) => s.name)).toEqual(["_read_attribute", "type_cast"]);
+  });
+
   it("reports superMethod(...)?.() against a bare super", () => {
     const [pair] = pairCallSites(
       [site("super", [], ["zsuper"])],

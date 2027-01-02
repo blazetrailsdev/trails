@@ -1336,6 +1336,19 @@ export function callsOptionally(ruby: CallSite, ts: CallSite): boolean {
   return ts.flags.includes("optional") && !ruby.flags.includes("guarded");
 }
 
+/** The Ruby call of each pair {@link callsOptionally} reports. A `weak` or
+ *  `underscored` site, which the argument gate leaves out, counts here. */
+export function optionalCallsOf(
+  rubySites: readonly CallSite[],
+  tsSites: readonly CallSite[],
+  conventions: Conventions = TRAILS_CONVENTIONS,
+): CallSite[] {
+  if (!tsSites.some((ts) => ts.flags.includes("optional"))) return [];
+  return pairCallSites(rubySites, tsSites, conventions)
+    .filter(({ ruby, ts }) => callsOptionally(ruby, ts))
+    .map(({ ruby }) => ruby);
+}
+
 /**
  * Pair the call sites of one already name-matched (Ruby, TS) method pair: each
  * Ruby site named `x` against the TS site whose name is a faithful spelling of

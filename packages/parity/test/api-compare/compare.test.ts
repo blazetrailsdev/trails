@@ -27,6 +27,7 @@ import {
   resolveModuleName,
   buildModuleIncluderFqns,
   betterClaim,
+  TsMemberClaims,
   isGeneratedEntry,
   type TsMemberClaim,
   dedupeRubyMethodInto,
@@ -2433,6 +2434,28 @@ describe("betterClaim", () => {
     expect(betterClaim(conventional, primary)).toBe(conventional);
     expect(betterClaim(conventional, later)).toBe(conventional);
   });
+
+  it("leaves one Ruby member scored against each TS member, whichever arm claimed it", () => {
+    const claims = new TsMemberClaims();
+    const entries = [
+      claim("a.rb#delete", 1, true),
+      claim("misplaced.rb#delete", 0, false),
+      claim("mixin.rb#delete", 0, true),
+      claim("a.rb#name", 0, true),
+      claim("a.rb#name=", 0, true),
+    ];
+    const claimedBy = entries.map((entry) => {
+      const member = entry.self.split("#")[1].replace("=", "");
+      return claims.claim("base.ts", member, entry);
+    });
+    expect(claimedBy.map((other) => other())).toEqual([
+      "mixin.rb#delete",
+      "mixin.rb#delete",
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
 });
 
 describe("dedupeRubyMethodInto", () => {
@@ -2488,7 +2511,8 @@ describe("dedupeRubyMethodInto", () => {
   });
   it("marks a macro-defined entry, and no `def`", () => {
     expect(isGeneratedEntry(rm("name"))).toBe(true);
-    expect(isGeneratedEntry({ ...rm("year"), notes: "define_method", bodyDigest: "d" })).toBe(true);
+    expect(isGeneratedEntry({ ...rm("year"), looped: true, bodyDigest: "d" })).toBe(true);
+    expect(isGeneratedEntry({ ...rm("gen"), bodyDigest: "d" })).toBe(false);
     expect(isGeneratedEntry({ ...rm("name"), bodyDigest: "d" })).toBe(false);
   });
   it("expects a copy hook only where its package is enrolled", () => {

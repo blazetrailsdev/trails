@@ -8958,9 +8958,14 @@ function recordCallSite(
   if (wrapped !== undefined) visit(wrapped);
   else if (!ts.isIdentifier(callee) && callee.kind !== ts.SyntaxKind.SuperKeyword) visit(callee);
 
-  const name = callSiteName(call) ?? (isSuperMethodCall(callee) ? "super" : undefined);
+  const underscored = underscoredCallName(callee);
+  const name =
+    callSiteName(call) ?? underscored ?? (isSuperMethodCall(callee) ? "super" : undefined);
   if (name !== undefined && !(ts.isNewExpression(call) && isThrownConstruction(call))) {
-    const flags: string[] = isOptionalCall(call) ? ["optional"] : [];
+    const flags: string[] = [
+      ...(isOptionalCall(call) ? ["optional"] : []),
+      ...(name === underscored ? ["underscored"] : []),
+    ];
     const args = describeArgs(
       ts.isIdentifier(callee) && CONST_FAMILY_CALLEES.has(callee.text)
         ? ts.factory.createNodeArray(call.arguments?.slice(1))
@@ -9062,6 +9067,15 @@ function isOptionalCall(call: ts.CallExpression | ts.NewExpression): boolean {
     call.questionDotToken !== undefined ||
     (ts.isPropertyAccessExpression(callee) && callee.questionDotToken !== undefined)
   );
+}
+
+function underscoredCallName(callee: ts.Expression): string | undefined {
+  const name = ts.isIdentifier(callee)
+    ? callee.text
+    : ts.isPropertyAccessExpression(callee)
+      ? memberNameText(callee.name)
+      : undefined;
+  return name !== undefined && /^_+[a-z]/.test(name) ? name : undefined;
 }
 
 function isSuperMethodCall(callee: ts.Expression): boolean {

@@ -148,7 +148,7 @@ import {
   compareCallArgs,
   comparableRubySites,
   foldReaderProcCalls,
-  callsOptionally,
+  optionalCallsOf,
   pairCallSites,
   resolveCalleeSigs,
   type CallArgClass,
@@ -950,6 +950,21 @@ export function betterClaim(held: TsMemberClaim | undefined, next: TsMemberClaim
   if (held === undefined) return next;
   if (next.candidate !== held.candidate) return next.candidate < held.candidate ? next : held;
   return next.conventional && !held.conventional ? next : held;
+}
+
+/** The register of every claim on a TS member. `claim` answers a function that,
+ *  once every claim is in, names the other Ruby member the TS one answers for. */
+export class TsMemberClaims {
+  private readonly held = new Map<string, TsMemberClaim>();
+
+  claim(tsFile: string, tsName: string, next: TsMemberClaim): () => string | undefined {
+    const key = `${tsFile}#${tsName}#${next.self.endsWith("=") ? "w" : "r"}`;
+    this.held.set(key, betterClaim(this.held.get(key), next));
+    return () => {
+      const winner = this.held.get(key)!.self;
+      return winner === next.self ? undefined : winner;
+    };
+  }
 }
 
 function hasNativeFormAnalogue(
@@ -4476,11 +4491,12 @@ export function dedupeRubyMethodInto(
  * Whether a Ruby macro defines the method (`attr_accessor`, `Struct.new`,
  * `scope`, `delegate`, `alias`, a looped `define_method`) rather than a `def`.
  * Its port is as generated as it is, so a `declare` class property is the one
- * static form it can have, and there is no Ruby body whose calls the
- * declaration could hide ({@link declarationOnlyInFile}).
+ * static form it can have ({@link declarationOnlyInFile}). A looped
+ * `define_method` has a Ruby body, but its port assigns under the same computed
+ * name, which ties no TS body to this one. A literal `define_method` is a `def`.
  */
-export function isGeneratedEntry(rm: Pick<MethodInfo, "bodyDigest" | "notes">): boolean {
-  return rm.bodyDigest === undefined || rm.notes === "define_method";
+export function isGeneratedEntry(rm: Pick<MethodInfo, "bodyDigest" | "looped">): boolean {
+  return rm.bodyDigest === undefined || rm.looped === true;
 }
 
 /**
@@ -5917,7 +5933,7 @@ function compareUnder(
      * The reader/writer flag keeps `name` and `name=` apart: both spell the
      * same TS name, and a get/set pair really is two ports under one name.
      */
-    const tsMemberClaims = new Map<string, TsMemberClaim>();
+    const tsMemberClaims = new TsMemberClaims();
     const scoring: (() => void)[] = [];
 
     for (const [rubyFile, items] of [...byFile.entries()].sort(([a], [b]) => a.localeCompare(b))) {
@@ -6786,23 +6802,15 @@ function compareUnder(
         ) {
           return;
         }
-        const tsSites = ownerCallArgSites(
+        const everyTsSite = ownerCallArgSites(
           tsCallArgsByFileNameOwner,
           tsCallArgsByFileName,
           tsFile,
           bodyName,
           tsClass,
         );
-        if (tsSites === undefined) return;
-        // `rubyOwnersByName` is built per Ruby FILE, a few lines up: its keys are
-        // the names THIS file (with its included modules flattened in) declares.
-        const rubySites = comparableRubySites(
-          foldReaderProcCalls(rubyReadableSites, tsSites, conventions),
-          tsSites,
-          (name) => rubyOwnersByName.has(name),
-          conventions,
-        );
-        if (rubySites.length === 0) return;
+        if (everyTsSite === undefined) return;
+        const everyRubySite = foldReaderProcCalls(rubyReadableSites, everyTsSite, conventions);
         const bodylessOwners = tsBodylessOwnersByFileName.get(tsFile)?.get(tsName);
         const argTags = tagsForOwner(
           tsMissingArgTagsByFileName.get(tsFile)?.get(bodyName),
@@ -6815,30 +6823,41 @@ function compareUnder(
           bodylessOwners,
         );
         const tagKey = callTagKey(tsFile, tsClass ?? "*", bodyName);
-        for (const { ruby, ts } of pairCallSites(rubySites, tsSites, conventions)) {
-          if (callsOptionally(ruby, ts)) {
-            seedComparedTagKey(argTagsUsed, argTags, tagKey);
-            if (argTags?.has(ruby.name)) {
-              argTagsUsed.get(tagKey)!.add(ruby.name);
-              suppressedArgCalls.push({
-                tsFile,
-                rubyName,
-                ...tsMemberOf(bodyName),
-                tsClass,
-                call: ruby.name,
-                reason: argTags.get(ruby.name) ?? "",
-              });
-            } else {
-              optionalCalls.push({
-                rubyFile,
-                rubyModule,
-                tsFile,
-                rubyName,
-                ...tsMemberOf(bodyName),
-                call: ruby.name,
-              });
-            }
+        for (const ruby of optionalCallsOf(everyRubySite, everyTsSite, conventions)) {
+          seedComparedTagKey(argTagsUsed, argTags, tagKey);
+          if (argTags?.has(ruby.name)) {
+            argTagsUsed.get(tagKey)!.add(ruby.name);
+            suppressedArgCalls.push({
+              tsFile,
+              rubyName,
+              ...tsMemberOf(bodyName),
+              tsClass,
+              call: ruby.name,
+              reason: argTags.get(ruby.name) ?? "",
+            });
+          } else {
+            optionalCalls.push({
+              rubyFile,
+              rubyModule,
+              tsFile,
+              rubyName,
+              ...tsMemberOf(bodyName),
+              call: ruby.name,
+            });
           }
+        }
+        const isGated = (site: CallSite): boolean => !site.flags.includes("underscored");
+        const tsSites = everyTsSite.filter(isGated);
+        // `rubyOwnersByName` is built per Ruby FILE, a few lines up: its keys are
+        // the names THIS file (with its included modules flattened in) declares.
+        const rubySites = comparableRubySites(
+          everyRubySite.filter(isGated),
+          tsSites,
+          (name) => rubyOwnersByName.has(name),
+          conventions,
+        );
+        if (rubySites.length === 0) return;
+        for (const { ruby, ts } of pairCallSites(rubySites, tsSites, conventions)) {
           const result = compareCallArgs(
             ruby,
             ts,
@@ -7200,18 +7219,12 @@ function compareUnder(
         if (mirrorCandidates === null) continue;
         const self = `${rubyFile}#${rubyName}`;
         const claimTsMember = (tsFile: string, tsName: string): (() => string | undefined) => {
-          const key = `${tsFile}#${tsName}#${rubyName.endsWith("=") ? "w" : "r"}`;
           const candidate = tsCandidates.indexOf(tsName);
-          const claim: TsMemberClaim = {
+          return tsMemberClaims.claim(tsFile, tsName, {
             self,
             candidate: candidate === -1 ? tsCandidates.length : candidate,
             conventional: tsFile === expectedTs,
-          };
-          tsMemberClaims.set(key, betterClaim(tsMemberClaims.get(key), claim));
-          return () => {
-            const winner = tsMemberClaims.get(key)!.self;
-            return winner === self ? undefined : winner;
-          };
+          });
         };
         const besideInitialize =
           ownNew &&

@@ -48,8 +48,8 @@ export interface LiteralValue {
  * One syntactic call site in a method body (RFC 0025 §1). `args` holds one
  * descriptor per argument in order — `id:` / `num:` / `str:` / `bool:` / `nil`
  * / `sym:` / `const:` / `call:` / `kwargs{k=…}` — plus the OPAQUE spellings
- * (`?`, `array`, `hash`, `str-interp`, `binop:<op>`, `unary<desc>`, `ternary`,
- * `*splat`) that mean "no cross-language agreement is possible here, skip the
+ * (`?`, `array`, `hash`, `str-interp`, `binop:<op>`, `unary:<op><desc>`,
+ * `ternary`, `*splat`) that mean "no cross-language agreement is possible here, skip the
  * site". `flags` carries the per-site `splat` / `blockpass` / `block` /
  * `zsuper` markers, which do the same for the site as a whole, plus — Ruby side
  * only — `weak`: the receiver was inert (`xs.map`), so the site says nothing
@@ -355,6 +355,8 @@ export interface MethodInfo {
   bodyless?: boolean;
   /** TS-side only: the `bodyless` declaration is a `declare` class property. */
   declared?: boolean;
+  /** Ruby-side only: a `define_method` under a name computed from a loop variable. */
+  looped?: boolean;
   /**
    * TS-side only: a private or `@internal`, non-callable `_name` instance field, which is how
    * TS spells the ivar `@name`. It holds state and ports no method, so

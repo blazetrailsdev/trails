@@ -101,6 +101,7 @@ export const EXTRACTOR_OUTPUT_FIELDS = [
   "reExportedFrom",
   "bodyless",
   "declared",
+  "looped",
   "ivar",
   "objectLiteralMember",
   "admitsFunction",

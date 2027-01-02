@@ -8098,9 +8098,9 @@ describe("callArgs", () => {
   });
 
   it("drops a site whose name the Ruby extractor's own filter would drop", () => {
-    // extract-ruby-api.rb#call_site_name (:2385-2396) never emits a site named
-    // `_foo` or one that does not start with a lowercase letter, so recording
-    // one here would be a TS-only site that can never pair.
+    // extract-ruby-api.rb#call_site_name never emits a site whose name does not
+    // start with a lowercase letter, so recording one here would be a TS-only
+    // site that can never pair.
     expect(
       site(
         `class Foo {
@@ -8111,7 +8111,10 @@ describe("callArgs", () => {
           }
         }`,
       ),
-    ).toEqual([{ name: "save", args: ["num:3"], flags: [] }]);
+    ).toEqual([
+      { name: "_private", args: ["num:1"], flags: ["underscored"] },
+      { name: "save", args: ["num:3"], flags: [] },
+    ]);
   });
 
   it("records sites for a file-local private helper, both declaration forms", () => {
@@ -8649,6 +8652,28 @@ describe("extractFromProgram — defineColumnMethods() generated column methods"
     const blob = klass.instanceMethods.find((m) => m.name === "blob")!;
     expect(blob.bodyless).toBeUndefined();
     expect(blob.aliasOf).toBe("binary");
+  });
+
+  it("keeps the visibility and receipts of the declare property an alias fills", () => {
+    const info = extractFromFiles("/p", {
+      "dsl.ts": `
+        export class DSL {
+          feature(name: string): void {}
+          /** @noRailsEquivalent PERMANENT */
+          protected declare get: DSL["feature"];
+        }
+        DSL.prototype.get = DSL.prototype.feature;
+      `,
+    });
+    const get = info.classes["dsl.ts:DSL"].instanceMethods.find((m) => m.name === "get")!;
+    expect(get).toMatchObject({
+      aliasOf: "feature",
+      visibility: "protected",
+      noRailsEquivalent: "PERMANENT",
+    });
+    expect(get.params.map((p) => p.name)).toEqual(["name"]);
+    expect(get.bodyless).toBeUndefined();
+    expect(get.declared).toBeUndefined();
   });
 
   it("gives a prototype alias of a bodied method that method's parameters", () => {
