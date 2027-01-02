@@ -80,7 +80,7 @@ export interface HttpServer {
   on(event: "error", listener: (error: Error) => void): unknown;
   once(event: "error", listener: (error: Error) => void): unknown;
   off(event: "error", listener: (error: Error) => void): unknown;
-  removeAllListeners(event: "connection"): unknown;
+  removeAllListeners(event: "connection"): this;
   emit(event: "connection", socket: HttpSocket): boolean;
 }
 

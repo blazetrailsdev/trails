@@ -855,18 +855,8 @@ export class Connection {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  async _proxyForRequest(url: Generic): Promise<unknown> {
-    if (this.proxy != null) return this.proxy;
-
-    return await url.findProxy();
-  }
-
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
   async _perform(env: Env): Promise<void> {
-    const proxy = this.#fetch === null ? await this._proxyForRequest(env.url) : null;
+    const proxy = this.#fetch === null ? (this.proxy ?? (await env.url.findProxy())) : null;
     const isNetHttp =
       Object.keys(this.ssl).length > 0 ||
       proxy != null ||
