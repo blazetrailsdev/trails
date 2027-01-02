@@ -110,8 +110,8 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1280687,
-      "reason": "Net::HTTPHeader as its own module, Range#eql? and Range#hash add 1,410 (RFC 0493); drift already on main at 7d9ce4ac03 (1291573) is left out of the value; Logger's file rotation and SSL certificate files (trails#12156), == that answers a promise raising in Array and Hash searches (trails#12160), trails#12154 and trails#12158 add 5,485 together; drift already on main at 3bfc205c5b (1281424) is left out of the value"
+      "value": 1282105,
+      "reason": "Hash, Marshal, JSON, Float and <=> answers converged on MRI add 1,418 (RFC 0493); Net::HTTPHeader as its own module, Range#eql? and Range#hash add 1,410 (RFC 0493); drift already on main at 7d9ce4ac03 (1291573) is left out of the value; Logger's file rotation and SSL certificate files (trails#12156), == that answers a promise raising in Array and Hash searches (trails#12160), trails#12154 and trails#12158 add 5,485 together; drift already on main at 3bfc205c5b (1281424) is left out of the value"
     },
     "unpacked": {
       "value": 6319914,
