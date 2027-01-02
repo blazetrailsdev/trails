@@ -4,7 +4,8 @@
  * last segment of the module or class that owns the method and by the method's
  * TS spellings. rails-bare-raises.rb reads the raises from Ripper, so a
  * construction spanning lines, a heredoc message and a literal-named
- * `define_method` body are all classified. The `*` owner holds what every owner
+ * `define_method` body are all classified. A raise in the value of a class-level
+ * constant (`CODER = Coder.new do … end`) is keyed by the constant. The `*` owner holds what every owner
  * in the file agrees on, for a TS function with no class around it.
  * scripts/build-rails-error-manifest.ts writes the result for
  * `blazetrails/rails-error-parity`'s `inventedMessage` arm.
@@ -55,8 +56,8 @@ function foldMethods(rows: RaiseRow[]): BareRaises {
 }
 
 /**
- * The classes `rows` raise bare outside any method: in a class body, or in a
- * class-level `define_method` whose name is computed. Such a row has a null
+ * The classes `rows` raise bare outside any method or constant: in a class body,
+ * or in a class-level `define_method` whose name is computed. Such a row has a null
  * method and no TS function to key on.
  */
 export function classLevelBareRaises(rows: RaiseRow[]): string[] {

@@ -111,6 +111,31 @@ describe("bare raises", () => {
     expect(await scan(ruby)).toEqual({ "*": methods, Railtie: methods });
   });
 
+  it("keys a raise in a class-level constant's block by the constant", async () => {
+    const ruby = `
+      class JSONGemCoderEncoder
+        CODER = ::JSON::Coder.new do |value|
+          until NATIVE.include?(value.class)
+            raise SystemStackError if count == 0
+          end
+        end
+        CHECK ||= ->(value) { raise KeyError }
+
+        def encode(value)
+          raise ArgumentError
+        end
+      end
+    `;
+    const methods = {
+      CODER: ["SystemStackError"],
+      CHECK: ["KeyError"],
+      encode: ["ArgumentError"],
+    };
+    expect(await scan(ruby)).toEqual({ "*": methods, JSONGemCoderEncoder: methods });
+    const file = path.join(dir, "scanned.rb");
+    expect(classLevelBareRaises((await scanRaises([file]))[file])).toEqual([]);
+  });
+
   it("reports a bare raise outside any method, in a class body or a computed define_method", async () => {
     const file = path.join(dir, "class-level.rb");
     await writeFile(

@@ -620,14 +620,16 @@ describe("plan: ci-plan-remaining-lanes", () => {
     expect(runs("quickstart", { ...ALL_ON, generators_affected: "false" })).toBe(false);
   });
 
-  it.each(["parity/unscoped.ts", "parity/baseline.json", "parity.config.ts"])(
-    "runs the whole comparison on a PR that changes only %s",
-    (file) => {
-      const changes = gates({ files: [file], event: "pull_request", manifests: readManifests() });
-      expect(changes.comparison_affected).toBe("true");
-      expect(runs("rails-comparison", changes, DRAFT_PR)).toBe(true);
-    },
-  );
+  it.each([
+    "parity/unscoped.ts",
+    "parity/baseline.json",
+    "parity.config.ts",
+    "scripts/build-rails-error-manifest.ts",
+  ])("runs the whole comparison on a PR that changes only %s", (file) => {
+    const changes = gates({ files: [file], event: "pull_request", manifests: readManifests() });
+    expect(changes.comparison_affected).toBe("true");
+    expect(runs("rails-comparison", changes, DRAFT_PR)).toBe(true);
+  });
 
   it.each(["parity/unscoped.ts", "parity/baseline.json", "parity.config.ts"])(
     "runs the whole Repo Checks suite, with unported-files.test.ts, on a PR that changes only %s",

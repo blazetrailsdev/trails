@@ -92,7 +92,7 @@ export const GENERATED_APP_RE =
 export const GENERATED_PACKAGES_RE =
   /^packages\/trailties\/(lib\/generators\/((app-base|database)\.ts$|trails\/(app\/templates\/package\.json\.tt$|db\/system\/change\/))|test\/application\/bin-setup\.test\.ts$)/;
 export const COMPARISON_RE =
-  /^(packages\/|examples\/chat\/|scripts\/(fixtures|schema)-compare\/|scripts\/generate-|vendor\/|parity\/|parity\.config\.ts$|docs\/ruby-ts-conventions\.md$)/;
+  /^(packages\/|examples\/chat\/|scripts\/(fixtures|schema)-compare\/|scripts\/build-rails-error-manifest\.ts$|scripts\/generate-|vendor\/|parity\/|parity\.config\.ts$|docs\/ruby-ts-conventions\.md$)/;
 /** What the standalone parity job copies out and runs; the nightly adds the packages it packs. */
 export const PARITY_PACKAGE_RE =
   /^(packages\/(app-parity|parity|connection-pool)\/|scripts\/parity-standalone\/|vendor\/sources\.(ts|lock\.json)$)/;

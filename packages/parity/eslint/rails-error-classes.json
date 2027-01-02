@@ -58,6 +58,11 @@
         "rubyFile": "active_record/encryption/errors.rb"
       },
       {
+        "name": "CheckViolation",
+        "parent": "StatementInvalid",
+        "rubyFile": "active_record/errors.rb"
+      },
+      {
         "name": "ColumnNotSerializableError",
         "parent": "StandardError",
         "rubyFile": "active_record/attribute_methods/serialization.rb"
@@ -143,6 +148,11 @@
         "rubyFile": "active_record/associations/errors.rb"
       },
       {
+        "name": "DeprecatedAssociationError",
+        "parent": "ActiveRecordError",
+        "rubyFile": "active_record/associations/errors.rb"
+      },
+      {
         "name": "DestroyAssociationAsyncError",
         "parent": "StandardError",
         "rubyFile": "active_record/destroy_association_async_job.rb"
@@ -186,6 +196,11 @@
         "name": "EnvironmentStorageError",
         "parent": "ActiveRecordError",
         "rubyFile": "active_record/migration.rb"
+      },
+      {
+        "name": "ExclusionViolation",
+        "parent": "StatementInvalid",
+        "rubyFile": "active_record/errors.rb"
       },
       {
         "name": "ExclusiveConnectionTimeoutError",
@@ -340,6 +355,11 @@
       {
         "name": "MismatchedForeignKey",
         "parent": "StatementInvalid",
+        "rubyFile": "active_record/errors.rb"
+      },
+      {
+        "name": "MissingRequiredOrderError",
+        "parent": "ActiveRecordError",
         "rubyFile": "active_record/errors.rb"
       },
       {
@@ -820,12 +840,16 @@
       "connection-adapters/abstract-mysql-adapter.ts": {
         "*": {
           "errorNumber": ["NotImplementedError"],
+          "enableIndex": ["NotImplementedError"],
+          "disableIndex": ["NotImplementedError"],
           "foreignKeys": ["ArgumentError"],
           "checkConstraints": ["NotImplementedError"],
           "primaryKeys": ["ArgumentError"]
         },
         "AbstractMysqlAdapter": {
           "errorNumber": ["NotImplementedError"],
+          "enableIndex": ["NotImplementedError"],
+          "disableIndex": ["NotImplementedError"],
           "foreignKeys": ["ArgumentError"],
           "checkConstraints": ["NotImplementedError"],
           "primaryKeys": ["ArgumentError"]
@@ -861,7 +885,8 @@
           "database": ["NotImplementedError"],
           "_database": ["NotImplementedError"],
           "adapter": ["NotImplementedError"],
-          "pool": ["NotImplementedError"],
+          "minConnections": ["NotImplementedError"],
+          "maxConnections": ["NotImplementedError"],
           "minThreads": ["NotImplementedError"],
           "maxThreads": ["NotImplementedError"],
           "maxQueue": ["NotImplementedError"],
@@ -884,7 +909,8 @@
           "database": ["NotImplementedError"],
           "_database": ["NotImplementedError"],
           "adapter": ["NotImplementedError"],
-          "pool": ["NotImplementedError"],
+          "minConnections": ["NotImplementedError"],
+          "maxConnections": ["NotImplementedError"],
           "minThreads": ["NotImplementedError"],
           "maxThreads": ["NotImplementedError"],
           "maxQueue": ["NotImplementedError"],
@@ -901,16 +927,6 @@
           "isSeeds": ["NotImplementedError"],
           "seeds": ["NotImplementedError"],
           "hasSeeds": ["NotImplementedError"]
-        }
-      },
-      "dynamic-matchers.ts": {
-        "*": {
-          "prefix": ["NotImplementedError"],
-          "finder": ["NotImplementedError"]
-        },
-        "Method": {
-          "prefix": ["NotImplementedError"],
-          "finder": ["NotImplementedError"]
         }
       },
       "encryption/cipher/aes256-gcm.ts": {
@@ -977,6 +993,16 @@
         "AssociationReflection": {
           "macro": ["NotImplementedError"],
           "associationClass": ["NotImplementedError"]
+        }
+      },
+      "relation.ts": {
+        "*": {
+          "createOrFindBy": ["Rollback"],
+          "createOrFindByBang": ["Rollback"]
+        },
+        "Relation": {
+          "createOrFindBy": ["Rollback"],
+          "createOrFindByBang": ["Rollback"]
         }
       },
       "relation/query-methods.ts": {
@@ -1115,6 +1141,14 @@
           "checkKeyLength": ["InvalidKeyLengthError"]
         }
       },
+      "json/encoding.ts": {
+        "*": {
+          "CODER": ["SystemStackError"]
+        },
+        "JSONGemCoderEncoder": {
+          "CODER": ["SystemStackError"]
+        }
+      },
       "messages/rotation-coordinator.ts": {
         "*": {
           "build": ["NotImplementedError"]
@@ -1159,12 +1193,28 @@
       }
     },
     "actionpack": {
+      "action-controller/metal/head.ts": {
+        "*": {
+          "head": ["DoubleRenderError"]
+        },
+        "Head": {
+          "head": ["DoubleRenderError"]
+        }
+      },
       "action-controller/metal/mime-responds.ts": {
         "*": {
           "respondTo": ["RespondToMismatchError", "UnknownFormat"]
         },
         "MimeResponds": {
           "respondTo": ["RespondToMismatchError", "UnknownFormat"]
+        }
+      },
+      "action-controller/metal/rate-limiting.ts": {
+        "*": {
+          "rateLimit": ["TooManyRequests"]
+        },
+        "ClassMethods": {
+          "rateLimit": ["TooManyRequests"]
         }
       },
       "action-controller/metal/redirecting.ts": {
@@ -1319,12 +1369,12 @@
           "enqueueAt": ["NotImplementedError"]
         }
       },
-      "serializers/object-serializer.ts": {
+      "serializers/action-controller-parameters-serializer.ts": {
         "*": {
-          "klass": ["NotImplementedError"]
+          "deserialize": ["NotImplementedError"]
         },
-        "ObjectSerializer": {
-          "klass": ["NotImplementedError"]
+        "ActionControllerParametersSerializer": {
+          "deserialize": ["NotImplementedError"]
         }
       }
     },
@@ -1380,6 +1430,7 @@
         }
       }
     },
+    "rack-protection": {},
     "rack-attack": {
       "attack/base-proxy.ts": {
         "*": {
@@ -1400,13 +1451,57 @@
         }
       }
     },
-    "rack-protection": {},
+    "redis": {
+      "commands/modules/search/query.ts": {
+        "*": {
+          "toString": ["NotImplementedError"]
+        },
+        "Predicate": {
+          "toString": ["NotImplementedError"]
+        }
+      },
+      "distributed.ts": {
+        "*": {
+          "monitor": ["NotImplementedError"],
+          "psubscribe": ["NotImplementedError"],
+          "punsubscribe": ["NotImplementedError"],
+          "blessScan": ["NotImplementedError"]
+        },
+        "Distributed": {
+          "monitor": ["NotImplementedError"],
+          "psubscribe": ["NotImplementedError"],
+          "punsubscribe": ["NotImplementedError"],
+          "blessScan": ["NotImplementedError"]
+        }
+      }
+    },
+    "redis-client": {
+      "ruby-connection/buffered-io.ts": {
+        "*": {
+          "fillBuffer": ["EOFError"]
+        },
+        "BufferedIO": {
+          "fillBuffer": ["EOFError"]
+        }
+      }
+    },
     "rack-proxy": {},
     "rack-session": {},
     "rack-test": {},
-    "rack-contrib": {},
+    "rack-contrib": {
+      "contrib/json-body-parser.ts": {
+        "*": {
+          "updateFormHashWithJsonBody": ["ParserError"]
+        },
+        "JSONBodyParser": {
+          "updateFormHashWithJsonBody": ["ParserError"]
+        }
+      }
+    },
     "rack-timeout": {},
+    "mysql2": {},
     "pg": {},
+    "sqlite3": {},
     "thor": {
       "base.ts": {
         "*": {
@@ -1443,15 +1538,18 @@
     "i18n": [],
     "msgpack": [],
     "rack-cors": [],
+    "rack-protection": [],
     "rack-attack": [],
     "redis": [],
-    "rack-protection": [],
+    "redis-client": [],
     "rack-proxy": [],
     "rack-session": [],
     "rack-test": [],
     "rack-contrib": [],
     "rack-timeout": [],
+    "mysql2": [],
     "pg": [],
+    "sqlite3": [],
     "thor": []
   }
 }
