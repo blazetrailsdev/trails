@@ -13,8 +13,11 @@ export class SeededEverything {
         email: this.EMAIL,
         password: this.PASSWORD,
         passwordConfirmation: this.PASSWORD,
+      });
+      everything.identities.build({
         provider: "everything_developer",
         uid: this.EMAIL,
+        email: this.EMAIL,
       });
       everything.skipConfirmationBang();
       await everything.saveBang();

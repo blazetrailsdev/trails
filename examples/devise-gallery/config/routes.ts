@@ -1,4 +1,5 @@
 import { Trails } from "@blazetrails/trailties";
+import { everythingProviders } from "./everything-providers.ts";
 
 Trails.application.routes().draw(function () {
   this.root("plugins#index");
@@ -50,22 +51,28 @@ Trails.application.routes().draw(function () {
       unlocks: "everythings/unlocks",
     },
   });
-  if (!Trails.env.isProduction()) {
-    this.deviseScope("everything", () => {
-      const path = "everythings/auth/everything_developer";
+  this.deviseScope("everything", () => {
+    for (const provider of everythingProviders()) {
+      const path = `everythings/auth/${provider}`;
       const controller = "everythings/omniauth_callbacks";
       this.match(path, {
         to: `${controller}#passthru`,
-        as: "everything_everything_developer_omniauth_authorize",
+        as: `everything_${provider}_omniauth_authorize`,
         via: ["post"],
       });
       this.match(`${path}/callback`, {
-        to: `${controller}#everything_developer`,
-        as: "everything_everything_developer_omniauth_callback",
+        to: `${controller}#${provider}`,
+        as: `everything_${provider}_omniauth_callback`,
         via: ["get", "post"],
       });
-    });
-  }
+    }
+  });
+  this.get("everything-account", { to: "everything_account#show", as: "everything_root" });
+  this.namespace("everythings", function () {
+    this.resources("identities", { only: ["new", "create", "destroy"] });
+    this.resource("provider_sign_up", { path: "provider-sign-up", only: ["new", "create"] });
+    this.resource("password_message", { path: "password-message", only: ["create"] });
+  });
 
   this.deviseFor("admins");
   this.get("strict-account", { to: "strict_account#show", as: "admin_root" });

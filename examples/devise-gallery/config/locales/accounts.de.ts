@@ -40,7 +40,9 @@ export const de = {
       no_email: "Sie haben keine E-Mail-Adresse angegeben",
       already_linked: "%{email} meldet sich bereits bei einem anderen Konto an",
       now_linked: "%{email} ist jetzt mit diesem Konto verknüpft.",
-      not_linked: "kein Konto damit verknüpft ist",
+      no_id: "der Anbieter keine ID gesendet hat",
+      email_taken:
+        "es schon ein Konto mit dieser E-Mail-Adresse gibt. Melden Sie sich zuerst dort an und verknüpfen Sie den Zugang dann auf der Seite des Kontos",
     },
   },
   admins: {

@@ -1,0 +1,125 @@
+<% contentFor("title", "Everything account"); %>
+
+<% contentFor("adds", async () => { %>
+  <p>
+    The other pages give each plugin an account type of its own. This one has a module from every plugin. So
+    far its page covers signing in through a provider: one account, with as many linked logins as you like.
+  </p>
+  <ul>
+    <li>
+      <strong>A login finds its account by the provider's ID</strong>, never by the email. Changing the email
+      at the provider changes nothing here.
+    </li>
+    <li>
+      <strong>An email alone links nothing.</strong> If the email of a new login already has an account, you
+      are asked to sign in first.
+    </li>
+    <li>
+      <strong>Linking asks for your password</strong>, so that nobody can add a way in from a browser you left
+      open.
+    </li>
+    <li>
+      <strong>A new account's email is confirmed only if the provider says that it checked it.</strong>
+      GitHub and GitLab can say so. Facebook and the Developer form do not, so you get a message with a link.
+    </li>
+    <li><strong>The last way in cannot be unlinked.</strong></li>
+  </ul>
+<% }); %>
+
+<% contentFor("flow", async () => { %>
+  <% const providers = Everything.omniauthProviders; %>
+  <% if (account != null) { %>
+    <h3>Linked logins</h3>
+    <% if (identities.length === 0) { %>
+      <p class="status">None yet.</p>
+    <% } else { %>
+      <ul class="passkeys identities">
+        <% for (const identity of identities) { %>
+          <% const name = `${providerName(identity.provider)}: ${identity.label()}`; %>
+          <li>
+            <span><%= name %></span>
+            <%= buttonTo("Unlink", everythingsIdentityPath(identity), { method: "delete", "aria-label": `Unlink ${name}` }) %>
+          </li>
+        <% } %>
+      </ul>
+    <% } %>
+
+    <h3>Password</h3>
+    <% if (account.has_generated_password) { %>
+      <p class="password">
+        You have not set one. Until you do, this account has one that nobody knows, which never expires.
+      </p>
+      <%= buttonTo("Email me a link to set a password", everythingsPasswordMessagePath()) %>
+    <% } else { %>
+      <p class="password">You have set one.</p>
+    <% } %>
+
+    <h3>Link another login</h3>
+  <% } %>
+
+  <% for (const provider of providers) { %>
+    <%= buttonTo(`${account == null ? "Sign in with" : "Link"} ${providerName(provider)}`, omniauthAuthorizePath("everything", provider)) %>
+  <% } %>
+  <% if (providers.length === 0) { %>
+    <p>No provider is set up.</p>
+  <% } %>
+
+  <% if (account == null) { %>
+    <ul>
+      <li>
+        Or <%= linkTo("sign in", newEverythingSessionPath()) %> with a password, or
+        <%= linkTo("sign up", newEverythingRegistrationPath()) %>.
+      </li>
+      <% if (!Trails!.env.isProduction()) { %>
+        <li>
+          One account comes with the app, and is linked to Developer already:
+          <code><%= SeededEverything.EMAIL %></code>, with the password
+          <code><%= SeededEverything.PASSWORD %></code>.
+        </li>
+        <li>
+          Give Developer a new email. You get a message first, since a form that anybody can fill in proves
+          nothing.
+        </li>
+      <% } %>
+    </ul>
+  <% } %>
+
+  <h3>GitHub, GitLab and Facebook</h3>
+  <p>
+    Each has a button here once its keys are set where the server starts. Register an app with the provider,
+    as its page says, but with the callback URL below on your site:
+  </p>
+  <table class="tracked">
+    <tr>
+      <th scope="row"><%= linkTo("GitHub", providerSetupPath("github")) %></th>
+      <td><code>GITHUB_CLIENT_ID</code>, <code>GITHUB_CLIENT_SECRET</code></td>
+      <td><code>/everythings/auth/github/callback</code></td>
+    </tr>
+    <tr>
+      <th scope="row"><%= linkTo("GitLab", providerSetupPath("gitlab")) %></th>
+      <td><code>GITLAB_APPLICATION_ID</code>, <code>GITLAB_SECRET</code></td>
+      <td><code>/everythings/auth/gitlab/callback</code></td>
+    </tr>
+    <tr>
+      <th scope="row"><%= linkTo("Facebook", providerSetupPath("facebook")) %></th>
+      <td><code>FACEBOOK_APP_ID</code>, <code>FACEBOOK_APP_SECRET</code></td>
+      <td><code>/everythings/auth/facebook/callback</code></td>
+    </tr>
+  </table>
+  <p>Their answers are mocked in the tests. Nobody has signed in here with a real one yet.</p>
+<% }); %>
+
+<% contentFor("files", async () => { %>
+  <ul>
+    <li><%= linkToSource("app/models/everything.ts") %></li>
+    <li><%= linkToSource("app/models/identity.ts") %></li>
+    <li><%= linkToSource("app/models/pending-login.ts") %></li>
+    <li><%= linkToSource("app/controllers/everythings/omniauth-callbacks-controller.ts") %></li>
+    <li><%= linkToSource("app/controllers/everythings/identities-controller.ts") %></li>
+    <li><%= linkToSource("app/controllers/everythings/provider-sign-ups-controller.ts") %></li>
+    <li><%= linkToSource("app/controllers/everythings/password-messages-controller.ts") %></li>
+    <li><%= linkToSource("config/initializers/omniauth.ts") %></li>
+    <li><%= linkToSource("config/initializers/everything.ts") %></li>
+    <li><%= linkToSource("config/routes.ts") %></li>
+  </ul>
+<% }); %>

@@ -5,7 +5,7 @@ plugin adds and lets you go through the whole flow.
 
 The index lists every plugin the gallery covers. The pages are the classic account, with ten of
 Devise's modules, sign in with Developer, magic links, invitations, two-factor sign-in, passkeys, the
-strict account, the language switcher, how mail opens, and the setup code for ten OmniAuth packages.
+strict account, the everything account, the language switcher, how mail opens, and the setup code for ten OmniAuth packages.
 
 It also runs in the [playground](https://blazetrails.dev/playground/#app=devise), with nothing to
 install.
@@ -43,7 +43,7 @@ Each plugin is easier to see alone, so each page gets its own model and its own 
 | `TwoFactorUser` | Two-factor account                      | Must not have `databaseAuthenticatable`, which signs in with a password alone                            |
 | `PasskeyUser`   | Passkeys                                | Has `databaseAuthenticatable`, and a key as its second factor, not a code                                |
 | `Admin`         | Strict account                          | Has no sign-up, and `secureValidatable`, from devise-security, takes the place of Devise's `validatable` |
-| `Everything`    | None yet                                | Has a module from every plugin, and the [code that makes that safe](#the-everything-account)             |
+| `Everything`    | Everything account                      | Has a module from every plugin, and the [code that makes that safe](#the-everything-account)             |
 
 Every page shows who is signed in to each. On an account type's own page, its account is in "Try it",
 which then comes first. Signing out of one leaves the others signed in.
@@ -229,9 +229,9 @@ security question and answer.
 | Ask me for a code         | `paranoid_verification_code` on the account         | Asks for the code before the page opens  |
 | Reset this account        | Deletes the admin and creates it again              | Allows a sign-in with the first password |
 
-- **An expired password or a pending code holds back this page only.** devise-security would hold back every page
-  of an app. `ApplicationController` turns that off, and `StrictAccountController` turns it on
-  again, so that the strict account cannot lock the rest of the gallery.
+- **An expired password or a pending code holds back two pages only**, this one and the everything account's.
+  devise-security would hold back every page of an app. `ApplicationController` turns that off, and the
+  controllers of those two turn it on again, so that neither account can lock the rest of the gallery.
 - **devise-security holds back HTML pages only.** A request for JSON, or one with only
   `Accept: */*`, as `curl` sends, gets through. An app with an API needs its own check there.
 - **devise-security looks for an expired password at sign-in**, and notes it in the session. The
@@ -294,13 +294,59 @@ What each way in does, which `test/integration/everything.test.ts` checks:
 A locked, unconfirmed or expired account is refused whichever way it comes, except that accepting an
 invitation confirms it. An expired password signs in, and is then asked for a new one.
 
-**OmniAuth.** Devise draws OmniAuth's routes for one model, and here that is `User`. `Everything` is
-`omniauthable` too, but its `deviseFor` skips those routes. It has a provider of its own,
-`everything_developer`, whose two routes `config/routes.ts` writes out. They start with `/everythings`,
-set as the provider's `pathPrefix`, because Devise picks the controller for a failed sign-in from the path.
+### Signing in with any provider
 
-It has no page yet, only Devise's own, such as `/everythings/sign-in`, which has no field for a code.
-`db/seeds.ts` creates `katherine@example.com` outside production.
+`User` has one `provider` and one `uid` column, so it remembers one login. `Everything` has an `identities`
+table, with a row for each, unique on the provider and its ID.
+`Everythings::OmniauthCallbacksController` has a method for each provider, and the rules are the same for all:
+
+| A login that is                    | For a visitor                             | For someone signed in                 |
+| ---------------------------------- | ----------------------------------------- | ------------------------------------- |
+| Linked already                     | Signs in, whatever its email is now       | Refused, if it is another account's   |
+| New, with an email nobody here has | Gets a new account                        | Linked, once they give their password |
+| New, with the email of an account  | Refused: sign in to it first, then link   | The same: the email does not matter   |
+| New, with no email                 | Is asked for one, then gets a new account | The same                              |
+
+- **Who checked the email.** A new account can sign in at once only if the provider says that it checked the
+  address. Otherwise Devise sends a confirmation message first:
+
+  | Provider  | What says so                                                          |
+  | --------- | --------------------------------------------------------------------- |
+  | GitHub    | `verified` on that address in `extra.allEmails`                       |
+  | GitLab    | `confirmed_at` in `extra.rawInfo`                                     |
+  | Facebook  | Nothing                                                               |
+  | Developer | Nothing, as anybody can fill in the form                              |
+  | Nobody    | The visitor typed the email here, since the provider did not send one |
+
+- **A login waits in the session** for that password or email, for ten minutes. `PendingLogin` notes whose it is,
+  so the next person to sign in on that browser cannot link it. A wrong password counts towards the lock.
+- **A new account has a password nobody knows**, which always passes `secureValidatable`, and
+  `has_generated_password` says so. It never expires, as the form for a new one would ask for it.
+  "Email me a link to set a password" sends Devise's message for a forgotten password, and signs out, because
+  Devise opens that link only to a visitor.
+- **The last way in cannot be unlinked.** A password, a passkey and another linked login count as one, but not a
+  login whose provider is no longer set up.
+
+`config/initializers/omniauth.ts` sets up the providers. Developer needs no keys, and is not in production. Each of
+the others is loaded, and gets its button, only when both its keys are set where the server starts:
+
+| Provider | Keys                                       | Callback URL to register              |
+| -------- | ------------------------------------------ | ------------------------------------- |
+| GitHub   | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | `/everythings/auth/github/callback`   |
+| GitLab   | `GITLAB_APPLICATION_ID`, `GITLAB_SECRET`   | `/everythings/auth/gitlab/callback`   |
+| Facebook | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`   | `/everythings/auth/facebook/callback` |
+
+**Live sign-in is not tested.** `test/integration/identities.test.ts` checks the rules above for these three with
+OmniAuth's test mode and answers made up to look like theirs. It also checks where each button leads. Nobody has
+signed in with a real account.
+
+Devise draws OmniAuth's routes for one model, and here that is `User`. `Everything` is `omniauthable` too, but its
+`deviseFor` skips those routes, and `config/routes.ts` writes them out. They start with `/everythings`, set as each
+provider's `pathPrefix`, because Devise picks the controller for a failed sign-in from the path.
+
+So far its page covers providers only. The rest is on Devise's own pages, such as `/everythings/sign-in`, which has
+no field for a code. An expired password or a pending code holds back its page, as on the strict account.
+`db/seeds.ts` creates `katherine@example.com` outside production, linked to Developer.
 
 ## Languages
 
@@ -328,8 +374,9 @@ The buttons at the top of each page switch between the five languages in
 ## Plugins that need a provider
 
 These sign in through a provider, which would need an account of its own, and for most a secret. Their pages
-show the setup code instead, read from `providers/`. The app never imports that code, so none of the
-packages is loaded, but `pnpm typecheck` checks it.
+show the setup code instead, read from `providers/`. The app never imports that code, but `pnpm typecheck`
+checks it. Of the packages, the app loads only those for GitHub, GitLab and Facebook, and only when
+[the everything account](#signing-in-with-any-provider) has their keys.
 
 | Package                   | Page                    | Callback method    | What to know                                                                  |
 | ------------------------- | ----------------------- | ------------------ | ----------------------------------------------------------------------------- |
@@ -388,8 +435,9 @@ holds only the settings that differ from the defaults, so it is much shorter tha
 | `responder.errorStatus`              | A form with errors answers 422, not 200                                                    |
 | `responder.redirectStatus`           | A redirect after a `PUT` or `DELETE` answers 303, so that it is followed with a `GET`      |
 | `passwordlessTokenizer`              | devise-passwordless warns when this is unset, and falls back to its older tokenizer        |
-| `omniauth("developer")`              | Adds the strategy, outside production, and again for the everything account                |
+| `omniauth("developer")`              | Adds the strategy, outside production                                                      |
 
+The everything account's providers are in `config/initializers/omniauth.ts`.
 Two more settings are in `config/initializers/webauthn.ts`, for [passkeys](#passkeys): `allowedOrigins`
 and `challengeStore`. `config/environments/test.ts` has a `":memory_store"` for the challenges, as they
 would be lost in the `":null_store"` that a new app's tests have.
@@ -420,6 +468,8 @@ without it. Two-factor also needs [its own keys](#two-factor-sign-in).
 | `config/initializers/devise.ts`             | The Devise settings the app changes                                        |
 | `app/controllers/demo/`                     | The demo buttons' actions, kept apart from the code worth copying          |
 | `providers/`                                | The setup code that the provider setup pages show                          |
+| `config/everything-providers.ts`            | Which providers are the everything account's, and not `User`'s             |
+| `app/models/pending-login.ts`               | The login that waits in the session for a password or an email             |
 | `config/devise-helpers.ts`                  | The types of the Devise helpers that the member views call                 |
 | `app/helpers/demo/`                         | Finds that locked account for the page, only outside production            |
 | `app/models/seeded-teammate.ts`             | The first teammate's login, which the seeds and a demo button restore      |

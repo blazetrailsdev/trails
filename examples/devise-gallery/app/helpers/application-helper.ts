@@ -1,5 +1,6 @@
 import { Duration, seconds } from "@blazetrails/activesupport";
 import { Devise } from "@blazetrails/devise";
+import { OmniAuth } from "@blazetrails/omniauth";
 
 const REPOSITORY = "https://github.com/blazetrailsdev/trails/blob/main";
 const SOURCE = `${REPOSITORY}/examples/devise-gallery`;
@@ -40,6 +41,11 @@ export const ApplicationHelper = {
     anchor = "",
   ): unknown {
     return this.linkTo(text, `${REPOSITORY}/packages/${name}/README.md${anchor}`);
+  },
+
+  /** A provider's name as people write it, such as `GitHub`. */
+  providerName(provider: string): string {
+    return OmniAuth.Utils.camelize(provider);
   },
 
   /** Who is signed in, for each account type that has someone. */

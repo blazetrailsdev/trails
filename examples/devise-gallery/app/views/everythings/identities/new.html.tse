@@ -1,0 +1,28 @@
+<% const provider = providerName(login.provider); %>
+<% contentFor("title", `Link ${provider}`); %>
+
+<h1>Link <%= provider %></h1>
+<p>
+  <strong class="login"><%= login.email || login.uid %></strong> on <%= provider %> would sign in to
+  <strong><%= account!.email %></strong> from now on. Go on only if both are yours.
+</p>
+
+<% if (account!.has_generated_password) { %>
+  <p>
+    Linking asks for your password, and you have not set one yet. Set one first, sign in with it, and then
+    link <%= provider %>.
+  </p>
+  <%= buttonTo("Email me a link to set a password", everythingsPasswordMessagePath()) %>
+<% } else { %>
+  <%= await formWith({ url: everythingsIdentitiesPath(), method: "post" }, async (f) => { %>
+    <div class="field">
+      <p><%= f.label("currentPassword", "Your password") %></p>
+      <p>
+        <%= f.passwordField("currentPassword", { autocomplete: "current-password", required: true }) %>
+      </p>
+    </div>
+    <div class="actions"><%= f.submit(`Link ${provider}`) %></div>
+  <% }) %>
+<% } %>
+
+<p><%= linkTo("Do not link it", everythingRootPath()) %></p>

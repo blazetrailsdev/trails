@@ -1,6 +1,12 @@
 import { Devise } from "@blazetrails/devise";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { everythingProviders } from "../../config/everything-providers.ts";
 import { ApplicationRecord } from "./application-record.ts";
+import type { Identity } from "./identity.ts";
+import type { Login } from "./pending-login.ts";
+
+/** Ends a generated password, so that it has a character of each kind `secureValidatable` asks for. */
+const EACH_KIND = "aA1-";
 
 /**
  * A module from every plugin. `config/initializers/everything.ts` refuses the ways in that skip the
@@ -39,13 +45,30 @@ export class Everything extends ApplicationRecord {
         signInAfterResetPassword: false,
       },
     );
+    this.hasMany("identities", { dependent: "destroy" });
     this.serialize("otp_backup_codes", { type: Array, coder: JSON });
     this.beforeUpdate(":endRememberMe", { if: ":isTurningCodesOn" });
+    this.beforeUpdate(":noteChosenPassword", { if: ":isWillSaveChangeToEncrypted_password" });
   }
 
-  /** The provider of its own, which production does not have. */
+  /** The providers that are set up for this account type, in `config/initializers/omniauth.ts`. */
   static get omniauthProviders(): string[] {
-    return Devise.omniauthProviders.filter((name) => name === "everything_developer");
+    return everythingProviders();
+  }
+
+  /**
+   * A new account that signs in with this login, and has a password nobody knows. It can sign in at once
+   * only if the provider checked the email. Otherwise Devise sends a confirmation message first.
+   */
+  static fromLogin({ provider, uid, email, isEmailVerified }: Login): Everything {
+    const everything = new Everything({
+      email,
+      password: `${Devise.friendlyToken()}${EACH_KIND}`,
+      has_generated_password: true,
+    });
+    everything.identities.build({ provider, uid, email });
+    if (isEmailVerified) everything.skipConfirmationBang();
+    return everything;
   }
 
   /** Magic links make this false for every account, which switches the password rules off. */
@@ -79,5 +102,24 @@ export class Everything extends ApplicationRecord {
 
   isTurningCodesOn(): boolean {
     return this.isWillSaveChangeToAttribute("otp_required_for_login", { to: true });
+  }
+
+  noteChosenPassword(): void {
+    this.has_generated_password = false;
+  }
+
+  /** The form for a new password asks for the current one, which nobody knows if it was generated. */
+  isNeedChangePassword(): boolean {
+    return (
+      !this.has_generated_password &&
+      (rbCallSuper(this, Everything.prototype.isNeedChangePassword) as boolean)
+    );
+  }
+
+  /** Whether the account could still sign in with this login gone. */
+  async hasAnotherWayIn({ id }: Identity): Promise<boolean> {
+    if (!this.has_generated_password || (await this.passkeys.isAny())) return true;
+    const provider = Everything.omniauthProviders;
+    return await this.identities.where({ provider }).where().not({ id }).isAny();
   }
 }

@@ -13,6 +13,10 @@
   <ul class="plugins">
     <%= await render({ partial: "plugins/plugin", collection: ready, as: "plugin" }) %>
   </ul>
+  <p>
+    The <%= linkTo("everything account", everythingRootPath()) %> has a module from every plugin, and signs in
+    with any provider linked to it.
+  </p>
 <% } %>
 
 <h2>Needs a provider</h2>

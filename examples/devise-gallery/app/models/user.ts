@@ -1,4 +1,5 @@
 import { Devise } from "@blazetrails/devise";
+import { everythingProviders } from "../../config/everything-providers.ts";
 import { ApplicationRecord } from "./application-record.ts";
 
 export class User extends ApplicationRecord {
@@ -17,9 +18,10 @@ export class User extends ApplicationRecord {
     );
   }
 
-  /** Every provider but the one that `Everything` has to itself. */
+  /** Every provider but those of `Everything`. */
   static get omniauthProviders(): string[] {
-    return Devise.omniauthProviders.filter((name) => name !== "everything_developer");
+    const others = everythingProviders();
+    return Devise.omniauthProviders.filter((name) => !others.includes(name));
   }
 
   /** A new, confirmed account, with a password nobody knows: "Forgot your password?" sets one. */
