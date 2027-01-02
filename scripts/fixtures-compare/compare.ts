@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parse as parseYaml } from "yaml";
 import { camelize, pluralize, singularize, underscore } from "@blazetrails/activesupport";
 import { parse as tseParse } from "../../packages/tse-compiler/lib/index.js";
+import "../../packages/activerecord/lib/destroy-association-async-job.js";
 import {
   ARUNIT2_SCHEMA,
   POSTGRESQL_SPECIFIC_SCHEMA,

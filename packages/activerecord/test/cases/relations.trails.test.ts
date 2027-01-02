@@ -128,8 +128,7 @@ describe("== on a loaded relation", () => {
     expect(rbEqual([posts], [[first, second]])).toBe(true);
     expect(rbEqual([posts], [[second, first]])).toBe(false);
     const comments = first.comments.order("id");
-    await comments.load();
-    await first.comments.load();
+    await Promise.all([comments.load(), first.comments.load()]);
     const expected = await Comment.where({ post_id: 1 }).order("id");
     expect(expected.length).toBeGreaterThan(1);
     expect(rbEqual([comments], [[...expected]])).toBe(true);
