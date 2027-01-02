@@ -29,12 +29,12 @@
   },
   "activesupport": {
     "tarball": {
-      "value": 502483,
-      "reason": "assertCalledWith loads the argument it compares, with its preloads and across two databases: 6,675 with .d.ts and maps (trails#12185); drift already on main at c1b4dc9038 (499158) is left out of the value"
+      "value": 507254,
+      "reason": "assertCalledWith reads every preload and every cross-database relation at the call: 4,771 with .d.ts and maps (RFC 0470); drift already on main at 43d49cc10e (505830) is left out of the value"
     },
     "unpacked": {
-      "value": 2569304,
-      "reason": "ErrorReporter#report awaits an async subscriber: 6,030 with .d.ts and maps (RFC 0479); drift already on main at 43d49cc10e (2583527) is left out of the value"
+      "value": 2593167,
+      "reason": "ErrorReporter#report awaits an async subscriber: 6,030 with .d.ts and maps (RFC 0479), on top of the 23,863 of trails#12197 (RFC 0470); drift already on main at 43d49cc10e (2583527) is left out of the value"
     },
     "entries": {
       "value": 789,
