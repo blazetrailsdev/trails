@@ -5,6 +5,7 @@ import { fetch, Hash } from "@blazetrails/ruby-compat/hash";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
 import { rbObjClassname, rbModName, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 
 export class OrderedOptions {
   static name = "ActiveSupport::OrderedOptions";
@@ -159,6 +160,11 @@ export class OrderedOptions {
 
   equals(other: unknown): boolean {
     return rbEqual(this.toH(), other);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  hash(): number {
+    return rbHash(OrderedOptions.prototype.toH.call(this));
   }
 
   each(fn: (key: string, value: unknown) => void): this {

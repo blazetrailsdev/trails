@@ -1,4 +1,5 @@
 import { hashEntries } from "./rb-equal.js";
+import { temporalTag } from "./temporal-tag.js";
 
 /**
  * Ruby's `Object#hash` (`vendor/ruby/v3.3.11/object.c:4375`, `rb_define_method(rb_mKernel,
@@ -71,12 +72,12 @@ export function rbHash(value: unknown): number {
     }
     return h >>> 0;
   }
-  /* A value object whose Ruby `==` is `equals` (Temporal, Duration) has to hash
-     by that same value, or two `==` objects land in different buckets — Ruby's
-     `hash`/`eql?` contract (`vendor/ruby/v3.3.11/object.c:4375`). */
-  if (typeof (value as { equals?: unknown }).equals === "function") {
-    return rbHash([value.constructor, value.toString()]);
-  }
+  /* `rb_str_hash` (`vendor/ruby/v3.3.11/string.c:3629`), for a String subclass. */
+  if (value instanceof String) return stringHash(value.valueOf());
+  /* The Temporal seats of Date and Time, whose `hash` is by value
+     (`d_lite_hash`, `vendor/ruby/v3.3.11/ext/date/date_core.c:9813`; `time_hash`,
+     `vendor/ruby/v3.3.11/time.c:5847`). */
+  if (temporalTag(value) !== null) return rbHash([value.constructor, value.toString()]);
   /* boundary: a JS Date reaches a ported `hash` the same way it reaches
      `rbEqual`, and Ruby hashes it by value. */
   if (value instanceof Date) return stringHash(`Date(${value.toISOString()})`);

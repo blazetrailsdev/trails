@@ -2594,17 +2594,18 @@ function _checkCa(x: Certificate, constraints: { ca: boolean } | null): boolean 
   return (x.version === 0 && _nameEq(x.subject, x.issuer)) || certSign === true;
 }
 
+function _canonText(value: Uint8Array, type: number): string {
+  return _asn1StringToText(value, type)
+    .replace(/^[ \t\n\v\f\r]+|[ \t\n\v\f\r]+$/g, "")
+    .replace(/[ \t\n\v\f\r]+/g, " ")
+    .replace(/[A-Z]+/g, (s) => s.toLowerCase());
+}
+
 function _nameEq(a: Name, b: Name): boolean {
   const canon = ([oid, value, type]: [string, Uint8Array, number]) =>
     JSON.stringify(
       ASN1_MASK_CANON.includes(type)
-        ? [
-            oid,
-            _asn1StringToText(value, type)
-              .replace(/^[ \t\n\v\f\r]+|[ \t\n\v\f\r]+$/g, "")
-              .replace(/[ \t\n\v\f\r]+/g, " ")
-              .replace(/[A-Z]+/g, (s) => s.toLowerCase()),
-          ]
+        ? [oid, _canonText(value, type)]
         : [
             oid,
             _byteString(_nameValueData(value, type)),
@@ -2728,6 +2729,35 @@ export class Name {
    */
   eql(other: unknown): boolean {
     return other instanceof Name && _nameEq(this, other);
+  }
+
+  /**
+   * `ossl_x509name_hash` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509name.c:442`),
+   * `X509_NAME_hash`: the first word of the SHA-1 of the canonical encoding.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  hash(): number {
+    const canonEnc = _derToRdns(this.toDer())
+      .filter((rdn) => rdn.length > 0)
+      .map((rdn) =>
+        _der(
+          0x31,
+          ...rdn
+            .map(([oid, value, type]) =>
+              _der(
+                0x30,
+                _derOid(_txt2oid(oid)!),
+                ASN1_MASK_CANON.includes(type)
+                  ? _der(0x0c, _utf8(_canonText(value, type)))
+                  : _nameValueToDer(value, type),
+              ),
+            )
+            .sort(_derCompare),
+        ),
+      );
+    const md = _hash("sha1", _concatBytes(...canonEnc));
+    return (md[0] | (md[1] << 8) | (md[2] << 16) | (md[3] << 24)) >>> 0;
   }
 
   /**

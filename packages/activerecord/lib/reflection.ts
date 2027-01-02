@@ -1,9 +1,11 @@
 import { block, fetch, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
 import {
+  rbCClass,
   rbInspect,
   rbModName,
   rbModToS,
+  rbObjClass,
   rbObjSingletonClass,
 } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
@@ -364,8 +366,7 @@ export abstract class AbstractReflection {
   /** @internal */
   protected ensureOptionNotGivenAsClassBang(optionName: string): void {
     const opts = this._concrete().options as Record<string, unknown> | undefined;
-    const val = opts?.[optionName];
-    if (typeof val === "function" && /^class[\s{]/.test(Function.prototype.toString.call(val))) {
+    if (rbObjClass(opts?.[optionName]) === rbCClass) {
       throw new ArgumentError(
         `A class was passed to \`:${underscore(optionName)}\` but we are expecting a string.`,
       );

@@ -1553,3 +1553,16 @@ describe("CallbackChain#initialize config defaults", () => {
     expect(new CallbackChain("save", { terminator }).config.terminator).toBe(terminator);
   });
 });
+
+describe("CallTemplate.build (trails)", () => {
+  const callback = new Callback("save", () => {}, "before", {}, { scope: ["kind"] });
+
+  it("sends the callback to a class, and instance_execs a function", () => {
+    for (const filter of [new Function("return class/**/{}")(), new Proxy(class {}, {})]) {
+      expect(CallTemplate.build(filter, callback)).toBeInstanceOf(ObjectCall);
+    }
+    for (const filter of [() => {}, Object.freeze(function () {})]) {
+      expect(CallTemplate.build(filter, callback)).toBeInstanceOf(CallTemplate.InstanceExec0);
+    }
+  });
+});

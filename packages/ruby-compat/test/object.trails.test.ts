@@ -21,6 +21,7 @@ import {
   rbCSymbol,
   rbCTrueClass,
   rbCClass,
+  rbCProc,
   rbObjClass,
   rbClassOf,
   rbObjSingletonClass,
@@ -59,6 +60,7 @@ import {
   rbModName,
   rbModToS,
   rbObjClassname,
+  rbObjIsProc,
   rbSetClassPathString,
   TEMPORAL_METHOD_TABLE,
   rbModRemoveMethod,
@@ -1586,6 +1588,41 @@ describe("rb_obj_class over trails' date and hash seats", () => {
     expect(rbObjClassname(Object.create(Object.create(null)))).toBe("Hash");
     expect(rbObjClassname(Object.create({ constructor: Klass }))).toBe("Hash");
     expect(rbObjClassname(new Klass())).toBe("Klass");
+  });
+});
+
+describe("rbObjClass of a function", () => {
+  const evaluate = (source: string): unknown => new Function(`return ${source}`)();
+
+  it("is Class for every spelling of a class, a built-in and a Proxy of a class", () => {
+    for (const klass of [
+      class {},
+      evaluate("class/**/{}"),
+      evaluate("class // c\n{}"),
+      evaluate("class/* a */Foo/* b */{}"),
+      Object.freeze(class {}),
+      Map,
+      new Proxy(class {}, {}),
+    ]) {
+      expect(rbObjClass(klass)).toBe(rbCClass);
+      expect(rbObjIsProc(klass)).toBe(false);
+    }
+  });
+
+  it("is Proc for a function, frozen, locked or named class", () => {
+    const locked = function () {};
+    Object.defineProperty(locked, "prototype", { writable: false });
+    for (const proc of [
+      () => {},
+      function () {},
+      Object.freeze(function () {}),
+      locked,
+      { class() {} }.class,
+      Math.max,
+    ]) {
+      expect(rbObjClass(proc)).toBe(rbCProc);
+      expect(rbObjIsProc(proc)).toBe(true);
+    }
   });
 });
 

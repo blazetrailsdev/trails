@@ -64,17 +64,17 @@ export class LogSubscriber extends BaseLogSubscriber {
 
     if (ex) {
       this.error(null, () => {
-        return `Failed enqueuing ${rbModName(rbObjClass(job))} to ${this.queueName(event)}: ${rbObjAsString(rbObjClass(ex))} (${rbObjAsString(ex.message)})`;
+        return `Failed enqueuing ${rbModName(rbObjClass(job))} to ${this._queueName(event)}: ${rbObjAsString(rbObjClass(ex))} (${rbObjAsString(ex.message)})`;
       });
     } else if (rtest(event.payload.aborted)) {
       this.info(null, () => {
-        return `Failed enqueuing ${rbModName(rbObjClass(job))} to ${this.queueName(event)}, a before_enqueue callback halted the enqueuing execution.`;
+        return `Failed enqueuing ${rbModName(rbObjClass(job))} to ${this._queueName(event)}, a before_enqueue callback halted the enqueuing execution.`;
       });
     } else {
       this.info(null, () => {
         return (
-          `Enqueued ${rbModName(rbObjClass(job))} (Job ID: ${job.jobId}) to ${this.queueName(event)}` +
-          this.argsInfo(job)
+          `Enqueued ${rbModName(rbObjClass(job))} (Job ID: ${job.jobId}) to ${this._queueName(event)}` +
+          this._argsInfo(job)
         );
       });
     }
@@ -86,17 +86,17 @@ export class LogSubscriber extends BaseLogSubscriber {
 
     if (ex) {
       this.error(null, () => {
-        return `Failed enqueuing ${rbModName(rbObjClass(job))} to ${this.queueName(event)}: ${rbObjAsString(rbObjClass(ex))} (${rbObjAsString(ex.message)})`;
+        return `Failed enqueuing ${rbModName(rbObjClass(job))} to ${this._queueName(event)}: ${rbObjAsString(rbObjClass(ex))} (${rbObjAsString(ex.message)})`;
       });
     } else if (rtest(event.payload.aborted)) {
       this.info(null, () => {
-        return `Failed enqueuing ${rbModName(rbObjClass(job))} to ${this.queueName(event)}, a before_enqueue callback halted the enqueuing execution.`;
+        return `Failed enqueuing ${rbModName(rbObjClass(job))} to ${this._queueName(event)}, a before_enqueue callback halted the enqueuing execution.`;
       });
     } else {
       this.info(null, () => {
         return (
-          `Enqueued ${rbModName(rbObjClass(job))} (Job ID: ${job.jobId}) to ${this.queueName(event)} at ${rbObjAsString(this.scheduledAt(event))}` +
-          this.argsInfo(job)
+          `Enqueued ${rbModName(rbObjClass(job))} (Job ID: ${job.jobId}) to ${this._queueName(event)} at ${rbObjAsString(this._scheduledAt(event))}` +
+          this._argsInfo(job)
         );
       });
     }
@@ -109,16 +109,16 @@ export class LogSubscriber extends BaseLogSubscriber {
       const enqueuedCount = Number(toI(event.payload.enqueued_count ?? null));
 
       if (enqueuedCount === jobs.length) {
-        return this.enqueuedJobsMessage(adapter, jobs);
+        return this._enqueuedJobsMessage(adapter, jobs);
       } else if (any(jobs, (job) => job.isSuccessfullyEnqueued())) {
         const enqueuedJobs = jobs.filter((job) => rtest(job.isSuccessfullyEnqueued()));
 
         const failedEnqueueCount = jobs.length - enqueuedCount;
         if (failedEnqueueCount === 0) {
-          return this.enqueuedJobsMessage(adapter, enqueuedJobs);
+          return this._enqueuedJobsMessage(adapter, enqueuedJobs);
         } else {
           return (
-            `${this.enqueuedJobsMessage(adapter, enqueuedJobs)}. ` +
+            `${this._enqueuedJobsMessage(adapter, enqueuedJobs)}. ` +
             `Failed enqueuing ${failedEnqueueCount} ${pluralize("job", failedEnqueueCount)}`
           );
         }
@@ -140,9 +140,9 @@ export class LogSubscriber extends BaseLogSubscriber {
         : "";
 
       return (
-        `Performing ${rbModName(rbObjClass(job))} (Job ID: ${job.jobId}) from ${this.queueName(event)}` +
+        `Performing ${rbModName(rbObjClass(job))} (Job ID: ${job.jobId}) from ${this._queueName(event)}` +
         enqueueInfo +
-        this.argsInfo(job)
+        this._argsInfo(job)
       );
     });
   }
@@ -154,17 +154,17 @@ export class LogSubscriber extends BaseLogSubscriber {
       const cleanedBacktrace = this.backtraceCleaner.clean(excBacktrace(ex) as string[]);
       this.error(null, () => {
         return (
-          `Error performing ${rbModName(rbObjClass(job))} (Job ID: ${job.jobId}) from ${this.queueName(event)} in ${rbObjAsString(new Number(round(event.duration, 2)))}ms: ${rbObjAsString(rbObjClass(ex))} (${rbObjAsString(ex.message)}):\n` +
+          `Error performing ${rbModName(rbObjClass(job))} (Job ID: ${job.jobId}) from ${this._queueName(event)} in ${rbObjAsString(new Number(round(event.duration, 2)))}ms: ${rbObjAsString(rbObjClass(ex))} (${rbObjAsString(ex.message)}):\n` +
           rbFArray(cleanedBacktrace).join("\n")
         );
       });
     } else if (rtest(event.payload.aborted)) {
       this.error(null, () => {
-        return `Error performing ${rbModName(rbObjClass(job))} (Job ID: ${job.jobId}) from ${this.queueName(event)} in ${rbObjAsString(new Number(round(event.duration, 2)))}ms: a before_perform callback halted the job execution`;
+        return `Error performing ${rbModName(rbObjClass(job))} (Job ID: ${job.jobId}) from ${this._queueName(event)} in ${rbObjAsString(new Number(round(event.duration, 2)))}ms: a before_perform callback halted the job execution`;
       });
     } else {
       this.info(null, () => {
-        return `Performed ${rbModName(rbObjClass(job))} (Job ID: ${job.jobId}) from ${this.queueName(event)} in ${rbObjAsString(new Number(round(event.duration, 2)))}ms`;
+        return `Performed ${rbModName(rbObjClass(job))} (Job ID: ${job.jobId}) from ${this._queueName(event)} in ${rbObjAsString(new Number(round(event.duration, 2)))}ms`;
       });
     }
   }
@@ -255,7 +255,7 @@ export class LogSubscriber extends BaseLogSubscriber {
   }
 
   /** @internal */
-  private queueName(event: Event): string {
+  private _queueName(event: Event): string {
     return (
       ActiveJob.adapterName(event.payload.adapter) +
       `(${rbObjAsString((event.payload.job as LoggedJob).queueName)})`
@@ -263,11 +263,11 @@ export class LogSubscriber extends BaseLogSubscriber {
   }
 
   /** @internal */
-  private argsInfo(job: LoggedJob): string {
+  private _argsInfo(job: LoggedJob): string {
     const klass = rbObjClass(job) as unknown as { isLogArguments: boolean };
     if (klass.isLogArguments && any(job.arguments)) {
       return (
-        " with arguments: " + job.arguments.map((arg) => rbInspect(this.format(arg))).join(", ")
+        " with arguments: " + job.arguments.map((arg) => rbInspect(this._format(arg))).join(", ")
       );
     } else {
       return "";
@@ -275,12 +275,12 @@ export class LogSubscriber extends BaseLogSubscriber {
   }
 
   /** @internal */
-  private format(arg: unknown): unknown {
+  private _format(arg: unknown): unknown {
     if (rbObjIsKindOf(arg, Hash)) {
       // eslint-disable-next-line blazetrails/ruby-compat-native-required -- arg may be a ruby-compat Hash
-      return transformValues(arg as Record<string, unknown>, (value) => this.format(value));
+      return transformValues(arg as Record<string, unknown>, (value) => this._format(value));
     } else if (Array.isArray(arg)) {
-      return arg.map((value) => this.format(value));
+      return arg.map((value) => this._format(value));
     } else if (rbObjIsKindOf(arg, GlobalID.Identification)) {
       try {
         return (arg as { toGlobalId(): unknown }).toGlobalId();
@@ -294,7 +294,7 @@ export class LogSubscriber extends BaseLogSubscriber {
   }
 
   /** @internal */
-  private scheduledAt(event: Event): Time {
+  private _scheduledAt(event: Event): Time {
     return Time.at((event.payload.job as LoggedJob).scheduledAt).utc();
   }
 
@@ -307,7 +307,7 @@ export class LogSubscriber extends BaseLogSubscriber {
     if (!super.info(progname, block)) return null;
 
     if (verboseEnqueueLogs()) {
-      return this.logEnqueueSource();
+      return this._logEnqueueSource();
     }
     return null;
   }
@@ -316,14 +316,14 @@ export class LogSubscriber extends BaseLogSubscriber {
     if (!super.error(progname, block)) return null;
 
     if (verboseEnqueueLogs()) {
-      return this.logEnqueueSource();
+      return this._logEnqueueSource();
     }
     return null;
   }
 
   /** @internal */
-  private logEnqueueSource(): boolean | null {
-    const source = this.enqueueSourceLocation();
+  private _logEnqueueSource(): boolean | null {
+    const source = this._enqueueSourceLocation();
 
     if (source) {
       return this.logger!.info(`↳ ${source}`);
@@ -332,12 +332,12 @@ export class LogSubscriber extends BaseLogSubscriber {
   }
 
   /** @internal */
-  private enqueueSourceLocation(): string | null {
+  private _enqueueSourceLocation(): string | null {
     return this.backtraceCleaner.firstCleanFrame();
   }
 
   /** @internal */
-  private enqueuedJobsMessage(adapter: unknown, enqueuedJobs: LoggedJob[]): string {
+  private _enqueuedJobsMessage(adapter: unknown, enqueuedJobs: LoggedJob[]): string {
     const enqueuedCount = enqueuedJobs.length;
     const jobClassesCounts = sortBy(
       tally(enqueuedJobs.map((job) => rbObjClass(job))),

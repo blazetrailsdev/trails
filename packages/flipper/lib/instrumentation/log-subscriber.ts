@@ -29,7 +29,7 @@ export class LogSubscriber extends BaseLogSubscriber {
     if (gateName != null) details += ` gate_name=${gateName}`;
 
     const name = format("%s (%.1fms)", description, event.duration);
-    return this.debug(`  ${this.colorName(name)}  [ ${details} ]`);
+    return this.debug(`  ${this._colorName(name)}  [ ${details} ]`);
   }
 
   adapterOperation(event: Event): boolean | null {
@@ -48,7 +48,7 @@ export class LogSubscriber extends BaseLogSubscriber {
     const details = `result=${rbInspect(result)}`;
 
     const name = format("%s (%.1fms)", description, event.duration);
-    return this.debug(`  ${this.colorName(name)}  [ ${details} ]`);
+    return this.debug(`  ${this._colorName(name)}  [ ${details} ]`);
   }
 
   override get logger(): Logger | BroadcastLogger | null {
@@ -67,7 +67,7 @@ export class LogSubscriber extends BaseLogSubscriber {
   private static readonly COLOR_OPTIONS = Object.freeze({ bold: true });
 
   /** @internal */
-  private colorName(name: string): string {
+  private _colorName(name: string): string {
     return this.color(name, LogSubscriber.CYAN, LogSubscriber.COLOR_OPTIONS);
   }
 }

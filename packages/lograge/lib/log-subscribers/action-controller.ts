@@ -8,7 +8,7 @@ import { Base } from "./base.js";
 
 export class ActionController extends Base {
   processAction(event: Event): void {
-    this.processMainEvent(event);
+    this._processMainEvent(event);
   }
 
   redirectTo(event: Event): void {
@@ -25,36 +25,36 @@ export class ActionController extends Base {
   }
 
   /** @internal */
-  protected override initialData(payload: Record<string, unknown>): Record<string, unknown> {
+  protected override _initialData(payload: Record<string, unknown>): Record<string, unknown> {
     return {
       method: payload.method,
-      path: this.extractPath(payload),
-      format: this.extractFormat(payload),
+      path: this._extractPath(payload),
+      format: this._extractFormat(payload),
       controller: payload.controller,
       action: payload.action,
     };
   }
 
   /** @internal */
-  protected extractPath(payload: Record<string, unknown>): string {
+  protected _extractPath(payload: Record<string, unknown>): string {
     const path = payload.path as string;
-    return this.stripQueryString(path);
+    return this._stripQueryString(path);
   }
 
   /** @internal */
-  protected stripQueryString(path: string): string {
+  protected _stripQueryString(path: string): string {
     const index = path.indexOf("?");
     return index !== -1 ? path.slice(0, index) : path;
   }
 
   /** @internal */
-  protected extractFormat(payload: Record<string, unknown>): unknown {
+  protected _extractFormat(payload: Record<string, unknown>): unknown {
     const { format } = payload;
     return isSymbol(format) ? symbolToS(format) : format;
   }
 
   /** @internal */
-  protected override extractRuntimes(
+  protected override _extractRuntimes(
     event: Event,
     payload: Record<string, unknown>,
   ): Record<string, unknown> {
@@ -65,16 +65,16 @@ export class ActionController extends Base {
   }
 
   /** @internal */
-  protected override extractLocation(): Record<string, unknown> {
+  protected override _extractLocation(): Record<string, unknown> {
     const location = IsolatedExecutionState.get<string | null>("lograge_location");
     if (location == null) return {};
 
     IsolatedExecutionState.set("lograge_location", null);
-    return { location: this.stripQueryString(location) };
+    return { location: this._stripQueryString(location) };
   }
 
   /** @internal */
-  protected override extractUnpermittedParams(): Record<string, unknown> {
+  protected override _extractUnpermittedParams(): Record<string, unknown> {
     const unpermittedParams = IsolatedExecutionState.get("lograge_unpermitted_params");
     if (unpermittedParams == null) return {};
 

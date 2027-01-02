@@ -56,6 +56,9 @@ export { TopLevel, type TopLevelConstants, type ConstantTable } from "./classpat
 
 type Klass = abstract new (...args: never) => unknown;
 
+/** @perf 3x — PERMANENT */
+const classSources = new WeakSet<object>();
+
 /**
  * `rb_obj_class` (`vendor/ruby/v3.3.11/object.c:265`), `Object#class`: the
  * class object, read as `rb_class_of`
@@ -69,8 +72,12 @@ type Klass = abstract new (...args: never) => unknown;
  *  that String subclass, whose ancestry `class_search_ancestor` continues
  *  into `String`'s at `Uint8Array.prototype`; a Temporal value carrying an instant
  *  is a Ruby `Time`, by the same reading `cmp` orders it with, and so are a JS
- *  `Date` and a `Temporal.PlainTime`. A function is a `Class` when its
- *  `prototype` is non-writable and a `Proc` otherwise. `Temporal.PlainDate` and
+ *  `Date` and a `Temporal.PlainTime`. A function is a `Class`, which is what
+ *  `Class === x` (`rb_mod_eqq`, `vendor/ruby/v3.3.11/object.c:1771`) asks, when
+ *  its `prototype` is non-writable and its source is a class's, or is native
+ *  (a built-in, or a Proxy of a class) and it is not frozen, and a `Proc`
+ *  otherwise. JS cannot tell a frozen Proxy of a class from a frozen Proxy of a
+ *  function, so that one is a `Proc`. `Temporal.PlainDate` and
  *  `Temporal.PlainDateTime` are the seats of `Date` and `DateTime`, and a
  *  record whose prototype chain holds no class is a `Hash`, or a `Module` when
  *  `const_set` or `defineModule` marked it (`rb_obj_class`,
@@ -93,9 +100,14 @@ export function rbObjClass(obj: unknown): Klass {
   if (obj instanceof Number) return rbCFloat;
   if (typeof obj === "function") {
     if (Object.hasOwn(obj, classModule)) return rbCModule;
-    return Object.getOwnPropertyDescriptor(obj, "prototype")?.writable === false
-      ? rbCClass
-      : rbCProc;
+    if (classSources.has(obj)) return rbCClass;
+    if (Object.getOwnPropertyDescriptor(obj, "prototype")?.writable !== false) return rbCProc;
+    const source = Function.prototype.toString.call(obj);
+    if (/^class(?=[\s{/])(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*\n)*[^(\s/]/.test(source)) {
+      classSources.add(obj);
+      return rbCClass;
+    }
+    return /\{\s*\[native code\]\s*\}$/.test(source) && !Object.isFrozen(obj) ? rbCClass : rbCProc;
   }
   const tag = temporalTag(obj);
   if (tag === null) {

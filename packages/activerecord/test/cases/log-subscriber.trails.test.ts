@@ -124,3 +124,15 @@ describe("LogSubscriber bigint bind rendering (trails)", () => {
     expect(logger.messages[0]).toContain('[[null,7],[null,"@bigint@7@bigint@"]]');
   });
 });
+
+describe("LogSubscriber event methods (trails)", () => {
+  it("subscribes only to its public events", () => {
+    class EventSubscriber extends LogSubscriber {
+      static eventMethods(): string[] {
+        return this.fetchPublicMethods(new LogSubscriber(), false);
+      }
+    }
+
+    expect(EventSubscriber.eventMethods().sort()).toEqual(["sql", "strict_loading_violation"]);
+  });
+});

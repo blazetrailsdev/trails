@@ -1,7 +1,9 @@
 import { classpaths } from "../classpath.js";
 import { b } from "../string/b.js";
 import { ArgumentError } from "../argument-error.js";
-import { rbEqual } from "../rb-equal.js";
+import { rbObjClass } from "../object.js";
+import { rbEql, rbEqual } from "../rb-equal.js";
+import { rbHash } from "../rb-hash.js";
 
 import {
   BadURIError,
@@ -30,8 +32,7 @@ import type { RFC3986Parser } from "./rfc3986-parser.js";
  * `escape_userpass` (`generic.rb:551`),
  * `decoded_user` / `decoded_password` (`generic.rb:584,589`),
  * `hierarchical?` (`generic.rb:976`), `merge!` (`generic.rb:1096`), `route_from_path` / `route_from0` /
- * `route_from` / `route_to` (`generic.rb:1167,1206,1274,1314`), `normalize` /
- * `hash` / `eql?` (`generic.rb:1404,1408`), `select`
+ * `route_from` / `route_to` (`generic.rb:1167,1206,1274,1314`), `select`
  * (`generic.rb:1452`), `coerce`
  * (`generic.rb:1486`), `replace!` (`generic.rb:299`), and `find_proxy` /
  * `use_proxy?` (`generic.rb:1512,1578`).
@@ -651,6 +652,28 @@ export class Generic {
     } else {
       return false;
     }
+  }
+
+  /**
+   * `hash` (`vendor/ruby/v3.3.11/lib/uri/generic.rb:1404`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  hash(): number {
+    return rbHash(this.componentAry());
+  }
+
+  /**
+   * `eql?` (`vendor/ruby/v3.3.11/lib/uri/generic.rb:1408`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  eql(oth: unknown): boolean {
+    return (
+      rbObjClass(this) === rbObjClass(oth) &&
+      rbEqual(this.parser, (oth as Generic).parser) &&
+      rbEql(this.componentAry(), (oth as Generic).componentAry())
+    );
   }
 
   /**

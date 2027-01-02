@@ -1,5 +1,6 @@
 import { ArgumentError } from "./argument-error.js";
 import { OpenSSLError } from "./openssl-error.js";
+import { rbHash } from "./rb-hash.js";
 
 /**
  * `OpenSSL::BNError` (`vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:1216`).
@@ -193,5 +194,25 @@ export class BN {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * `ossl_bn_eql` (`vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:1071`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  eql(other: unknown): boolean {
+    if (!(other instanceof BN)) return false;
+    return this._value === other._value;
+  }
+
+  /**
+   * `ossl_bn_hash` (`vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:1092`), over the
+   * magnitude alone.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  hash(): number {
+    return rbHash(this._value < 0n ? -this._value : this._value);
   }
 }

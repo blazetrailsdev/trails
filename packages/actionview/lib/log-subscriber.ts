@@ -114,7 +114,7 @@ export class LogSubscriber extends BaseLogSubscriber implements UtilsHost {
       }
       message += ` (Duration: ${round(event.duration, 1)}ms | GC: ${round(event.gcTime, 1)}ms)`;
       if (event.payload["cache_hit"] != null) {
-        message += ` ${this.cacheMessage(event.payload) ?? ""}`;
+        message += ` ${this._cacheMessage(event.payload) ?? ""}`;
       }
       return message;
     });
@@ -147,7 +147,7 @@ export class LogSubscriber extends BaseLogSubscriber implements UtilsHost {
       if (event.payload["layout"] != null && event.payload["layout"] !== false) {
         message += ` within ${this.fromTrailsRoot(event.payload["layout"] as string)}`;
       }
-      message += ` ${this.renderCount(event.payload)} (Duration: ${round(event.duration, 1)}ms | GC: ${round(event.gcTime, 1)}ms)`;
+      message += ` ${this._renderCount(event.payload)} (Duration: ${round(event.duration, 1)}ms | GC: ${round(event.gcTime, 1)}ms)`;
       return message;
     });
   }
@@ -164,7 +164,7 @@ export class LogSubscriber extends BaseLogSubscriber implements UtilsHost {
   }
 
   /** @internal */
-  renderCount(payload: Record<string, unknown>): string {
+  private _renderCount(payload: Record<string, unknown>): string {
     if (payload["cache_hits"] != null && payload["cache_hits"] !== false) {
       return `[${payload["cache_hits"]} / ${payload["count"]} cache hits]`;
     } else {
@@ -173,7 +173,7 @@ export class LogSubscriber extends BaseLogSubscriber implements UtilsHost {
   }
 
   /** @internal */
-  cacheMessage(payload: Record<string, unknown>): string | undefined {
+  private _cacheMessage(payload: Record<string, unknown>): string | undefined {
     switch (payload["cache_hit"]) {
       case "hit":
         return "[cache hit]";

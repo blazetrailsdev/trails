@@ -264,12 +264,12 @@ describe("LogSubscriberTest", () => {
 
   it("verbose query with ignored callstack", () => {
     setVerboseQueryLogs(true);
-    const original = (subscriber as any).querySourceLocation;
-    (subscriber as any).querySourceLocation = () => null;
+    const original = (subscriber as any)._querySourceLocation;
+    (subscriber as any)._querySourceLocation = () => null;
     subscriber.sql(makeEvent({ sql: "hi mom!" }));
     expect(mockLogger.logged(":debug").length).toBe(1);
     expect(mockLogger.logged(":debug")[mockLogger.logged(":debug").length - 1]).not.toMatch(/↳/);
-    (subscriber as any).querySourceLocation = original;
+    (subscriber as any)._querySourceLocation = original;
   });
 
   it("verbose query logs disabled by default", () => {

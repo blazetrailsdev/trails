@@ -5,6 +5,7 @@ import { FloatDomainError } from "./float-domain-error.js";
 import { rbCNumeric } from "./numeric-class.js";
 import { Rational, ZeroDivisionError } from "./rational.js";
 import { rbBuiltinClassName, rbObjClassname } from "./object.js";
+import { rbHash } from "./rb-hash.js";
 import {
   doCoerce,
   FLOAT_DIG,
@@ -591,6 +592,12 @@ export class BigDecimal extends rbCNumeric {
    */
   eql(other: unknown): boolean {
     return this.equals(other);
+  }
+
+  /** `BigDecimal_hash` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:752`).
+   * @noRailsEquivalent PERMANENT */
+  hash(): number {
+    return rbHash([BigDecimal, this.toString("E")]);
   }
 
   /** @noRailsEquivalent PERMANENT */
