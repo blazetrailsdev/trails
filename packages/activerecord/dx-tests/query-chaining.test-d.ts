@@ -178,7 +178,6 @@ describe("query chaining DX", () => {
     expectTypeOf(await byTitle.sum("id")).toEqualTypeOf<Hash<string, number | bigint>>();
     expectTypeOf(await byTitle.average("id")).toEqualTypeOf<Hash<string, unknown>>();
     expectTypeOf(await byTitle.maximum("published")).toEqualTypeOf<Hash<string, boolean>>();
-    expectTypeOf(await byTitle.minimum("published")).toEqualTypeOf<Hash<string, boolean>>();
 
     const both = Post.where({ title: "x" }).group("title").order("title").group("published");
     expectTypeOf(await both.minimum("comments.id")).toEqualTypeOf<

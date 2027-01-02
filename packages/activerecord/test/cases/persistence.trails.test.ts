@@ -476,7 +476,6 @@ describe("PersistenceTest (trails)", () => {
   it("increment and decrement add to a decimal as a number", async () => {
     const record = await NumericData.create({ bank_balance: "1.50" });
     const balance = () => record.bank_balance!.toString("F");
-
     expect(record.increment("bank_balance", 1) && balance()).toBe("2.5");
     expect(record.increment("bank_balance", 0.5) && balance()).toBe("3.0");
     expect(record.decrement("bank_balance", 2) && balance()).toBe("1.0");
@@ -486,7 +485,6 @@ describe("PersistenceTest (trails)", () => {
     const big_bank_balance = "1234567890123.45";
     const { id } = await NumericData.create({ bank_balance: "1.50", big_bank_balance });
     const saved = async () => (await NumericData.find(id)) as NumericData;
-
     await (await saved()).incrementBang("bank_balance", 0.5);
     expect((await saved()).bank_balance!.toString("F")).toBe("2.0");
     await (await saved()).decrementBang("bank_balance", 1);
