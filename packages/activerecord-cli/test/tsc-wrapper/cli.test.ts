@@ -1135,16 +1135,17 @@ describe("trails-tsc retyped attributes", () => {
       const config = path.join(root, "tsconfig.json");
       fs.writeFileSync(config, JSON.stringify({ compilerOptions, include: ["*.ts"] }));
       fs.writeFileSync(path.join(root, "package.json"), '{ "type": "module" }');
-      const codes = (member: string): number[] => {
+      const codes = (member: string, own = "", heritage = ""): number[] => {
         fs.writeFileSync(
           path.join(root, "models.ts"),
           `import { Base } from "@blazetrails/activerecord";
+interface HasRank { rank: Date }
 class Rec extends Base {
   static { this.abstractClass = true; this.attribute("nick", "string"); this.attribute("rank", "integer"); }
   weigh(): number { return 1; }
 }
-export interface Parcel { ${member} }
-export class Parcel extends Rec { static { this.attribute("nick", "integer"); } }
+export interface Parcel ${heritage} { ${member} }
+export class Parcel extends Rec { static { this.attribute("nick", "integer"); } ${own} }
 `,
         );
         const { program } = createProgramWithArPlugin(config, {});
@@ -1152,7 +1153,12 @@ export class Parcel extends Rec { static { this.attribute("nick", "integer"); } 
       };
       expect(codes("rank: number; readonly note?: string")).toEqual([]);
       expect(codes("rank: Date")).toEqual([2416]);
+      expect(codes("z: number } export interface Parcel { z: number")).toEqual([]);
+      expect(codes('"z": number', "z: number = 1;")).toEqual([]);
+      expect(codes("z: number", "constructor(public z: number) { super(); }")).toEqual([]);
+      expect(codes("rank: Date", "static rank = 1;")).toEqual([2416]);
       expect(codes("weigh(): string")).toEqual([]);
+      expect(codes("", "", "extends HasRank")).toEqual([]);
     },
     60_000,
   );

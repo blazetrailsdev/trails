@@ -107,9 +107,11 @@ export function synthesizeDeclares(
   const ownAttributes = new Set(
     info.calls.filter((c) => c.kind === "attribute").map(({ name }) => name),
   );
+  if (info.primaryKey !== undefined) ownAttributes.add("id");
   const writtenMembers = new Set(opts.inheritedDeclarations?.writtenMembers);
+  const definedMembers = new Set(opts.inheritedDeclarations?.definedMembers);
   const isRetypedAs = (name: string, type: string): boolean => {
-    const isWritten = writtenMembers.has(name);
+    const isWritten = writtenMembers.has(name) && !definedMembers.has(name);
     if (isWritten && !ownAttributes.has(name)) return false;
     const inherited = isWritten
       ? opts.inheritedDeclarations?.writtenMemberTypes?.get(name)
@@ -130,7 +132,9 @@ export function synthesizeDeclares(
     if (retyped) retypesAttribute = true;
     const declare = (text: string): number =>
       out.push(...(retyped ? [INDENT + TS_IGNORE] : []), text);
-    if (mergeAttributeInterface && l.attribute) {
+    if (l.attribute?.attributeMethods && definedMembers.has(l.declaredName)) {
+      declaredNames.delete(l.declaredName);
+    } else if (mergeAttributeInterface && l.attribute) {
       interfaceLines.push(
         `${INDENT}get ${l.attribute.memberName}(): ${l.attribute.readerType};`,
         `${INDENT}set ${l.attribute.memberName}(value: ${l.attribute.writerType ?? "unknown"});`,
@@ -140,7 +144,7 @@ export function synthesizeDeclares(
     }
     if (!l.attribute?.attributeMethods) return;
     for (const [name, signature] of attributeMethodFamily(l.declaredName, l.attribute.readerType)) {
-      if (info.existingMembers.has(name)) continue;
+      if (info.existingMembers.has(name) || definedMembers.has(name)) continue;
       declaredNames.add(name);
       const member = renderDeclaredMemberName(name);
       if (mergeAttributeInterface) interfaceLines.push(`${INDENT}${member}${signature};`);
@@ -236,7 +240,10 @@ export function synthesizeDeclares(
     synthesizedInstanceNames.add(line.declaredName);
   }
   const key = renderPrimaryKey(info, inheritedBelongsTo.superclasses, opts);
-  if (key && !synthesizedInstanceNames.has("id") && !info.existingMembers.has("id")) {
+  const hasId = [synthesizedInstanceNames, info.existingMembers, definedMembers].some((names) =>
+    names.has("id"),
+  );
+  if (key && !hasId) {
     declaredNames.add("id");
     const isRetypedKey = key.isOwn && isRetypedAs("id", key.type);
     if (isRetypedKey) retypesAttribute = true;
@@ -600,21 +607,30 @@ function primaryKeyType(
   [klass, ...superclasses]: readonly TableClass[],
   columnCalls: readonly RuntimeCall[],
   opts: SynthesizeOptions,
-): { type: string; column: boolean; attribute?: AttributeCall } | undefined {
+): { type: string; column: boolean; overrides: boolean; attribute?: AttributeCall } | undefined {
+  const inherited = superclasses.find((c) => c.primaryKey !== undefined);
+  const overrides =
+    klass.primaryKey !== undefined &&
+    klass.primaryKey !== (inherited ? inherited.primaryKey : "id") &&
+    superclasses.some((c) => !c.abstract);
   const keys = primaryKeyColumns(klass, opts);
   if (keys && keys.length > 1) {
-    return { type: `[${keys.map(([, type]) => primaryKeyTsType(type)).join(", ")}]`, column: true };
+    const types = keys.map(([, type]) => primaryKeyTsType(type));
+    return { type: `[${types.join(", ")}]`, column: true, overrides };
   }
-  const configured = [klass, ...superclasses].find((c) => c.primaryKey !== undefined);
+  const configured = klass.primaryKey !== undefined ? klass : inherited;
   const name = keys?.[0]?.[0] ?? (configured ? configured.primaryKey : "id");
   const attribute = columnCalls.filter((c) => c.kind === "attribute").find((c) => c.name === name);
   const column = keys?.length === 1;
-  if (!column && klass.abstract) return undefined;
-  if (attribute) return { type: primaryKeyTsType(attribute.trailsType), column, attribute };
-  if (keys?.[0]) return { type: primaryKeyTsType(keys[0][1]), column };
+  if (!column && !overrides && klass.abstract) return undefined;
+  if (attribute) {
+    return { type: primaryKeyTsType(attribute.trailsType), column, overrides, attribute };
+  }
+  if (keys?.[0]) return { type: primaryKeyTsType(keys[0][1]), column, overrides };
   const id = opts.schemaColumnsByTable?.[tableNameFor(klass)]?.id;
   const isDefault = keys === undefined || (id !== undefined && isIntegerType(columnType(id)));
-  return name === "id" && isDefault ? { type: KEY_TYPE, column } : undefined;
+  if (name === "id" && isDefault) return { type: KEY_TYPE, column, overrides };
+  return overrides ? { type: `${AR_IMPORT}.PrimaryKeyValue`, column, overrides } : undefined;
 }
 
 function inheritedPrimaryKeyType(
@@ -625,7 +641,7 @@ function inheritedPrimaryKeyType(
   const keys = superclasses.flatMap(
     (_, i) => primaryKeyType(superclasses.slice(i), columnCalls, opts) ?? [],
   );
-  return (keys.find((key) => key.column || key.attribute) ?? keys[0])?.type;
+  return (keys.find((key) => key.column || key.overrides || key.attribute) ?? keys[0])?.type;
 }
 
 function renderPrimaryKey(
@@ -640,8 +656,8 @@ function renderPrimaryKey(
     opts,
   );
   if (!key) return undefined;
-  const { type, column, attribute } = key;
-  const isOwn = column || (attribute !== undefined && info.calls.includes(attribute));
+  const { type, column, overrides, attribute } = key;
+  const isOwn = column || overrides || (attribute !== undefined && info.calls.includes(attribute));
   if (isOwn || (superclasses.length === 0 && opts.superName === "Base")) {
     return { type, column, isOwn };
   }

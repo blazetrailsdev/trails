@@ -236,7 +236,7 @@ export function virtualize(
             ?.reduceRight<InheritedDeclarations | undefined>(inheritDeclarations, undefined),
       tableNamePrefixes: options.tableNamePrefixes,
       superNameOf,
-      superName: directSuperName(info.classDecl),
+      superName: superEntityName(info.classDecl),
       modelMacros: options.modelMacros,
       constantTable: options.constantTable,
     });
@@ -439,16 +439,28 @@ function writtenInterfaces(cls: ts.ClassDeclaration): ts.InterfaceDeclaration[] 
 }
 
 function writtenProperties(cls: ts.ClassDeclaration): string[] {
-  const members = new Set(
-    cls.members.map((m) => (m as Partial<ts.NamedMemberBase>).name?.getText()),
-  );
-  return writtenInterfaces(cls)
-    .flatMap((st) => [...st.members])
-    .filter((m) => m.kind === ts.SyntaxKind.PropertySignature)
-    .map((m) => ({ name: (m as Partial<ts.NamedMemberBase>).name?.getText(), text: m.getText() }))
-    .filter(({ name }) => name !== undefined && name !== "constructor" && !members.has(name))
-    .map(({ text }) => `  declare ${text.replace(/[;,]?$/, ";")}`)
-    .flatMap((text) => text.split("\n"));
+  const nameOf = (m: ts.Node): string | undefined =>
+    (m as Partial<ts.NamedMemberBase>).name?.getText().replace(/^\[?["'`]?|["'`]?\]?$/g, "");
+  const properties = new Map<string, string>();
+  for (const m of writtenInterfaces(cls).flatMap((st) => [...st.members])) {
+    const name = nameOf(m);
+    if (m.kind !== ts.SyntaxKind.PropertySignature || name === undefined) continue;
+    if (!properties.has(name)) properties.set(name, m.getText().replace(/[;,]?$/, ";"));
+  }
+  properties.delete("constructor");
+  for (const m of cls.members) {
+    const { parameters = [] } = m as { parameters?: readonly ts.ParameterDeclaration[] };
+    const declared =
+      m.kind === ts.SyntaxKind.Constructor
+        ? parameters.filter((p) => (p.modifiers ?? []).length > 0)
+        : [m].filter((m) => !(m as Partial<ts.NamedMemberBase>).modifiers?.some(isStaticModifier));
+    for (const node of declared) properties.delete(nameOf(node) ?? "");
+  }
+  return [...properties.values()].flatMap((text) => `  declare ${text}`.split("\n"));
+}
+
+function isStaticModifier(m: ts.Node): boolean {
+  return m.kind === ts.SyntaxKind.StaticKeyword;
 }
 
 function isExported(cls: ts.ClassDeclaration | ts.InterfaceDeclaration): boolean {
@@ -492,11 +504,17 @@ function buildInheritance(classes: readonly ClassInfo[]): {
 }
 
 function directSuperName(cls: ts.ClassDeclaration): string | undefined {
+  const name = superEntityName(cls);
+  return name?.includes(".") ? undefined : name;
+}
+
+function superEntityName(cls: ts.ClassDeclaration): string | undefined {
   for (const hc of cls.heritageClauses ?? []) {
     if (hc.token !== ts.SyntaxKind.ExtendsKeyword) continue;
     const t = hc.types[0];
     if (!t || !ts.isExpressionWithTypeArguments(t)) continue;
-    if (ts.isIdentifier(t.expression)) return t.expression.text;
+    const name = t.expression.getText().replace(/\s*\.\s*/g, ".");
+    if (/^[\p{ID_Start}$_][\p{ID_Continue}$.]*$/u.test(name)) return name;
   }
   return undefined;
 }

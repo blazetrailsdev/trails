@@ -174,6 +174,7 @@ export interface ClassInfo {
   openBracePos: number;
   calls: RuntimeCall[];
   existingMembers: Set<string>;
+  definedMembers: Set<string>;
   existingStaticMembers: Set<string>;
   definedStaticMembers: Set<string>;
   declaredRelationScopes: Set<string>;
@@ -393,6 +394,7 @@ function buildClassInfo(
     openBracePos: findOpenBrace(sourceFile.text, cls),
     calls: [],
     existingMembers: new Set(),
+    definedMembers: new Set(),
     existingStaticMembers: new Set(),
     definedStaticMembers: new Set(),
     declaredRelationScopes: new Set(),
@@ -1406,6 +1408,11 @@ function recordExistingMember(m: ts.ClassElement, info: ClassInfo): void {
   const isStatic = modifiers?.some((mod) => mod.kind === ts.SyntaxKind.StaticKeyword) ?? false;
   if (isStatic) info.existingStaticMembers.add(name);
   else info.existingMembers.add(name);
+  const isTypeOnly = modifiers?.some(
+    (mod) =>
+      mod.kind === ts.SyntaxKind.DeclareKeyword || mod.kind === ts.SyntaxKind.AbstractKeyword,
+  );
+  if (!isStatic && !isTypeOnly) info.definedMembers.add(name);
   if (isStatic && (!ts.isPropertyDeclaration(m) || m.initializer))
     info.definedStaticMembers.add(name);
   const isPublic = !modifiers?.some(

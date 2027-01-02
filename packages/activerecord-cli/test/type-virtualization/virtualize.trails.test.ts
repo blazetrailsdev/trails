@@ -41,9 +41,7 @@ function virtualize(
           clause.token === ts.SyntaxKind.ExtendsKeyword &&
           clause.types.some(
             (t) =>
-              ts.isExpressionWithTypeArguments(t) &&
-              ts.isIdentifier(t.expression) &&
-              baseNames.includes(t.expression.text),
+              ts.isExpressionWithTypeArguments(t) && baseNames.includes(t.expression.getText()),
           ),
       ),
     modelMacros: MACROS,
@@ -507,11 +505,14 @@ describe("virtualize — a retyped attribute", () => {
   });
 
   test.each([
-    ["the same type", "string", false],
-    ["another type", "number", true],
-  ])("a member a superclass writes with %s", (_, type, ignored) => {
-    const src = `class Record extends Base {\n  get nick(): ${type} { return null!; }\n}\nexport class Post extends Record {\n  static { this.attribute("nick", "string"); }\n}\n`;
+    ["a declared member of the same type", "declare nick: string;", true, false],
+    ["a declared member of another type", "declare nick: number;", true, true],
+    ["a getter", "get nick(): number { return 1; }", false, false],
+  ])("the attribute of a subclass whose superclass writes %s", (_, member, typed, ignored) => {
+    const src = `class Record extends Base {\n  ${member}\n}\nexport class Post extends Record {\n  static { this.attribute("nick", "string"); }\n}\n`;
     const { text } = virtualize(src, "post.ts", { baseNames: ["Base", "Record"] });
+    expect(text.includes("get nick(): string;")).toBe(typed);
+    expect(text).toContain("nickWas(): string;");
     expect(text.includes("@ts-ignore")).toBe(ignored);
   });
 
@@ -1215,6 +1216,7 @@ describe("virtualize — deltas", () => {
   });
 
   const KEY = "string | number | bigint | null | undefined";
+  const qualified = `[import("@blazetrails/activerecord").PrimaryKeyValue] extends [InstanceType<typeof AR.Base>["id"]] ? ${KEY} : InstanceType<typeof AR.Base>["id"]`;
   const inherited = `[import("@blazetrails/activerecord").PrimaryKeyValue] extends [InstanceType<typeof Record>["id"]] ? ${KEY} : InstanceType<typeof Record>["id"]`;
   test.each([
     ["no schema", "class Post extends Base {}", {}, KEY],
@@ -1252,10 +1254,17 @@ describe("virtualize — deltas", () => {
       {},
       undefined,
     ],
+    ["a qualified superclass", "class Post extends AR.Base {}", {}, qualified],
+    [
+      "a composite key over a superclass's scalar one",
+      'class Record extends Base {}\nclass Post extends Record { static { this.primaryKey = ["a", "b"]; } }',
+      {},
+      'import("@blazetrails/activerecord").PrimaryKeyValue',
+    ],
     ["a hand-written id", "class Post extends Base { declare id: string; }", {}, undefined],
   ])("types the `id` of a model with %s", (_, src, posts, expected) => {
     const { text } = virtualize(`${src}\n`, "post.ts", {
-      baseNames: ["Base", "Record"],
+      baseNames: ["Base", "Record", "AR.Base"],
       schemaColumnsByTable: Object.keys(posts).length > 0 ? { posts } : undefined,
     });
     const post = text.slice(text.indexOf("class Post"));

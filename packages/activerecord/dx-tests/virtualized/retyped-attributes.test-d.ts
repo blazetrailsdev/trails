@@ -33,6 +33,28 @@ class CountedToken extends Token {
   }
 }
 
+class Signpost extends SignalRecord {
+  static {
+    this.attribute("label", "string");
+  }
+
+  get label(): string {
+    return "north";
+  }
+}
+
+class NumberedSignpost extends Signpost {
+  static {
+    this.attribute("label", "integer");
+  }
+}
+
+class Junction extends TrafficLight {
+  static {
+    this.primaryKey = ["location", "state"];
+  }
+}
+
 interface Parcel {
   weigh(): number;
 }
@@ -103,6 +125,16 @@ describe("a subclass that changes an inherited attribute's type", () => {
     expectTypeOf(new Beacon().id).toEqualTypeOf<Temporal.PlainDate>();
     expectTypeOf(new Token().id).toEqualTypeOf<string>();
     expectTypeOf(new CountedToken().id).toEqualTypeOf<number>();
+  });
+
+  it("keeps the reader that a superclass writes", () => {
+    expectTypeOf(new NumberedSignpost().label).toEqualTypeOf<string>();
+    expectTypeOf(new NumberedSignpost().labelWas()).toEqualTypeOf<number>();
+  });
+
+  it("takes a composite key over a superclass's scalar one", () => {
+    const junction = new Junction();
+    junction.id = ["north", "red"];
   });
 
   it("redefines a superclass's enum", () => {

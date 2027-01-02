@@ -23,6 +23,7 @@ export interface InheritedDeclarations {
   associating?: readonly AssociatingClass[];
   columnCalls?: readonly ColumnCall[];
   writtenMembers?: readonly string[];
+  definedMembers?: readonly string[];
   writtenMemberTypes?: ReadonlyMap<string, string>;
   ancestors?: readonly SkippingAncestor[];
   skipTimeZoneConversionForAttributes?: SkippedAttributes;
@@ -107,6 +108,7 @@ export function inheritDeclarations(
     ],
     columnCalls: applyColumnCalls(inherited?.columnCalls, info.calls),
     writtenMembers: [...(inherited?.writtenMembers ?? []), ...info.existingMembers],
+    definedMembers: [...(inherited?.definedMembers ?? []), ...info.definedMembers],
     writtenMemberTypes: new Map([
       ...(inherited?.writtenMemberTypes ?? []),
       ...info.existingMemberTypes,
@@ -256,6 +258,7 @@ export function inheritedDeclarations(
     const chain = {
       superclasses: [...(above.superclasses ?? []), ...registered(own)],
       writtenMembers: [...(above.writtenMembers ?? []), ...(own.writtenMembers ?? [])],
+      definedMembers: [...(above.definedMembers ?? []), ...(own.definedMembers ?? [])],
       writtenMemberTypes: new Map([
         ...(above.writtenMemberTypes ?? []),
         ...(own.writtenMemberTypes ?? []),
@@ -296,6 +299,7 @@ export function inheritedDeclarations(
       ...(associating.length > 0 && {
         associating,
         writtenMembers: chain.writtenMembers,
+        definedMembers: chain.definedMembers,
         writtenMemberTypes: chain.writtenMemberTypes,
       }),
       ...(columnCalls.length > 0 && { columnCalls }),
