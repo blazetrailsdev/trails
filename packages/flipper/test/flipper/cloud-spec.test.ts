@@ -124,8 +124,12 @@ describe("Flipper::Cloud", () => {
     const receiveNew = vi.mocked(Client).mockImplementation(function () {
       return instance;
     });
+    receiveNew.mockClear();
     Cloud.new({ token: "asdf", debugOutput: STDOUT });
-    expect(receiveNew).toHaveBeenCalledWith(expect.objectContaining({ debugOutput: STDOUT }));
+    expect(receiveNew).toHaveBeenCalled();
+    for (const [options] of receiveNew.mock.calls) {
+      expect(options).toEqual(expect.objectContaining({ debugOutput: STDOUT }));
+    }
   });
 
   it("can set read_timeout", () => {
@@ -133,8 +137,12 @@ describe("Flipper::Cloud", () => {
     const receiveNew = vi.mocked(Client).mockImplementation(function () {
       return instance;
     });
+    receiveNew.mockClear();
     Cloud.new({ token: "asdf", readTimeout: 1 });
-    expect(receiveNew).toHaveBeenCalledWith(expect.objectContaining({ readTimeout: 1 }));
+    expect(receiveNew).toHaveBeenCalled();
+    for (const [options] of receiveNew.mock.calls) {
+      expect(options).toEqual(expect.objectContaining({ readTimeout: 1 }));
+    }
   });
 
   it("can set open_timeout", () => {
@@ -142,8 +150,12 @@ describe("Flipper::Cloud", () => {
     const receiveNew = vi.mocked(Client).mockImplementation(function () {
       return instance;
     });
+    receiveNew.mockClear();
     Cloud.new({ token: "asdf", openTimeout: 1 });
-    expect(receiveNew).toHaveBeenCalledWith(expect.objectContaining({ openTimeout: 1 }));
+    expect(receiveNew).toHaveBeenCalled();
+    for (const [options] of receiveNew.mock.calls) {
+      expect(options).toEqual(expect.objectContaining({ openTimeout: 1 }));
+    }
   });
 
   it("can set write_timeout", () => {
@@ -151,8 +163,12 @@ describe("Flipper::Cloud", () => {
     const receiveNew = vi.mocked(Client).mockImplementation(function () {
       return instance;
     });
+    receiveNew.mockClear();
     Cloud.new({ token: "asdf", openTimeout: 1 });
-    expect(receiveNew).toHaveBeenCalledWith(expect.objectContaining({ openTimeout: 1 }));
+    expect(receiveNew).toHaveBeenCalled();
+    for (const [options] of receiveNew.mock.calls) {
+      expect(options).toEqual(expect.objectContaining({ openTimeout: 1 }));
+    }
   });
 
   it("can import", async () => {
