@@ -30,6 +30,8 @@ export function tsePosition(
   const { line, genCol, srcCol } = segments[i];
   const next = segments[i + 1];
   const character = srcCol + Math.max(0, position.character - genCol);
-  if (next?.line === line) return { line, character: Math.min(character, next.srcCol) };
+  if (next?.line === line) {
+    return { line, character: Math.max(srcCol, Math.min(character, next.srcCol)) };
+  }
   return { line, character: i > 0 ? srcCol : character };
 }

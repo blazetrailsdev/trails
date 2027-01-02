@@ -126,15 +126,12 @@ class TestApp {
   routes(): FinisherRoutes {
     return this._routes;
   }
-  afterClassUnload: Array<() => unknown> = [];
   toRun: Array<(this: FinisherReloaderInstance) => unknown> = [];
-  toComplete: Array<(this: FinisherReloaderInstance) => unknown> = [];
   reloader: FinisherReloader = {
     check: () => false,
-    afterClassUnload: (block) => this.afterClassUnload.push(block),
     toPrepare: (block) => this.toPrepared.push(block),
-    toRun: (block) => this.toRun.push(block),
-    toComplete: (block) => this.toComplete.push(block),
+    toRun: (...args: unknown[]) =>
+      this.toRun.push(args.find((arg) => typeof arg === "function") as (typeof this.toRun)[0]),
     prepareBang: () => {
       this.calls.push("prepare!");
     },
@@ -153,6 +150,7 @@ class TestApp {
 include(TestApp, Initializable);
 
 async function run(app: TestApp, name: string): Promise<void> {
+  if (name === "eager_load!") await app.autoloaders.main.setup();
   await app.initializers.find((i) => i.name === name)!.run();
 }
 
@@ -312,7 +310,7 @@ describe("Finisher", () => {
     onLoad("after_routes_loaded", (target) => seen.push(target));
     let locked = false;
     const instance: FinisherReloaderInstance = {
-      requireUnloadLockBang: () => {
+      requireUnloadLockBang: async () => {
         locked = true;
       },
       classUnloadBang: (block) => block?.(),
@@ -329,11 +327,11 @@ describe("Finisher", () => {
     resetLoadHooks();
   });
 
-  it("eager_load! registers no after_class_unload block when reloading is disabled", async () => {
+  it("eager_load! registers no to_prepare block when reloading is disabled", async () => {
     const app = new TestApp();
     app.config.eagerLoad = true;
     await run(app, "eager_load!");
-    expect(app.afterClassUnload).toEqual([]);
+    expect(app.toPrepared).toEqual([]);
   });
 
   it("eager_load! loads every Zeitwerk loader and Trails before the namespaces", async () => {
@@ -353,18 +351,6 @@ describe("Finisher", () => {
     app.config.eagerLoadNamespaces = [{ eagerLoadBang: () => seen.push("namespace") }];
     await run(app, "eager_load!");
     expect(seen).toEqual(["eager_load_all", "trails", "namespace"]);
-  });
-
-  it("eager_load! reloads the main autoloader after class unload when reloading is enabled", async () => {
-    const app = new TestApp();
-    app.config.eagerLoad = true;
-    app.config.isReloadingEnabled = () => true;
-    await run(app, "eager_load!");
-    expect(app.afterClassUnload).toHaveLength(1);
-
-    const eagerLoad = vi.spyOn(app.autoloaders.main, "eagerLoad").mockResolvedValue(undefined);
-    await app.afterClassUnload[0]();
-    expect(eagerLoad).toHaveBeenCalledOnce();
   });
 
   it("on_load runs Helpers.inherited for an autoloaded controller", async () => {
@@ -474,30 +460,77 @@ describe("Finisher", () => {
     resetLoadHooks();
   });
 
-  it("eager_load! eager loads the main autoloader after class unload whatever config.eagerLoad says", async () => {
+  it.each([true, false])(
+    "eager_load! eager loads the main autoloader at boot and last in to_prepare with eagerLoad %s",
+    async (eagerLoad) => {
+      const all = vi.spyOn(Loader, "eagerLoadAll").mockResolvedValue(undefined);
+      onTestFinished(() => all.mockRestore());
+      const app = new TestApp();
+      app.config.eagerLoad = eagerLoad;
+      app.config.isReloadingEnabled = () => true;
+      app.config.toPrepareBlocks.push(() => void app.calls.push("to_prepare"));
+      app.autoloaders.main.eagerLoad = async () => {
+        app.calls.push("eager_load");
+      };
+      await run(app, "add_to_prepare_blocks");
+      await run(app, "eager_load!");
+      expect(app.calls).toEqual(["eager_load"]);
+      expect(all).toHaveBeenCalledTimes(eagerLoad ? 1 : 0);
+
+      app.calls.length = 0;
+      for (const block of app.toPrepared) await (block as () => unknown)();
+      expect(app.calls).toEqual(["to_prepare", "eager_load"]);
+    },
+  );
+
+  it("eager_load! runs no eager load namespace when config.eagerLoad is false", async () => {
     const app = new TestApp();
-    app.config.isReloadingEnabled = () => true;
+    const seen: string[] = [];
+    app.config.eagerLoadNamespaces = [{ eagerLoadBang: () => seen.push("namespace") }];
+    app.autoloaders.main.eagerLoad = async () => {
+      seen.push("main");
+    };
+    await run(app, "eager_load!");
+    expect(seen).toEqual(["main"]);
+    expect(app.toPrepared).toEqual([]);
+  });
+
+  it("eager_load! loads the main autoloader before the before_eager_load hooks", async () => {
+    const app = new TestApp();
+    app.config.eagerLoad = true;
+    app.autoloaders.main.eagerLoad = async () => {
+      app.calls.push("eager_load");
+    };
+    onLoad("before_eager_load", () => {
+      app.calls.push("before_eager_load");
+    });
+    await run(app, "eager_load!");
+    expect(app.calls[0]).toBe("eager_load");
+    expect(app.calls).toContain("before_eager_load");
+  });
+
+  it("eager_load! loads nothing when config.deferBootEagerLoad is set", async () => {
+    const app = new TestApp();
+    app.config.deferBootEagerLoad = true;
     app.autoloaders.main.eagerLoad = async () => {
       app.calls.push("eager_load");
     };
     await run(app, "eager_load!");
-    expect(app.afterClassUnload).toHaveLength(1);
-    await app.afterClassUnload[0]();
-    expect(app.calls).toEqual(["eager_load"]);
+    expect(app.calls).toEqual([]);
   });
 
-  it("eager_load! registers no after_class_unload when reloading is disabled", async () => {
+  it("set_routes_reloader_hook draws the routes after a reload's to_prepare blocks", async () => {
     const app = new TestApp();
-    await run(app, "eager_load!");
-    expect(app.afterClassUnload).toEqual([]);
-  });
-
-  it("eager_load! is a no-op when config.eagerLoad is false", async () => {
-    const app = new TestApp();
-    const seen: string[] = [];
-    app.config.eagerLoadNamespaces = [{ eagerLoadBang: () => seen.push("namespace") }];
-    await run(app, "eager_load!");
-    expect(seen).toEqual([]);
+    const klass = class extends Reloader {};
+    const order: string[] = [];
+    klass.check = () => true;
+    klass.toPrepare(() => void order.push("prepare"));
+    app.reloader = klass as unknown as FinisherReloader;
+    app.routesReloader().execute = () => void order.push("routes");
+    await run(app, "set_routes_reloader_hook");
+    klass.toRun(() => void order.push("run"));
+    await klass.wrap(() => void order.push("request"));
+    expect(order).toEqual(["run", "prepare", "routes", "request"]);
   });
 
   it("finisher_hook runs the after_initialize load hooks", async () => {
@@ -526,6 +559,7 @@ describe("Finisher", () => {
       const file = `${tmp}/index.html.tse`;
       FileUtils.touch(file, { mtime: new Date(Date.now() - 10_000) });
       const watcher = new FileUpdateChecker([file], {}, () => {});
+      app.autoloaders.main._eagerLoaded = true;
       app.reloaders.push(watcher);
       app.reloader = class extends Reloader {} as unknown as FinisherReloader;
       await run(app, "set_clear_dependencies_hook");
@@ -544,6 +578,7 @@ describe("Finisher", () => {
       const file = `${tmp}/user.ts`;
       FileUtils.touch(file, { mtime: new Date(Date.now() - 10_000) });
       app.watchableFiles = [file];
+      app.autoloaders.main._eagerLoaded = true;
       const klass = class extends Reloader {};
       const order: string[] = [];
       klass.toRun(() => void order.push("view"));
@@ -576,7 +611,83 @@ describe("Finisher", () => {
       await run(app, "set_clear_dependencies_hook");
       expect(app.reloader.check()).toBe(true);
       expect(app.reloaders).toEqual([]);
-      expect(app.toComplete).toHaveLength(1);
+      expect(app.toRun).toHaveLength(1);
+    });
+
+    const reloadingApp = async (reloadClassesOnlyOnChange: boolean) => {
+      const app = new TestApp();
+      app.reloadingEnabled = true;
+      app.config.reloadClassesOnlyOnChange = reloadClassesOnlyOnChange;
+      const file = `${tmp}/user.ts`;
+      FileUtils.touch(file, { mtime: new Date(Date.now() - 10_000) });
+      app.watchableFiles = [file];
+      const { main } = app.autoloaders;
+      main.eagerLoad = async () => {
+        if (main._eagerLoaded) return;
+        await new Promise((resolve) => setTimeout(resolve, 3));
+        main._eagerLoaded = true;
+      };
+      const clear = vi.spyOn(Dependencies, "clear").mockImplementation(async () => {
+        main._eagerLoaded = false;
+      });
+      const tracker = vi.spyOn(DescendantsTracker, "clear").mockImplementation(() => {});
+      onTestFinished(() => {
+        clear.mockRestore();
+        tracker.mockRestore();
+      });
+      const executor = class extends Executor {};
+      executor.registerHook(InterlockHook, { outer: true });
+      const klass = class extends Reloader {};
+      klass.executor = executor;
+      app.reloader = klass as unknown as FinisherReloader;
+      await run(app, "eager_load!");
+      await run(app, "set_routes_reloader_hook");
+      app.reloaders.length = 0;
+      await run(app, "set_clear_dependencies_hook");
+      return { app, klass, main, file };
+    };
+
+    it.each([0, 2, 5, 10])(
+      "overlapping requests %sms apart find the constants loaded when reload_classes_only_on_change is false",
+      async (delay) => {
+        const { app, klass, main } = await reloadingApp(false);
+        const loaded: [string, boolean][] = [];
+        app.routesReloader().execute = () => void loaded.push(["routes", main._eagerLoaded]);
+        const request = (name: string) =>
+          new Thread(() =>
+            klass.wrap(async () => {
+              loaded.push([`${name} start`, main._eagerLoaded]);
+              await new Promise((resolve) => setTimeout(resolve, 5));
+              loaded.push([`${name} end`, main._eagerLoaded]);
+            }),
+          );
+        const first = request("first");
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        const second = request("second");
+        await first.join();
+        await second.join();
+        expect(loaded).toHaveLength(6);
+        expect(loaded.filter(([, isLoaded]) => !isLoaded)).toEqual([]);
+      },
+    );
+
+    it("reloads again on the request after a to_prepare block raised", async () => {
+      const { klass, main, file } = await reloadingApp(true);
+      let raises = true;
+      klass.toPrepare(
+        () => {
+          if (raises) throw new Error("bad");
+        },
+        { prepend: true },
+      );
+      expect(klass.check()).toBe(false);
+      FileUtils.touch(file);
+      await expect(klass.wrap(() => {})).rejects.toThrow("bad");
+      expect(main._eagerLoaded).toBe(false);
+
+      raises = false;
+      expect(await klass.wrap(() => main._eagerLoaded)).toBe(true);
+      expect(klass.check()).toBe(false);
     });
 
     it("never reloads when reloading is disabled", async () => {

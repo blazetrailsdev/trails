@@ -281,10 +281,8 @@ export function netBraceDepth(code: string, prior = ""): number {
 const FLOW_READ_RE =
   /(?<![\w$.])(?:(_layoutFor|contentFor|isContentFor|_|yield)\s*\(|yield(?![\w$]))/y;
 
-function ownYieldBodies(code: string, prior: string): Set<number> {
+function ownBodies({ mask, code, whole, groups }: Scanned, prior: string): Set<number> {
   const bodies = new Set<number>();
-  if (!/yield/.test(code)) return bodies;
-  const { mask, whole, groups } = scanned(code, prior);
   for (let i = 0; i < code.length; i++) {
     if (!mask[i] || code[i] !== "{") continue;
     if (/^(?:sync|generator)$/.test(opensFunction(whole, groups, prior.length + i) ?? "")) {
@@ -300,14 +298,58 @@ const MEMBER_MODIFIERS_RE =
 function memberHead(head: string, opened: Map<number, number>): string {
   let text = "";
   for (let at = head.length - 1; at >= 0 && !/[{}([,;]/.test(head[at]); at--) {
+    const types = /(?<!=)>$/.test(head.slice(0, at + 1)) ? typeArgumentsStart(head, at) : null;
     const open = opened.get(at);
-    text = (open === undefined ? head[at] : "()") + text;
-    at = open ?? at;
+    if (types === null) text = (open === undefined ? head[at] : "()") + text;
+    at = types ?? open ?? at;
   }
   return text;
 }
 
-function isPropertyName(read: Scanned, prior: string, at: number): boolean {
+const TYPE_NEXT_RE = /(?:[|&<,:([?]|=>|(?<![\w$.])(?:as|satisfies|extends|is|keyof|readonly))$/;
+
+const TYPE_ARGUMENTS_CLOSE_RE = /^[^;()]*(?<!=)>\s*\(/;
+
+function isTypeLiteral(code: string, opened: Map<number, number>, brace: number): boolean {
+  const before = code.slice(0, brace).trimEnd();
+  if (!TYPE_NEXT_RE.test(before)) return false;
+  if (/<$|[\w$]\s+is$/.test(before)) return true;
+  let isTyped = false;
+  let isSeparated = false;
+  let isValue = false;
+  let isArrow = false;
+  let depth = 0;
+  for (let at = before.length - 1; at >= 0; at--) {
+    const ch = code[at];
+    const open = opened.get(at);
+    if (open !== undefined) at = open;
+    else if (ch === "{") return isTypeLiteral(code, opened, at);
+    else if (ch === ">" && code[at - 1] !== "=") depth++;
+    else if (ch === ">") isArrow = true;
+    else if (ch === "<" && depth > 0) depth--;
+    else if (ch === "<") {
+      const close = [...opened].find(([, open]) => open === brace)?.[0] ?? brace;
+      if (isSeparated && TYPE_ARGUMENTS_CLOSE_RE.test(code.slice(close))) return true;
+      isSeparated = false;
+    } else if (ch === "(" || ch === "[") {
+      if (isTyped && !isValue) return true;
+      const head = code.slice(0, at);
+      const isCast = /(?<![\w$.])(?:as|satisfies)\s*$/.test(head);
+      if (ch === "(" && !isCast && CALLED_RE.test(head)) isValue = true;
+      isSeparated = false;
+    } else if (ch === "," && depth === 0) isSeparated = true;
+    else if (ch === ":" && isArrow && /\)\s*$/.test(code.slice(0, at))) isValue = true;
+    else if (ch === ":" && !isSeparated) isTyped = true;
+    else if (/^(?:&&|\|\||[;+*/%^!]|=(?!>)|\?(?!\s*:))/.test(code.slice(at, brace))) isValue = true;
+    else if (/(?<![\w$.])extends$/.test(code.slice(0, at + 1))) isTyped = isValue = false;
+    else if (/(?<![\w$.])(?:as|satisfies)$/.test(code.slice(0, at + 1))) {
+      if (!/^[\w$]/.test(code.slice(at + 1))) return !isSeparated && !isTyped && !isValue;
+    }
+  }
+  return false;
+}
+
+function propertyName(read: Scanned, prior: string, at: number): "name" | "shorthand" | null {
   const { closed, code, whole, groups, substitutions } = read;
   const rest = code.slice(at);
   const open = /^[\w$]+\s*\??\s*\(/.exec(rest);
@@ -315,20 +357,21 @@ function isPropertyName(read: Scanned, prior: string, at: number): boolean {
   const body = close === undefined ? "" : code.slice(close + 1);
   const isField = /^[\w$]+\s*(?:\??\s*:|=(?![=>]))/.test(rest);
   const isGeneric = /^[\w$]+\s*</.test(rest);
-  const isNamed = isField || isGeneric || /^[\w$]+\s*[,}]/.test(rest);
-  if (!isNamed && !/^\s*[:{]/.test(body)) return false;
+  const isShorthand = /^[\w$]+\s*[,}]/.test(rest);
   const head = whole.slice(0, prior.length + at);
   const before = memberHead(head, groups);
   const startsLine = /\n\s*$/.test(before) && !CONTINUES_AFTER_RE.test(before.trimEnd());
-  if (!startsLine && !MEMBER_MODIFIERS_RE.test(before)) return false;
+  if (!startsLine && !MEMBER_MODIFIERS_RE.test(before)) return null;
   const brace = enclosing(head, groups);
   const isSubstituted = [...substitutions].some(
     ([open, close]) => open < at && at < close && prior.length + open > brace,
   );
-  if (whole[brace] !== "{" || isSubstituted) return false;
-  if (isField || isObject(whole, groups, brace)) return true;
-  if (/^\s*:|^[^\S\n]*\{/.test(body)) return true;
-  return (isGeneric || body !== "") && classStart(whole, groups, brace) !== null;
+  if (whole[brace] !== "{" || isSubstituted) return null;
+  if (isField || isTypeLiteral(whole, groups, brace)) return "name";
+  if (!isGeneric && !isShorthand && !/^\s*[:{]/.test(body)) return null;
+  if (isObject(whole, groups, brace)) return isShorthand ? "shorthand" : "name";
+  if (/^\s*:|^[^\S\n]*\{/.test(body)) return "name";
+  return (isGeneric || body !== "") && classStart(whole, groups, brace) !== null ? "name" : null;
 }
 
 export function awaitFlowReads(
@@ -337,7 +380,7 @@ export function awaitFlowReads(
   read: Scanned = scanned(code, prior),
   start = 0,
   end = code.length,
-  bodies: Set<number> = ownYieldBodies(code, prior),
+  bodies: Set<number> = ownBodies(read, prior),
   isOwnYield = /yield/.test(code) && isInGenerator(prior),
 ): string {
   const { mask } = read;
@@ -360,10 +403,10 @@ export function awaitFlowReads(
     FLOW_READ_RE.lastIndex = i;
     const isRead = functionDepth === null && !(isOwnYield && code.startsWith("yield", i));
     const m = isRead ? FLOW_READ_RE.exec(code) : null;
-    if (m !== null && isPropertyName(read, prior, i)) {
+    const property = m === null ? null : propertyName(read, prior, i);
+    if (m !== null && property !== null) {
       const name = m[1] ?? m[0];
-      const isShorthand = /^\s*[,}]/.test(read.code.slice(i + name.length));
-      out += isShorthand ? `${name}: (await ${name})` : name;
+      out += property === "shorthand" ? `${name}: (await ${name})` : name;
       i += name.length;
       continue;
     }
@@ -2723,7 +2766,7 @@ function sectionCalls(value: string, prior: string): string {
   return value.replace(/(?<![\w$.])yield(?=\s*\()/g, (word, at: number) =>
     mask[at] &&
     !isInGenerator(whole.slice(0, prior.length + at)) &&
-    !isPropertyName(read, prior, at)
+    propertyName(read, prior, at) === null
       ? "_"
       : word,
   );

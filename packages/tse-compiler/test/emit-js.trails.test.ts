@@ -1649,6 +1649,108 @@ describe("a layout yield in an output tag", () => {
     );
   });
 
+  it("keeps the name of a type literal's member, with or without a type", () => {
+    for (const tag of [
+      "nope as { yield<T>(): T }",
+      "nope as { yield() }",
+      "nope as { yield }",
+      "nope as { yield; a }",
+      "nope as {\n yield\n a: 1 }",
+      "nope as { contentFor(a) }",
+      "nope as { a: 1; b: { yield } }",
+      "nope as A | { yield }",
+      "nope as Map<string, { yield }>",
+      "nope as [A, { yield }]",
+      "nope as ({ yield })",
+      "nope as () => { yield }",
+      "nope as { f(a: { yield }): void }",
+      "nope satisfies { yield }",
+      "take<{ yield }>(nope)",
+      "take((a?: { yield }) => a)",
+      "take((a: () => { yield }) => a)",
+      "take<B, { yield }>({ a })",
+      "take<B, { yield }, D>(a)",
+      "take<B, { yield() }>(a)",
+      "take<B, { a: new () => C; b: (c: D) => E; yield }>(a)",
+      "take<B, { a: keyof (C | D); yield }>(a)",
+      "take<B, { a: readonly (C | D)[]; yield }>(a)",
+      "take<B, { contentFor(a) }>(a)",
+      "take<B, { a: { yield() } }>(a)",
+      "new Map<string, { yield }>()",
+      "nope as C extends D ? { yield } : E",
+      "nope as C extends D ? E : { yield }",
+      "(a): a is { yield } => a",
+    ]) {
+      expect(emitted(`<%= ${tag} %>`)).toBe(tag);
+    }
+    for (const [tag, value] of [
+      ["take(a as B, { yield })", "take(a as B, { yield: (await yield) })"],
+      ["a as B || { yield }", "a as B || { yield: (await yield) }"],
+      ["(a as B)({ yield })", "(a as B)({ yield: (await yield) })"],
+      ["a as B ? { yield } : c", "a as B ? { yield: (await yield) } : c"],
+      ["take(a < b, { yield }, c > d)", "take(a < b, { yield: (await yield) }, c > d)"],
+      ["a ? b as C : { yield }", "a ? b as C : { yield: (await yield) }"],
+      ["take(a ? b as C : { yield })", "take(a ? b as C : { yield: (await yield) })"],
+      ["take(a ? b satisfies C : { yield })", "take(a ? b satisfies C : { yield: (await yield) })"],
+      ["take(a ? b as C : { f: { yield } })", "take(a ? b as C : { f: { yield: (await yield) } })"],
+      ["take({ a: b as C, d: { yield } })", "take({ a: b as C, d: { yield: (await yield) } })"],
+      [
+        "take(a ? { yield } : { yield })",
+        "take(a ? { yield: (await yield) } : { yield: (await yield) })",
+      ],
+      [
+        'take(async (): Promise<void> => { yield("a") })',
+        'take(async (): Promise<void> => { _("a") })',
+      ],
+      [
+        'take((): B => ({ c: f({ yield: 1 }), d: { a: yield("a") } }))',
+        'take((): B => ({ c: f({ yield: 1 }), d: { a: _("a") } }))',
+      ],
+      ["take(a < b, { yield })", "take(a < b, { yield: (await yield) })"],
+    ]) {
+      expect(emitted(`<%= ${tag} %>`)).toBe(value);
+    }
+    for (const body of ['if (c) { contentFor("x") }', 'for (const d of c) { contentFor("x") }']) {
+      expect(code(`<% const a = b as B\n ${body} %>`)).toContain('{ (await contentFor("x")) }');
+    }
+  });
+
+  it("keeps a member's name after a decorator with type arguments", () => {
+    for (const tag of [
+      "new (class { @dec<string>() contentFor(a) {} })()",
+      "new (class { @dec<string>() yield() {} })()",
+      "new (class { @dec<string, { a: 1 }>() static yield() {} })()",
+      "new (class { @dec<() => void>(1) yield = 1 })()",
+    ]) {
+      expect(emitted(`<%= ${tag} %>`)).toBe(tag);
+    }
+  });
+
+  it("keeps a flow read in a synchronous method as written", () => {
+    for (const [tag, value] of [
+      ['take({ foo() { return contentFor("x") } })', 'take({ foo() { return contentFor("x") } })'],
+      [
+        'new (class { foo() { return contentFor("x") } })()',
+        'new (class { foo() { return contentFor("x") } })()',
+      ],
+      [
+        'new (class { get foo(): string { return contentFor("x") } })()',
+        'new (class { get foo(): string { return contentFor("x") } })()',
+      ],
+      ['take({ foo() {}, a: contentFor("x") })', 'take({ foo() {}, a: (await contentFor("x")) })'],
+      [
+        'take({ async foo() { return contentFor("x") } })',
+        'take({ async foo() { return (await contentFor("x")) } })',
+      ],
+      [
+        'take({ foo() { return contentFor("x") } }, contentFor("y"))',
+        'take({ foo() { return contentFor("x") } }, (await contentFor("y")))',
+      ],
+    ]) {
+      expect(emitted(`<%= ${tag} %>`)).toBe(value);
+    }
+  });
+
   it("calls the layout's block for each section in a synchronous function", () => {
     for (const [tag, emitted] of [
       ['yield("a") + yield("b")', '_("a") + _("b")'],

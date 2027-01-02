@@ -143,6 +143,7 @@ export class BuildCommand extends Base {
     const { main } = Trails.application.autoloaders;
     await main.setup();
     try {
+      await Trails.application.reloader.prepareBang();
       await main.eagerLoad();
       for (const [file, cpath] of Object.entries(await main.allExpectedCpaths())) {
         const klass = safeConstantize(cpath) as typeof ActiveRecordBase | null;

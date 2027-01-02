@@ -146,19 +146,46 @@ RFC 0213 reversed the "no autoloader" ruling: Zeitwerk is vendored and ported,
 and `Trails.autoloaders` holds `main` and `once`
 (`railties/lib/rails/autoloaders.rb`). The directory scan is gone.
 
-**Boot order.** Lookup is synchronous and a load is not, so `setup_main_autoloader`
-and `setup_once_autoloader` each end with an awaited `eagerLoad`, whatever
-`config.eager_load` says. `config.eager_load` keeps its Rails meaning for the
-`eager_load!` initializer (`railties/lib/rails/application/finisher.rb:76-90`).
+**Boot order.** Lookup is synchronous and a load is not, so `setup_once_autoloader`
+ends with an awaited `eagerLoad`, and the `eager_load!` initializer eager loads
+the main loader, whatever `config.eager_load` says. `config.eager_load` keeps its
+Rails meaning for the rest of `eager_load!`
+(`vendor/rails/v8.1.4.1/railties/lib/rails/application/finisher.rb:76-90`). The
+load comes before the `before_eager_load` hooks, because Devise's hook draws the
+routes, which read app constants synchronously.
 Reading a constant under a `do_not_eager_load` path raises `NameError` until
-`await loader.loadFile(path)` runs. For the same reason, `eager_load!`'s
-`after_class_unload` hook sits outside Rails' `config.eager_load` guard
-(`finisher.rb:83-87`), so a reload eager loads whatever that setting says
-(RFC 0213 § "Reload").
+`await loader.loadFile(path)` runs.
+
+**`to_prepare` blocks run before the app's files load**, as in Rails, where
+`setup_main_autoloader` loads nothing and `run_prepare_callbacks` comes before
+`eager_load!` (`finisher.rb:46`, `:72-81`). A block may therefore patch an engine's
+class before an app class extends it. A block that looks up an app constant awaits
+the load itself, with `rbAutoloadLoad` or `eagerLoadDir`; a synchronous `constGet`
+of it raises `NameError`. Ruled by the operator on 2027-01-01. Four consequences
+follow on a reload, which keeps boot's order (unload, prepare, load, routes):
+
+- `eager_load!` registers the main loader's `eagerLoad` as the last `to_prepare`
+  block, where Rails registers `after_class_unload` under `config.eager_load`
+  (`finisher.rb:83-87`). An `after_class_unload` or `to_run` block runs before the
+  constants are back.
+- `set_routes_reloader_hook`'s `to_run` block is an `after` one that runs after the
+  `to_prepare` blocks, because a routes file reads app constants synchronously.
+- With `config.reload_classes_only_on_change` off, the unload is the first `to_run`
+  block too, where Rails unloads in `to_complete` (`finisher.rb:216-218`). Rails
+  autoloads the next reference; here an unload between two requests would leave an
+  overlapping one with no constants.
+- `reloader.check` also answers true while the main loader is not eager loaded. A
+  reload whose `to_prepare` block or app file raised is therefore run again by the
+  next request, where Rails would autoload.
+
+The reloader holds the unload lock until all four steps are done, as
+`Reloader#run!` does, so no other request runs while the constants are unloaded.
+`trails build` loads the app a second time for its table name prefixes, and runs
+the `to_prepare` blocks before that load as well.
 
 The forced eager load stays, ruled by the operator on 2026-12-09 (RFC 0286
 open question 2, option (a)); the main loader's one exception is `config.deferBootEagerLoad`,
-which `zeitwerk:check` sets (`finisher.ts:121`, `tasks/zeitwerk.ts:31`).
+which `zeitwerk:check` sets (`tasks/zeitwerk.ts:31`).
 Measured, it is about 50 ms of a twitter-clone test file's boot and about 0.4 s
 of trailmap's (RFC 0286 § "`config.eager_load`"), and loading only at awaited
 lookups would still leave a synchronous `constGet` of an unloaded constant

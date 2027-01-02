@@ -94,12 +94,9 @@ export class ExecutionWrapper {
     }
 
     const instance = new this();
-    let success = null;
-    let deferred = false;
     try {
       const ran = instance.runBang();
       if (isThenable(ran)) {
-        deferred = true;
         return Promise.resolve(ran).then(
           () => instance,
           async (error: unknown) => {
@@ -108,9 +105,10 @@ export class ExecutionWrapper {
           },
         );
       }
-      success = true;
-    } finally {
-      if (success == null && !deferred) instance.completeBang();
+    } catch (error) {
+      const completed = instance.completeBang();
+      if (!isThenable(completed)) throw error;
+      return Promise.resolve(completed).then(() => Promise.reject(error));
     }
     return instance;
   }

@@ -31,14 +31,12 @@ export class Dependencies {
 
   static _autoloadedTrackedClasses: Set<AnyClass> = new Set();
 
-  static autoloader: { reload(): Promise<void>; eagerLoad(): Promise<void> } | null = null;
+  static autoloader: { reload(): Promise<void> } | null = null;
 
-  /** @inventedArm eagerLoad — PERMANENT */
   static async clear(): Promise<void> {
     await this.unloadInterlock(async () => {
       this._autoloadedTrackedClasses.clear();
       await this.autoloader!.reload();
-      await this.autoloader!.eagerLoad();
     });
   }
 

@@ -8,6 +8,7 @@ import "@blazetrails/trailties/trailties/active-record";
 import "@blazetrails/controller-testing";
 
 import { Devise } from "@blazetrails/devise";
+import { rbAutoloadLoad } from "@blazetrails/ruby-compat/variable";
 
 export class Application extends TrailsApplication {
   static {
@@ -23,7 +24,8 @@ export class Application extends TrailsApplication {
 
     this.config.actionMailer.defaultUrlOptions = { host: "localhost", port: 3000 };
 
-    this.config.toPrepare(() => {
+    this.config.toPrepare(async () => {
+      await rbAutoloadLoad(Devise, "SessionsController");
       Devise.SessionsController!.layout("application");
     });
 
