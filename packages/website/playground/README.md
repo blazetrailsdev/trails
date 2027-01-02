@@ -159,7 +159,8 @@ The Devise gallery exercises:
   ahead into `public/vite-playground`, as it does for chat. In Chromium the smoke test also adds a
   [passkey](../../../examples/devise-gallery/README.md#passkeys) with a virtual authenticator, signs in
   with it, and removes it. Firefox and WebKit have no virtual one, so there it checks that the page opens
-  and the script loads
+  and the script loads. Checked by hand on 2027-01-01 in Safari 27.2 (22625.2.8.11.9) on macOS: a
+  passkey is created, and signs in alone, both in the preview and in a new tab
 - **Accounts**: sign-up, confirmation, sign-in, password reset, locking and timeouts, on
   [one page](../../../examples/devise-gallery/README.md#the-classic-account). Others have
   [magic links](../../../examples/devise-gallery/README.md#magic-links),
