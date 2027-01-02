@@ -342,10 +342,10 @@ describe("IdentitiesTest", () => {
       const unlink = (id: unknown) => t.delete(`/everythings/identities/${id}`);
 
       await unlink(login.id);
-      expect(await page.flash("alert")).toContain("the only way in");
+      expect(await page.flash("alert")).toContain("no other way in");
       await ada.identities.createBang({ provider: "gone", uid: UID });
       await unlink(login.id);
-      expect(await page.flash("alert")).toContain("the only way in");
+      expect(await page.flash("alert")).toContain("no other way in");
 
       await ada.identities.createBang({ provider: "everything_developer", uid: ADA });
       await unlink(login.id);

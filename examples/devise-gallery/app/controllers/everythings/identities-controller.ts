@@ -53,7 +53,10 @@ export class IdentitiesController extends EverythingAccountController {
     });
     const message = isRemoved
       ? { notice: "That login no longer signs in to this account." }
-      : { alert: "That login is the only way in to this account. Set a password first." };
+      : {
+          alert:
+            "Nothing was unlinked: no other way in to this account would be left. Set a password first.",
+        };
     await this.redirectTo(this.everythingRootPath(), { ...message, flash });
   }
 
