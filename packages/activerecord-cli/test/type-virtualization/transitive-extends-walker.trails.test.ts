@@ -1073,7 +1073,22 @@ type W<T> = S; const s: W<Logs> = make(); s.f(Post);
 type P<T> = T | Logs; const s: P<any> = make(); s.f(Post);
 type In<T> = T | null; type Out<T> = In<T> | S; const s: Out<Logs> = make(); s.f(Post);
 type L = Logs | { f(k: any): void }; const s: L = make(); s.f(Post);
-const m: Map<string, { all: App[] }> = new Map(); m.set("a", { all: [make()] }); m.get("a")!.all[0].f(Post);`;
+const m: Map<string, { all: App[] }> = new Map(); m.set("a", { all: [make()] }); m.get("a")!.all[0].f(Post);
+interface I { f(k: any): void } type L = Logs | I; const s: L = make(); s.f(Post);
+interface I { f(k: any): void } type L = Logs | I; (make() as L).f(Post);
+interface I { f(k: any): void } type L = Logs | I; class H { s: L = make(); go() { this.s.f(Post); } } new H().go();
+interface I { f(k: any): void } type L = Logs | I; function go(s: L) { s.f(Post); } go(make());
+type L = Logs | Other; const s: L = make(); s.f(Post);
+interface I { f(k: any): void } type P<T> = T | I; const s: P<Logs> = make(); s.f(Post);
+interface I { f(k: any): void } const s: Logs | I = make(); s.f(Post);
+interface I { f(k: any): void } function go(s: Logs | I) { s.f(Post); } go(make());
+interface I { f(k: any): void } type L = Logs | I; const s: L = new S(); s.f(Post);
+interface I { f(k: any): void } type L = Logs | I; export function go(s: L) { s.f(Post); }
+type P<T> = T | { f(k: any): void }; const s: P<Logs> = make(); s.f(Post);
+type W<T> = any; const s: W<Logs> = make(); s.f(Post);
+type P<T> = T | Logs; const s: P<Logs | any> = make(); s.f(Post);
+type Q<T> = Promise<T>; async function g(): Q<App> { return make(); } (await g()).f(Post);
+type A<T> = T[]; const l: A<App> = make(); l[0].f(Post);`;
     test.each(linkedForms.split(/ ## |\n/))("%s in a linked file writes to one model", (write) => {
       expectOnlyPost(linkedApp(write, ""));
     });
@@ -1501,6 +1516,59 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
       [
         "an unread item of a list in an object in a typed Map",
         `const m: Map<string, { all: Logs[] }> = new Map(); m.set("a", { all: [make()] }); m.get("a")!.all[0].f(Post);`,
+      ],
+      [
+        "an instance typed by an alias of a class and an interface",
+        `interface I { f(k: any): void } type L = Logs | I; const s: L = new Logs(); s.f(Post);`,
+      ],
+      [
+        "an instance cast to an alias of a class and an interface",
+        `interface I { f(k: any): void } type L = Logs | I; (new Logs() as L).f(Post);`,
+      ],
+      [
+        "a field typed by an alias of a class and an interface",
+        `interface I { f(k: any): void } type L = Logs | I; class H { s: L = new Logs(); go() { this.s.f(Post); } } new H().go();`,
+      ],
+      [
+        "an instance passed to an alias of a class and an interface",
+        `interface I { f(k: any): void } type L = Logs | I; function go(s: L) { s.f(Post); } go(new Logs());`,
+      ],
+      [
+        "an instance typed by an alias of a class and an unread type",
+        `type L = Logs | Other; const s: L = new Logs(); s.f(Post);`,
+      ],
+      [
+        "an instance typed by a generic alias of an interface",
+        `interface I { f(k: any): void } type P<T> = T | I; const s: P<Logs> = new Logs(); s.f(Post);`,
+      ],
+      [
+        "an instance typed by a class or an interface",
+        `interface I { f(k: any): void } const s: Logs | I = new Logs(); s.f(Post);`,
+      ],
+      [
+        "an instance passed to a class or an interface",
+        `interface I { f(k: any): void } function go(s: Logs | I) { s.f(Post); } go(new Logs());`,
+      ],
+      ["a generic alias of a list", `type A<T> = T[]; const l: A<Logs> = make(); l[0].f(Post);`],
+      [
+        "a generic alias of a readonly list",
+        `type A<T> = readonly T[]; const l: A<Logs> = make(); l[0].f(Post);`,
+      ],
+      [
+        "a generic alias of a promise",
+        `type Q<T> = Promise<T>; async function g(): Q<Logs> { return make(); } (await g()).f(Post);`,
+      ],
+      [
+        "a generic alias of a Map",
+        `type M<T> = Map<string, T>; const m: M<Logs> = make(); m.get("a")!.f(Post);`,
+      ],
+      [
+        "a generic alias of an object",
+        `type B<T> = { v: T }; const b: B<Logs> = { v: new Logs() }; b.v.f(Post);`,
+      ],
+      [
+        "an alias that names itself",
+        `type N<T> = Promise<T | N<T>>; const s: Logs | N<Logs> = new Logs(); s.f(Post);`,
       ],
       ["a static field a third file reads", `Fills.add(Post.x);`, `Fills.get().join();`],
     ])("%s in a linked file that only reads changes no column", (_, write, third = "") => {

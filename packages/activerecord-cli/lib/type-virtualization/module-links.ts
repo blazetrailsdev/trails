@@ -491,7 +491,8 @@ function valuesRead(
     const types = typesIn(type, link);
     const isParameter = declaration.kind === ts.SyntaxKind.Parameter;
     if (isParameter && isFunction(declaration.parent)) items.push(...passedBack(declaration));
-    const isPassed = isParameter && items.length === 0 && instanceClasses(types, link).length === 0;
+    const isTyped = types.length > 0 && !types.some((own) => isUnread(own, link));
+    const isPassed = isParameter && items.length === 0 && !isTyped;
     const passed = isPassed ? passedTo(declaration as ts.ParameterDeclaration, link) : undefined;
     const values = [...(initializer ? [initializer] : []), ...written.map(({ value }) => value)];
     const isOpen = (isPassed && !passed) || written.some((w) => w.taken);
@@ -855,8 +856,13 @@ function fieldsNamed(
 }
 
 function typesIn(type: ts.Node | undefined, link: Link): ts.TypeReferenceNode[] {
-  const references = type ? nodesIn(type).filter(ts.isTypeReferenceNode) : [];
-  return references.flatMap((reference) => expanded(reference, link) ?? [reference]);
+  const references: ts.TypeReferenceNode[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isTypeReferenceNode(node)) references.push(...(expanded(node, link) ?? [node]));
+    else node.forEachChild(visit);
+  };
+  if (type) visit(type);
+  return references;
 }
 
 type Expanded = ts.TypeReferenceNode[] | undefined;
@@ -869,22 +875,38 @@ function expanded(
 ): Expanded {
   const kind = ts.SyntaxKind[type.kind];
   const expand = (own: ts.Node): Expanded => expanded(own, link, given, around);
-  if (kind === "ParenthesizedType") return expand((type as ts.ParenthesizedTypeNode).type);
-  if (kind === "UnionType") {
-    const members = (type as ts.UnionTypeNode).types.map(expand);
+  const expandAll = (types: readonly ts.Node[]): Expanded => {
+    const members = types.map(expand);
     return members.every((own) => own !== undefined) ? members.flat() : undefined;
-  }
+  };
+  const { types, elements, elementType } = type as Partial<ts.UnionTypeNode> &
+    Partial<ts.TupleTypeNode> &
+    Partial<ts.ArrayTypeNode>;
+  if (kind === "ParenthesizedType" || /^readonly\b/.test(type.getText()))
+    return expand((type as ts.ParenthesizedTypeNode).type);
+  if (kind === "UnionType") return expandAll(types!);
+  if (kind === "ArrayType") return expand(elementType!);
+  if (kind === "TupleType") return expandAll(elements!);
   if (PRIMITIVE_TYPE.test(kind)) return [];
   if (!ts.isTypeReferenceNode(type)) return undefined;
   const { typeName, typeArguments = [] } = type;
   if (given.has(typeName.getText())) return given.get(typeName.getText());
-  const alias = typeNamed(typeName, link) as Partial<ts.TypeAliasDeclaration> | undefined;
-  if (!alias?.type) return nodesIn(type).filter(ts.isTypeReferenceNode);
-  if (around.includes(alias.type)) return undefined;
   const taken = [...typeArguments].map(expand);
-  const names = [...(alias.typeParameters ?? [])].map(({ name }) => name.text);
-  const passed = new Map(names.map((name, i) => [name, taken[i]]));
-  return expanded(alias.type, link, passed, [...around, alias.type]);
+  const alias = typeNamed(typeName, link) as Partial<ts.TypeAliasDeclaration> | undefined;
+  if (alias?.type) {
+    if (around.includes(alias.type)) return undefined;
+    const names = [...(alias.typeParameters ?? [])].map(({ name }) => name.text);
+    const passed = new Map(names.map((name, i) => [name, taken[i]]));
+    return expanded(alias.type, link, passed, [...around, alias.type]);
+  }
+  const isGiven = (own: ts.TypeReferenceNode): boolean => given.has(own.typeName.getText());
+  const nested = taken.flatMap((own, i) => {
+    const written = nodesIn(typeArguments[i]).filter(ts.isTypeReferenceNode);
+    return own ?? written.filter((reference) => !isGiven(reference));
+  });
+  const isFilled = nodesIn(type).some((own) => ts.isTypeReferenceNode(own) && isGiven(own));
+  const isOfClass = nested.some((own) => classesNamed(own.typeName, link).length > 0);
+  return isFilled && isOfClass && !isCollectionType(type) ? nested : [type, ...nested];
 }
 
 function isClass(node: ts.Node): node is ClassNode {
@@ -955,9 +977,9 @@ function isUnread(value: ts.Node, link: Link): boolean {
 function typed(type: ts.Node | undefined, values: ts.Node[], link: Link): ts.Node[] {
   const types = typesIn(type, link);
   const read = values.filter((value) => !isUnread(value, link));
-  if (instanceClasses(types, link).length > 0) return [...types, ...read];
-  const isRead = read.length === values.length && !read.every(isNullish);
-  return isRead ? values : [...types, ...values];
+  if (read.length === values.length && !read.every(isNullish))
+    return [...types.filter((own) => instanceClasses([own], link).length > 0), ...values];
+  return [...types, ...(instanceClasses(types, link).length > 0 ? read : values)];
 }
 
 function isNullish(value: ts.Node): boolean {
