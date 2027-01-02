@@ -45,8 +45,9 @@ describe("Flipper::Cloud::Middleware", () => {
     expect(await flipper.isEnabled("search")).toBe(true);
   });
 
-  it("takes a shorter signatureTolerance, and null for none", async () => {
+  it("rejects a signature older than signatureTolerance, and takes null for none", async () => {
     const sync = stubRequest("GET", SYNC, { body: SYNCED });
+    expect((await post({ age: 301 })).status).toBe(400);
     expect((await post({ age: 30 }, { signatureTolerance: 10 })).status).toBe(400);
     expect(sync).not.toHaveBeenCalled();
     expect((await post({ age: 30 })).status).toBe(200);
