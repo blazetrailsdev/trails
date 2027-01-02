@@ -265,6 +265,33 @@ describe("an async subscriber", () => {
   });
 });
 
+describe("a synchronous ExecutionWrapper.wrap whose report rejects", () => {
+  it("still completes, then raises the subscriber's error", async () => {
+    const log: string[] = [];
+    const reporter = new ErrorReporter({
+      async report() {
+        log.push("report");
+        throw new TypeError("subscriber failed");
+      },
+    });
+    class Wrapper extends ExecutionWrapper {
+      static override errorReporter() {
+        return reporter;
+      }
+    }
+    Wrapper.toComplete(() => {
+      log.push("complete");
+    });
+
+    await expect(
+      Wrapper.wrap(() => {
+        throw new Error("Oops");
+      }),
+    ).rejects.toThrow("subscriber failed");
+    expect(log).toEqual(["report", "complete"]);
+  });
+});
+
 describe("a synchronous caller with an async subscriber", () => {
   afterEach(() => {
     vi.restoreAllMocks();
