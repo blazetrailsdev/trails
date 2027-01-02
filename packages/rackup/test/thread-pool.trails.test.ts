@@ -173,6 +173,18 @@ describe("Node thread pool", () => {
     expect(node.stats()).toMatchObject({ backlog: 0, running: 0, backlogMax: 0 });
   });
 
+  it("closes a client whose headers stop arriving, and keeps an idle one that was answered", async () => {
+    const url = await run(app, { firstDataTimeout: 0.2 });
+    const clients = ["", "GET /pl", "GET / HTTP/1.1\r\nHost: x\r\n\r\n"].map((sent) => {
+      const client = connect(Number(new URL(url).port), "127.0.0.1").resume();
+      client.write(sent);
+      return client;
+    });
+    await rbFSleep(0.5);
+    expect(clients.map((client) => client.destroyed)).toEqual([true, true, false]);
+    clients[2].destroy();
+  });
+
   it("gives up a request whose body stops arriving, and answers one that goes on", async () => {
     const url = await run(async (env) => [200, {}, [env["PATH_INFO"] as string]], {
       firstDataTimeout: 0.3,

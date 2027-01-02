@@ -505,7 +505,7 @@ export class Node {
     const server = http.createServer((req, res) => {
       const socket = req.socket as HttpSocket;
       outstanding.set(socket, (outstanding.get(socket) ?? 0) + 1);
-      if (!server.listening) socket.setTimeout?.(0);
+      socket.setTimeout?.(0);
       res.on("close", () => {
         const count = outstanding.get(socket)! - 1;
         if (!socket.destroyed) outstanding.set(socket, count);
@@ -530,12 +530,15 @@ export class Node {
     server.headersTimeout = server.keepAliveTimeout + 1000;
     server.on("connection", (socket) => {
       outstanding.set(socket, 0);
+      socket.setTimeout?.(Math.max(handler.firstDataTimeout * 1000, 1));
       socket.on("close", () => {
         outstanding.delete(socket);
       });
     });
     server.on("upgrade", (req, socket, head) => {
-      outstanding.set(req.socket as HttpSocket, 1);
+      const tcp = req.socket as HttpSocket;
+      outstanding.set(tcp, 1);
+      tcp.setTimeout?.(0);
       handler.upgrade(req, socket, head).catch((error: unknown) => {
         stderr.write(
           `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
@@ -693,9 +696,9 @@ export class Node {
   /** @noRailsEquivalent PERMANENT */
   service(req: HttpRequest, res: HttpResponse): Promise<void> {
     return this._process(res.socket ?? null, async (): Promise<void> => {
-      this.#requestsCount += 1;
       const input = await readBody(req, res, this);
       if (input === null) return;
+      this.#requestsCount += 1;
       const env = await this.requestEnv(req, new StringIO(input));
       const socket = res.socket;
       const thread = Thread.current();
@@ -784,20 +787,22 @@ export class Node {
       socket.destroy();
     };
     const onTimeout = (): void => {
+      if (tcp.writableEnded) return;
       socket.write(responseHead(408, { "content-length": "0" }));
       tcp.destroySoon();
     };
     socket.on("error", discard);
-    return this._process(socket, async (): Promise<void> => {
+    return this._process(tcp, async (): Promise<void> => {
       if (socket.destroyed) return;
       let hijacked = false;
+      let finished = false;
       let started = false;
       const thread = Thread.current();
       let io: TCPSocket | undefined;
       const release = (): void => {
         hijacked = true;
-        hijackedSockets.set(socket, thread);
-        unhijacked.delete(socket);
+        hijackedSockets.set(tcp, thread);
+        unhijacked.delete(tcp);
         if (halting) {
           socket.destroy();
           thread.kill();
@@ -806,19 +811,19 @@ export class Node {
         socket.removeListener("error", discard);
         io ??= new TCPSocket(socket);
       };
-      unhijacked.set(socket, thread);
-      socket.on("close", () => {
-        unhijacked.delete(socket);
+      unhijacked.set(tcp, thread);
+      tcp.on("close", () => {
+        unhijacked.delete(tcp);
       });
 
       try {
-        this.#requestsCount += 1;
         const length = Number(header(req, "content-length") ?? 0);
         let input: string | Uint8Array = "";
         if (!(length > 0)) {
           if (head.length > 0) socket.unshift(head);
         } else {
           if (length > MAX_BODY_SIZE) throw new Error("Request body too large");
+          req.setTimeout?.(Math.max(this.firstDataTimeout * 1000, 1), onTimeout);
           tcp.setTimeout?.(Math.max(this.firstDataTimeout * 1000, 1), onTimeout);
           const parsed: Uint8Array[] = [];
           await new Promise<void>((resolve, reject) => {
@@ -876,6 +881,8 @@ export class Node {
           tcp.setTimeout?.(0, onTimeout);
           input = bodyBytes;
         }
+        finished = true;
+        this.#requestsCount += 1;
         const env = await this.requestEnv(req, new StringIO(input));
         env[RACK_IS_HIJACK] = true;
         env[RACK_HIJACK] = (): TCPSocket => {
@@ -911,6 +918,7 @@ export class Node {
         }
       } catch (error) {
         if (!thread.isAlive()) return;
+        if (!finished && error instanceof EOFError) return void tcp.destroySoon();
         stderr.write(
           `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
         );

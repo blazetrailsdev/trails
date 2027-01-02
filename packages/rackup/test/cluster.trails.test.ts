@@ -31,7 +31,7 @@ async function until(check: () => boolean): Promise<void> {
 }
 
 function livePids(cluster: Cluster): number[] {
-  return cluster.workers.map((worker) => worker.pid);
+  return cluster.workers.map((worker) => worker.pid!);
 }
 
 describe("Cluster", () => {
@@ -223,7 +223,7 @@ describe("Cluster", () => {
       await cluster.stop();
       await running;
       await restarting;
-      expect(() => Process.kill(0, old.pid)).toThrow();
+      expect(() => Process.kill(0, old.pid!)).toThrow();
     } finally {
       setEnv("CLUSTER_WORKER_NEVER_LISTENS", undefined);
     }

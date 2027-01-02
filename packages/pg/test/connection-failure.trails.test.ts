@@ -893,7 +893,7 @@ describe("PG::Connection target_session_attrs and load_balance_hosts", () => {
         in_hot_standby: "on",
         default_transaction_read_only: "off",
         server_version: "9.6.1",
-        standard_conforming_strings: "off",
+        standard_conforming_strings: "on",
       }),
     );
     const primary = await serve(PRIMARY);
@@ -908,7 +908,8 @@ describe("PG::Connection target_session_attrs and load_balance_hosts", () => {
     await expect.poll(() => conn.connectPoll()).toBe(PG.PGRES_POLLING_OK);
     const reported = { in_hot_standby: "off", default_transaction_read_only: "off" };
     expect([conn.parameterStatuses, conn.sversion]).toEqual([reported, 0]);
-    expect(conn.escapeString("\\")).toBe("\\");
+    expect(conn.escapeString("\\")).toBe("\\\\");
+    expect(conn.escapeBytea("a")).toBe("\\\\x61");
 
     first.emit("parameterStatus", { parameterName: "server_version", parameterValue: "9.6.1" });
     first.emit("readyForQuery", { status: "T" });

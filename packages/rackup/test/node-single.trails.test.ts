@@ -221,6 +221,46 @@ describe("Node.run without workers", () => {
     10_000,
   );
 
+  it("closes a hijacked upgrade whose body arrived after its headers", async () => {
+    const { child, port, exited, output } = await boot();
+    const socket = connect(port, "127.0.0.1").on("error", () => {});
+    try {
+      socket.write(
+        "GET / HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: probe\r\n" +
+          "Content-Length: 5\r\n\r\nhe",
+      );
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      socket.write("llo");
+      await once(socket, "data");
+      child.kill("SIGTERM");
+      expect(await exited).toBe(0);
+      expect(output()).toContain("after_stopped");
+    } finally {
+      socket.destroy();
+      child.kill("SIGKILL");
+    }
+  }, 10_000);
+
+  it("gives up an upgrade whose body stops arriving without logging an error", async () => {
+    const { child, port, output } = await boot({ FIRST_DATA_TIMEOUT: "1" });
+    const socket = connect(port, "127.0.0.1").on("error", () => {});
+    try {
+      let received = "";
+      socket.on("data", (chunk: Buffer) => (received += chunk.toString()));
+      socket.write(
+        "GET / HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: probe\r\n" +
+          "Content-Length: 5\r\n\r\nhe",
+      );
+      await once(socket, "close");
+      expect(received).toMatch(/^HTTP\/1.1 408 Request Timeout\r\n/);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(output()).not.toContain("EOFError");
+    } finally {
+      socket.destroy();
+      child.kill("SIGKILL");
+    }
+  }, 10_000);
+
   it("restarts with hijacked sockets open", async () => {
     const { child, port, listening } = await boot();
     try {

@@ -11,7 +11,7 @@ export class WorkerHandle {
   /** @noRailsEquivalent PERMANENT */
   readonly index: number;
   /** @noRailsEquivalent PERMANENT */
-  pid: number;
+  pid: number | null;
   /** @noRailsEquivalent PERMANENT */
   readonly phase: number;
   /** @noRailsEquivalent PERMANENT */
@@ -37,7 +37,7 @@ export class WorkerHandle {
   #workerMax: number[] = WORKER_MAX_KEYS.map(() => 0);
 
   /** @noRailsEquivalent PERMANENT */
-  constructor(idx: number, pid: number, phase: number, options: ClusterOptions) {
+  constructor(idx: number, pid: number | null, phase: number, options: ClusterOptions) {
     this.index = idx;
     this.pid = pid;
     this.phase = phase;
@@ -102,7 +102,7 @@ export class WorkerHandle {
       this.#firstTermSent ??= now;
     }
     try {
-      Process.kill(this.signal, this.pid);
+      if (this.pid !== null) Process.kill(this.signal, this.pid);
     } catch (error) {
       if (!(error instanceof Errno.ESRCH)) throw error;
     }

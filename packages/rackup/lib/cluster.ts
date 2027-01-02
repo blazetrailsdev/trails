@@ -39,7 +39,7 @@ export interface WorkerStats {
   /** @noRailsEquivalent PERMANENT */
   startedAt: string;
   /** @noRailsEquivalent PERMANENT */
-  pid: number;
+  pid: number | null;
   /** @noRailsEquivalent PERMANENT */
   index: number;
   /** @noRailsEquivalent PERMANENT */
@@ -245,7 +245,7 @@ export class Cluster {
   spawnWorker(index: number): WorkerHandle {
     let listened!: (value: boolean) => void;
     let exited!: () => void;
-    const worker = new WorkerHandle(index, 0, this.phase, this.options);
+    const worker = new WorkerHandle(index, null, this.phase, this.options);
     worker.listening = new Promise<boolean>((resolve) => (listened = resolve));
     worker.exited = new Promise<void>((resolve) => (exited = resolve));
     worker.pid = rbClusterFork(
