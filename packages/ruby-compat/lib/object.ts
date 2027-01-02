@@ -2546,14 +2546,6 @@ function regDesc(re: RegExp): string {
   return `/${re.source}/${opts}`;
 }
 
-function symbolKeys(hash: object): symbol[] {
-  return Object.getOwnPropertySymbols(hash).filter(
-    (key) =>
-      Object.prototype.propertyIsEnumerable.call(hash, key) &&
-      Symbol.keyFor(key)?.startsWith("@blazetrails/") === false,
-  );
-}
-
 /**
  * `inspect_hash` (`vendor/ruby/v3.3.11/hash.c:3459`) under the `rb_exec_recursive`
  * (`hash.c:3487`) its caller wraps it in: a hash already on the recursion
@@ -2571,7 +2563,14 @@ function inspectHash(
   const pairs: [unknown, unknown][] =
     hash instanceof Map
       ? [...hash.entries()]
-      : [...Object.keys(hash), ...symbolKeys(hash)].map((key) => [key, hash[key as string]]);
+      : [
+          ...Object.keys(hash),
+          ...Object.getOwnPropertySymbols(hash).filter(
+            (key) =>
+              Object.prototype.propertyIsEnumerable.call(hash, key) &&
+              Symbol.keyFor(key)?.startsWith("@blazetrails/") === false,
+          ),
+        ].map((key) => [key, hash[key as string]]);
   if (pairs.length === 0) return "{}";
   recursing.add(hash);
   try {
