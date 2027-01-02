@@ -31,6 +31,7 @@ export interface Article {
   isWillSaveChangeToStatus(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   statusChangeToBeSaved(): ["draft" | "published", "draft" | "published"] | null;
   statusInDatabase(): "draft" | "published";
+  id: string | number | bigint | null | undefined;
   constructor: typeof Article;
 }
 
@@ -38,9 +39,9 @@ export interface Article {
 Article.enum("status", { draft: 0, published: 1 });
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
-    draft<__Relation extends { _take?: Article | null; model: abstract new (...args: any[]) => Article }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
-    notDraft<__Relation extends { _take?: Article | null; model: abstract new (...args: any[]) => Article }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
-    published<__Relation extends { _take?: Article | null; model: abstract new (...args: any[]) => Article }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
-    notPublished<__Relation extends { _take?: Article | null; model: abstract new (...args: any[]) => Article }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    draft<__Relation extends { _take?: Article | { _retypes(): Article } | null; model: abstract new (...args: any[]) => Article | (import("@blazetrails/activerecord").Base & { _retypes(): Article }) }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    notDraft<__Relation extends { _take?: Article | { _retypes(): Article } | null; model: abstract new (...args: any[]) => Article | (import("@blazetrails/activerecord").Base & { _retypes(): Article }) }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    published<__Relation extends { _take?: Article | { _retypes(): Article } | null; model: abstract new (...args: any[]) => Article | (import("@blazetrails/activerecord").Base & { _retypes(): Article }) }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    notPublished<__Relation extends { _take?: Article | { _retypes(): Article } | null; model: abstract new (...args: any[]) => Article | (import("@blazetrails/activerecord").Base & { _retypes(): Article }) }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
   }
 }

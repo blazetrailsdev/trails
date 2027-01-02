@@ -89,12 +89,13 @@ export interface Account {
   set entryable(value: import("@blazetrails/activerecord").Base | null);
   get target(): import("@blazetrails/activerecord").Base | null | import("@blazetrails/activerecord").AssociationNotLoaded<import("@blazetrails/activerecord").Base | null, ".includes('target') in the controller, typed Preloaded<Account, 'target'>">;
   set target(value: import("@blazetrails/activerecord").Base | null);
+  id: string | number | bigint | null | undefined;
   constructor: typeof Account;
 }
 
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
-    messages<__Relation extends { _take?: Account | null; model: abstract new (...args: any[]) => Account }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
-    accessNoticeMessages<__Relation extends { _take?: Account | null; model: abstract new (...args: any[]) => Account }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    messages<__Relation extends { _take?: Account | { _retypes(): Account } | null; model: abstract new (...args: any[]) => Account | (import("@blazetrails/activerecord").Base & { _retypes(): Account }) }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    accessNoticeMessages<__Relation extends { _take?: Account | { _retypes(): Account } | null; model: abstract new (...args: any[]) => Account | (import("@blazetrails/activerecord").Base & { _retypes(): Account }) }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
   }
 }

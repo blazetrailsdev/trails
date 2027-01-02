@@ -324,7 +324,8 @@ describe("virtualize — state machines", () => {
       virtualize(model(body).replace("  static {", `  ${member}\n  static {`), "vehicle.ts").text;
     const declared = text(`declare static ${name}: () => Relation<Vehicle>;`);
     const count = (source: string): number =>
-      source.split(`${name}<__Relation extends { _take?: Vehicle | null;`).length - 1;
+      source.split(`${name}<__Relation extends { _take?: Vehicle | { _retypes(): Vehicle } | null;`)
+        .length - 1;
     expect(statics(declared).filter((n) => n === name)).toEqual([name]);
     expect(count(declared)).toBe(1);
     expect(count(text(`static ${name}() {}`))).toBe(0);
@@ -482,7 +483,7 @@ describe("virtualize — deltas", () => {
       "}\n";
     const { deltas } = virtualize(src, "post.ts");
     expect(deltas).toHaveLength(1);
-    expect(deltas[0].lineCount).toBe(38);
+    expect(deltas[0].lineCount).toBe(39);
   });
 
   test("no deltas when no class matches Base", () => {
@@ -1161,7 +1162,50 @@ describe("virtualize — deltas", () => {
       "}\n";
     const { text } = virtualize(src, "membership.ts", { attributesNullable: true });
     expect(text).toMatch(/get club_id\(\): string \| number \| bigint \| null \| undefined;/);
+    expect(text).toMatch(/set club_id\(value: string \| number \| bigint \| null \| undefined\);/);
     expect(text).toMatch(/get rank\(\): number \| null;/);
+  });
+
+  const KEY = "string | number | bigint | null | undefined";
+  const inherited = `[import("@blazetrails/activerecord").PrimaryKeyValue] extends [InstanceType<typeof Record>["id"]] ? ${KEY} : InstanceType<typeof Record>["id"]`;
+  test.each([
+    ["no schema", "class Post extends Base {}", {}, KEY],
+    ["an integer id of a legacy schema", "class Post extends Base {}", { id: "integer" }, KEY],
+    ["a table with no id", "class Post extends Base {}", { name: "string" }, undefined],
+    [
+      "an abstract class",
+      "class Post extends Base { static abstractClass = true; }",
+      {},
+      undefined,
+    ],
+    ["a named key", 'class Post extends Base { static primaryKey = "code"; }', {}, undefined],
+    [
+      "a composite key",
+      'class Post extends Base { static { this.primaryKey = ["a", "b"]; } }',
+      {},
+      undefined,
+    ],
+    [
+      "a date id",
+      'class Post extends Base { static { this.attribute("id", "date"); } }',
+      {},
+      "Temporal.PlainDate",
+    ],
+    ["a superclass", "class Post extends Record {}", {}, inherited],
+    [
+      "a superclass's named key",
+      'class Record extends Base { static { this.abstractClass = true; this.primaryKey = "code"; } }\nclass Post extends Record {}',
+      {},
+      undefined,
+    ],
+    ["a hand-written id", "class Post extends Base { declare id: string; }", {}, undefined],
+  ])("types the `id` of a model with %s", (_, src, posts, expected) => {
+    const { text } = virtualize(`${src}\n`, "post.ts", {
+      baseNames: ["Base", "Record"],
+      schemaColumnsByTable: Object.keys(posts).length > 0 ? { posts } : undefined,
+    });
+    const post = text.slice(text.indexOf("class Post"));
+    expect(/^ {2}id: (.*);$/m.exec(post)?.[1]).toBe(expected);
   });
 
   test("isKnownTarget omitted: every target is trusted verbatim", () => {

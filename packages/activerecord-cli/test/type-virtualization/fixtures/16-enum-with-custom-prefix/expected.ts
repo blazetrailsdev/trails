@@ -32,14 +32,15 @@ export interface Task {
   isWillSaveChangeToStatus(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   statusChangeToBeSaved(): ["low" | "high", "low" | "high"] | null;
   statusInDatabase(): "low" | "high";
+  id: string | number | bigint | null | undefined;
   constructor: typeof Task;
 }
 
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
-    tierLow<__Relation extends { _take?: Task | null; model: abstract new (...args: any[]) => Task }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
-    notTierLow<__Relation extends { _take?: Task | null; model: abstract new (...args: any[]) => Task }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
-    tierHigh<__Relation extends { _take?: Task | null; model: abstract new (...args: any[]) => Task }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
-    notTierHigh<__Relation extends { _take?: Task | null; model: abstract new (...args: any[]) => Task }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    tierLow<__Relation extends { _take?: Task | { _retypes(): Task } | null; model: abstract new (...args: any[]) => Task | (import("@blazetrails/activerecord").Base & { _retypes(): Task }) }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    notTierLow<__Relation extends { _take?: Task | { _retypes(): Task } | null; model: abstract new (...args: any[]) => Task | (import("@blazetrails/activerecord").Base & { _retypes(): Task }) }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    tierHigh<__Relation extends { _take?: Task | { _retypes(): Task } | null; model: abstract new (...args: any[]) => Task | (import("@blazetrails/activerecord").Base & { _retypes(): Task }) }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    notTierHigh<__Relation extends { _take?: Task | { _retypes(): Task } | null; model: abstract new (...args: any[]) => Task | (import("@blazetrails/activerecord").Base & { _retypes(): Task }) }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
   }
 }

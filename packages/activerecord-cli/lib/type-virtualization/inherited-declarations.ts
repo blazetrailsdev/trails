@@ -35,7 +35,7 @@ type SkipListKeys = "skipTimeZoneConversionForAttributes" | "mutatesInheritedLis
 export type SkippingAncestor = Pick<ClassInfo, "name" | SkipListKeys>;
 
 /** @noRailsEquivalent PERMANENT */
-export type AssociatingClass = Pick<ClassInfo, "name" | "fileName" | "tableName"> & {
+export type AssociatingClass = Pick<ClassInfo, "name" | "fileName" | "tableName" | "primaryKey"> & {
   calls: readonly AssociationCall[];
 };
 
@@ -95,6 +95,7 @@ export function inheritDeclarations(
         name: info.name,
         fileName: info.fileName,
         tableName: info.tableName,
+        primaryKey: info.primaryKey,
         calls: info.calls.filter(isAssociationCall),
       },
       ...(inherited?.associating ?? []),
@@ -142,11 +143,13 @@ export function declaresInheritedColumns(
   superKeys: ReadonlyMap<string, string>,
   textOf: (fileName: string) => string | undefined,
 ): boolean {
-  return [...superKeys.values()].some(
-    (key) =>
-      superKeys.has(key) &&
-      /\b(aliasAttribute|attribute|serialize|enum|belongsTo)\(/.test(
-        textOf(key.slice(0, key.lastIndexOf("#"))) ?? "",
+  return [...superKeys].some(
+    ([key, superKey]) =>
+      superKeys.has(superKey) &&
+      [key, superKey].some((klass) =>
+        /\b(aliasAttribute|attribute|serialize|enum|belongsTo)\(|\bprimaryKey\b/.test(
+          textOf(klass.slice(0, klass.lastIndexOf("#"))) ?? "",
+        ),
       ),
   );
 }
@@ -258,7 +261,6 @@ export function inheritedDeclarations(
     const chain = chainOf(key);
     const reflections = [...(ownOf(key)?.reflections ?? []), ...(chain.reflections ?? [])];
     const { ancestors = [], associating = [], columnCalls = [] } = chain;
-    const hasAssociations = associating.some(({ calls }) => calls.length > 0);
     const skips = [...(ownOf(key)?.ancestors ?? []), ...ancestors].some(
       (klass) => klass.skipTimeZoneConversionForAttributes,
     );
@@ -278,9 +280,8 @@ export function inheritedDeclarations(
     const above = {
       reflections,
       ancestors,
-      ...(hasAssociations && { associating }),
+      ...(associating.length > 0 && { associating, writtenMembers: chain.writtenMembers }),
       ...(columnCalls.length > 0 && { columnCalls }),
-      ...((hasAssociations || columnCalls.length > 0) && { writtenMembers: chain.writtenMembers }),
       ...(hasMacros && {
         superclasses: chain.superclasses,
         declaring: registered(declaredBy(key)),
@@ -288,7 +289,7 @@ export function inheritedDeclarations(
       }),
     };
     if (
-      reflections.length + columnCalls.length > 0 ||
+      reflections.length + associating.length > 0 ||
       includedCalls.length > 0 ||
       skips ||
       hasMacros

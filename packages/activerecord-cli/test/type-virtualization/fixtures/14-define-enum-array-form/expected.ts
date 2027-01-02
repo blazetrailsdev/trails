@@ -31,6 +31,7 @@ export interface Conversation {
   isWillSaveChangeToStatus(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   statusChangeToBeSaved(): ["active" | "archived", "active" | "archived"] | null;
   statusInDatabase(): "active" | "archived";
+  id: string | number | bigint | null | undefined;
   constructor: typeof Conversation;
 }
 
@@ -38,9 +39,9 @@ export interface Conversation {
 Conversation.enum("status", ["active", "archived"]);
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
-    active<__Relation extends { _take?: Conversation | null; model: abstract new (...args: any[]) => Conversation }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
-    notActive<__Relation extends { _take?: Conversation | null; model: abstract new (...args: any[]) => Conversation }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
-    archived<__Relation extends { _take?: Conversation | null; model: abstract new (...args: any[]) => Conversation }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
-    notArchived<__Relation extends { _take?: Conversation | null; model: abstract new (...args: any[]) => Conversation }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    active<__Relation extends { _take?: Conversation | { _retypes(): Conversation } | null; model: abstract new (...args: any[]) => Conversation | (import("@blazetrails/activerecord").Base & { _retypes(): Conversation }) }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    notActive<__Relation extends { _take?: Conversation | { _retypes(): Conversation } | null; model: abstract new (...args: any[]) => Conversation | (import("@blazetrails/activerecord").Base & { _retypes(): Conversation }) }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    archived<__Relation extends { _take?: Conversation | { _retypes(): Conversation } | null; model: abstract new (...args: any[]) => Conversation | (import("@blazetrails/activerecord").Base & { _retypes(): Conversation }) }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    notArchived<__Relation extends { _take?: Conversation | { _retypes(): Conversation } | null; model: abstract new (...args: any[]) => Conversation | (import("@blazetrails/activerecord").Base & { _retypes(): Conversation }) }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
   }
 }

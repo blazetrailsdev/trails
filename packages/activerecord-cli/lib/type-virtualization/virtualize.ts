@@ -7,7 +7,7 @@ import {
   type WalkOptions,
   type ClassInfo,
 } from "./walker.js";
-import { defaultTableName, synthesizeDeclares } from "./synthesize.js";
+import { defaultTableName, synthesizeDeclares, TS_IGNORE } from "./synthesize.js";
 import { inheritDeclarations, type InheritedDeclarations } from "./inherited-declarations.js";
 import { classKey, classKeyFile, classKeyName } from "./transitive-extends-walker.js";
 
@@ -166,6 +166,7 @@ export function virtualize(
   const classMethodLines: string[] = [];
   const macroImports = new Map<string, string>();
   const macroPackages = new Set<string>();
+  const retypingClasses = new Set<string>();
   const isModule = sf.statements.some(
     (st) =>
       ts.isImportDeclaration(st) ||
@@ -239,7 +240,21 @@ export function virtualize(
       modelMacros: options.modelMacros,
       constantTable: options.constantTable,
     });
-    const { classLines, interfaceLines, macros } = synthesized;
+    const { classLines, interfaceLines, macros, retypesAttribute } = synthesized;
+    if (retypesAttribute) {
+      retypingClasses.add(info.name);
+      const written = precedingInterface(info.classDecl);
+      if (written) {
+        const pos = written.getStart();
+        const exported = isExported(written) ? "export " : "";
+        edits.push({
+          pos,
+          text: `${TS_IGNORE}\n${exported}interface ${info.name}${typeParamsText(sf, written)} {}\n`,
+          originalLine: sf.getLineAndCharacterOfPosition(pos).line - 1,
+          lineCount: 2,
+        });
+      }
+    }
     for (const name of macros.imports) macroPackages.add(name);
     const interfaces = macros.interfaces.map(({ from, name, heritage, lines }) => {
       const [root, ...rest] = name.split(".");
@@ -272,13 +287,15 @@ export function virtualize(
           : "export default ";
       const extended = heritage.length > 0 ? ` extends ${heritage.join(", ")}` : "";
       const header = `${prefix}interface ${info.name}${typeParamsText(sf, info.classDecl)}${extended} {`;
-      const block = "\n" + [header, ...interfaceLines, "}"].join("\n") + "\n";
+      const ignored = retypesAttribute ? [TS_IGNORE] : [];
+      const lines = [...ignored, header, ...interfaceLines, "}"];
+      const block = "\n" + lines.join("\n") + "\n";
       const pos = info.classDecl.getEnd();
       edits.push({
         pos,
         text: block,
         originalLine: sf.getLineAndCharacterOfPosition(pos).line,
-        lineCount: interfaceLines.length + 3,
+        lineCount: lines.length + 1,
       });
     }
   }
@@ -380,6 +397,7 @@ export function virtualize(
       for (const [className, { mods, exported, typeParams }] of grouped) {
         const heritage = mods.map((m) => `${INCLUDED_ALIAS}<typeof ${m}>`).join(", ");
         const prefix = exported ? "export " : "";
+        if (retypingClasses.has(className)) interfaceLines.push(TS_IGNORE);
         interfaceLines.push(`${prefix}interface ${className}${typeParams} extends ${heritage} {}`);
       }
       if (interfaceLines.length > 0) {
@@ -412,11 +430,22 @@ function canMergeInterface(cls: ts.ClassDeclaration): boolean {
   return !(cls.modifiers ?? []).some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
 }
 
-function isExported(cls: ts.ClassDeclaration): boolean {
+function precedingInterface(cls: ts.ClassDeclaration): ts.InterfaceDeclaration | undefined {
+  const { statements } = cls.parent as ts.SourceFile | ts.ModuleBlock | ts.Block;
+  return statements
+    .slice(0, statements.indexOf(cls))
+    .filter(ts.isInterfaceDeclaration)
+    .find((st) => st.name.text === cls.name?.text);
+}
+
+function isExported(cls: ts.ClassDeclaration | ts.InterfaceDeclaration): boolean {
   return (cls.modifiers ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
 }
 
-function typeParamsText(sf: ts.SourceFile, cls: ts.ClassDeclaration): string {
+function typeParamsText(
+  sf: ts.SourceFile,
+  cls: ts.ClassDeclaration | ts.InterfaceDeclaration,
+): string {
   const params = cls.typeParameters;
   if (!params || params.length === 0) return "";
   return `<${sf.text.slice(params[0].pos, params[params.length - 1].end)}>`;

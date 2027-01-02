@@ -2045,23 +2045,53 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
       });
 
       test.each([
-        ["serialize", NICK, `this.serialize("nick");`],
+        ["serialize", NICK, `this.serialize("nick");`, "nick", "unknown"],
         [
           "an enum of another type",
           `this.attribute("nick", "integer");`,
           `this.enum("nick", { a: 0 });`,
+          "nick",
+          `"a"`,
         ],
-        ["an inherited alias", NICK + `this.aliasAttribute("handle", "nick");`, ""],
-      ])("keeps the superclass's reader for %s", (_, parent, own) => {
+        ["attribute", NICK, `this.attribute("nick", "integer");`, "nick", "number"],
+        [
+          "an inherited alias of a retyped attribute",
+          NICK + `this.aliasAttribute("handle", "nick");`,
+          `this.serialize("nick");`,
+          "handle",
+          "unknown",
+        ],
+      ])("types the class's own %s over another type", (_, parent, own, name, expected) => {
         const app = beside("", parent, `\n  static { ${own} }\n`);
+        const reader = new RegExp(`get ${name}\\(\\): (.*);`);
+        expect(readers(app, "post", reader)).toEqual([expected, expected]);
+        const ignored = /(@ts-ignore) \*\/\n {2}declare \["constructor"\]: typeof Post;/;
+        expect(readers(app, "post", ignored)).toEqual(["@ts-ignore", "@ts-ignore"]);
+      });
+
+      test("keeps the superclass's reader for an inherited alias", () => {
+        const parent = NICK + `this.aliasAttribute("handle", "nick");`;
+        const app = beside("", parent, "\n  static {  }\n");
         expect(readers(app, "post", /get (nick|handle)\(\):/)).toEqual([undefined, undefined]);
       });
 
       test.each([
+        ["serialize", `this.serialize("sent_at");`, "unknown"],
+        ["enum", `this.enum("sent_at", { a: 0 });`, `"a"`],
+      ])("types %s over a column of a concrete superclass's table", (_, own, expected) => {
+        const app = {
+          "app/models/application-record.ts": record(),
+          "app/models/user.ts": model("User"),
+          "app/models/admin.ts": `import { User } from "./user.js";\nexport class Admin extends User {\n  static { ${own} }\n}\n`,
+        };
+        expect(readers(app, "admin", SENT_AT)).toEqual([expected, expected]);
+      });
+
+      test.each([
         ["fewer keys", "{ a: 0, b: 1 }", "", "{ a: 0 }", `"a"`],
-        ["more keys", "{ a: 0 }", "", "{ a: 0, b: 1 }", undefined],
+        ["more keys", "{ a: 0 }", "", "{ a: 0, b: 1 }", `"a" | "b"`],
         ["keys it cannot read", "{ a: 0 }", "", "KEYS", undefined],
-        ["keys of an intermediate class only", "{ a: 0 }", "{ a: 0, b: 1 }", "{ b: 1 }", undefined],
+        ["keys of an intermediate class only", "{ a: 0 }", "{ a: 0, b: 1 }", "{ b: 1 }", `"b"`],
       ])("redefines a superclass's enum with %s", (_, above, between, own, expected) => {
         const nick = (keys: string) => (keys ? `this.enum("nick", ${keys});` : "");
         const body = `\n  static { ${nick(own)} this.aliasAttribute("handle", "nick"); }\n`;

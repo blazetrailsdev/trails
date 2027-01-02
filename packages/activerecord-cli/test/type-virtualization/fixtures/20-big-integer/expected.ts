@@ -23,7 +23,7 @@ export interface Counter {
   hitsChangeToBeSaved(): [bigint, bigint] | null;
   hitsInDatabase(): bigint;
   get user_id(): string | number | bigint | null | undefined;
-  set user_id(value: import("@blazetrails/activerecord").PrimaryKeyValue);
+  set user_id(value: string | number | bigint | null | undefined);
   user_idPreviouslyChanged(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   user_idChanged(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   user_idChange(): [string | number | bigint | null | undefined, string | number | bigint | null | undefined] | null;
@@ -39,6 +39,7 @@ export interface Counter {
   isWillSaveChangeToUser_id(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   user_idChangeToBeSaved(): [string | number | bigint | null | undefined, string | number | bigint | null | undefined] | null;
   user_idInDatabase(): string | number | bigint | null | undefined;
+  id: string | number | bigint | null | undefined;
   constructor: typeof Counter;
 }
 

@@ -12,12 +12,13 @@ export class Message extends Base {
   }
 }
 export interface Message {
+  id: string | number | bigint | null | undefined;
   constructor: typeof Message;
 }
 
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
-    withRichTextContent<__Relation extends { _take?: Message | null; model: abstract new (...args: any[]) => Message }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
-    withRichTextContentAndEmbeds<__Relation extends { _take?: Message | null; model: abstract new (...args: any[]) => Message }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    withRichTextContent<__Relation extends { _take?: Message | { _retypes(): Message } | null; model: abstract new (...args: any[]) => Message | (import("@blazetrails/activerecord").Base & { _retypes(): Message }) }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    withRichTextContentAndEmbeds<__Relation extends { _take?: Message | { _retypes(): Message } | null; model: abstract new (...args: any[]) => Message | (import("@blazetrails/activerecord").Base & { _retypes(): Message }) }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
   }
 }

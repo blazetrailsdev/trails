@@ -35,6 +35,9 @@ import { tsTypeFor, writerTsTypeFor } from "./type-registry.js";
 
 const INDENT = "  ";
 
+/** @noRailsEquivalent PERMANENT */
+export const TS_IGNORE = "/** @ts-ignore */";
+
 const AR_IMPORT = `import("@blazetrails/activerecord")`;
 export type SchemaColumnValue =
   | string
@@ -65,6 +68,7 @@ export interface SynthesizeOptions {
 
 export interface SynthesizedDeclares {
   classLines: string[];
+  retypesAttribute: boolean;
   interfaceLines: string[];
   relationScopeLines: string[];
   classMethodLines: string[];
@@ -88,44 +92,45 @@ export function synthesizeDeclares(
   const relationScopeLines: string[] = [];
   const mergeAttributeInterface = opts.mergeAttributeInterface ?? true;
   const columnCalls = applyColumnCalls(opts.inheritedDeclarations?.columnCalls, info.calls);
-  const decorators = new Map(
-    columnCalls
-      .filter((c) => c.kind === "enum" || c.kind === "serialize")
-      .map((c) => [columnOf(c), c]),
-  );
-  const enumKeys = enumKeyUnions([...decorators.values()]);
-  const isSerialized = (name: string): boolean => decorators.get(name)?.kind === "serialize";
   const superclasses = opts.inheritedDeclarations?.superclasses ?? [];
-  const stringNames = stringAttributes(info, superclasses, opts.modelMacros);
+  const decorated = decorateAttributes(
+    columnCalls,
+    stringAttributes(info, superclasses, opts.modelMacros),
+  );
+  const inheritedBelongsTo = readInheritedBelongsTo(opts);
+  const inheritedLines = (classes: readonly SkippingAncestor[]): Map<string, RenderedLine> =>
+    renderInheritedAttributes(classes, inheritedBelongsTo.superclasses, opts);
+  const { ancestors = [] } = opts.inheritedDeclarations ?? {};
+  const inheritedTypes = inheritedAttributeTypes(inheritedLines(ancestors), opts);
+  const ownAttributes = new Set(
+    info.calls.filter((c) => c.kind === "attribute").map(({ name }) => name),
+  );
+  const writtenMembers = new Set(opts.inheritedDeclarations?.writtenMembers);
+  const isRetyped = ({ declaredName, attribute }: RenderedLine): boolean => {
+    if (!attribute?.attributeMethods) return false;
+    if (writtenMembers.has(declaredName)) return ownAttributes.has(declaredName);
+    const inherited = inheritedTypes.get(declaredName);
+    return inherited !== undefined && !isNarrowed(attribute.readerType, inherited);
+  };
+  let retypesAttribute = false;
   const attributeTypes = new Map<string, NonNullable<RenderedLine["attribute"]>>();
   const declaredNames = new Set(info.existingMembers);
   const declaredStaticNames = new Set(info.existingStaticMembers);
-  const decorated = (l: RenderedLine): RenderedLine => {
-    if (l.attribute?.attributeMethods && isSerialized(l.declaredName)) {
-      l = attributeLine(l.attribute.memberName, "unknown", l.declaredName);
-    }
-    const keys = l.attribute?.attributeMethods && enumKeys.get(l.declaredName);
-    if (keys) l = enumAttributeLine(l, keys);
-    else if (
-      stringNames.has(l.declaredName) &&
-      /^(number|bigint)\b/.test(l.attribute?.readerType ?? "")
-    ) {
-      const { memberName } = l.attribute!;
-      l = attributeLine(memberName, "string | null", l.declaredName, "string | number | null");
-    }
-    return l;
-  };
   const emit = (rendered: RenderedLine): void => {
     const l = decorated(rendered);
     (l.isStatic ? declaredStaticNames : declaredNames).add(l.declaredName);
     if (l.attribute) attributeTypes.set(l.declaredName, l.attribute);
+    const retyped = isRetyped(l);
+    if (retyped) retypesAttribute = true;
+    const declare = (text: string): number =>
+      out.push(...(retyped ? [INDENT + TS_IGNORE] : []), text);
     if (mergeAttributeInterface && l.attribute) {
       interfaceLines.push(
         `${INDENT}get ${l.attribute.memberName}(): ${l.attribute.readerType};`,
         `${INDENT}set ${l.attribute.memberName}(value: ${l.attribute.writerType ?? "unknown"});`,
       );
     } else {
-      out.push(l.text);
+      declare(l.text);
     }
     if (!l.attribute?.attributeMethods) return;
     for (const [name, signature] of attributeMethodFamily(l.declaredName, l.attribute.readerType)) {
@@ -133,7 +138,7 @@ export function synthesizeDeclares(
       declaredNames.add(name);
       const member = renderDeclaredMemberName(name);
       if (mergeAttributeInterface) interfaceLines.push(`${INDENT}${member}${signature};`);
-      else out.push(`${INDENT}declare ${member}: ${signature.replace(/\): /, ") => ")};`);
+      else declare(`${INDENT}declare ${member}: ${signature.replace(/\): /, ") => ")};`);
     }
   };
   const relationScopes = new Set([...info.definedStaticMembers, ...info.declaredRelationScopes]);
@@ -163,7 +168,6 @@ export function synthesizeDeclares(
         ).filter((members) => !isInheritedConcern(call, members, superclasses)),
       ]),
   );
-  const inheritedBelongsTo = readInheritedBelongsTo(opts);
   const rendered = info.calls.map((call) => ({
     call,
     lines: renderCall(
@@ -173,7 +177,7 @@ export function synthesizeDeclares(
       targets,
       opts.attributesNullable ?? false,
       isKnownTarget,
-      (name) => createTimeZoneConversionAttribute(name, info, opts),
+      (name) => createTimeZoneConversionAttribute(name, skippingClasses(info, opts), opts),
       (call) =>
         isRequiredForeignKey(info, call, opts.schemaColumnsByTable) ||
         staysRequired(info, call, inheritedBelongsTo, opts.schemaColumnsByTable),
@@ -219,7 +223,6 @@ export function synthesizeDeclares(
       }
     }
   }
-  const writtenMembers = new Set(opts.inheritedDeclarations?.writtenMembers);
   for (const line of renderInheritedBelongsTo(info, inheritedBelongsTo, opts)) {
     if (writtenMembers.has(line.declaredName) || memberPresent(info, line)) continue;
     if (synthesizedInstanceNames.has(line.declaredName)) continue;
@@ -234,23 +237,25 @@ export function synthesizeDeclares(
   )) {
     emit(line);
   }
+  const id = renderDefaultPrimaryKey(info, inheritedBelongsTo.superclasses, opts, columnCalls);
+  if (id !== undefined && !synthesizedInstanceNames.has("id")) {
+    declaredNames.add("id");
+    if (mergeAttributeInterface) interfaceLines.push(`${INDENT}id: ${id};`);
+    else out.push(`${INDENT}declare id: ${id};`);
+  }
   const columns = Object.keys(opts.schemaColumnsByTable?.[tableNameFor(info)] ?? {}).sort();
   if (columns.length > 0) {
     const names = `readonly _schemaColumns?: ${literalUnion(columns)} | (string & {});`;
     if (mergeAttributeInterface) interfaceLines.push(`${INDENT}${names}`);
     else out.push(`${INDENT}declare ${names}`);
   }
-  for (const call of columnCalls) {
-    if (call.kind !== "attribute" || attributeTypes.has(call.name)) continue;
-    if (info.existingMembers.has(call.name)) continue;
-    const timeZoneAware = createTimeZoneConversionAttribute(call.name, info, opts);
-    for (const l of renderAttribute(call, opts.attributesNullable ?? false, timeZoneAware)) {
-      const isNarrowed =
-        /^string( \| null)?$/.test(l.attribute?.readerType ?? "") &&
-        narrowsEnum(info, call.name, columnCalls);
-      if (isNarrowed && !writtenMembers.has(call.name)) emit(l);
-      else attributeTypes.set(call.name, decorated(l).attribute!);
-    }
+  for (const [name, inherited] of inheritedLines(skippingClasses(info, opts))) {
+    if (attributeTypes.has(name) || info.existingMembers.has(name)) continue;
+    if (synthesizedInstanceNames.has(name)) continue;
+    const { attribute } = decorated(inherited);
+    const isChanged = attribute!.readerType !== inheritedTypes.get(name);
+    if (isChanged && !writtenMembers.has(name)) emit(inherited);
+    else attributeTypes.set(name, attribute!);
   }
   const pendingAliases = columnCalls.filter((c) => c.kind === "aliasAttribute");
   for (let progressed = true; progressed;) {
@@ -278,9 +283,16 @@ export function synthesizeDeclares(
     }
   }
   if (!info.existingMembers.has("constructor")) {
-    const type = constructorType(info, opts.superName);
-    if (mergeAttributeInterface) interfaceLines.push(`${INDENT}constructor: ${type};`);
+    const type = constructorType(info, retypesAttribute, opts.superName);
+    if (retypesAttribute)
+      out.push(INDENT + TS_IGNORE, `${INDENT}declare ["constructor"]: ${type};`);
+    else if (mergeAttributeInterface) interfaceLines.push(`${INDENT}constructor: ${type};`);
     else out.push(`${INDENT}declare ["constructor"]: ${type};`);
+  }
+  if (retypesAttribute) {
+    const superType = `InstanceType<typeof ${opts.superName ?? AR_BASE}>`;
+    const retyped = `${superType} extends { _retypes(): infer __R } ? __R & ${superType} : ${superType}`;
+    out.push(`${INDENT}declare _retypes: () => ${retyped};`);
   }
   const classMethodLines = [...info.classMethods].flatMap(([name, declarations]) => {
     const overloads = declarations.filter((m) => m.body === undefined);
@@ -294,6 +306,7 @@ export function synthesizeDeclares(
   const macros = [...added.values()].flat();
   return {
     classLines: out,
+    retypesAttribute,
     interfaceLines,
     relationScopeLines,
     classMethodLines,
@@ -322,12 +335,13 @@ export function synthesizeDeclares(
   };
 }
 
-function constructorType(info: ClassInfo, superName = AR_BASE): string {
+function constructorType(info: ClassInfo, retypesAttribute: boolean, superName = AR_BASE): string {
   const isAbstract = info.classDecl.modifiers?.some(
     (m) => m.kind === ts.SyntaxKind.AbstractKeyword,
   );
   if (!isAbstract) return `typeof ${info.name}`;
-  return `(new (attributes?: any, block?: any) => ${info.name}) & Omit<typeof ${info.name}, never> & ${superName}["constructor"]`;
+  const type = `(new (attributes?: any, block?: any) => ${info.name}) & Omit<typeof ${info.name}, never>`;
+  return retypesAttribute ? type : `${type} & ${superName}["constructor"]`;
 }
 
 function literalUnion(names: readonly string[]): string {
@@ -369,13 +383,90 @@ function attributeMethodFamily(attr: string, type: string): [string, string][] {
   ];
 }
 
-function narrowsEnum(info: ClassInfo, name: string, columnCalls: readonly ColumnCall[]): boolean {
-  const enums = columnCalls.filter((c) => c.kind === "enum" && c.attr === name) as EnumCall[];
-  const own = enums.at(-1);
-  if (own === undefined || own.values.length === 0 || !info.calls.includes(own)) return false;
-  return enums
-    .filter((c) => c.values.length > 0 && !info.calls.includes(c))
-    .every((c) => own.values.every((value) => c.values.includes(value)));
+function decorateAttributes(
+  columnCalls: readonly ColumnCall[],
+  stringNames: ReadonlySet<string>,
+): (l: RenderedLine) => RenderedLine {
+  const decorators = new Map(
+    columnCalls
+      .filter((c) => c.kind === "enum" || c.kind === "serialize")
+      .map((c) => [columnOf(c), c]),
+  );
+  const enumKeys = enumKeyUnions([...decorators.values()]);
+  return (l) => {
+    if (l.attribute?.attributeMethods && decorators.get(l.declaredName)?.kind === "serialize") {
+      l = attributeLine(l.attribute.memberName, "unknown", l.declaredName);
+    }
+    const keys = l.attribute?.attributeMethods && enumKeys.get(l.declaredName);
+    if (keys) return enumAttributeLine(l, keys);
+    if (
+      stringNames.has(l.declaredName) &&
+      /^(number|bigint)\b/.test(l.attribute?.readerType ?? "")
+    ) {
+      const { memberName } = l.attribute!;
+      return attributeLine(memberName, "string | null", l.declaredName, "string | number | null");
+    }
+    return l;
+  };
+}
+
+function renderInheritedAttributes(
+  classes: readonly SkippingAncestor[],
+  superclasses: readonly TableClass[],
+  opts: SynthesizeOptions,
+): Map<string, RenderedLine> {
+  const lines = new Map<string, RenderedLine>();
+  const timeZoneAware = (name: string): boolean | undefined =>
+    createTimeZoneConversionAttribute(name, classes, opts);
+  for (const klass of [...superclasses].reverse()) {
+    const columns = opts.schemaColumnsByTable?.[tableNameFor(klass)] ?? {};
+    for (const [name, value] of Object.entries(columns)) {
+      if (name !== "id") lines.set(name, renderSchemaColumn(name, value, timeZoneAware(name)));
+    }
+  }
+  for (const call of opts.inheritedDeclarations?.columnCalls ?? []) {
+    if (call.kind !== "attribute") continue;
+    const nullable = opts.attributesNullable ?? false;
+    for (const l of renderAttribute(call, nullable, timeZoneAware(call.name)))
+      lines.set(call.name, l);
+  }
+  return lines;
+}
+
+function inheritedAttributeTypes(
+  lines: ReadonlyMap<string, RenderedLine>,
+  opts: SynthesizeOptions,
+): Map<string, string> {
+  const { columnCalls = [], superclasses = [] } = opts.inheritedDeclarations ?? {};
+  const superclass = superclasses.at(-1);
+  const decorated = decorateAttributes(
+    columnCalls,
+    superclass
+      ? stringAttributes(superclass, superclasses.slice(0, -1), opts.modelMacros)
+      : new Set(),
+  );
+  const types = new Map<string, string>();
+  for (const [name, l] of lines) types.set(name, decorated(l).attribute!.readerType);
+  const aliases = columnCalls.filter((c) => c.kind === "aliasAttribute");
+  for (const _ of aliases) {
+    for (const { name, target } of aliases) {
+      const type = types.get(target);
+      if (type !== undefined) types.set(name, type);
+    }
+  }
+  return types;
+}
+
+function isNarrowed(type: string, inherited: string): boolean {
+  const members = (union: string): string[] => union.replace(/[()]/g, "").split(" | ");
+  const accepted = members(inherited);
+  return (
+    accepted.includes("unknown") ||
+    members(type).every(
+      (member) =>
+        accepted.includes(member) || (member.startsWith('"') && accepted.includes("string")),
+    )
+  );
 }
 
 function enumKeyUnions(
@@ -432,6 +523,7 @@ function renderSchemaColumnDeclares(
   const attributes = new Map(
     columnCalls.filter((c) => c.kind === "attribute").map((c) => [c.name, c]),
   );
+  const classes = skippingClasses(info, opts);
   const composedCols = opts.composedOfColumns?.get(info.name);
   const pkTypes = Object.values(cols)
     .filter(
@@ -462,34 +554,65 @@ function renderSchemaColumnDeclares(
     if (info.skipSchemaColumns.has(col)) continue;
     const attribute = attributes.get(col);
     if (attribute) {
-      const timeZoneAware = createTimeZoneConversionAttribute(col, info, opts);
+      const timeZoneAware = createTimeZoneConversionAttribute(col, classes, opts);
       out.push(...renderAttribute(attribute, opts.attributesNullable ?? false, timeZoneAware));
       continue;
     }
-    const trailsType = typeof value === "string" ? value : value.type;
-    const keyLike = isForeignKeyColumn(col, value) || isDefaultTypedPrimaryKey(value);
-    const tsType = keyLike
-      ? KEY_TYPE
-      : renderSchemaValueType(value, createTimeZoneConversionAttribute(col, info, opts));
-    const writerType = keyLike
-      ? `${AR_IMPORT}.PrimaryKeyValue`
-      : writerTsTypeFor(trailsType, tsType);
-    out.push(attributeLine(renderDeclaredMemberName(col), tsType, col, writerType));
+    out.push(renderSchemaColumn(col, value, createTimeZoneConversionAttribute(col, classes, opts)));
   }
   return out;
 }
 
+function renderSchemaColumn(
+  col: string,
+  value: SchemaColumnValue,
+  timeZoneAware: boolean | undefined,
+): RenderedLine {
+  const keyLike = isForeignKeyColumn(col, value) || isDefaultTypedPrimaryKey(value);
+  const tsType = keyLike ? KEY_TYPE : renderSchemaValueType(value, timeZoneAware);
+  const writerType = keyLike ? KEY_TYPE : writerTsTypeFor(columnType(value), tsType);
+  return attributeLine(renderDeclaredMemberName(col), tsType, col, writerType);
+}
+
+function renderDefaultPrimaryKey(
+  info: ClassInfo,
+  superclasses: readonly TableClass[],
+  opts: SynthesizeOptions,
+  columnCalls: readonly ColumnCall[],
+): string | undefined {
+  if (info.abstract || info.existingMembers.has("id") || opts.superName === undefined) return;
+  const configured = [info, ...superclasses].find((klass) => klass.primaryKey !== undefined);
+  if (configured && configured.primaryKey !== "id") return;
+  const attribute = columnCalls.filter((c) => c.kind === "attribute").find((c) => c.name === "id");
+  const columns = opts.schemaColumnsByTable?.[tableNameFor(info)];
+  if (columns) {
+    const isKey = (value: SchemaColumnValue): boolean =>
+      typeof value !== "string" && value.primaryKey !== undefined;
+    if (Object.values(columns).some(isKey)) return;
+    if (!attribute && !(columns.id && isIntegerType(columnType(columns.id)))) return;
+  }
+  const type = attribute ? primaryKeyTsType(attribute.trailsType) : KEY_TYPE;
+  const inherited = `InstanceType<typeof ${opts.superName}>["id"]`;
+  const isUndeclared = `[${AR_IMPORT}.PrimaryKeyValue] extends [${inherited}]`;
+  const isBase = superclasses.length === 0 && opts.superName === "Base";
+  return isBase ? type : `${isUndeclared} ? ${type} : ${inherited}`;
+}
+
+function skippingClasses(info: ClassInfo, opts: SynthesizeOptions): SkippingAncestor[] {
+  const elsewhere = opts.inheritedDeclarations?.skipTimeZoneConversionForAttributes;
+  return [
+    elsewhere ? { name: info.name, skipTimeZoneConversionForAttributes: elsewhere } : info,
+    ...(opts.inheritedDeclarations?.ancestors ?? []),
+  ];
+}
+
 function createTimeZoneConversionAttribute(
   name: string,
-  info: ClassInfo,
+  classes: readonly SkippingAncestor[],
   opts: SynthesizeOptions,
 ): boolean | undefined {
   if (!opts.timeZoneAwareAttributes) return opts.timeZoneAwareAttributes;
-  const elsewhere = opts.inheritedDeclarations?.skipTimeZoneConversionForAttributes;
-  const skipped = skipTimeZoneConversionForAttributes([
-    elsewhere ? { name: info.name, skipTimeZoneConversionForAttributes: elsewhere } : info,
-    ...(opts.inheritedDeclarations?.ancestors ?? []),
-  ]);
+  const skipped = skipTimeZoneConversionForAttributes(classes);
   return skipped && !skipped.has(name);
 }
 
@@ -516,7 +639,7 @@ function skipTimeZoneConversionForAttributes(
 }
 
 function primaryKeyTsType(type: string): string {
-  if (type === "integer" || type === "bigint" || type === "big_integer") return "number";
+  if (isIntegerType(type)) return "number";
   if (type === "array") return `${AR_IMPORT}.PrimaryKeyScalar[]`;
   const tsType = tsTypeFor(type);
   return tsType === "unknown" ? `${AR_IMPORT}.PrimaryKeyScalar` : tsType;
@@ -526,7 +649,7 @@ export function defaultTableName(className: string, prefix = ""): string {
   return `${prefix}${pluralize(underscore(className))}`;
 }
 
-type TableClass = Pick<ClassInfo, "name" | "tableName" | "tableNamePrefix">;
+type TableClass = Pick<ClassInfo, "name" | "tableName" | "tableNamePrefix" | "primaryKey">;
 
 export function tableNameFor(info: TableClass): string {
   return info.tableName ?? defaultTableName(info.name, info.tableNamePrefix);
@@ -536,7 +659,14 @@ const KEY_TYPE = "string | number | bigint | null | undefined";
 
 function isForeignKeyColumn(col: string, value: SchemaColumnValue): boolean {
   if (col === "id" || !col.endsWith("_id")) return false;
-  const type = typeof value === "string" ? value : value.type;
+  return isIntegerType(columnType(value));
+}
+
+function columnType(value: SchemaColumnValue): string {
+  return typeof value === "string" ? value : value.type;
+}
+
+function isIntegerType(type: string): boolean {
   return type === "integer" || type === "big_integer" || type === "bigint";
 }
 
@@ -818,8 +948,7 @@ function renderAttribute(
   if (call.name === "id") return [];
   const memberName = renderDeclaredMemberName(call.name);
   if (isForeignKeyColumn(call.name, call.trailsType)) {
-    const pk = `${AR_IMPORT}.PrimaryKeyValue`;
-    return [attributeLine(memberName, KEY_TYPE, call.name, pk)];
+    return [attributeLine(memberName, KEY_TYPE, call.name, KEY_TYPE)];
   }
   const tsType = tsTypeFor(call.trailsType, timeZoneAware);
   const rendered = nullable
@@ -1133,7 +1262,7 @@ function renderClassMethod(info: ClassInfo, name: string, m: ts.MethodDeclaratio
       : `${param}: ${type} | undefined`;
   });
   const generics = typeParameters.map(text);
-  let record = info.name;
+  let record = `${info.name} | { _retypes(): ${info.name} }`;
   if (inferred !== undefined && inferred.names.size > 0) {
     record = "__Record";
     const model = `typeof ${info.name} & (new (attributes?: any) => __Record) & { prototype: __Record }`;
@@ -1252,7 +1381,8 @@ function scopeLine(
   const memberName = renderDeclaredMemberName(name);
   const klass = `<${[`__Class extends { prototype: ${AR_BASE} }`, ...types].join(", ")}>(${["this: __Class", ...params].join(", ")}): ${result(`${AR_IMPORT}.Relation<__Class["prototype"]>`)}`;
   const model = `InstanceType<__Relation["model"]>`;
-  const relation = `<${[`__Relation extends { _take?: ${info.name} | null; model: abstract new (...args: any[]) => ${info.name} }`, ...types].join(", ")}>(${["this: __Relation", ...params].join(", ")})`;
+  const isA = `${info.name} | { _retypes(): ${info.name} }`;
+  const relation = `<${[`__Relation extends { _take?: ${isA} | null; model: abstract new (...args: any[]) => ${info.name} | (${AR_BASE} & { _retypes(): ${info.name} }) }`, ...types].join(", ")}>(${["this: __Relation", ...params].join(", ")})`;
   return {
     ...line(`declare static ${memberName}: { ${klass}; ${klass} };`, name, true),
     relationScope: `${memberName}${relation}: ${result(`${AR_IMPORT}.Relation<Extract<__Relation["_take"], ${model}>, false, ${model}>`)};`,

@@ -50,11 +50,12 @@ export interface Post {
   publishedInDatabase(): boolean;
   get author(): Author | null | import("@blazetrails/activerecord").AssociationNotLoaded<Author | null, ".includes('author') in the controller, typed Preloaded<Post, 'author'>">;
   set author(value: Author | null);
+  id: string | number | bigint | null | undefined;
   constructor: typeof Post;
 }
 
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
-    published<__Relation extends { _take?: Post | null; model: abstract new (...args: any[]) => Post }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    published<__Relation extends { _take?: Post | { _retypes(): Post } | null; model: abstract new (...args: any[]) => Post | (import("@blazetrails/activerecord").Base & { _retypes(): Post }) }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
   }
 }

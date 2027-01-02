@@ -194,6 +194,7 @@ export interface ClassInfo {
   mutatesInheritedList?: boolean;
   tableName?: string;
   tableNamePrefix?: string;
+  primaryKey?: string | null;
 }
 
 export interface WalkOptions {
@@ -559,6 +560,8 @@ function readStaticValue(name: string, value: ts.Expression, info: ClassInfo): v
     info.tableName = literal ? value.text : undefined;
     info.dynamicTableName = !literal;
   }
+  if (name === "primaryKey")
+    info.primaryKey = ts.isStringLiteralLikeNode(value) ? value.text : null;
   if (name === "abstractClass" && value.kind === ts.SyntaxKind.TrueKeyword) info.abstract = true;
 }
 
