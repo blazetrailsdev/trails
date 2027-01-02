@@ -1145,7 +1145,9 @@ async function readBody(
         let timer: ReturnType<typeof setTimeout>;
         const arm = (): void => {
           clearTimeout(timer);
+          const isQueued = res.socket === null;
           timer = setTimeout(() => {
+            if (isQueued) return arm();
             timeout();
             wake({ body: null });
           }, firstDataTimeout * 1000);

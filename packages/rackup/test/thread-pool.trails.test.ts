@@ -231,6 +231,43 @@ describe("Node thread pool", () => {
     },
   );
 
+  it.each([
+    ["a download the client is slow to read", ["/big"], 20_000_000, 800],
+    ["a slow app and a download", ["/slow", "/big"], 300_000, 0],
+    ["a download read just before the timeout", ["/big"], 20_000_000, 380],
+  ] as const)(
+    "answers a pipelined upload that waited behind %s",
+    async (_, paths, size, readAfter) => {
+      const url = await run(
+        async (env) => {
+          if (env["PATH_INFO"] === "/slow") await rbFSleep(1);
+          return [200, {}, [env["PATH_INFO"] === "/big" ? "x".repeat(size) : "ok"]];
+        },
+        { firstDataTimeout: 0.3 },
+      );
+      const client = connect(Number(new URL(url).port), "127.0.0.1").pause();
+      let tail = "";
+      let answers = 0;
+      client.on("data", (chunk) => {
+        tail = (tail + chunk.toString("latin1")).slice(-chunk.length - 20);
+        answers += tail.split("HTTP/1.1 200").length - 1;
+        tail = tail.slice(-11);
+      });
+      client.write(paths.map((path) => `GET ${path} HTTP/1.1\r\nHost: x\r\n\r\n`).join(""));
+      setTimeout(() => client.resume(), readAfter);
+      await rbFSleep(0.1);
+      client.write("POST /upload HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\n");
+      await rbFSleep(0.05);
+      client.write("hello");
+      try {
+        await expect.poll(() => answers, { timeout: 4000 }).toBe(paths.length + 1);
+      } finally {
+        client.destroy();
+      }
+    },
+    10_000,
+  );
+
   it("gives up a request whose body stops arriving, and answers one that goes on", async () => {
     const url = await run(async (env) => [200, {}, [env["PATH_INFO"] as string]], {
       firstDataTimeout: 0.3,
