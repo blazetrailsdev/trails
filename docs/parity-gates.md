@@ -106,7 +106,9 @@ optionally (`x?.()`, `x?.m()`) where Ruby makes it unconditionally, per Ruby
 file, in `packages/<pkg>/parity/optional-call-mark.json`. Drop the `?.`, or
 receipt the call with `@missingRailsArgs`. Narrow a mark above its count with
 `pnpm parity:api:calls:args:tighten`. It reads the `?.` of the call itself, so
-`a?.b.c()` is not counted for `c`. New `shape` row? Pass what Rails
+`a?.b.c()` is not counted for `c`. Nor is a call on a receiver the body tests
+earlier, even where the test does not protect it (`a = build if a.nil?`, or the
+`else` of `if a`). New `shape` row? Pass what Rails
 passes; baselining is the fallback and costs a one-line `reason` on the
 baseline row. A single argument-shape deviation can instead carry a
 `@missingRailsArgs <ruby_call> — PERMANENT|CONVERGEABLE <story-id>` JSDoc tag

@@ -66,6 +66,13 @@ tester.run("no-freeform-comments", rule, {
       ["@internal helper. @noRailsEquivalent PERMANENT"],
       ["@internal. @noRailsEquivalent PERMANENT"],
       ["@internal as @noRailsEquivalent PERMANENT"],
+      ["@internal (@noRailsEquivalent PERMANENT)"],
+      ["@noRailsEquivalent PERMANENT — @internal", "@noRailsEquivalent PERMANENT", "@internal"],
+      [
+        "@noRailsEquivalent CONVERGEABLE a-b-c, @internal",
+        "@noRailsEquivalent CONVERGEABLE a-b-c",
+        "@internal",
+      ],
       ["@noRailsEquivalent PERMANENT. @internal", "@noRailsEquivalent PERMANENT", "@internal"],
     ].map(([line, first = "@internal", second = "@noRailsEquivalent PERMANENT"]) => ({
       code: `/** ${line} */\nconst x = 1;\n`,
