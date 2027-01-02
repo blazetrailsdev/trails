@@ -1,8 +1,8 @@
+import { Exception } from "@blazetrails/ruby-compat/exception";
 import { STDOUT } from "@blazetrails/ruby-compat/io";
 import { Net } from "@blazetrails/ruby-compat/net/protocol";
 import { env as ENV, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { Queue } from "@blazetrails/ruby-compat/queue";
-import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Set } from "@blazetrails/ruby-compat/set";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -36,11 +36,13 @@ const defaults = () => ({
   percentage_of_time: null,
 });
 
+class MockExpectationError extends Exception {}
+
 const stubNew = (instance: Client, hashIncluding: Partial<ClientOptions>) =>
   vi.mocked(Client).mockImplementation(function (options) {
     for (const [key, value] of Object.entries(hashIncluding)) {
       if (options?.[key as keyof ClientOptions] !== value) {
-        throw new RuntimeError("received :new with unexpected arguments");
+        throw new MockExpectationError("received :new with unexpected arguments");
       }
     }
     return instance;
