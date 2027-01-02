@@ -9,9 +9,10 @@ all 24 onto current upstream `main` and recording what happened. Re-run that
 rebase before acting on this document if upstream has moved much: two commits
 are already superseded, and more will be the longer this waits.
 
-## Status, 2026-12-27
+## Status, 2027-01-01
 
-Re-checked against upstream `main` at `33e4ef27f`: every remaining commit's own
+Re-checked against upstream `main` at `33e4ef27f` (the Proxy pair again at
+`af1973ceb`): every remaining commit's own
 regression test was compiled with unpatched `main` and graded against Node 26. A test that now passes on `main` was written to fail before its fix, so
 upstream fixed it independently and the commit is dropped.
 
@@ -26,17 +27,15 @@ Submitted, from the fork `deanmarano/perry`, one logical change per PR:
 
 `c336c1aeb` (PR 1) and `4a70c0d4e` (PR 2) were superseded before submission.
 
-Still needed (fails on `main`, passes with the commit):
-
-- `fbedce6ae` builtin parent vs an importer's same-named class. Its two files
-  were restructured upstream (`codegen/imported_class_stubs.rs`,
-  `run_pipeline/imported_classes.rs`); the port is a re-application, not a
-  conflict resolution. On `main` the symptom is now a stack overflow.
-- `aa69722b2` + `039392344` Proxy receiver for a static read, and its
-  follow-up. Verified only on top of `cef27a740`; check they stand without it.
+Still needed: only `8bfb521d4`, in #18486. Every other Tier-1 commit is merged
+or fixed upstream, so the Tier-1 queue is otherwise empty.
 
 Fixed upstream since the triage, dropped:
 
+- `aa69722b2`, `039392344` Proxy receiver for a static read up the
+  constructor chain (fixed between `33e4ef27f` and `af1973ceb`; a widened test
+  of every Proxy position, trap shape and a cross-module chain passes on
+  `af1973ceb`)
 - `e701a76a1`, `b45837a6b` cyclic-barrel early-minted prototype (methods, parent)
 - `cef27a740` Proxy receiver for a fused prototype-chain method call
 - `3c1820598` explicit `.toString()` returning an object
