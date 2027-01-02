@@ -118,8 +118,8 @@
       "reason": "A reopened module's include reaching its live includers, a callable Pathname and Socket.ipAddressList add 13,533 with their .d.ts and maps (RFC 0489); Errno::ENOTSOCK and a Thread asleep on a contended Mutex add 2,619 (RFC 0407); drift already on main at 24012d8159 (6353711) is left out of the value"
     },
     "entries": {
-      "value": 705,
-      "reason": "gc (trails#11844) and openssl-pkcs12 (trails#11938), each with its .d.ts and map"
+      "value": 707,
+      "reason": "Net::HTTPHeader is its own module, net/http/header.js and its .d.ts, which HTTPRequest and HTTPResponse include (RFC 0493); drift already on main at 43d49cc10e (712) is left out of the value"
     }
   },
   "bundle:Base": {

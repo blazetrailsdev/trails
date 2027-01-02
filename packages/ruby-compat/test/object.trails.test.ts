@@ -1636,12 +1636,23 @@ describe("String#to_s (trails)", () => {
     expect(toS(":memory:")).toBe(":memory:");
     expect(toSSend(":memory:")).toBe(":memory:");
   });
+
+  it("reads a primitive -0 as the Integer 0 and a boxed one as the Float -0.0", () => {
+    expect(toS(-0)).toBe("0");
+    expect(toS(0 * -1)).toBe("0");
+    expect(toS(new Number(-0))).toBe("-0.0");
+  });
 });
 
 describe("toSym", () => {
   it("answers the Symbol spelling of a JS string, which spells both a String and a Symbol", () => {
     expect(toSym("posts")).toBe(":posts");
     expect(toSym(":posts")).toBe(":posts");
+  });
+
+  it("reads a binary String as its text", () => {
+    expect(toSym(new TextEncoder().encode("Any"))).toBe(toSym("Any"));
+    expect(toSym(new TextEncoder().encode(":Any"))).toBe("::Any");
   });
 
   it("dispatches to a receiver's own to_sym", () => {

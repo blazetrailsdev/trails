@@ -111,6 +111,8 @@
     "./dist/name-error.js",
     "./dist/net/http.js",
     "./dist/net/http/exceptions.js",
+    "./dist/net/http/request.js",
+    "./dist/net/http/response.js",
     "./dist/net/http/responses.js",
     "./dist/net/protocol.js",
     "./dist/nil-class.js",

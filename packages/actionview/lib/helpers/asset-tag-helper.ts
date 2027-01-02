@@ -11,8 +11,8 @@ import {
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { File } from "@blazetrails/ruby-compat/file";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { rbObjRespondTo, rtest, rbObjAsString } from "@blazetrails/ruby-compat/object";
-import { stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { rbObjRespondTo, rtest, rbObjAsString, toSym } from "@blazetrails/ruby-compat/object";
+import { symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { include, defineModule } from "@blazetrails/ruby-compat/include";
 import { Template } from "../template.js";
 import {
@@ -310,7 +310,7 @@ export function autoDiscoveryLinkTag(
 ): SafeBuffer {
   if (!(type === ":rss" || type === ":atom" || type === ":json") && isBlank(tagOptions["type"])) {
     throw new ArgumentError(
-      `You should pass :type tag_option key explicitly, because you have passed ${type == null ? "" : symbolToS(stringToSym(type))} type other than :rss, :atom, or :json.`,
+      `You should pass :type tag_option key explicitly, because you have passed ${type == null ? "" : symbolToS(toSym(type))} type other than :rss, :atom, or :json.`,
     );
   }
 
@@ -321,7 +321,7 @@ export function autoDiscoveryLinkTag(
       : (Template.Types.get(type)?.toString() ?? ""),
     title: rtest(tagOptions["title"])
       ? tagOptions["title"]
-      : (type == null ? "" : symbolToS(stringToSym(type))).toUpperCase(),
+      : (type == null ? "" : symbolToS(toSym(type))).toUpperCase(),
     href: isPlainObject(urlOptions) ? this.urlFor({ ...urlOptions, onlyPath: false }) : urlOptions,
   }) as SafeBuffer;
 }

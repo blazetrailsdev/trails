@@ -1,5 +1,4 @@
-import { isPlainHash, rbInspect } from "@blazetrails/ruby-compat/object";
-import { stringToSym } from "@blazetrails/ruby-compat/symbol";
+import { isPlainHash, rbInspect, toSym } from "@blazetrails/ruby-compat/object";
 
 /**
  * @internal
@@ -12,7 +11,7 @@ export function symInspect(value: unknown): string {
     const pairs = Object.entries(value).map(([key, item]) => `${key}: ${symInspect(item)}`);
     return `{${pairs.join(", ")}}`;
   }
-  return typeof value === "string" ? rbInspect(stringToSym(value)) : rbInspect(value ?? null);
+  return typeof value === "string" ? rbInspect(toSym(value)) : rbInspect(value ?? null);
 }
 
 /**

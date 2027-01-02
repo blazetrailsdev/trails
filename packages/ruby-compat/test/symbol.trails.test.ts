@@ -58,9 +58,10 @@ describe("rbMethodName", () => {
 });
 
 describe("stringToSym", () => {
-  it("spells a String's Symbol with its colon and leaves a Symbol alone", () => {
+  it("puts a colon in front of every String, one that starts with a colon included", () => {
     expect(stringToSym("too_short")).toBe(":too_short");
-    expect(stringToSym(":too_short")).toBe(":too_short");
+    expect(stringToSym(":too_short")).toBe("::too_short");
+    expect(rbInspect(stringToSym(":Any"))).toBe(':":Any"');
   });
 
   it("has no answer for nil, which defines no to_sym", () => {

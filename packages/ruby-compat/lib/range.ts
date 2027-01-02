@@ -13,7 +13,8 @@ import { classpaths, TopLevel } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { cmp, rbCmpint } from "./comparable.js";
 import { succ } from "./string/succ.js";
-import { rbEqual } from "./rb-equal.js";
+import { rbEql, rbEqual } from "./rb-equal.js";
+import { rbHash } from "./rb-hash.js";
 import { NameError } from "./name-error.js";
 import { NoMethodError } from "./no-method-error.js";
 import { FrozenError } from "./frozen-error.js";
@@ -360,6 +361,33 @@ export class Range<T = unknown> {
     }
     if (!end) return false;
     return this.excludeEnd === other.excludeEnd;
+  }
+
+  /**
+   * `Range#eql?` (`vendor/ruby/v3.3.11/range.c:251` `range_eql`, over
+   * `recursive_eql`): {@link equals} with each end compared by `eql?`, so
+   * `1..2` is `==` to `1.0..2.0` and not `eql?` to it.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  eql(other: unknown): boolean {
+    if (this === other) return true;
+    if (!(other instanceof Range)) return false;
+    if (!rbEql(this.begin, other.begin)) return false;
+    if (!rbEql(this.end, other.end)) return false;
+    return this.excludeEnd === other.excludeEnd;
+  }
+
+  /**
+   * `Range#hash` (`vendor/ruby/v3.3.11/range.c:272` `range_hash`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  hash(): number {
+    let hash = this.excludeEnd ? 1 : 0;
+    hash = Math.imul(hash ^ rbHash(this.begin), 0x01000193);
+    hash = Math.imul(hash ^ rbHash(this.end), 0x01000193);
+    return hash >>> 0;
   }
 
   /** `vendor/ruby/v3.3.11/range.c:934` `range_each`. */

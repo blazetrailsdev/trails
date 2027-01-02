@@ -5,7 +5,7 @@ import { include } from "@blazetrails/ruby-compat/include";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
 import { KERNEL_METHODS, PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { objRespondToMissing, rbInspect, toS } from "@blazetrails/ruby-compat/object";
+import { objRespondToMissing, rbInspect, toS, toSym } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
@@ -261,7 +261,7 @@ export class MimeType {
         : isSymbol(mimeType)
           ? symbolToS(mimeType)
           : mimeType;
-    const mimeTypeToSym = mimeType instanceof MimeType ? mimeType.toSym() : stringToSym(mimeType);
+    const mimeTypeToSym = mimeType instanceof MimeType ? mimeType.toSym() : toSym(mimeType);
     return [...this.synonyms, this].some((synonym) =>
       synonym instanceof MimeType
         ? synonym.toString() === mimeTypeToS || synonym.toSym() === mimeTypeToSym

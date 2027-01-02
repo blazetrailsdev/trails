@@ -53,14 +53,16 @@ export function symbolToS(sym: string): string {
 }
 
 /**
- * `String#to_sym` (`vendor/ruby/v3.3.11/symbol.c:862` `rb_str_intern`): the
- * Symbol is the string with its leading colon.
+ * `String#to_sym` (`vendor/ruby/v3.3.11/symbol.c:862` `rb_str_intern`) on a
+ * value known to be a String: the Symbol is the string with a colon in front,
+ * so `"Any"` is `":Any"` and `":Any"` is `"::Any"` (Ruby's `:":Any"`). Where
+ * the value may already be a code-only Symbol, `toSym` is the send.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function stringToSym(value: string): string {
-  return value.startsWith(":") ? value : `:${value}`;
+  return `:${value.toString()}`;
 }
 
 /** @noRailsEquivalent PERMANENT */

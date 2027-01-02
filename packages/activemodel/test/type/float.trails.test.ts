@@ -112,7 +112,7 @@ describe("FloatType (trails)", () => {
     expect(type.typeCastForSchema(NaN)).toBe("NaN");
     expect(type.typeCastForSchema(Infinity)).toBe("Infinity");
     expect(type.typeCastForSchema(-Infinity)).toBe("-Infinity");
-    expect(type.typeCastForSchema(-0)).toBe("-0.0");
+    expect(type.typeCastForSchema(new Number(-0))).toBe("-0.0");
   });
 
   it("a whole-valued float attribute interpolates as a Float", () => {

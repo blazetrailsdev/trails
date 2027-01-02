@@ -6,11 +6,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ArgumentError } from "../../lib/argument-error.js";
 import { Errno, SystemCallError } from "../../lib/errno.js";
 import { Hash } from "../../lib/hash.js";
+import { rbObjIsKindOf } from "../../lib/include.js";
 import { OpenSSL } from "../../lib/openssl.js";
 import { type BasicSocket, Socket, SocketError, TCPSocket, UNIXSocket } from "../../lib/socket.js";
 import { HTTPS, URI } from "../../lib/uri.js";
+import { HTTPHeader } from "../../lib/net/http/header.js";
 import { Net } from "../../lib/net/protocol.js";
 import "../../lib/net/http.js";
 
@@ -667,6 +670,32 @@ describe("Net::HTTP surface rack-proxy reaches", () => {
     expect(req.get("constructor")).toBe("a");
     const res = new Net.HTTPResponse("1.1", "200", "OK");
     expect(() => res.addField("constructor", "a")).not.toThrow();
+  });
+
+  it("add_field and []= on a response append, replace and check a field", () => {
+    const res = new Net.HTTPResponse("1.1", "200", "OK");
+    res.addField("X-Foo", "a");
+    res.addField("x-foo", ["b", ["c"]]);
+    expect(res.get("X-Foo")).toBe("a, b, c");
+    res.set("X-Foo", ["d", "e"]);
+    expect(res.toHash()).toEqual({ "x-foo": ["d", "e"] });
+    for (const value of ["a\r\nb", "a\nb", "a\rb", ["a", "a\r\nb"]]) {
+      const message = "header field value cannot include CR/LF";
+      expect(() => res.addField("X-Foo", value)).toThrow(new ArgumentError(message));
+      expect(() => res.addField("X-Bar", value)).toThrow(new ArgumentError(message));
+      expect(() => res.set("X-Foo", value)).toThrow(new ArgumentError(message));
+    }
+    res.set("X-Foo", null);
+    expect(res.isKey("X-Foo")).toBe(false);
+    expect(res.get("X-Foo")).toBeNull();
+  });
+
+  it("a request and a response include Net::HTTPHeader", () => {
+    const res = new Net.HTTPResponse("1.1", "200", "OK");
+    expect(rbObjIsKindOf(new Net.HTTP.Get("/"), HTTPHeader)).toBe(true);
+    expect(rbObjIsKindOf(res, HTTPHeader)).toBe(true);
+    res.set("Content-Length", "x");
+    expect(() => res.contentLength).toThrow("wrong Content-Length format");
   });
 
   it("set_debug_output receives the connection and wire traffic", async () => {
