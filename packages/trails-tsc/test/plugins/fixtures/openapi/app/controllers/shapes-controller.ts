@@ -68,6 +68,7 @@ declare const box: Box<Local>;
 declare const boxes: Box<Local[]>;
 declare const level: Box<Level>;
 declare const status: Box<Status>;
+declare const counted: Box<Local & { count: number }>;
 declare const literal: Box<{ local: Local; record: Record<string, Local> }>;
 declare const scoped: Scoped.Inner;
 declare const record: Record<string, Link>;
@@ -132,7 +133,7 @@ export class ShapesController {
   }
 
   boxed(): void {
-    this.render({ json: { at, box, boxes, level, status, literal } });
+    this.render({ json: { at, box, boxes, level, status, counted, literal } });
   }
 
   scoped(): void {

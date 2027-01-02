@@ -127,6 +127,7 @@ export function openapiDocument(
   info: { title: string; version: string } = { title: "API", version: "1.0.0" },
   plugins: readonly TscPlugin[] = [],
   templates: ReadonlySet<string> = new Set(),
+  root: string = program.getCurrentDirectory(),
 ): OpenapiResult {
   const checker = program.getTypeChecker();
   const warnings: string[] = [];
@@ -212,7 +213,7 @@ export function openapiDocument(
   };
   const portable = (key: string): string =>
     key.replace(/import\("([^"]+)"/g, (_, file: string) => {
-      const relative = getPath().relative!(program.getCurrentDirectory(), file);
+      const relative = getPath().relative!(root, file).replace(/\\/g, "/");
       return `import("${relative}"`;
     });
   const component = (model: { name: string; type: ts.Type }, node: ts.Node): string => {
@@ -1285,6 +1286,8 @@ function serialized(checker: ts.TypeChecker, type: ts.Type): ts.Symbol[] {
   const hidden = ts.ModifierFlags.Private | ts.ModifierFlags.Protected;
   return checker.getPropertiesOfType(type).filter((prop) => {
     if (prop.flags & ts.SymbolFlags.Method) return false;
+    const member = checker.getNonNullableType(checker.getTypeOfSymbol(prop));
+    if (member.getCallSignatures().length > 0) return false;
     return !(prop.declarations ?? []).some(
       (declaration) =>
         ts.isClassLike(declaration.parent) &&
@@ -1314,6 +1317,7 @@ function expands(checker: ts.TypeChecker, type: ts.Type): boolean {
   const inner = (each: ts.Type): boolean => isModel(each) || expands(checker, each);
   if (type.flags & ts.TypeFlags.EnumLike) return true;
   if (type.isUnion()) return type.aliasSymbol !== undefined || type.types.some(inner);
+  if (type.isIntersection()) return type.types.some(inner);
   if (checker.isArrayType(type) || checker.isTupleType(type)) {
     return checker.getTypeArguments(type as ts.TypeReference).some(inner);
   }
@@ -3060,7 +3064,7 @@ export async function buildOpenapi(
     host: createHost(parsed.options),
   });
   const templates = await jbuilderTemplates(path.join(cwd, "app/views"));
-  const result = openapiDocument(program, routes, undefined, plugins, templates);
+  const result = openapiDocument(program, routes, undefined, plugins, templates, cwd);
   const output = path.resolve(cwd, opts.output ?? "tmp/openapi.json");
   const text = JSON.stringify(result.document, null, 2) + "\n";
   const client = path.join(cwd, "app/javascript/api.generated.ts");

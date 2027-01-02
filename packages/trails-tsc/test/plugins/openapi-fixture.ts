@@ -124,5 +124,5 @@ export function build(): ReturnType<typeof openapiDocument> {
   const config = ts.readConfigFile(configPath, ts.sys.readFile);
   const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, fixture);
   const program = ts.createProgram({ rootNames: parsed.fileNames, options: parsed.options });
-  return openapiDocument(program, routes);
+  return openapiDocument(program, routes, undefined, [], undefined, fixture);
 }

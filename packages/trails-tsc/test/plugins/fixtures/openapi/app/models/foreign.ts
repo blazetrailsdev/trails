@@ -24,6 +24,7 @@ export interface Plain {
 
 export interface Box<T> {
   value: T;
+  format?: (value: T) => string;
 }
 
 export declare namespace Scoped {

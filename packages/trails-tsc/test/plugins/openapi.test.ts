@@ -241,6 +241,9 @@ describe("openapi", { timeout: 60_000 }, () => {
     expect(value("status")).toEqual({
       anyOf: [{ type: "boolean" }, { type: "string", const: "draft" }, { type: "null" }],
     });
+    expect(value("counted")).toMatchObject({
+      properties: { a: { type: "number" }, count: { type: "number" } },
+    });
     expect(value("literal")).toMatchObject({
       properties: {
         local: ref("Local"),

@@ -70,35 +70,22 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         ],
         "type": "object",
       },
-      "Box_3a41d2dd": {
+      "Box_07a95c5c": {
         "properties": {
           "value": {
-            "anyOf": [
-              {
-                "type": "boolean",
+            "properties": {
+              "a": {
+                "type": "number",
               },
-              {
-                "const": "draft",
-                "type": "string",
+              "count": {
+                "type": "number",
               },
-              {
-                "type": "null",
-              },
-            ],
-          },
-        },
-        "required": [
-          "value",
-        ],
-        "type": "object",
-      },
-      "Box_872cb650": {
-        "properties": {
-          "value": {
-            "items": {
-              "$ref": "#/components/schemas/Local",
             },
-            "type": "array",
+            "required": [
+              "a",
+              "count",
+            ],
+            "type": "object",
           },
         },
         "required": [
@@ -106,7 +93,7 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         ],
         "type": "object",
       },
-      "Box_ebd0908b": {
+      "Box_636dba2c": {
         "properties": {
           "value": {
             "enum": [
@@ -121,7 +108,7 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         ],
         "type": "object",
       },
-      "Box_ffe469a5": {
+      "Box_69840eec": {
         "properties": {
           "value": {
             "properties": {
@@ -140,6 +127,42 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
               "record",
             ],
             "type": "object",
+          },
+        },
+        "required": [
+          "value",
+        ],
+        "type": "object",
+      },
+      "Box_dc42e1f7": {
+        "properties": {
+          "value": {
+            "items": {
+              "$ref": "#/components/schemas/Local",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "value",
+        ],
+        "type": "object",
+      },
+      "Box_eaef5f10": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean",
+              },
+              {
+                "const": "draft",
+                "type": "string",
+              },
+              {
+                "type": "null",
+              },
+            ],
           },
         },
         "required": [
@@ -2444,16 +2467,19 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                       "$ref": "#/components/schemas/Box",
                     },
                     "boxes": {
-                      "$ref": "#/components/schemas/Box_872cb650",
+                      "$ref": "#/components/schemas/Box_dc42e1f7",
+                    },
+                    "counted": {
+                      "$ref": "#/components/schemas/Box_07a95c5c",
                     },
                     "level": {
-                      "$ref": "#/components/schemas/Box_ebd0908b",
+                      "$ref": "#/components/schemas/Box_636dba2c",
                     },
                     "literal": {
-                      "$ref": "#/components/schemas/Box_ffe469a5",
+                      "$ref": "#/components/schemas/Box_69840eec",
                     },
                     "status": {
-                      "$ref": "#/components/schemas/Box_3a41d2dd",
+                      "$ref": "#/components/schemas/Box_eaef5f10",
                     },
                   },
                   "required": [
@@ -2462,6 +2488,7 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                     "boxes",
                     "level",
                     "status",
+                    "counted",
                     "literal",
                   ],
                   "type": "object",
