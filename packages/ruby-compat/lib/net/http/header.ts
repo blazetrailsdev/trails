@@ -8,6 +8,7 @@ import { warn } from "../../kernel-warn.js";
 import { toS } from "../../object.js";
 import { verbose } from "../../verbose.js";
 import { Range } from "../../range.js";
+import { stringSplit } from "../../string/split.js";
 import { URI } from "../../uri/common.js";
 import { Net } from "../protocol.js";
 
@@ -175,8 +176,7 @@ export class HTTPHeader {
    * @noRailsEquivalent PERMANENT — `HTTPHeader#capitalize` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:493-495`).
    */
   capitalize(name: string): string {
-    return name
-      .split("-")
+    return stringSplit(name, /-/)
       .map((s) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase())
       .join("-");
   }
@@ -240,13 +240,13 @@ export class HTTPHeader {
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#main_type` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:723-726`). */
   mainType(): string | null {
     if (this._header["content-type"] == null) return null;
-    return (this.get("Content-Type")!.split(";")[0] ?? "").split("/")[0].trim();
+    return (stringSplit(stringSplit(this.get("Content-Type")!, ";")[0] ?? "", "/")[0] ?? "").trim();
   }
 
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#sub_type` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:738-743`). */
   subType(): string | null {
     if (this._header["content-type"] == null) return null;
-    const [, sub] = (this.get("Content-Type")!.split(";")[0] ?? "").split("/");
+    const [, sub] = stringSplit(stringSplit(this.get("Content-Type")!, ";")[0] ?? "", "/");
     if (sub == null) return null;
     return sub.trim();
   }

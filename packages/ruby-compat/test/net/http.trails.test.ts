@@ -707,6 +707,26 @@ describe("Net::HTTP surface rack-proxy reaches", () => {
     expect(res.rangeLength()).toBe(500);
   });
 
+  it("drops the empty field after a last separator", () => {
+    const res = new Net.HTTPResponse("1.1", "200", "OK");
+    for (const [value, main, sub, type] of [
+      ["text/", "text", null, "text"],
+      ["/", "", null, ""],
+      ["", "", null, ""],
+      ["text/html; x=1", "text", "html", "text/html"],
+      ["/html", "", "html", "/html"],
+    ] as const) {
+      res.set("Content-Type", value);
+      expect([res.mainType(), res.subType(), res.contentType]).toEqual([main, sub, type]);
+    }
+    res.delete("Content-Type");
+    res.set("Foo-", "1");
+    res.set("-a--b-", "2");
+    const names: string[] = [];
+    res.eachCapitalized((key) => names.push(key));
+    expect(names).toEqual(["Foo", "-A--B"]);
+  });
+
   it("reads the header limits and sets form data on a response", () => {
     expect(Net.HTTPResponse.MAX_KEY_LENGTH).toBe(1024);
     expect(Net.HTTPResponse.MAX_FIELD_LENGTH).toBe(65536);
