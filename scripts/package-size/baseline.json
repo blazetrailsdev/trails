@@ -124,8 +124,8 @@
   },
   "bundle:Base": {
     "minified": {
-      "value": 2941708,
-      "reason": "Logger's file rotation and SSL certificate files (trails#12156), == that answers a promise raising in Array and Hash searches (trails#12160), trails#12154 and trails#12158 add 6,436 together; drift already on main at 3bfc205c5b (2958904) is left out of the value. Measured as the chunks that load with the entry under --splitting"
+      "value": 2945362,
+      "reason": "Active Record and ruby-compat answers converged on Rails and MRI add 3,654 (RFC 0491, RFC 0493); Logger's file rotation and SSL certificate files (trails#12156), == that answers a promise raising in Array and Hash searches (trails#12160), trails#12154 and trails#12158 add 6,436 together; drift already on main at 3bfc205c5b (2958904) is left out of the value. Measured as the chunks that load with the entry under --splitting"
     },
     "gzip": {
       "value": 820909,
