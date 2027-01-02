@@ -52,6 +52,7 @@ jobs:
           path: compat-fuzz.db
       - name: Open, comment on or close the scheduled run's issue
         if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           TITLE: Scheduled compat-fuzz failed

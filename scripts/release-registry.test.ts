@@ -35,6 +35,8 @@ url=\${!#}
 url=\${url%%\\?*}
 answer=$(grep -F "\${url#https://registry.npmjs.org/} " "$ANSWERS" | cut -d' ' -f2)
 [ "$answer" != stall ] || { echo "$*" >> "$ANSWERS.log"; printf '\\n000'; exit 28; }
+[ "$answer" != empty ] || { printf '\\n200'; exit 28; }
+[ "$answer" != partial ] || { printf '{"versi\\n200'; exit 28; }
 [ "$answer" != late ] || { echo >> "$ANSWERS.log"; [ "$(wc -l < "$ANSWERS.log")" -gt 1 ] || { printf '\\n000'; exit 28; }; }
 [ "$answer" != 503 ] || { printf 'unavailable\\n503'; exit; }
 [ -n "$answer" ] || { printf '"Not Found"\\n404'; exit; }
@@ -93,8 +95,12 @@ printf '{"version":"%s"}\\n200' "$answer"
     expect((await check("@blazetrails%2fadded/latest late\n")).code).toBe(0);
   });
 
-  it("names the package whose requests all time out", async () => {
-    const { code, stderr } = await check("@blazetrails%2fadded/latest stall\n");
+  it.each([
+    ["before the headers", "stall"],
+    ["after the headers", "empty"],
+    ["within the body", "partial"],
+  ])("names the package whose requests all time out %s", async (_, answer) => {
+    const { code, stderr } = await check(`@blazetrails%2fadded/latest ${answer}\n`);
     expect(code).toBe(1);
     expect(stderr).toContain(
       "::error::the registry answered nothing for @blazetrails/added@latest: ",

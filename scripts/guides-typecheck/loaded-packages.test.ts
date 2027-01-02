@@ -36,6 +36,18 @@ describe("loadedPackages", () => {
     ).toEqual(["activerecord", "arel", "wasm"]);
   });
 
+  it("reads a tsconfig.json's types and the examples' templates", () => {
+    expect(
+      loadedIn({
+        "examples/app/tsconfig.json":
+          '{ "compilerOptions": { "types": ["@blazetrails/turbo"] }, "files": ["a.ts"] }',
+        "examples/app/a.ts": "export {};",
+        "examples/app/app/views/a.html.tse": '<% import "@blazetrails/activestorage"; %>',
+        "packages/rack/package.json": "{}",
+      }),
+    ).toEqual(["activestorage", "turbo"]);
+  });
+
   it("reads the guides' checked blocks and the imports the compilers generate", () => {
     const fence = "```";
     expect(

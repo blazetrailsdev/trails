@@ -8,7 +8,7 @@ ask() {
   local answer status
   for _ in 1 2 3; do
     answer=$(curl -sS --max-time 10 -w '\n%{http_code}' -H "Cache-Control: no-cache" \
-      "https://registry.npmjs.org/${1/\//%2f}/$2?t=$(date +%s%N)") && break
+      "https://registry.npmjs.org/${1/\//%2f}/$2?t=$(date +%s%N)") && break || answer=
   done
   status=${answer##*$'\n'}
   status=${status#000}

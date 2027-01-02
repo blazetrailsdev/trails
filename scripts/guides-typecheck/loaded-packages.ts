@@ -8,6 +8,7 @@ import { extractBlocks } from "./check.js";
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const COMPILERS = /^packages\/(?:trails-tsc|tsc-core|tse-compiler|activerecord-cli)\/lib\/.*\.ts$/;
 const PROGRAMS = /^(?:examples\/.*|packages\/website\/playground)\/tsconfig\.json$/;
+const TEMPLATES = /^examples\/.*\.tse$/;
 const GUIDES = /^packages\/website\/docs\/guides\/.*\.md$/;
 
 function aliases(root: string): Map<string, string> {
@@ -28,8 +29,8 @@ function aliases(root: string): Map<string, string> {
 
 /**
  * The workspace packages, by directory name, that the programs of `examples:typecheck` load:
- * those imported by the files each tsconfig.json includes, by the guides' checked code blocks
- * and by the code the compilers generate, and those their declarations import. It reads the
+ * those imported by the files and `types` each tsconfig.json names, by the examples' templates,
+ * by the guides' checked code blocks and by the code the compilers generate, and those their declarations import. It reads the
  * whole of a loaded package, so it can name a package too many.
  */
 export function loadedPackages(root = REPO_ROOT): Set<string> {
@@ -50,12 +51,17 @@ export function loadedPackages(root = REPO_ROOT): Set<string> {
     const full = path.join(root, file);
     if (PROGRAMS.test(file)) {
       const { config } = ts.readConfigFile(full, ts.sys.readFile);
-      const { fileNames } = ts.parseJsonConfigFileContent(config, ts.sys, path.dirname(full));
+      const { fileNames, options } = ts.parseJsonConfigFileContent(
+        config,
+        ts.sys,
+        path.dirname(full),
+      );
+      read(JSON.stringify(options.types ?? []));
       for (const name of fileNames) read(fs.readFileSync(name, "utf8"));
     } else if (GUIDES.test(file)) {
       const { blocks } = extractBlocks(file, fs.readFileSync(full, "utf8"));
       for (const { code, skip } of blocks) if (!skip) read(code);
-    } else if (COMPILERS.test(file)) {
+    } else if (COMPILERS.test(file) || TEMPLATES.test(file)) {
       read(fs.readFileSync(full, "utf8"));
     }
   }

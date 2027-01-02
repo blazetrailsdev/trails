@@ -3586,11 +3586,11 @@ jobs:
             run="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
             jobs=$(gh api --paginate "$run/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "cancelled") | .id') || timed_out=true
             for job in $jobs; do
-              why=$(gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" --jq '.[].message') || { timed_out=true; continue; }
+              why=$(gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations?per_page=100" --jq '.[].message') || { timed_out=true; continue; }
               case "$why" in
                 *"exceeded the maximum execution time"*) timed_out=true ;;
                 *"higher priority waiting request"*) run_cancelled=true superseded=true ;;
-                *) run_cancelled=true ;;
+                *"The run was canceled by"*) run_cancelled=true ;;
               esac
             done
           fi
@@ -3639,6 +3639,7 @@ jobs:
       # because it isn't final at the time of this query.
       - name: Open, comment on or close the nightly's issue
         if: ${{ always() && job.status != 'cancelled' && github.event.schedule == '0 7 * * *' && steps.verdict.outputs.run_cancelled != 'true' }}
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           TITLE: Nightly CI failed
