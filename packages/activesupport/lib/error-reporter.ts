@@ -280,9 +280,11 @@ export class ErrorReporter {
 
     const reported = eachSubscriber(this.subscribers);
     if (reported instanceof Promise) {
-      eachCause((marked) => pendingErrors.add(marked));
+      const pending: object[] = [];
+      eachCause((marked) => pending.push(marked));
+      for (const marked of pending) pendingErrors.add(marked);
       return reported.then(mark).finally(() => {
-        eachCause((marked) => pendingErrors.delete(marked));
+        for (const marked of pending) pendingErrors.delete(marked);
       });
     }
     return mark();

@@ -1,4 +1,8 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { stderr } from "@blazetrails/ruby-compat/process-adapter";
+import { Deprecation } from "../lib/deprecation.js";
+import { DEFAULT_BEHAVIORS } from "../lib/deprecation/behaviors.js";
+import { ActiveSupport } from "../lib/index.js";
 import { ExecutionWrapper } from "../lib/execution-wrapper.js";
 import { ErrorReporter, type ErrorSubscriber as Subscriber } from "../lib/error-reporter.js";
 import { ErrorSubscriber } from "../lib/error-reporter/test-helper.js";
@@ -178,6 +182,26 @@ describe("an async subscriber", () => {
     expect(log).toEqual(["a starts", "a ends"]);
   });
 
+  it("forgets a pending error that is frozen, or whose cause changes, before a rejection", async () => {
+    const subscriber = new ErrorSubscriber();
+    const failing = rejecting();
+    const reporter = new ErrorReporter(failing);
+    const cause = new Error("cause");
+    const frozen = new Error("frozen");
+    const error = new Error("Oops", { cause });
+
+    const reports = [reporter.report(frozen), reporter.report(error)];
+    Object.freeze(frozen);
+    error.cause = undefined;
+    for (const reported of reports) await expect(reported).rejects.toThrow("subscriber failed");
+
+    reporter.unsubscribe(failing);
+    reporter.subscribe(subscriber);
+    await reporter.report(frozen);
+    await reporter.report(cause);
+    expect(subscriber.events.map(([reported]) => reported)).toEqual([frozen, cause]);
+  });
+
   it("raises an invalid severity at once", () => {
     const reporter = new ErrorReporter(recording("a", [], { async: true }));
 
@@ -238,5 +262,32 @@ describe("an async subscriber", () => {
       }),
     ).rejects.toThrow("Oops");
     expect(log).toEqual(["a starts", "a ends", "complete"]);
+  });
+});
+
+describe("a synchronous caller with an async subscriber", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("returns at once and its Thread reports the rejection", async () => {
+    const write = vi.spyOn(stderr, "write").mockImplementation(() => true);
+    const subscriber: Subscriber = {
+      async report() {
+        throw new TypeError("subscriber failed");
+      },
+    };
+    const { logger } = ActiveSupport.errorReporter;
+    ActiveSupport.errorReporter.logger = null;
+    ActiveSupport.errorReporter.subscribe(subscriber);
+    try {
+      expect(DEFAULT_BEHAVIORS.report("old", [], new Deprecation())).toBeUndefined();
+      await vi.waitFor(() =>
+        expect(write.mock.calls.map(String).join("")).toContain("subscriber failed"),
+      );
+    } finally {
+      ActiveSupport.errorReporter.unsubscribe(subscriber);
+      ActiveSupport.errorReporter.logger = logger;
+    }
   });
 });

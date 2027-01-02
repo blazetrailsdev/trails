@@ -179,8 +179,9 @@ export class EntryStore {
 
   /** @internal */
   private async suppress(error: Error): Promise<void> {
-    if (this._suppressedUntil == null) await InertiaRails.Devtools!.report(error);
+    const reported = this._suppressedUntil == null ? InertiaRails.Devtools!.report(error) : null;
     this._suppressedUntil = this.monotonic() + EntryStore.SUPPRESS_SECONDS;
+    await reported;
   }
 
   /** @internal */
