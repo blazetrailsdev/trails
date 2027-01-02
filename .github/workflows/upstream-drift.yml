@@ -161,6 +161,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # dry-runs-cli reads the PR ceiling from config/limits.json, where resolveTasksDir looks.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: blazetrailsdev/tasks
+          path: tasks
+          persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
       - run: pnpm install --frozen-lockfile --prefer-offline

@@ -66,7 +66,6 @@ export function planDryRuns(
   return { run: queue.slice(0, left), waiting: queue.slice(left), reported };
 }
 
-const CEILING = 2000;
 const FIXED = 200;
 const PER_SEED_ROW = 10;
 const PER_RED_GATE = 20;
@@ -97,16 +96,22 @@ export function estimatedLines(report: BumpReport): number {
 
 /**
  * RFC 0284, "Which reports flip without a burn-down RFC", against the PR ceiling
- * agents work to (btwhooks' `PR_MAX_LOC`, 2000). A report that measured
- * no package cannot show that its reds fit one PR, so it is a ledger.
+ * agents work to (`pr_max_loc` in the tasks repo's `config/limits.json`). A
+ * report that measured no package cannot show that its reds fit one PR, so it is
+ * a ledger.
  */
-export function labelOf(report: BumpReport): "empty" | "one PR" | "ledger" {
+export function labelOf(report: BumpReport, ceiling: number): "empty" | "one PR" | "ledger" {
   if (seedRows(report) === 0 && redGates(report) === 0) return "empty";
-  return report.packages.length > 0 && estimatedLines(report) <= CEILING ? "one PR" : "ledger";
+  return report.packages.length > 0 && estimatedLines(report) <= ceiling ? "one PR" : "ledger";
 }
 
 /** The "Dry runs" section: `results` are this workflow run's, at `runUrl`. */
-export function renderDryRuns(plan: Plan, results: readonly Result[], runUrl: string): string {
+export function renderDryRuns(
+  plan: Plan,
+  results: readonly Result[],
+  runUrl: string,
+  ceiling: number,
+): string {
   const ran = plan.run.map(
     (dryRun): Result =>
       results.find((result) => same(result, dryRun)) ?? { ...dryRun, url: runUrl, report: null },
@@ -118,7 +123,7 @@ export function renderDryRuns(plan: Plan, results: readonly Result[], runUrl: st
       ? [...cells(result), "**failed**", "", "", `[log](${url || runUrl})`]
       : [
           ...cells(result),
-          labelOf(report),
+          labelOf(report, ceiling),
           String(seedRows(report)),
           String(redGates(report)),
           `[${report.date}](${url || runUrl})`,
