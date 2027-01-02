@@ -5,8 +5,9 @@ import {
   rbObjAsString,
   rbObjClass,
   rbObjRespondTo,
+  toSym,
 } from "@blazetrails/ruby-compat/object";
-import { stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { symbolToS } from "@blazetrails/ruby-compat/symbol";
 import type { ContinuableJob } from "../continuation.js";
 import { ActiveJob } from "../namespaces.js";
 
@@ -31,7 +32,7 @@ export class Step {
     cursor: unknown,
     { job, resumed }: { job: ContinuableJob; resumed: boolean },
   ) {
-    this.name = stringToSym(name);
+    this.name = toSym(name);
     this._initialCursor = cursor;
     this._cursor = cursor;
     this._resumed = resumed;

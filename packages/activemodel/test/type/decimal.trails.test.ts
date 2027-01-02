@@ -192,4 +192,9 @@ describe("DecimalType cast and serialize coverage", () => {
     expect((type.cast(Infinity) as BigDecimal).isInfinite()).toBe(1);
     expect((type.cast(-Infinity) as BigDecimal).isInfinite()).toBe(-1);
   });
+
+  it("cast leaves an Integer whole under a smaller precision", () => {
+    const type = new Types.DecimalType({ precision: 3 });
+    expect((type.cast(1234) as BigDecimal).toString()).toBe("1234.0");
+  });
 });

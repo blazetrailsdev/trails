@@ -1,4 +1,5 @@
 import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
+import { stringToSym } from "@blazetrails/ruby-compat/symbol";
 import { rbObjAsString, toSym } from "@blazetrails/ruby-compat/object";
 import { ArgumentError, ReservedInterpolationKey } from "../exceptions.js";
 import { config, reservedKeysPattern } from "../i18n.js";
@@ -56,7 +57,7 @@ export function interpolateHash(string: string, values: Record<string, unknown>)
     interpolated = true;
     if (match === "%%") return "%";
 
-    const key = toSym(braced ?? angled ?? match.replace(/[%{}]/g, ""));
+    const key = stringToSym(braced ?? angled ?? match.replace(/[%{}]/g, ""));
     let value =
       key.slice(1) in values
         ? values[key.slice(1)]

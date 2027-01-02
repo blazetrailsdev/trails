@@ -1,8 +1,8 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { extend, included } from "@blazetrails/ruby-compat/include";
 import { ConditionVariable, Mutex } from "@blazetrails/ruby-compat/mutex";
-import { rbInspect, rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
-import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { rbInspect, rbModName, rbObjClass, toSym } from "@blazetrails/ruby-compat/object";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 
 /** @noRailsEquivalent PERMANENT */
 export type StateBlock = (this: never) => unknown;
@@ -52,7 +52,7 @@ export class State {
     this._block = block;
     this.transitions =
       transitions != null
-        ? (Array.isArray(transitions) ? transitions : [transitions]).map(stringToSym)
+        ? (Array.isArray(transitions) ? transitions : [transitions]).map(toSym)
         : null;
   }
 
@@ -61,7 +61,7 @@ export class State {
   }
 
   isValidTransition(newState: string): boolean {
-    return this.transitions == null || this.transitions.includes(stringToSym(newState));
+    return this.transitions == null || this.transitions.includes(toSym(newState));
   }
 }
 

@@ -73,7 +73,7 @@ export class Continuation {
     ).map(stringToSym);
     if (Object.hasOwn(serializedProgress, "current")) {
       const [name, cursor] = serializedProgress["current"] as [string, unknown];
-      this._current = this.newStep(name, cursor, { resumed: true });
+      this._current = this.newStep(stringToSym(name), cursor, { resumed: true });
     }
     this._encountered = [];
     this._advanced = false;

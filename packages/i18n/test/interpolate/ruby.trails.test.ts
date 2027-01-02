@@ -35,6 +35,16 @@ describe("I18n.interpolate", () => {
     }
   });
 
+  it("reads a placeholder that starts with a colon as its own name", () => {
+    const patterns = I18n.config().interpolationPatterns;
+    I18n.config().interpolationPatterns = [/\{\{(:?\w+)\}\}/];
+    try {
+      expect(interpolate("{{:name}} {{name}}", { name: "a", ":name": "b" })).toBe("b a");
+    } finally {
+      I18n.config().interpolationPatterns = patterns;
+    }
+  });
+
   it("reads no angled key or format from a pattern with one group", () => {
     const patterns = I18n.config().interpolationPatterns;
     I18n.config().interpolationPatterns = [/\{\{(\w+)\}\}/];

@@ -86,7 +86,14 @@ export class BigDecimal extends rbCNumeric {
   private readonly nonFinite: "NaN" | "Infinity" | null;
   #maxPrec: number;
 
-  /** @noRailsEquivalent PERMANENT */
+  /**
+   * `rb_convert_to_BigDecimal` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:3612`).
+   * `ndigits` rounds a Float or a Rational; an Integer, a whole `number`
+   * included, goes to `rb_inum_convert_to_BigDecimal` (`bigdecimal.c:3406`),
+   * which leaves it unread.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   constructor(
     value: string | number | bigint | BigDecimal | { numerator: bigint; denominator: bigint },
     ndigits = 0,
@@ -129,7 +136,7 @@ export class BigDecimal extends rbCNumeric {
     this.exp = parsed.exp;
     this.nonFinite = parsed.nonFinite;
     this.#maxPrec = parsed.maxPrec;
-    if (parsed.nonFinite === null && ndigits > 0 && (isRational || isFloat)) {
+    if (parsed.nonFinite === null && ndigits > 0 && (isRational || rbFloatTypeP(value))) {
       const mode = isRubyFloat ? ":half_even" : ":default";
       const rounded = this.round(ndigits - this.exponent(), mode);
       this._sign = rounded._sign;

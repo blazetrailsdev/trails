@@ -883,7 +883,7 @@ export class Thread<R = unknown> {
    * @noRailsEquivalent PERMANENT — Ruby core `Thread#thread_variable_get` (`vendor/ruby/v3.3.11/thread.c:3722`).
    */
   threadVariableGet(key: string): unknown {
-    key = stringToSym(key);
+    key = isSymbol(key) ? key : stringToSym(key);
     const fork = _variableFork(this, key);
     if (fork !== null) return fork.value ?? null;
     return _variables.get(this)?.get(key) ?? null;
@@ -893,7 +893,7 @@ export class Thread<R = unknown> {
    * @noRailsEquivalent PERMANENT — Ruby core `Thread#thread_variable_set` (`vendor/ruby/v3.3.11/thread.c:3743`).
    */
   threadVariableSet(key: string, val: unknown): unknown {
-    key = stringToSym(key);
+    key = isSymbol(key) ? key : stringToSym(key);
     const fork = _variableFork(this, key);
     if (fork !== null) return (fork.value = val);
     let locals = _variables.get(this);
@@ -908,7 +908,7 @@ export class Thread<R = unknown> {
     const value = thread.threadVariableGet(key);
     const parent = _variableForkSlot().getStore() ?? null;
     return _variableForkSlot().run(
-      { thread, fiber: null, key: stringToSym(key), value, parent },
+      { thread, fiber: null, key: isSymbol(key) ? key : stringToSym(key), value, parent },
       block,
     );
   }

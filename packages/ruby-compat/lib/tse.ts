@@ -1,4 +1,4 @@
-import { getPath } from "./fs-adapter.js";
+import { getFs, getPath } from "./fs-adapter.js";
 import { LoadError } from "./load-error.js";
 import type { Binding } from "./variable.js";
 
@@ -13,7 +13,7 @@ export interface TSECompiler {
 type Compiled = { default: (this: object) => Promise<string> };
 
 let loads = 0;
-const loaded = new Set<string>();
+const loaded = new Map<string, { source: string | null; mod: Promise<Compiled> }>();
 
 /**
  * Ruby's `ERB` (`vendor/ruby/v3.3.11/lib/erb.rb:335`). `@src` is compiled at build
@@ -52,7 +52,10 @@ export class TSE {
   /**
    * `ERB#result` (`vendor/ruby/v3.3.11/lib/erb.rb:425-430`) evals `@src` in
    * `b`; here the precompiled module's default export runs with `this` bound
-   * to `b`'s receiver.
+   * to `b`'s receiver. `@src` is fixed when the ERB object is built, so the
+   * module is imported again only when the compiled file holds other source:
+   * Node never frees an ES module. A file the fs adapter cannot read, one that
+   * only `pathToFileURL` resolves, is imported on each call.
    *
    * @noRailsEquivalent PERMANENT
    */
@@ -64,12 +67,21 @@ export class TSE {
       pathToFileURL !== undefined
         ? pathToFileURL(compiled)
         : new URL(compiled.replace(/[%#?]/g, encodeURIComponent), "file:///");
-    if (loaded.has(url.href)) url.search = `?${(loads += 1)}`;
-    else loaded.add(url.href);
+    const key = url.href;
+    const source = await getFs()
+      .readFile(compiled, "utf8")
+      .catch(() => null);
+    let entry = loaded.get(key);
+    if (entry === undefined || source === null || entry.source !== source) {
+      if (entry !== undefined) url.search = `?${(loads += 1)}`;
+      entry = { source, mod: import(url.href) as Promise<Compiled> };
+      loaded.set(key, entry);
+    }
     let mod: Compiled;
     try {
-      mod = (await import(url.href)) as Compiled;
+      mod = await entry.mod;
     } catch (error) {
+      entry.source = null;
       if (
         (error as { code?: string }).code !== "ERR_MODULE_NOT_FOUND" ||
         !(error as Error).message.includes(compiled)

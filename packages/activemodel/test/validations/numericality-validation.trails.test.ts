@@ -6,6 +6,7 @@ import { describe, it, expect, vi } from "vitest";
 import { Model, Errors } from "../../lib/index.js";
 import {
   NumericalityValidator,
+  parseAsNumber,
   prepareValueForValidation,
 } from "../../lib/validations/numericality.js";
 import { Attributes, type AttributesClassHalf } from "../../lib/attributes.js";
@@ -121,6 +122,13 @@ describe("NumericalityValidator (trails-only)", () => {
     const errs = new Errors(new Person());
     v.validateEach({ errors: errs }, "age", 1.996, { precision: 15, scale: 2 });
     expect(errs.where("age", ":less_than")).toHaveLength(1);
+  });
+
+  it("rounds a whole-valued Float to the precision", () => {
+    expect(parseAsNumber("1234.0", 3, null)).toBe(1230);
+    expect(parseAsNumber("1234.001", 3, 2)).toBe(1230);
+    expect(parseAsNumber("1234567890123456.0", 15, 2)).toBe(1234567890123460);
+    expect(parseAsNumber("1234", 3, 2)).toBe(1234);
   });
 
   it("validates against the raw before-type-cast value (prepareValueForValidation)", () => {

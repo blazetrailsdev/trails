@@ -115,3 +115,11 @@ describe("a Ruby Symbol is a JS symbol", () => {
     );
   });
 });
+
+describe("method_missing for a name that starts with a colon", () => {
+  it("keeps the colon in the tag", () => {
+    const xml = new XmlMarkup() as XmlMarkup & Record<string, (...args: unknown[]) => unknown>;
+    xml[":hi"]("there");
+    expect(xml.targetBang()).toBe("<:hi>there</:hi>");
+  });
+});

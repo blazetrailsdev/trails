@@ -5,7 +5,13 @@ import { ARRAY_METHOD_TABLE, aryIncludes, arySlice, each as aryEach } from "./ar
 import { Enumerable } from "./enumerable.js";
 import { hasKey, hashAref, hashAset, hashClear, hashDelete, fetch } from "./hash.js";
 import { rbEncIsprint, stringInspect } from "./string/inspect.js";
-import { checkArity, num2int, rbCheckStringType, rbErrorArity } from "./string/support.js";
+import {
+  checkArity,
+  num2int,
+  rbCheckStringType,
+  rbErrorArity,
+  stringValue,
+} from "./string/support.js";
 import { NilClass } from "./nil-class.js";
 import { rbFloatTypeP, rbPlus, toF, toI } from "./numeric.js";
 import { Rational } from "./rational.js";
@@ -1746,19 +1752,21 @@ export function rbModAttrWriter(klass: object, ...argv: string[]): void {
 /**
  * Ruby's `obj.to_sym` send: `String#to_sym` (`rb_str_intern`,
  * `vendor/ruby/v3.3.11/symbol.c:862`, bound at `vendor/ruby/v3.3.11/string.c:12212`)
- * and `Symbol#to_sym` (`vendor/ruby/v3.3.11/symbol.rb:8`). A JS string and a
- * JS symbol answer the Symbol's code-only spelling (`":name"`); no other
- * core receiver defines `to_sym`, so the send dispatches to a receiver's own
- * `toSym` and otherwise raises `NoMethodError`. It is
- * the send, where {@link stringToSym} is `rb_str_intern` on a known String,
- * as `toI` is to `rbStrToI`.
+ * and `Symbol#to_sym` (`vendor/ruby/v3.3.11/symbol.rb:8`). A JS string, a
+ * binary String's bytes and a JS symbol answer the Symbol's code-only spelling
+ * (`":name"`); no other core receiver defines `to_sym`, so the send dispatches
+ * to a receiver's own `toSym` and otherwise raises `NoMethodError`. It is for a
+ * position a developer writes, where `":name"` is already the Symbol and is its
+ * own `to_sym`. A string that is data is always a String, `":name"` included:
+ * {@link stringToSym} is `rb_str_intern` on it, as `rbStrToI` is to `toI`.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function toSym(obj: unknown): string {
-  if (typeof obj === "string") return stringToSym(obj);
-  if (typeof obj === "symbol") return `:${obj.description}`;
+  if (typeof obj === "string") return isSymbol(obj) ? obj : stringToSym(obj);
+  if (typeof obj === "symbol") return stringToSym(obj.description!);
+  if (obj instanceof Uint8Array) return stringToSym(stringValue(obj));
   if (obj == null) throw new NoMethodError("undefined method 'to_sym' for nil", "to_sym");
   const own = (obj as { toSym?: unknown }).toSym;
   if (typeof own === "function") return own.call(obj) as string;
@@ -2728,12 +2736,13 @@ export function rbObjAsString(value: unknown): string | Uint8Array {
  * seat cannot be recovered from the value. A whole-valued `number` is read as
  * an Integer and renders without a point: it is what nearly every caller hands
  * over (ids, counts, sizes), and a `bigint` is not what those seats hold in
- * trails. `-0` is the one whole value no Integer can be, so it stays a Float.
+ * trails. That holds for a primitive `-0` too, which JS integer arithmetic
+ * answers where Ruby's answers `0`; the Float `-0.0` is the boxed `new Number(-0)`.
  * A seat that must stay a Float whatever its value arrives boxed — `new Number(1)`,
  * JS's own object wrapper — and takes the Float reading before that one.
  */
 function floToS(flo: number | { valueOf(): number }): string {
-  if (typeof flo === "number" && Number.isInteger(flo) && !Object.is(flo, -0)) return String(flo);
+  if (typeof flo === "number" && Number.isInteger(flo)) return String(flo);
   const value = flo.valueOf();
   if (!Number.isFinite(value)) {
     return Number.isNaN(value) ? "NaN" : value > 0 ? "Infinity" : "-Infinity";
