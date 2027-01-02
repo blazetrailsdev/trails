@@ -785,7 +785,7 @@ export class File extends IO {
    * opens through `open_key_args` (`io.c:12163`), `rb_io_each_line`
    * (`io.c:4159`) yields each line with its separator retained, and
    * `rb_ensure` (`io.c:12180`) closes it. The file is read in chunks, never
-   * whole, and split on its bytes so a character straddling two chunks survives.
+   * whole, and split on its bytes.
    *
    * @noRailsEquivalent PERMANENT — Ruby core `File.foreach` (`IO.foreach`,
    * `vendor/ruby/v3.3.11/io.c:12063`).

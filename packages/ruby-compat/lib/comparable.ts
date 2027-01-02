@@ -215,9 +215,7 @@ export function cmp(a: unknown, b: unknown): number | null {
 
 /**
  * `rb_obj_cmp` (`vendor/ruby/v3.3.11/object.c:1665`), the `<=>` every object
- * inherits and a `compare` that calls `super` reaches: `0` for an `==` operand
- * and nil otherwise, rather than JS relational coercion, which orders `false`
- * before `true` where Ruby answers nil.
+ * inherits: `0` for an `==` operand and nil otherwise.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
