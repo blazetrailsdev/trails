@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { XML } from "@blazetrails/nokogiri";
 import { KeyStore } from "@blazetrails/omniauth/key-store.js";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { describe, expect, it } from "vitest";
 import {
@@ -81,7 +82,7 @@ describe("OneLogin::RubySaml::Settings", () => {
           settings,
           settings.getIdpSigningCerts(),
           false,
-          false,
+          null,
         );
         expect(mapped).toEqual([IDP.cert.toPem()]);
       }
@@ -89,9 +90,10 @@ describe("OneLogin::RubySaml::Settings", () => {
         idpCert: SP.cert.toPem(),
         idpCertMulti: { signing: [IDP.cert.toPem(), OTHER.cert.toPem()] },
       });
-      expect(responseOptions(settings, settings.getIdpSigningCerts(), true, false).idpCert).toEqual(
-        [IDP.cert.toPem(), OTHER.cert.toPem()],
-      );
+      expect(responseOptions(settings, settings.getIdpSigningCerts(), true, null).idpCert).toEqual([
+        IDP.cert.toPem(),
+        OTHER.cert.toPem(),
+      ]);
     });
 
     it("privateKey, certificate and spCertMulti", () => {
@@ -101,13 +103,35 @@ describe("OneLogin::RubySaml::Settings", () => {
       for (const keys of [pair, { spCertMulti: { signing: [pair], encryption: [pair, pair] } }]) {
         const mapped = authn({ ...keys, security });
         expect(mapped).toMatchObject({ privateKey, publicCert: certificate });
-        expect(responseOptions(build(keys), [], false, true).decryptionPvk).toBe(privateKey);
+        const settings = build(keys);
+        const decryptionKeys = settings.getSpDecryptionKeys();
+        expect(decryptionKeys.map((key) => key.toPem())).toEqual([privateKey]);
+        expect(responseOptions(settings, [], false, decryptionKeys[0]).decryptionPvk).toBe(
+          privateKey,
+        );
       }
       const short = { cert: certificate, key: privateKey };
       expect(authn({ spCertMulti: { signing: [short] }, security }).privateKey).toBe(privateKey);
       expect(() => build({ ...pair, spCertMulti: { signing: [pair] } }).getSpCerts()).toThrow(
         /^Cannot specify both spCertMulti and/,
       );
+    });
+
+    it("spCertMulti, whose pairs are checked when they are read", () => {
+      const { certificate } = pem(SP);
+      for (const [encryption, message] of [
+        [{ certificate }, "spCertMulti encryption node must be an Array of Hashes"],
+        [
+          [{ certificate }],
+          "spCertMulti encryption node Hashes must specify keys certificate and privateKey",
+        ],
+      ]) {
+        const settings = build({ spCertMulti: { encryption } });
+        expect(() => settings.getSpDecryptionKeys()).toThrow(new ArgumentError(message as string));
+      }
+      for (const encryption of [null, [], {}]) {
+        expect(build({ spCertMulti: { encryption } }).getSpDecryptionKeys()).toEqual([]);
+      }
     });
 
     it("nameIdentifierFormat, and not spNameQualifier", () => {
@@ -170,7 +194,7 @@ describe("OneLogin::RubySaml::Settings", () => {
 
     it("security.wantAssertionsSigned", () => {
       const wanted = (security: object) =>
-        responseOptions(build({ security }), [], false, false).wantAssertionsSigned;
+        responseOptions(build({ security }), [], false, null).wantAssertionsSigned;
       expect([wanted({}), wanted({ wantAssertionsSigned: true })]).toEqual([false, true]);
     });
   });
@@ -201,7 +225,6 @@ describe("OneLogin::RubySaml::Settings", () => {
       ["security.digestMethod", { security: { digestMethod: "sha256" } }],
       ["security.signatureMethod", { security: { signatureMethod: SecurityDocument.RSA_SHA384 } }],
       ["security.signatureMethod", { security: { signatureMethod: "sha999" } }],
-      ["spCertMulti", { spCertMulti: { encryption: [pem(SP), pem(OTHER)] } }],
     ])("%s", (name, options) => {
       expect(() => build(options)).toThrow(SettingError);
       expect(() => build(options)).toThrow(`Unsupported setting ${name}: `);
@@ -250,7 +273,7 @@ describe("OneLogin::RubySaml::Settings", () => {
         authnRequestOptions(settings, "_id"),
         logoutRequestOptions(settings, "_id"),
         logoutResponseOptions(settings, "_id"),
-        responseOptions(settings, [], false, false),
+        responseOptions(settings, [], false, null),
       ].map((options) => "privateKey" in options);
     };
     expect(signed({})).toEqual([false, false, false, false]);
@@ -265,6 +288,12 @@ describe("OneLogin::RubySaml::Settings", () => {
 
     it("skips an expired certificate", () => {
       expect(authn({ spCertMulti: both, security }).privateKey).toBe(SP.key.toPem());
+    });
+
+    it("skips the key of an expired encryption certificate", () => {
+      const spCertMulti = { encryption: [pem(EXPIRED), pem(SP), pem(OTHER)] };
+      const keys = build({ spCertMulti, security }).getSpDecryptionKeys();
+      expect(keys.map((key) => key.toPem())).toEqual([SP.key.toPem(), OTHER.key.toPem()]);
     });
 
     it("raises when none is left", () => {

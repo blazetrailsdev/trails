@@ -1,4 +1,5 @@
 import { XML, type Node } from "@blazetrails/nokogiri";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { CGI } from "@blazetrails/ruby-compat/cgi";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
@@ -124,6 +125,21 @@ export class Utils {
       Base64.decode64(signature),
       queryString,
     );
+  }
+
+  static async decryptMulti(encryptedNode: Node, privateKeys: PrivateKey[]): Promise<string> {
+    if (privateKeys.length === 0) throw new ArgumentError("privateKeys must be specified");
+
+    let error: unknown = null;
+    for (const key of privateKeys) {
+      try {
+        return await this.decryptData(encryptedNode, key);
+      } catch (e) {
+        error ??= e;
+      }
+    }
+
+    throw error;
   }
 
   static decryptData(encryptedNode: Node, privateKey: PrivateKey): Promise<string> {

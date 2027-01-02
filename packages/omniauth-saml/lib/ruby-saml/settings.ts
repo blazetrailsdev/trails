@@ -329,26 +329,6 @@ export class Settings {
     return certs;
   }
 
-  private spCertMultiPairs(type: CertUse): { cert: string; key: string }[] {
-    const certsForType = this.spCertMulti![type];
-    if (certsForType == null) return [];
-
-    if (!Array.isArray(certsForType) || !certsForType.every((cert) => isPlainHash(cert))) {
-      throw new ArgumentError(`spCertMulti ${type} node must be an Array of Hashes`);
-    }
-
-    return certsForType.map((pair) => {
-      const cert = pair.certificate ?? pair.cert;
-      const key = pair.privateKey ?? pair.key;
-      if (cert == null || key == null) {
-        throw new ArgumentError(
-          `spCertMulti ${type} node Hashes must specify keys certificate and privateKey`,
-        );
-      }
-      return { cert, key };
-    });
-  }
-
   private getSpCertsMulti(): SpCerts | null {
     if (!present(this.spCertMulti)) return null;
 
@@ -356,7 +336,22 @@ export class Settings {
 
     const certs: SpCerts = { signing: [], encryption: [] };
     for (const type of USES) {
-      for (const { cert, key } of this.spCertMultiPairs(type)) {
+      const certsForType = this.spCertMulti[type];
+      if (!present(certsForType)) continue;
+
+      if (!Array.isArray(certsForType) || !certsForType.every((cert) => isPlainHash(cert))) {
+        throw new ArgumentError(`spCertMulti ${type} node must be an Array of Hashes`);
+      }
+
+      for (const pair of certsForType) {
+        const cert = pair.certificate ?? pair.cert;
+        const key = pair.privateKey ?? pair.key;
+        if (cert == null || key == null) {
+          throw new ArgumentError(
+            `spCertMulti ${type} node Hashes must specify keys certificate and privateKey`,
+          );
+        }
+
         certs[type].push([Utils.buildCertObject(cert), Utils.buildPrivateKeyObject(key)]);
       }
     }
@@ -407,13 +402,6 @@ export class Settings {
         "security.digestMethod",
         `${security.digestMethod} is not SHA-1, SHA-256 or SHA-512`,
       );
-    if (isPlainHash(this.spCertMulti)) {
-      const keys = this.spCertMultiPairs("encryption").map(({ key }) =>
-        Utils.formatPrivateKey(key),
-      );
-      if (new Set(keys).size > 1)
-        unsupported("spCertMulti", "only one decryption key can be used at a time");
-    }
   }
 }
 
