@@ -1,14 +1,3 @@
-/**
- * Whether `pnpm examples:typecheck` loads one of the packages named as arguments, as
- * `changed=true` on stdout: a PR that changes the published types of only the others
- * skips that step.
- *
- * The set is read from the programs themselves: the `@blazetrails/*` specifiers in the
- * files each example's and the playground's tsconfig.json includes, in the guides' checked
- * code blocks, and in the compilers, whose strings are the imports of the code they
- * generate. It then follows the imports of each package's declarations. It reads a whole
- * package where a program loads some of its files, so it can name a package too many.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -21,7 +10,6 @@ const COMPILERS = /^packages\/(?:trails-tsc|tsc-core|tse-compiler|activerecord-c
 const PROGRAMS = /^(?:examples\/.*|packages\/website\/playground)\/tsconfig\.json$/;
 const GUIDES = /^packages\/website\/docs\/guides\/.*\.md$/;
 
-/** The workspace package of each dependency installed under another name. */
 function aliases(root: string): Map<string, string> {
   const found = new Map<string, string>();
   for (const name of fs.readdirSync(path.join(root, "packages"))) {
@@ -38,7 +26,12 @@ function aliases(root: string): Map<string, string> {
   return found;
 }
 
-/** The workspace packages, by directory name, that the programs of `examples:typecheck` load. */
+/**
+ * The workspace packages, by directory name, that the programs of `examples:typecheck` load:
+ * those imported by the files each tsconfig.json includes, by the guides' checked code blocks
+ * and by the code the compilers generate, and those their declarations import. It reads the
+ * whole of a loaded package, so it can name a package too many.
+ */
 export function loadedPackages(root = REPO_ROOT): Set<string> {
   const renamed = aliases(root);
   const loaded = new Set<string>();

@@ -252,7 +252,6 @@ jobs:
             name="$(tar -xzOf "$f" package/package.json | jq -r .name)"
             alpha=""
             for _ in $(seq 1 30); do
-              # Under the job's 20 minutes, so a stall ends in the error below.
               [ "$SECONDS" -lt 900 ] || break
               alpha="$(npm view "$name" dist-tags.alpha --fetch-timeout=10000 --fetch-retries=0 2>/dev/null || true)"
               [ "$alpha" = "$version" ] && break

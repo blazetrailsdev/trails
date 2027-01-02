@@ -2772,6 +2772,7 @@ esac
     const { steps } = parseYaml(await readFile(CI_YML, "utf8")).jobs.ci;
     const step = steps.find((s: { env?: { TITLE?: string } }) => s.env?.TITLE);
     expect(step.if).toContain("github.event.schedule == '0 7 * * *'");
+    expect(step.if).toContain("job.status != 'cancelled'");
     expect(step.if).toContain("steps.verdict.outputs.run_cancelled != 'true'");
   });
 

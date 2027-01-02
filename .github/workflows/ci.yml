@@ -3579,9 +3579,6 @@ jobs:
         run: |
           set -euo pipefail
           echo "$NEEDS_JSON"
-          # Why a job was cancelled is in its annotations: GitHub gives a job past
-          # its time limit the same `cancelled` result as one whose run was
-          # cancelled. An answer that cannot be read counts as a time limit.
           failed=$(jq '[.[] | select(.result == "failure")] | length' <<<"$NEEDS_JSON")
           cancelled=$(jq '[.[] | select(.result == "cancelled")] | length' <<<"$NEEDS_JSON")
           timed_out="" run_cancelled="" superseded=""
@@ -3598,7 +3595,6 @@ jobs:
             done
           fi
           echo "run_cancelled=$run_cancelled" >> "$GITHUB_OUTPUT"
-          # Only `CI (draft)`, which branch protection does not accept, may pass here.
           if [ "$DRAFT" = "true" ] && [ "$failed" -eq 0 ] && [ -n "$superseded" ] && [ -z "$timed_out" ]; then
             echo "A newer run of this PR cancelled this one; its result is the one that counts."
             exit 0
@@ -3642,7 +3638,7 @@ jobs:
       # durations from the same workflow run; CI's own duration is excluded
       # because it isn't final at the time of this query.
       - name: Open, comment on or close the nightly's issue
-        if: ${{ always() && github.event.schedule == '0 7 * * *' && steps.verdict.outputs.run_cancelled != 'true' }}
+        if: ${{ always() && job.status != 'cancelled' && github.event.schedule == '0 7 * * *' && steps.verdict.outputs.run_cancelled != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           TITLE: Nightly CI failed
