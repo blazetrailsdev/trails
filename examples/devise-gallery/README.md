@@ -318,6 +318,8 @@ table, with a row for each, unique on the provider and its ID.
   | Developer | Nothing, as anybody can fill in the form                              |
   | Nobody    | The visitor typed the email here, since the provider did not send one |
 
+- **A mistyped email can be corrected.** Until the account is confirmed, the same login asks for the email again,
+  and the new account replaces the old one.
 - **A login waits in the session** for that password or email, for ten minutes. `PendingLogin` notes whose it is,
   so the next person to sign in on that browser cannot link it. A wrong password counts towards the lock.
 - **A new account has a password nobody knows**, which always passes `secureValidatable`, and

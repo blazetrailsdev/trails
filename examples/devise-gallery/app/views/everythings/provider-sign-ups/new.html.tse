@@ -6,6 +6,10 @@
   <%= provider %> sent no email, and an account here needs one. We send a link to it, and you can sign in
   with <%= provider %> once you have followed that link.
 </p>
+<p>
+  If you gave one already, follow the link we sent, or give it again here. If it has an account here,
+  <%= linkTo("sign in to that first", newEverythingSessionPath()) %>, and then link <%= provider %> on its page.
+</p>
 
 <% if (errors.length > 0) { %>
   <ul class="errors" role="alert" lang="<%= I18n!.locale() %>">

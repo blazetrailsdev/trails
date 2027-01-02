@@ -73,12 +73,12 @@ export class OmniauthCallbacksController extends DeviseOmniauthCallbacksControll
     const account = await this.currentEverything();
     const identity = await Identity.findBy({ provider, uid });
     if (account != null) return await this.link(login, account, identity);
-    if (identity != null) return await this.signInWith((await identity.everything)!);
-
-    if (email === "") {
+    const linked = await identity?.everything;
+    if (email === "" && (linked == null || linked.isNeverUsed())) {
       await PendingLogin.save(this.session, login, null);
       return void (await this.redirectTo(this.newEverythingsProviderSignUpPath()));
     }
+    if (linked != null) return await this.signInWith(linked);
     if (await Everything.isExists({ email })) return await this.refuse("email_taken");
 
     const everything = Everything.fromLogin(login);
@@ -90,7 +90,6 @@ export class OmniauthCallbacksController extends DeviseOmniauthCallbacksControll
     await this.redirectTo(this.everythingRootPath(), { notice });
   }
 
-  /** Never links at once: the page it leads to asks for the account's password first. */
   private async link(login: Login, account: Everything, identity: Identity | null): Promise<void> {
     if (identity == null) {
       await PendingLogin.save(this.session, login, account.id);
@@ -102,7 +101,6 @@ export class OmniauthCallbacksController extends DeviseOmniauthCallbacksControll
     await this.redirectTo(this.everythingRootPath(), { notice });
   }
 
-  /** Sets the notice last, so that a sign-in Devise refuses does not get it. */
   private async signInWith(everything: Everything): Promise<void> {
     await this.signInAndRedirect(everything, { event: "authentication" });
     await this.setFlashMessage("notice", "success", { kind: this.kind() });
@@ -114,7 +112,7 @@ export class OmniauthCallbacksController extends DeviseOmniauthCallbacksControll
 
   private async refuseBecause(reason: string): Promise<void> {
     await this.setFlashMessage("alert", "failure", { kind: this.kind(), reason });
-    await this.redirectTo(this.everythingRootPath());
+    await this.redirectTo(this.afterOmniauthFailurePathFor(this.resourceName()));
   }
 
   private kind(): string {

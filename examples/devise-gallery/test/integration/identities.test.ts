@@ -151,6 +151,7 @@ describe("IdentitiesTest", () => {
       await t.followRedirectBang();
       expect(t.response.status).toBe(200);
       expect(page.texts(".login")).toEqual([ADA]);
+      expect(page.texts("title")).toEqual([`Link ${name} · Devise gallery`]);
       expect(await identities()).toEqual([SEEDED]);
 
       await confirmLink("wrong");
@@ -221,6 +222,8 @@ describe("IdentitiesTest", () => {
       expect(t.response.location).toBe(ASK_EMAIL);
       await t.followRedirectBang();
       expect(page.texts("h1")).toEqual(["Your email"]);
+      expect(page.texts("title")).toEqual(["Your email · Devise gallery"]);
+      expect(page.nodes("main p a[href='/everythings/sign-in']")).toHaveLength(1);
 
       const send = (email: string) =>
         t.post("/everythings/provider-sign-up", { params: { email } });
@@ -247,6 +250,25 @@ describe("IdentitiesTest", () => {
       await send("grace@example.com");
       expect(await page.flash("alert")).toContain("There is no login that needs an email");
       expect(await Everything.count()).toBe(2);
+    });
+
+    it("lets a visitor correct the email, until the account is confirmed", async () => {
+      const send = (email: string) =>
+        t.post("/everythings/provider-sign-up", { params: { email } });
+      await answer(provider, null);
+      await send("adda@example.com");
+      await answer(provider, null);
+      expect(t.response.location).toBe(ASK_EMAIL);
+      await send("ada");
+      expect(t.response.status).toBe(422);
+      expect(await Everything.isExists({ email: "adda@example.com" })).toBe(true);
+
+      await send(ADA);
+      expect(await Everything.isExists({ email: "adda@example.com" })).toBe(false);
+      expect(await identities()).toEqual([SEEDED, `${provider} ${UID}`]);
+      await t.get((await lastMessage()).links[0]);
+      await answer(provider, null);
+      expect(await signedIn()).toEqual([`everything: ${ADA}`]);
     });
 
     it("refuses an answer with no ID", async () => {

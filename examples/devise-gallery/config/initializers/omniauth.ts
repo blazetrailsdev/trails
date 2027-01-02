@@ -4,7 +4,6 @@ import { env } from "@blazetrails/ruby-compat/process-adapter";
 import { Trails } from "@blazetrails/trailties";
 import { EVERYTHING_PATH_PREFIX as pathPrefix } from "../everything-providers.ts";
 
-/** The everything account's providers. One with no keys is not loaded, and gets no button. */
 if (!Trails.env.isProduction()) {
   OmniAuth.config().addCamelization("everything_developer", "Developer");
   Devise.omniauth("everything_developer", {

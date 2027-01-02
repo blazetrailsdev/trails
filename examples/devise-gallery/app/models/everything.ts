@@ -5,7 +5,6 @@ import { ApplicationRecord } from "./application-record.ts";
 import type { Identity } from "./identity.ts";
 import type { Login } from "./pending-login.ts";
 
-/** Ends a generated password, so that it has a character of each kind `secureValidatable` asks for. */
 const EACH_KIND = "aA1-";
 
 /**
@@ -102,6 +101,11 @@ export class Everything extends ApplicationRecord {
 
   isTurningCodesOn(): boolean {
     return this.isWillSaveChangeToAttribute("otp_required_for_login", { to: true });
+  }
+
+  /** Whether nobody has ever been able to sign in, as when the email typed at sign-up was wrong. */
+  isNeverUsed(): boolean {
+    return this.has_generated_password && !this.isConfirmed();
   }
 
   noteChosenPassword(): void {
