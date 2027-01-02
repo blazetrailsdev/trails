@@ -227,3 +227,17 @@ describe("InsertAll on a model whose schema is not loaded", () => {
     expect(car.created_at).not.toBeNull();
   });
 });
+
+describe("InsertAll::Builder", () => {
+  it("delegates its timestamp readers to the InsertAll", () => {
+    const keys = new Set(["name", "updated_at"]);
+    const builder = new Builder({
+      model: Book,
+      connection: {},
+      keysIncludingTimestamps: () => keys,
+      recordTimestamps: () => true,
+    } as never);
+    expect(builder.keysIncludingTimestamps()).toBe(keys);
+    expect(builder.recordTimestamps()).toBe(true);
+  });
+});
