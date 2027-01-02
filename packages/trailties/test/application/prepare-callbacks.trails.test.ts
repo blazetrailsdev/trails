@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SchemaReflection, type Base } from "@blazetrails/activerecord";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
@@ -74,6 +75,38 @@ Trails.application!.config.toPrepare(async () => {
       expect($.$order).toEqual(["to_prepare", "app file", "request"]);
     });
   }
+
+  it("a reload warms the schema cache of a pool that an app file creates", async () => {
+    const animal = (connect: string) =>
+      t.appFile(
+        "app/models/animals-record.ts",
+        `import { Base } from "@blazetrails/activerecord";
+export class AnimalsRecord extends Base {
+  static {
+    this.abstractClass = true;
+  }
+}
+${connect}
+`,
+      );
+    await animal("");
+    await t.appFile("db/animals.sqlite3", "");
+    await t.addToEnvConfig("development", "this.config.enableReloading = true;");
+    await t.app("development");
+
+    const database = Trails.root()!.join("db/animals.sqlite3").toString();
+    await animal(
+      `await AnimalsRecord.establishConnection({ adapter: "sqlite3", database: "${database}" });`,
+    );
+    const loadAll = vi.spyOn(SchemaReflection.prototype, "loadAllBang");
+    const { reloader } = Trails.application!;
+    reloader.check = () => true;
+    await reloader.wrap(() => {
+      const pool = (constGet(TopLevel, "AnimalsRecord") as typeof Base).connectionPool();
+      expect(pool.dbConfig.database).toBe(database);
+      expect(loadAll.mock.calls.map(([warmed]) => warmed)).toContain(pool);
+    });
+  });
 
   it("a to_prepare block that reads an app constant awaits its load", async () => {
     await t.appFile(

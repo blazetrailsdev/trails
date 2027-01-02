@@ -306,12 +306,14 @@ function memberHead(head: string, opened: Map<number, number>): string {
   return text;
 }
 
-const TYPE_NEXT_RE = /(?:[|&<,:([]|=>|(?<![\w$.])(?:as|satisfies|extends|keyof|readonly))$/;
+const TYPE_NEXT_RE = /(?:[|&<,:([?]|=>|(?<![\w$.])(?:as|satisfies|extends|is|keyof|readonly))$/;
+
+const TYPE_ARGUMENTS_CLOSE_RE = /^[^;()]*(?<!=)>\s*\(/;
 
 function isTypeLiteral(code: string, opened: Map<number, number>, brace: number): boolean {
   const before = code.slice(0, brace).trimEnd();
   if (!TYPE_NEXT_RE.test(before)) return false;
-  if (before.endsWith("<")) return true;
+  if (/<$|[\w$]\s+is$/.test(before)) return true;
   let isTyped = false;
   let isSeparated = false;
   let isValue = false;
@@ -325,8 +327,10 @@ function isTypeLiteral(code: string, opened: Map<number, number>, brace: number)
     else if (ch === ">" && code[at - 1] !== "=") depth++;
     else if (ch === ">") isArrow = true;
     else if (ch === "<" && depth > 0) depth--;
-    else if (ch === "<") isSeparated = false;
-    else if (ch === "(" || ch === "[") {
+    else if (ch === "<") {
+      if (isSeparated && TYPE_ARGUMENTS_CLOSE_RE.test(code.slice(brace))) return true;
+      isSeparated = false;
+    } else if (ch === "(" || ch === "[") {
       if (isTyped && !isValue) return true;
       const head = code.slice(0, at);
       const isCast = /(?<![\w$.])(?:as|satisfies)\s*$/.test(head);
@@ -336,6 +340,7 @@ function isTypeLiteral(code: string, opened: Map<number, number>, brace: number)
     else if (ch === ":" && isArrow && /\)\s*$/.test(code.slice(0, at))) isValue = true;
     else if (ch === ":" && !isSeparated) isTyped = true;
     else if (/^(?:&&|\|\||[;+*/%^!]|=(?!>)|\?(?!\s*:))/.test(code.slice(at, brace))) isValue = true;
+    else if (/(?<![\w$.])extends$/.test(code.slice(0, at + 1))) isTyped = isValue = false;
     else if (/(?<![\w$.])(?:as|satisfies)$/.test(code.slice(0, at + 1))) {
       if (!/^[\w$]/.test(code.slice(at + 1))) return !isSeparated && !isTyped && !isValue;
     }

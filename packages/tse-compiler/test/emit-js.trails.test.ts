@@ -1668,6 +1668,12 @@ describe("a layout yield in an output tag", () => {
       "take<{ yield }>(nope)",
       "take((a?: { yield }) => a)",
       "take((a: () => { yield }) => a)",
+      "take<B, { yield }>({ a })",
+      "take<B, { yield }, D>(a)",
+      "new Map<string, { yield }>()",
+      "nope as C extends D ? { yield } : E",
+      "nope as C extends D ? E : { yield }",
+      "(a): a is { yield } => a",
     ]) {
       expect(emitted(`<%= ${tag} %>`)).toBe(tag);
     }
@@ -1675,6 +1681,8 @@ describe("a layout yield in an output tag", () => {
       ["take(a as B, { yield })", "take(a as B, { yield: (await yield) })"],
       ["a as B || { yield }", "a as B || { yield: (await yield) }"],
       ["(a as B)({ yield })", "(a as B)({ yield: (await yield) })"],
+      ["a as B ? { yield } : c", "a as B ? { yield: (await yield) } : c"],
+      ["take(a < b, { yield }, c > d)", "take(a < b, { yield: (await yield) }, c > d)"],
       ["a ? b as C : { yield }", "a ? b as C : { yield: (await yield) }"],
       ["take(a ? b as C : { yield })", "take(a ? b as C : { yield: (await yield) })"],
       ["take(a ? b satisfies C : { yield })", "take(a ? b satisfies C : { yield: (await yield) })"],

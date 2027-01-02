@@ -90,6 +90,13 @@ describe("Reloader (trails)", () => {
     });
     await expect(raised).rejects.toThrow("bad");
     expect(called).toEqual(["prepare", "unload"]);
+
+    called.length = 0;
+    AppReloader.toPrepare(() => {
+      throw new Error("bad prepare");
+    });
+    await expect(AppReloader.wrap(() => {})).rejects.toThrow("bad prepare");
+    expect(called).toEqual(["prepare", "unload"]);
   });
 
   it("run!(reset: true) awaits the lost instance's async to_complete before running", async () => {
