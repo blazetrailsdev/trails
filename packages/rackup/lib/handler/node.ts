@@ -1157,7 +1157,7 @@ async function readBody(
     timeout();
     return null;
   } finally {
-    res.socket?.setTimeout?.(0);
+    (req.socket as HttpSocket).setTimeout?.(0);
   }
 }
 

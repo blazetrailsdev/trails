@@ -185,6 +185,25 @@ describe("Node thread pool", () => {
     clients[2].destroy();
   });
 
+  it("stops timing a pipelined request once its body has arrived", async () => {
+    const url = await run(
+      async (env) => {
+        if (env["PATH_INFO"] === "/1") await rbFSleep(0.6);
+        return [200, {}, [env["PATH_INFO"] as string]];
+      },
+      { firstDataTimeout: 0.2 },
+    );
+    const client = connect(Number(new URL(url).port), "127.0.0.1");
+    let received = "";
+    client.on("data", (chunk) => (received += chunk.toString()));
+    client.write(
+      "GET /1 HTTP/1.1\r\nHost: x\r\n\r\n" +
+        "POST /2 HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\nhi",
+    );
+    await expect.poll(() => received, { timeout: 3000 }).toMatch(/\/1HTTP\/1.1 200 .*\/2$/s);
+    client.destroy();
+  });
+
   it("gives up a request whose body stops arriving, and answers one that goes on", async () => {
     const url = await run(async (env) => [200, {}, [env["PATH_INFO"] as string]], {
       firstDataTimeout: 0.3,
