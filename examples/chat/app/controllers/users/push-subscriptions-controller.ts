@@ -16,7 +16,7 @@ export class PushSubscriptionsController extends ApplicationController {
 
   async create(): Promise<void> {
     const subscription = await this.pushSubscriptions.findOrInitializeBy(
-      this.pushSubscriptionParams() as never,
+      this.pushSubscriptionParams(),
     );
     if (subscription.isNewRecord()) subscription.user_agent = this.request.userAgent;
 
@@ -40,9 +40,7 @@ export class PushSubscriptionsController extends ApplicationController {
     return await Subscription.uncached(async () => {
       return await Subscription.transaction(async () => {
         if (await Session.isExists(Current.session!.id)) {
-          const existing = await this.pushSubscriptions.findBy(
-            this.pushSubscriptionParams() as never,
-          );
+          const existing = await this.pushSubscriptions.findBy(this.pushSubscriptionParams());
           if (existing) {
             return await existing.touch();
           } else {

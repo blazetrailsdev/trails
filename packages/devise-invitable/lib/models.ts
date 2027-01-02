@@ -72,14 +72,14 @@ export type InvitableRecord = Omit<InviterRecord, "constructor"> &
     password: string | null;
     encrypted_password: string | null;
     reset_password_token: string | null;
-    confirmed_at: Time | null;
+    confirmed_at?: Time | null;
     deviseInvitations: InvitationsProxy;
     pendingInvitations: InvitationsProxy;
     clearResetPasswordToken(): void | Promise<void>;
     deviseMailer(): unknown;
-    isConfirmationRequired(): boolean;
-    skipReconfirmationBang(): void;
-    isActiveForAuthentication(): Promise<boolean>;
+    isConfirmationRequired?(): boolean;
+    skipReconfirmationBang?(): void;
+    isActiveForAuthentication(): boolean | null | Promise<boolean | null>;
     downcaseKeys(): void;
     stripWhitespace(): void;
     sendDeviseNotification(notification: string, ...args: unknown[]): Promise<unknown>;
@@ -348,9 +348,9 @@ export class Invitable {
     this._acceptedInvitationForProvisionedResource = await this.isResourcePreviouslyProvisioned();
     const provisioningAcceptance = !this.isAcceptedInvitationForProvisionedResource();
     let previousConfirmedAt: Time | null = null;
-    if (rbObjRespondTo(this, "confirmed_at")) previousConfirmedAt = this.confirmed_at;
+    if (rbObjRespondTo(this, "confirmed_at")) previousConfirmedAt = this.confirmed_at!;
     this._acceptingInvitation = true;
-    if (rbObjRespondTo(this, "skipReconfirmationBang")) this.skipReconfirmationBang();
+    if (rbObjRespondTo(this, "skipReconfirmationBang")) this.skipReconfirmationBang!();
     const saved = await this.runCallbacks("invitationAccepted", async () => {
       const acceptedAt = Time.now().utc();
       if (rbObjRespondTo(this, "confirmed_at=")) this.confirmed_at ??= acceptedAt;
@@ -556,7 +556,7 @@ export class Invitable {
   }
 
   isConfirmationRequiredForInvited(this: InvitableRecord): boolean {
-    return rbObjRespondTo(this, "isConfirmationRequired") && this.isConfirmationRequired();
+    return rbObjRespondTo(this, "isConfirmationRequired") && this.isConfirmationRequired!();
   }
 
   async invitationDueAt(this: InvitableRecord): Promise<Time | null> {

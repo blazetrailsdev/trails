@@ -1,13 +1,13 @@
 import { describe, it, expectTypeOf } from "vitest";
 import type { SafeBuffer } from "@blazetrails/activesupport";
 import type { TseRenderContext } from "@blazetrails/actionview";
-import type { TemplateRegistry } from "@blazetrails/actionview";
+import type { DeriveLocalName, TemplateRegistry } from "@blazetrails/actionview";
 
 declare module "@blazetrails/actionview" {
   interface TemplateRegistry {
     "users/user": { user: string; role?: string };
     "shared/banner": { title?: string };
-    "items/item": { item: unknown; item_counter: number; item_iteration: object; label: string };
+    "items/item": { item: unknown; itemCounter: number; itemIteration: object; label: string };
   }
 }
 
@@ -101,5 +101,12 @@ describe("TseRenderContext#render — conditional generic (Story 5.8 + follow-up
   it("collection render of partial with only auto-injected keys allows omitting locals", () => {
     const r = ctx.render({ partial: "users/user", collection: ["a", "b"] });
     expectTypeOf(r).toMatchTypeOf<SafeBuffer>();
+  });
+
+  it("a partial's local name is camelCase", () => {
+    expectTypeOf<
+      DeriveLocalName<"users/_push-subscription.html">
+    >().toEqualTypeOf<"pushSubscription">();
+    expectTypeOf<DeriveLocalName<"line_items/line_item">>().toEqualTypeOf<"lineItem">();
   });
 });

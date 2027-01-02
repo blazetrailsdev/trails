@@ -201,14 +201,16 @@ An empty collection renders `null`, so a fallback reads naturally:
 
 ### Counter Variables
 
-Each element's partial also receives `product_counter`, its zero-based index,
-and `product_iteration`, an object answering `index`, `size`, `isFirst()` and
-`isLast()`. These local names follow the partial (or `as`) name with Rails'
-`_counter` / `_iteration` suffixes.
+Each element's partial also receives `productCounter`, its zero-based index,
+and `productIteration`, an object answering `index`, `size`, `isFirst()` and
+`isLast()`. These local names are the partial (or `as`) name followed by `Counter` and
+`Iteration`. A partial's own name is camelized, so `_line-item.html.tse` reads
+`lineItem`. An `as` name is kept as you write it, so write it in camelCase:
+`as: "line_item"` gives `line_item` and `line_itemCounter`.
 
 ```erb
-<li class="<%= product_iteration.isFirst() ? 'first' : '' %>">
-  <%= product_counter + 1 %>. <%= product.name %>
+<li class="<%= productIteration.isFirst() ? 'first' : '' %>">
+  <%= productCounter + 1 %>. <%= product.name %>
 </li>
 ```
 

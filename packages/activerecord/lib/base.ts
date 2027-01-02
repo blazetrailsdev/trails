@@ -903,7 +903,7 @@ export class Base extends Model {
 
   declare static findBy: <T extends AbstractModel>(
     this: T,
-    arg: Record<string, unknown> | Map<unknown, unknown> | string,
+    arg: Record<string, unknown> | Map<unknown, unknown> | PermittedAttributes | string,
     ...args: unknown[]
   ) => Promise<InstanceType<T> | null>;
 
@@ -916,7 +916,7 @@ export class Base extends Model {
 
   declare static findByBang: <T extends AbstractModel>(
     this: T,
-    arg: Record<string, unknown> | Map<unknown, unknown> | string,
+    arg: Record<string, unknown> | Map<unknown, unknown> | PermittedAttributes | string,
     ...args: unknown[]
   ) => Promise<InstanceType<T>>;
 
@@ -956,7 +956,7 @@ export class Base extends Model {
   ): Relation<InstanceType<T>>;
   static where<T extends AbstractModel>(
     this: T,
-    conditions: Map<unknown, unknown>,
+    conditions: Map<unknown, unknown> | PermittedAttributes,
   ): Relation<InstanceType<T>>;
   static where<T extends AbstractModel>(
     this: T,
@@ -970,6 +970,7 @@ export class Base extends Model {
     conditionsOrSql?:
       | Record<string, unknown>
       | Map<unknown, unknown>
+      | PermittedAttributes
       | string
       | string[]
       | unknown[]
@@ -990,7 +991,7 @@ export class Base extends Model {
 
   static createOrFindBy<T extends typeof Base>(
     this: T,
-    conditions: Record<string, unknown>,
+    conditions: Record<string, unknown> | PermittedAttributes,
     block?: (r: InstanceType<T>) => void,
   ): Promise<InstanceType<T>> {
     return this.all().createOrFindBy(conditions, block);
@@ -998,7 +999,7 @@ export class Base extends Model {
 
   static createOrFindByBang<T extends typeof Base>(
     this: T,
-    conditions: Record<string, unknown>,
+    conditions: Record<string, unknown> | PermittedAttributes,
     block?: (r: InstanceType<T>) => void,
   ): Promise<InstanceType<T>> {
     return this.all().createOrFindByBang(conditions, block);

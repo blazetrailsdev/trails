@@ -1,13 +1,14 @@
-json.extractBang(<%= this.singularTableName() %>, <%= this.fullAttributesList() %>);
-await json.url(this.<%= ActiveSupport.Inflector.camelize(this.singularTableName(), false) %>Url(<%= this.singularTableName() %>, { format: "json" }));
+<% const local = this.singularTableName().replace(/_([a-z\d])/g, (_, start) => start.toUpperCase()); -%>
+json.extractBang(<%= local %>, <%= this.fullAttributesList() %>);
+await json.url(this.<%= ActiveSupport.Inflector.camelize(this.singularTableName(), false) %>Url(<%= local %>, { format: "json" }));
 <% for (const attribute of this.virtualAttributes()) { -%>
 <% if (attribute.type === "rich_text") { -%>
-await json.<%= attribute.name %>(<%= this.singularTableName() %>.<%= attribute.name %>.toString());
+await json.<%= attribute.name %>(<%= local %>.<%= attribute.name %>.toString());
 <% } else if (attribute.type === "attachment") { -%>
-await json.<%= attribute.name %>(this.urlFor(<%= this.singularTableName() %>.<%= attribute.name %>));
+await json.<%= attribute.name %>(this.urlFor(<%= local %>.<%= attribute.name %>));
 <% } else if (attribute.type === "attachments") { -%>
 await json.<%= attribute.name %>(async () => {
-  await json.arrayBang(<%= this.singularTableName() %>.<%= attribute.name %>, async (<%= attribute.singularName() %>) => {
+  await json.arrayBang(<%= local %>.<%= attribute.name %>, async (<%= attribute.singularName() %>) => {
     await json.id(<%= attribute.singularName() %>.id);
     await json.url(this.urlFor(<%= attribute.singularName() %>));
   });

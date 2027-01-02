@@ -163,9 +163,22 @@ function aliased(files: ReadonlyMap<string, string>, paths: Paths, specifier: st
   return to.flatMap((path) => locate(files, "/", path.replace("*", () => taken).slice(1)) ?? [])[0];
 }
 
+/** @noRailsEquivalent PERMANENT */
+export type Subpaths = Readonly<Record<string, Paths>>;
+
+function subpathsAt(subpaths: Subpaths, from: string): Paths {
+  let dir = from;
+  while (dir.includes("/")) {
+    dir = dir.slice(0, dir.lastIndexOf("/"));
+    if (Object.hasOwn(subpaths, dir)) return subpaths[dir];
+  }
+  return {};
+}
+
 function parentsOf(
   files: ReadonlyMap<string, string>,
   paths: Paths,
+  subpaths: Subpaths,
   modules: ReadonlyMap<string, Module>,
 ): (path: string, parent: Parent, specifier?: string) => string | undefined {
   const exported = (path: string, name: string, seen: Set<string>): string | undefined => {
@@ -199,7 +212,10 @@ function parentsOf(
     if (specifier.startsWith("@blazetrails/")) return undefined;
     const target = specifier.startsWith(".")
       ? locate(files, path, specifier)
-      : aliased(files, paths, specifier);
+      : specifier.startsWith("#")
+        ? (aliased(files, subpathsAt(subpaths, path), specifier) ??
+          aliased(files, paths, specifier))
+        : aliased(files, paths, specifier);
     if (target === undefined) return unresolved === undefined ? undefined : `#${unresolved}`;
     return name === STAR ? `${target}#${STAR}` : exported(target, name, seen);
   };
@@ -243,6 +259,7 @@ export function collectImportedBaseDescendants(
   files: ReadonlyMap<string, string>,
   cache: ModuleCache = new Map(),
   paths: Paths = {},
+  subpaths: Subpaths = {},
 ): ImportWalkerResult {
   for (const p of cache.keys()) if (!files.has(p)) cache.delete(p);
   const modules = new Map<string, Module>();
@@ -256,7 +273,7 @@ export function collectImportedBaseDescendants(
     }
     modules.set(p, cached.module);
   }
-  const parentOf = parentsOf(files, paths, modules);
+  const parentOf = parentsOf(files, paths, subpaths, modules);
   const pending = new Set<readonly [key: string, parent: string, path: string, top: boolean]>();
   for (const [p, mod] of modules) {
     for (const [name, parent, top] of mod.classes) {

@@ -45,7 +45,6 @@ export class Room extends ApplicationRecord {
   declare users: CollectionProxy<User>;
   declare readonly userIds: Promise<number[]>;
   declare messages: MessageScopes & CollectionProxy<Message>;
-  declare creator: Promise<User>;
 
   declare static opens: () => RoomRelation;
   declare static closeds: () => RoomRelation;

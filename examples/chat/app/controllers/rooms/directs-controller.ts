@@ -33,9 +33,7 @@ export class DirectsController extends RoomsController {
 
   private async broadcastCreateRoom(room: Room): Promise<void> {
     for (const membership of await room.memberships.toArray()) {
-      await (
-        membership as unknown as { broadcastPrependTo(...args: unknown[]): Promise<void> }
-      ).broadcastPrependTo(await membership.user, "rooms", {
+      await membership.broadcastPrependTo(await membership.user, "rooms", {
         target: "direct_rooms",
         partial: "users/sidebars/rooms/direct",
       });

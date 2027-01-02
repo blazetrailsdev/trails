@@ -20,12 +20,17 @@ type RenderSingleOptions<P extends string> = {
 type LastSegment<P extends string> = P extends `${string}/${infer L}` ? L : P;
 type StripLeadingUnderscore<S extends string> = S extends `_${infer R}` ? R : S;
 type BeforeFirstDot<S extends string> = S extends `${infer B}.${string}` ? B : S;
-export type DeriveLocalName<P extends string> = BeforeFirstDot<
-  StripLeadingUnderscore<LastSegment<P>>
+type Camelize<S extends string> = S extends `${infer H}-${infer T}`
+  ? Camelize<`${H}_${T}`>
+  : S extends `${infer H}_${infer T}`
+    ? `${H}${Capitalize<Camelize<T>>}`
+    : S;
+export type DeriveLocalName<P extends string> = Camelize<
+  BeforeFirstDot<StripLeadingUnderscore<LastSegment<P>>>
 >;
 type CollectionAutoKeysFor<A extends string> = string extends A
   ? never
-  : A | `${A}_counter` | `${A}_iteration`;
+  : A | `${A}Counter` | `${A}Iteration`;
 type NamedLocalsExcept<T, Excluded> = {
   [
     K in keyof T as string extends K

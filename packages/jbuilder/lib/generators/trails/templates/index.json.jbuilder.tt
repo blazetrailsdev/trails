@@ -1,1 +1,2 @@
-await json.arrayBang(this.<%= ActiveSupport.Inflector.camelize(this.pluralTableName(), false) %>, { partial: "<%= this.partialPathName() %>", as: "<%= this.singularTableName() %>" });
+<% const local = this.singularTableName().replace(/_([a-z\d])/g, (_, start) => start.toUpperCase()); -%>
+await json.arrayBang(this.<%= ActiveSupport.Inflector.camelize(this.pluralTableName(), false) %>, { partial: "<%= this.partialPathName() %>", as: "<%= local %>" });

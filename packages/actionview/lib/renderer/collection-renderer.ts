@@ -262,7 +262,7 @@ export class CollectionRenderer extends PartialRenderer implements ObjectRenderi
   /** @internal */
   protected retrieveVariable(path: string): [string, string, string] {
     const variable = this.localVariable(path);
-    return [variable, `${variable}_counter`, `${variable}_iteration`];
+    return [variable, `${variable}Counter`, `${variable}Iteration`];
   }
 
   /** @internal */

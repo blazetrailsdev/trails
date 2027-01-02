@@ -11,7 +11,7 @@ export class AgedInvitationsController extends ApplicationController {
   async create(): Promise<void> {
     const teammate = (await this.currentTeammate())!;
     const invitation = await teammate.sentInvitations.pending().find(this.params.get("id"));
-    const invitee = (await invitation.invitable) as unknown as Teammate;
+    const invitee = (await invitation.invitable) as Teammate;
     const { inviteFor } = Teammate;
     if (!Number(inviteFor)) {
       await this.redirectTo(this.teammateRootPath(), { notice: "Invitations here never expire." });

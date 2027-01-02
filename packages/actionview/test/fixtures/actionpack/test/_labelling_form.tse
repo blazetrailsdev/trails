@@ -1,1 +1,1 @@
-<%= labelling_form.label("title") %>
+<%= labellingForm.label("title") %>

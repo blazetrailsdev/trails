@@ -916,7 +916,7 @@ function bindCheckedTypes(
           else {
             targets.push(...reached);
             for (const partial of reached) {
-              const name = path.basename(partial.rel).replace(/^_/u, "").replace(/\..*$/u, "");
+              const name = localVariable({ name: partial.rel.replace(/\.[^/]*$/u, "") })!;
               const own = boundFor.get(partial) ?? new Map<string, string>();
               const prior = own.get(name);
               own.set(name, prior === undefined ? baseText(type) : `${prior} | ${baseText(type)}`);
@@ -932,17 +932,13 @@ function bindCheckedTypes(
         const object = options && option(options, "object");
         const collection = site.collection ?? (options && option(options, "collection"));
         const each =
-          collection &&
-          checker.getIndexTypeOfType(
-            checker.getNonNullableType(checker.getTypeAtLocation(collection)),
-            ts.IndexKind.Number,
-          );
+          collection && elementType(checker, checker.getTypeAtLocation(collection), collection);
         if (options && (variable === undefined || (collection && each === undefined))) {
           untyped = true;
         } else if (collection) {
           bound.set(variable!, baseText(each!));
-          bound.set(`${variable}_counter`, "number");
-          bound.set(`${variable}_iteration`, 'import("@blazetrails/actionview").PartialIteration');
+          bound.set(`${variable}Counter`, "number");
+          bound.set(`${variable}Iteration`, 'import("@blazetrails/actionview").PartialIteration');
         } else if (object) bound.set(variable!, baseText(checker.getTypeAtLocation(object)));
         if (site.broadcaster) {
           const seen = checker.getTypeAtLocation(site.broadcaster);
@@ -951,7 +947,7 @@ function bindCheckedTypes(
             : seen;
           const klass = type.getSymbol()?.getName();
           if (klass && checker.getPropertyOfType(type, "toPartialPath")) {
-            bound.set(underscore(klass), baseText(type));
+            bound.set(localVariable({ name: underscore(klass) })!, baseText(type));
           }
         }
       }
@@ -1403,6 +1399,20 @@ function classMacros(checker: ts.TypeChecker, klass: ts.ClassDeclaration): Class
   return macros;
 }
 
+function elementType(
+  checker: ts.TypeChecker,
+  type: ts.Type,
+  at: ts.Expression,
+): ts.Type | undefined {
+  const collection = checker.getNonNullableType(type);
+  const toArray = checker.getPropertyOfType(collection, "toArray");
+  const [signature] = toArray
+    ? checker.getTypeOfSymbolAtLocation(toArray, at).getCallSignatures()
+    : [];
+  const list = signature ? checker.getAwaitedType(signature.getReturnType()) : undefined;
+  return checker.getIndexTypeOfType(list ?? collection, ts.IndexKind.Number);
+}
+
 function sourceDeclaration(
   checker: ts.TypeChecker,
   expr: ts.Expression,
@@ -1590,7 +1600,8 @@ function actionName(call: ts.CallExpression): string | undefined {
 
 function localVariable({ name }: { name: string }): string | undefined {
   const base = name.endsWith("/") ? "" : path.posix.basename(name);
-  return /^_?(.*?)(?:\.\w+)*$/u.exec(base)?.[1] || undefined;
+  const own = /^_?(.*?)(?:\.\w+)*$/u.exec(base)?.[1];
+  return own?.replace(/[-_]+([a-z\d])/giu, (_, start: string) => start.toUpperCase()) || undefined;
 }
 
 function propertyName(p: ts.ObjectLiteralElementLike): string | undefined {

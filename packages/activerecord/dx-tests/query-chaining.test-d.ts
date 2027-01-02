@@ -143,6 +143,24 @@ describe("query chaining DX", () => {
     expectTypeOf(Post.merge(Post.where({ published: true }))).toMatchTypeOf<Relation<Post>>();
   });
 
+  interface PostScopes {
+    visible(): PostScopes & Relation<Post>;
+    hidden(): PostScopes & Relation<Post, true>;
+  }
+  const scoped = {} as PostScopes & Relation<Post>;
+  const grouped = {} as PostScopes & Relation<Post, true>;
+  const maybe = {} as PostScopes & Relation<Post, boolean>;
+
+  it("merge reads the grouped flag of a relation typed with its scopes", () => {
+    expectTypeOf(Post.all().merge(scoped)).toEqualTypeOf<Relation<Post>>();
+    expectTypeOf(Post.all().merge(scoped.visible())).toEqualTypeOf<Relation<Post>>();
+    expectTypeOf(Post.all().merge(grouped)).toEqualTypeOf<Relation<Post, true>>();
+    expectTypeOf(Post.all().merge(maybe)).toEqualTypeOf<Relation<Post, boolean>>();
+    expectTypeOf(Post.group("id").merge(scoped)).toEqualTypeOf<Relation<Post, true>>();
+    expectTypeOf(Post.merge(scoped)).toEqualTypeOf<Relation<Post>>();
+    expectTypeOf(Post.merge(grouped.hidden())).toEqualTypeOf<Relation<Post, true>>();
+  });
+
   it("Post.asyncIds returns Promise<unknown[]>", () => {
     expectTypeOf(Post.asyncIds()).toMatchTypeOf<Promise<unknown[]>>();
   });

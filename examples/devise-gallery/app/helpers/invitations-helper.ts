@@ -15,6 +15,6 @@ export const InvitationsHelper = {
   },
 
   async inviteeEmail(invitation: Invitation): Promise<string> {
-    return ((await invitation.invitable) as unknown as Teammate).email;
+    return ((await invitation.invitable) as Teammate).email;
   },
 };
