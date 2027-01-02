@@ -1954,6 +1954,19 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
       },
     },
+    "/renders/unfurled": {
+      "get": {
+        "operationId": "renders#unfurled",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
   },
 }
 `;

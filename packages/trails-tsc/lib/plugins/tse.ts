@@ -116,7 +116,8 @@ function insertionRuns(
   emitted: string,
   insertions: readonly string[] = [],
 ): [srcCol: number, genCol: number][] {
-  const verbatim = source.trim() === "" ? -1 : emitted.indexOf(source.trim());
+  const from = insertions.find((word) => emitted.startsWith(word))?.length;
+  const verbatim = source.trim() === "" ? -1 : emitted.indexOf(source.trim(), from);
   if (verbatim > 0) {
     const start = source.length - source.trimStart().length;
     return [

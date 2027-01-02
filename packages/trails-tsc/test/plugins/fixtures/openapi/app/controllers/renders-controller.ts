@@ -52,6 +52,10 @@ export class RendersController {
     this.render({ json: new Metadata() });
   }
 
+  unfurled(): void {
+    this.render({ json: text === "" ? null : new Metadata() });
+  }
+
   opengraph(): void {
     this.render({ json: new Opengraph() });
   }

@@ -433,7 +433,7 @@ export function openapiDocument(
         const text = print(type, render.node, 0, members);
         if (isUntypedModel(checker, settled(checker, type))) {
           warnings.push(
-            `${where}: json body type cannot be named (${text}): Object#asJson serializes its instance variables, which its type does not name; declare asJson on ${text}`,
+            `${where}: json body type cannot be named (${text}): Object#asJson serializes its instance variables, which its type does not name; declare its asJson`,
           );
           aliases.length = 0;
           break;
@@ -1238,6 +1238,11 @@ function isModel(type: ts.Type): boolean {
 }
 
 function isUntypedModel(checker: ts.TypeChecker, type: ts.Type): boolean {
+  if (type.isUnion()) return type.types.some((arm) => isUntypedModel(checker, arm));
+  if (checker.isArrayType(type)) {
+    const [element] = checker.getTypeArguments(type as ts.TypeReference);
+    return isUntypedModel(checker, settled(checker, element));
+  }
   const method = type.getProperty("asJson");
   const signature = method && checker.getTypeOfSymbol(method).getCallSignatures()[0];
   if (signature?.typeParameters !== undefined || asJson(checker, type) !== undefined) return false;

@@ -60,6 +60,7 @@ export function routeSet(): RouteSet {
       "link",
       "links",
       "metadata",
+      "unfurled",
       "opengraph",
       "times",
     ]) {

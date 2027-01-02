@@ -64,7 +64,8 @@ describe("openapi", { timeout: 60_000 }, () => {
       "HooksController#profile: params read not documented (other)",
       "HooksController#untyped: request body is untyped",
       "RendersController#text: json body is untyped (string)",
-      "RendersController#metadata: json body type cannot be named (Metadata): Object#asJson serializes its instance variables, which its type does not name; declare asJson on Metadata",
+      "RendersController#metadata: json body type cannot be named (Metadata): Object#asJson serializes its instance variables, which its type does not name; declare its asJson",
+      "RendersController#unfurled: json body type cannot be named (Metadata | null): Object#asJson serializes its instance variables, which its type does not name; declare its asJson",
     ]);
   });
 
