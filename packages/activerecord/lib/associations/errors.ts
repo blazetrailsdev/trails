@@ -346,19 +346,17 @@ export class AmbiguousSourceReflectionForThroughAssociation extends ActiveRecord
     possibleSources: string[],
   ) {
     const exampleOptions = new Map(
-      Object.entries(options).map(([key, value]) => [
+      Object.entries({ ...options, source: possibleSources[0] }).map(([key, value]) => [
         Symbol.for(key),
-        typeof value === "string" && !["className", "sourceType"].includes(key)
+        typeof value === "string" && !["className", "source", "sourceType"].includes(key)
           ? Symbol.for(value)
           : value,
       ]),
     );
-    exampleOptions.set(Symbol.for("source"), Symbol.for(possibleSources[0]));
 
     super(
       "Ambiguous source reflection for through association. Please " +
-        "specify a :source directive on your declaration like:\n" +
-        "\n" +
+        "specify a :source directive on your declaration like:\n\n" +
         `  class ${klass} < ActiveRecord::Base\n` +
         `    ${macro} :${associationName}, ${rbInspect(exampleOptions)}\n` +
         "  end",

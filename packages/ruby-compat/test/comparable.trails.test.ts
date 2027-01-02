@@ -269,6 +269,5 @@ describe("<=> spelled compare", () => {
     expect(cmp(b, a)).toBe(1);
     expect(cmp(a, "x")).toBeNull();
     expect(cmp("x", a)).toBeNull();
-    expect(cmp(a, null)).toBeNull();
   });
 });

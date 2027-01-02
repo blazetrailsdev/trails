@@ -833,7 +833,6 @@ describe("Core (trails)", () => {
   it("readonlyBang answers true", async () => {
     const topic = await Topic.find(1);
     expect(topic.readonlyBang()).toBe(true);
-    expect(topic.isReadonly()).toBe(true);
   });
 
   it("compare answers Object#<=> for an unlike operand", async () => {

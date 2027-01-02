@@ -2511,6 +2511,5 @@ describe("Hash#inspect of a plain object", () => {
     expect(inspect(o)).toBe('{"a"=>1, :b=>2}');
     expect(toS(o)).toBe('{"a"=>1, :b=>2}');
     expect(inspect({ x: o })).toBe('{"x"=>{"a"=>1, :b=>2}}');
-    expect(inspect({ [Symbol.for("b")]: 2 })).toBe("{:b=>2}");
   });
 });

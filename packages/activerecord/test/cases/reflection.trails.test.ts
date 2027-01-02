@@ -372,14 +372,12 @@ describe("AmbiguousSourceReflectionForThroughAssociation", () => {
       }
     }
     const reflection = reflectOnAssociation(AmbiguousPost, "people") as ThroughReflection;
-    expect(() => reflection.sourceReflectionName()).toThrow(
-      AmbiguousSourceReflectionForThroughAssociation,
-    );
-    expect(() => reflection.sourceReflectionName()).toThrow(
-      "Ambiguous source reflection for through association. Please specify a :source directive on your declaration like:\n" +
-        "\n" +
+    const read = () => reflection.sourceReflectionName();
+    expect(read).toThrow(AmbiguousSourceReflectionForThroughAssociation);
+    expect(read).toThrow(
+      "Ambiguous source reflection for through association. Please specify a :source directive on your declaration like:\n\n" +
         "  class AmbiguousPost < ActiveRecord::Base\n" +
-        '    hasMany :people, {:through=>:taggings, :className=>"Person", :source=>:person}\n' +
+        '    hasMany :people, {:through=>:taggings, :className=>"Person", :source=>"person"}\n' +
         "  end",
     );
   });

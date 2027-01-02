@@ -804,8 +804,7 @@ export class File extends IO {
         const bytes = new Uint8Array(rest.length + read);
         bytes.set(rest);
         bytes.set(buffer.subarray(0, read), rest.length);
-        let start = 0;
-        let at;
+        let [start, at] = [0, 0];
         while ((at = bytes.indexOf(0x0a, start)) !== -1) {
           block(strNew(bytes.subarray(start, at + 1)));
           start = at + 1;

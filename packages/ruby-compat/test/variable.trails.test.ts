@@ -113,7 +113,13 @@ describe("rb_const_get", () => {
   class LocalCheck {}
 
   it("raises for a constant whose autoload has not defined it", () => {
-    expect(() => rbConstGet(defineModule({ Lazy: undefined }), "Lazy")).toThrow(NameError);
+    const Holder = Object.assign(class {}, { Lazy: undefined });
+    for (const klass of [defineModule({ Lazy: undefined }), Holder, class extends Holder {}]) {
+      expect(() => rbConstGet(klass, "Lazy")).toThrow(NameError);
+    }
+    constSet(TopLevel, "TopLazy", undefined);
+    expect(() => rbConstGet(Object, "TopLazy")).toThrow(NameError);
+    rbModRemoveConst(Object, "TopLazy");
   });
   class IncludedCheck {}
   class TopCheck {}
