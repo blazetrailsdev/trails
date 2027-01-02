@@ -11,7 +11,7 @@ export interface ExecutorState {
 }
 
 export interface ErrorReporterLike {
-  report(error: unknown, opts: { handled: boolean; source: string }): unknown;
+  report(error: unknown, opts: { handled: boolean; source: string }): void | null | Promise<null>;
 }
 
 export interface ExecutorLike {

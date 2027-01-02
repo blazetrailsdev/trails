@@ -7,7 +7,7 @@ interface InterruptibleHost {
   _queue?: Queue<boolean>;
   queue(): Queue<boolean>;
   interrupt(): Promise<void>;
-  handleThreadError(error: unknown): unknown;
+  handleThreadError(error: unknown): void | Promise<void>;
 }
 
 export const Interruptible = {

@@ -185,5 +185,5 @@ export class RecurringSchedule {
 
 export interface RecurringSchedule {
   wrapInAppExecutor<T>(block: () => T): T;
-  handleThreadError(error: unknown): unknown;
+  handleThreadError(error: unknown): void | Promise<void>;
 }

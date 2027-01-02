@@ -13,7 +13,7 @@ interface MaintenanceHost {
   _maintenanceTask?: TimerTask;
   process: Process | null;
   wrapInAppExecutor<T>(block: () => T): T;
-  handleThreadError(error: unknown): unknown;
+  handleThreadError(error: unknown): void | Promise<void>;
   pruneDeadProcesses(): Promise<void>;
   releaseClaimedJobsBy(
     terminatedProcess: { name: string },

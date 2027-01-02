@@ -35,7 +35,7 @@ interface RunnableHost {
   isRunningAsync(): boolean;
   isRunningAsFork(): boolean;
   createThread(block: () => unknown): Thread;
-  handleThreadError(error: unknown): unknown;
+  handleThreadError(error: unknown): void | Promise<void>;
 }
 
 export class Runnable {

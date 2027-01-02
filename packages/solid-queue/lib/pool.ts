@@ -136,5 +136,5 @@ export interface Pool {
   waitForTermination(timeout?: number | null): Promise<unknown>;
   createThread<R>(block: () => R | Promise<R>): Thread<Promise<R>>;
   wrapInAppExecutor<T>(block: () => T): T;
-  handleThreadError(error: unknown): unknown;
+  handleThreadError(error: unknown): void | Promise<void>;
 }

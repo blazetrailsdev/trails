@@ -109,5 +109,5 @@ export class Maintenance {
 
 export interface Maintenance {
   wrapInAppExecutor<T>(block: () => T): T;
-  handleThreadError(error: unknown): unknown;
+  handleThreadError(error: unknown): void | Promise<void>;
 }

@@ -7,7 +7,7 @@ type Hooks = Record<"start" | "stop" | "exit", ((process: unknown) => unknown)[]
 interface LifecycleHooksHost {
   constructor: { lifecycleHooks: Hooks };
   runHooksFor(event: "start" | "stop" | "exit"): Promise<void>;
-  handleThreadError(error: unknown): unknown;
+  handleThreadError(error: unknown): void | Promise<void>;
 }
 
 export class ClassMethods {

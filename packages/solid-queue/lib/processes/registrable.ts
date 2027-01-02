@@ -18,7 +18,7 @@ interface RegistrableHost {
   supervisor?: unknown;
   metadata(): Promise<Record<string, unknown>>;
   wrapInAppExecutor<T>(block: () => T): T;
-  handleThreadError(error: unknown): unknown;
+  handleThreadError(error: unknown): void | Promise<void>;
   heartbeat(): Promise<void>;
   isPresumedDead(): boolean;
   stopToBeReplaced(): Promise<void>;
