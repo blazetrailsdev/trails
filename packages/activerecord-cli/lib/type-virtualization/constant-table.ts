@@ -125,6 +125,7 @@ export function constantTableTargets(
   isModel: (fileName: string, exportName: string) => boolean,
   reflections?: (fileName: string, exportName: string) => readonly Reflection[] | undefined,
   targets = new Map<string, string>(),
+  constantize: (className: string) => string = (className) => className,
 ): Map<string, string> {
   const throughs: { name: string; through: string; source: string }[] = [];
   const reflectOnAssociation = (owner: string, name: string): Reflection | undefined => {
@@ -159,7 +160,7 @@ export function constantTableTargets(
   ): string | undefined => {
     const owner = cpathOf(rows, fileName, className);
     const name = owner && classNameOf(owner, call, seen);
-    const cpath = owner && name ? _klass(rows, owner, name, isModel) : undefined;
+    const cpath = owner && name ? _klass(rows, owner, constantize(name), isModel) : undefined;
     const row = cpath === undefined ? null : rows.get(cpath);
     return row != null && isModel(row.fileName, localNameOf(row)) ? cpath : undefined;
   };

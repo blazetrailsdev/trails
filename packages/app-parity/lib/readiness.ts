@@ -93,6 +93,7 @@ export interface Names extends Inflections {
   columns: Readonly<Record<string, ReadonlySet<string>>>;
   unread?: readonly string[];
   routes: readonly string[];
+  deviseScopes?: readonly string[];
   gemOf?: GemOwners;
   gems?: ReadonlySet<string>;
 }
@@ -152,6 +153,7 @@ const ENV = "ActiveSupport::EnvironmentInquirer";
 const URL_FOR = "ActionDispatch::Routing::UrlFor";
 const VIEW = "ActionView::Base";
 const RAKE = "Rake::DSL";
+const DEVISE_HELPERS = "Devise::Controllers::Helpers";
 
 const RETURNS: Readonly<Record<string, string>> = {
   params: "ActionController::Parameters",
@@ -292,6 +294,7 @@ export class Resolver {
       if (names.gems?.has(gem)) this.#addGem(gem, entities);
     }
     const { singularize } = names.inflector;
+    if (own(this.#gems, DEVISE_HELPERS)) this.#addDeviseHelpers(names);
     for (const [file, { entities, returns, globals = [], ...spec }] of Object.entries(calls)) {
       const named = this.#isSpec(file) ? [...globals, ...(spec.lets ?? [])] : globals;
       this.#specTypes.set(file, spec.specTypes ?? []);
@@ -332,6 +335,19 @@ export class Resolver {
 
   isCovered(gem: string): boolean {
     return this.names.gemOf?.(gem.replaceAll(/[-_]/g, ""))?.isCovered ?? true;
+  }
+
+  #addDeviseHelpers({ deviseScopes = [], inflector }: Names): void {
+    const mappings = deviseScopes
+      .filter((scope) => inflector !== UNINFLECTED || !/\W/.test(scope))
+      .map((scope) => scope.replace(/<(\w+)>/, (_, word: string) => inflector.singularize(word)));
+    const helpers = mappings.flatMap((m) => [`current_${m}`, `${m}_signed_in?`, `${m}_session`]);
+    const filters = mappings.map((mapping) => `authenticate_${mapping}!`);
+    const lists = { includes: [], extends: [], class: [], included: [], scopes: [] };
+    this.#addGem("devise", {
+      [DEVISE_HELPERS]: { ...lists, instance: [...helpers, ...filters] },
+      [VIEW]: { ...lists, instance: helpers },
+    });
   }
 
   #addGem(gem: string, entities: Readonly<Record<string, GemEntity>>): void {

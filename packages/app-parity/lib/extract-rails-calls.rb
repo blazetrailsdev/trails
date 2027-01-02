@@ -76,11 +76,12 @@ class RouteVisitor < Prism::Visitor
   ACTIONS = %w[index create new edit show update destroy].freeze
   CONSTANT = /\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/
 
-  def names = @names.reject(&:empty?)
+  def extracted = { routes: @names.reject(&:empty?), deviseScopes: @devise_scopes }
 
   def initialize(sources)
     super()
     @names = []
+    @devise_scopes = []
     @concerns = {}
     @scope = { depth: 0 }
     @sources = sources
@@ -114,6 +115,9 @@ class RouteVisitor < Prism::Visitor
     when :nested then return nested { visit(node.block) }
     when :draw then named.each { |name| draw("#{@routes.delete_suffix(".rb")}/#{name}.rb") }
     when :direct then @names.concat(named.first(1))
+    when :devise_for
+      singular = text_of(options["singular"])
+      @devise_scopes.concat(named.map { |name| singular || "<#{merge(as || @scope[:as], name).tr("/", "_")}>" })
     when :root then route(name_of(options, "root"), "root")
     when :mount
       app = args.grep_v(Prism::KeywordHashNode).first&.then { |arg| text_of(arg) || "" } || options.keys.grep(CONSTANT).first
@@ -534,7 +538,7 @@ end
 
 Sorbet.structs = ARGV.drop(2)
 files = JSON.parse($stdin.read.force_encoding("UTF-8")).to_h do |file, source|
-  next [file, RouteVisitor.new(JSON.parse(source)).names] if ARGV.first == "routes"
+  next [file, RouteVisitor.new(JSON.parse(source)).extracted] if ARGV.first == "routes"
   next [file, InflectionVisitor.read(source).then { |read| { acronyms: read.acronyms, rules: read.rules } }] if ARGV.first == "inflections"
   next [file, superclasses(Prism.parse(source).value)] if ARGV.first == "structs"
   visitor = CallVisitor.new

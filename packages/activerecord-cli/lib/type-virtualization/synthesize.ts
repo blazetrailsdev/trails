@@ -504,6 +504,7 @@ function skipTimeZoneConversionForAttributes(
 
 function primaryKeyTsType(type: string): string {
   if (type === "integer" || type === "bigint" || type === "big_integer") return "number";
+  if (type === "array") return `${AR_IMPORT}.PrimaryKeyScalar[]`;
   const tsType = tsTypeFor(type);
   return tsType === "unknown" ? `${AR_IMPORT}.PrimaryKeyScalar` : tsType;
 }

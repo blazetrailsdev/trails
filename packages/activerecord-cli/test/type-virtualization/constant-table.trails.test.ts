@@ -10,7 +10,7 @@ import { createArModelsPlugin } from "../../lib/tsc-wrapper/ar-models-plugin.js"
 import { collectBaseDescendants } from "../../lib/type-virtualization/transitive-extends-walker.js";
 import { MODELS, writeApp } from "../support/constant-table-app.js";
 
-function virtualize(dir: string, relative = "app/models/admin/post.ts"): string {
+function virtualize(dir: string, relative = "app/models/admin/post.ts", root?: string): string {
   const {
     modelRegistry,
     defaultModels,
@@ -27,6 +27,7 @@ function virtualize(dir: string, relative = "app/models/admin/post.ts"): string 
     modelSuperKeys: superKeys,
     constantTable,
     inheritedDeclarations,
+    root,
   });
   const file = path.join(dir, relative);
   return plugin.virtualize(file, fs.readFileSync(file, "utf8"))!.ts;
@@ -255,5 +256,96 @@ describe("association targets through the constant table", () => {
     expect(virtualize(dir, "app/models/admin/user.ts")).toMatch(
       /get user\(\): import\("\.\/user\.js"\)\.User \| null/,
     );
+  });
+});
+
+describe("a className that is a Ruby constant path, without a table", () => {
+  const dirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  const typed = (models: Record<string, string>, relative: string): string => {
+    const dir = writeApp(false);
+    dirs.push(dir);
+    for (const [file, calls] of Object.entries(models)) {
+      const name = path
+        .basename(file, ".ts")
+        .replace(/(^|-)(\w)/g, (_, _dash, c) => c.toUpperCase());
+      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      fs.writeFileSync(
+        path.join(dir, file),
+        `import { Base } from "@blazetrails/activerecord";\nexport class ${name} extends Base {\n  static {\n${calls}\n  }\n}\n`,
+      );
+    }
+    return virtualize(dir, relative, dir);
+  };
+  const BOX = "app/models/home/box.ts";
+  const shelves = {
+    "app/models/shop/shelf.ts": "",
+    "app/models/home/shelf.ts": "",
+    "app/models/home/shop/shelf.ts": "",
+    "lib/git_hub/shelf.ts": "",
+  };
+  const shelf = (file: string): string => `import("${file}/shelf.js").Shelf`;
+
+  test.each([
+    ["::Shop::Shelf", shelf("../shop")],
+    ["Shop::Shelf", shelf("./shop")],
+    ["::Home::Shelf", shelf(".")],
+    ["GitHub::Shelf", shelf("../../../lib/git_hub")],
+    ["::Shop::Gone", 'import("@blazetrails/activerecord").Base'],
+  ])("types %s as the class at that path", (className, expected) => {
+    const options = `{ className: "${className}" }`;
+    const calls = [
+      `this.belongsTo("a", ${options});`,
+      `this.hasOne("b", ${options});`,
+      `this.hasMany("cs", ${options});`,
+      `this.hasAndBelongsToMany("ds", ${options});`,
+      `this.hasMany("es", { through: "cs", source: "e", sourceType: "${className}" });`,
+    ];
+    const text = typed({ ...shelves, "app/models/home/box.ts": calls.join("\n") }, BOX);
+    for (const name of ["a", "b"]) expect(text).toContain(`get ${name}(): ${expected} | null`);
+    for (const name of ["cs", "ds", "es"]) {
+      expect(text).toContain(
+        `declare ${name}: import("@blazetrails/activerecord").AssociationProxy<${expected}>;`,
+      );
+    }
+    expect(text.replaceAll(/"[^"]*::[^"]*"/g, "")).not.toContain("::");
+  });
+
+  test("follows a through whose models are named by path", () => {
+    const models = {
+      ...shelves,
+      "app/models/shop/shelf.ts": 'this.belongsTo("label", { className: "::Print::Label" });',
+      "app/models/print/label.ts": "",
+      "app/models/label.ts": "",
+      [BOX]:
+        'this.belongsTo("shelf", { className: "::Shop::Shelf" });\n' +
+        'this.hasOne("label", { through: "shelf" });\n' +
+        'this.belongsTo("gone", { className: "::Gone::Shelf" });\n' +
+        'this.hasOne("other", { through: "gone" });',
+    };
+    const text = typed(models, BOX);
+    expect(text).toContain('get label(): import("../print/label.js").Label | null');
+    expect(text).toContain('get other(): import("@blazetrails/activerecord").Base | null');
+    expect(text).not.toContain("import type");
+  });
+
+  test("with a table, types a path the table does not hold as Base", () => {
+    const dir = writeApp(true);
+    dirs.push(dir);
+    const post = path.join(dir, "app/models/admin/post.ts");
+    fs.writeFileSync(
+      post,
+      fs
+        .readFileSync(post, "utf8")
+        .replaceAll('"::User"', '"::Gone::User"')
+        .replace('"Upload"', '"::Gone"'),
+    );
+    const text = virtualize(dir);
+    expect(text).toContain('get author(): import("@blazetrails/activerecord").Base | null');
+    expect(text).toMatch(/files: .*AssociationProxy<import\("@blazetrails\/activerecord"\)\.Base>/);
   });
 });

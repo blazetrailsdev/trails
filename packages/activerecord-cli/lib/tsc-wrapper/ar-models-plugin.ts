@@ -14,16 +14,25 @@ import {
   type InheritedDeclarations,
   type Reflection,
 } from "../type-virtualization/inherited-declarations.js";
-import type { AssociationCall, RuntimeCall, WalkOptions } from "../type-virtualization/walker.js";
+import { AR_BASE, stripQuotes } from "../type-virtualization/resolve-target.js";
+import type {
+  AssociationCall,
+  ClassInfo,
+  RuntimeCall,
+  WalkOptions,
+} from "../type-virtualization/walker.js";
 import {
   computeType,
   computeRelativeImport,
+  registryConstant,
+  registryTable,
   resolveAutoImports,
   selfNamedTargets,
 } from "../type-virtualization/auto-import.js";
 import {
   constantTableTargets,
   cpathOf,
+  withRenamedModels,
   type ConstantTableRows,
 } from "../type-virtualization/constant-table.js";
 import {
@@ -175,6 +184,24 @@ function macroReflections(classes: readonly CallingClass[], options: MacroOption
   return classes.flatMap((klass, i) => macroReflectionsOf(klass, classes.slice(0, i), options));
 }
 
+function withUnresolvedThroughs(
+  classes: readonly Pick<ClassInfo, "name" | "calls">[],
+  targets: Map<string, string>,
+): Map<string, string> {
+  for (const { name, calls } of classes) {
+    const associations = calls.filter(isAssociationCall);
+    for (const { name: association, options } of associations) {
+      const { through, className, sourceType } = options;
+      if (!through || className || sourceType || targets.has(`${name}#${association}`)) continue;
+      const via = associations.find((call) => call.name === stripQuotes(through));
+      if (!via?.options["className"]?.includes("::") || targets.has(`${name}#${via.name}`))
+        continue;
+      targets.set(`${name}#${association}`, AR_BASE);
+    }
+  }
+  return targets;
+}
+
 /** @noRailsEquivalent PERMANENT */
 export function associationTargetsOf(
   constantTable: ConstantTableRows | undefined,
@@ -211,35 +238,60 @@ export function associationTargetsOf(
       );
     }
   }
-  if (constantTable === undefined) {
-    const named = selfNamedTargets(classes, filePath, modelRegistry, defaultModels, { root });
-    return new Map([...named, ...targets]);
-  }
   const isNamed = ({ call: { klass, options } }: Reflection): boolean =>
     klass === undefined || options.className.startsWith('"::');
-  return constantTableTargets(
-    constantTable,
+  const isModel = (file: string, name: string): boolean => modelKeys.has(classKey(file, name));
+  const reflectionsOf = (file: string, name: string): Reflection[] => {
+    const inherited = inheritedDeclarations?.get(classKey(file, name)) ?? {};
+    const { superclasses = [], declaring = [], reflections = [] } = inherited;
+    const options = {
+      modelKeys,
+      modelRegistry,
+      renamedModels,
+      modelMacros,
+      constantTable,
+      root,
+    };
+    const added = macroReflections([...superclasses, ...declaring], options);
+    const first = new Map(added.map((r) => [r.call.name, r] as const).reverse());
+    return [...reflections, ...[...first.values()].filter(isNamed)];
+  };
+  if (constantTable !== undefined) {
+    return withUnresolvedThroughs(
+      classes,
+      constantTableTargets(
+        constantTable,
+        filePath,
+        classes,
+        computeRelativeImport,
+        isModel,
+        reflectionsOf,
+        targets,
+      ),
+    );
+  }
+  const named = selfNamedTargets(classes, filePath, modelRegistry, defaultModels, { root });
+  const associations = classes.flatMap(({ calls }) => calls.filter(isAssociationCall));
+  const isNamedByPath = ({ options: { className, through } }: AssociationCall): boolean =>
+    Boolean(through || className?.includes("::"));
+  if (!associations.some(isNamedByPath)) return new Map([...named, ...targets]);
+  const resolved = constantTableTargets(
+    withRenamedModels(registryTable(modelRegistry, defaultModels, root), renamedModels),
     filePath,
     classes,
     computeRelativeImport,
-    (file, name) => modelKeys.has(classKey(file, name)),
-    (file, name) => {
-      const inherited = inheritedDeclarations?.get(classKey(file, name)) ?? {};
-      const { superclasses = [], declaring = [], reflections = [] } = inherited;
-      const options = {
-        modelKeys,
-        modelRegistry,
-        renamedModels,
-        modelMacros,
-        constantTable,
-        root,
-      };
-      const added = macroReflections([...superclasses, ...declaring], options);
-      const first = new Map(added.map((r) => [r.call.name, r] as const).reverse());
-      return [...reflections, ...[...first.values()].filter(isNamed)];
-    },
-    targets,
+    isModel,
+    reflectionsOf,
+    new Map(targets),
+    registryConstant,
   );
+  for (const { name, calls } of classes) {
+    for (const call of calls.filter(isAssociationCall)) {
+      const target = resolved.get(`${name}#${call.name}`);
+      if (target && isNamedByPath(call)) named.set(`${name}#${call.name}`, target);
+    }
+  }
+  return withUnresolvedThroughs(classes, new Map([...named, ...targets]));
 }
 
 export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {

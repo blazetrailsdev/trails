@@ -15,6 +15,9 @@ import {
   remapDiagnostics,
 } from "../../lib/tsc-wrapper/ar-program.js";
 import { loadTimeZoneAwareAttributes, typecheck } from "../../lib/tsc-wrapper/cli.js";
+import { camelize } from "@blazetrails/activesupport";
+import type { SchemaColumnValue } from "../../lib/type-virtualization/synthesize.js";
+import { ATTRIBUTE_TYPE_MAP } from "../../lib/type-virtualization/type-registry.js";
 import { writeApp } from "../support/constant-table-app.js";
 
 const createProgramWithArPlugin = createArTrailsProgram;
@@ -1106,5 +1109,62 @@ describe("trails-tsc --print-virtualized and the constant table", () => {
         fs.rmSync(root, { recursive: true, force: true });
       }
     },
+  );
+});
+
+describe("trails-tsc primary keys", () => {
+  itIfCliBin(
+    "compiles a model keyed by any mapped type, against the real Base#id",
+    () => {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "primary-key-"));
+      onTestFinished(() => fs.rmSync(root, { recursive: true, force: true }));
+      const packages = path.resolve(CURRENT_DIR, "../../..");
+      fs.mkdirSync(path.join(root, "node_modules"));
+      fs.symlinkSync(packages, path.join(root, "node_modules/@blazetrails"));
+      const lib = ["es2024", "esnext.temporal", "esnext.disposable", "dom"];
+      const compilerOptions = {
+        strict: true,
+        module: "nodenext",
+        target: "es2024",
+        lib,
+        types: [],
+      };
+      const options = { ...compilerOptions, noEmit: true, skipLibCheck: true };
+      const config = path.join(root, "tsconfig.json");
+      fs.writeFileSync(config, JSON.stringify({ compilerOptions: options, include: ["*.ts"] }));
+      fs.writeFileSync(path.join(root, "package.json"), '{ "type": "module" }');
+      const schemaColumnsByTable: Record<string, Record<string, SchemaColumnValue>> = {};
+      const models = Object.keys(ATTRIBUTE_TYPE_MAP).flatMap((type) => {
+        const name = camelize(type);
+        const key = { type, null: false, primaryKey: 0 };
+        schemaColumnsByTable[`${type}_keys`] = { code: key };
+        schemaColumnsByTable[`${type}_pairs`] = {
+          code: key,
+          shop_id: { type: "integer", null: false, primaryKey: 1 },
+        };
+        return [
+          `export class ${name}Key extends Base { static { this.tableName = "${type}_keys"; } }`,
+          `export class ${name}Pair extends Base { static { this.tableName = "${type}_pairs"; } }`,
+        ];
+      });
+      const imported = 'import { Base } from "@blazetrails/activerecord";';
+      const reads = [
+        "export const binary: Uint8Array = new BinaryKey().id;",
+        "export const date: Temporal.PlainDate = new DateKey().id;",
+        "export const hour: number = new DatetimeKey().id.hour;",
+        "export const pair: [Temporal.PlainDate, number] = new DatePair().id;",
+      ];
+      const write = (lines: string[]) =>
+        fs.writeFileSync(path.join(root, "models.ts"), [imported, ...lines].join("\n"));
+      const messages = (): string[] => {
+        const { program } = createProgramWithArPlugin(config, { schemaColumnsByTable });
+        return getPreEmitDiagnostics(program).map((d) => `${d.code} ${d.text}`);
+      };
+      write([...models, ...reads]);
+      expect(messages()).toEqual([]);
+      write(["export class Wrong extends Base { declare id: symbol; }"]);
+      expect(messages()).toContainEqual(expect.stringMatching(/^2416 /));
+    },
+    60_000,
   );
 });

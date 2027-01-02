@@ -912,6 +912,8 @@ describe("virtualize — deltas", () => {
   test.each([
     ['createTable("tokens", { id: "ulid" }, (t) => {})', scalar],
     ['createTable("tokens", { id: { type: "enum", enumType: "kind" } }, (t) => {})', scalar],
+    ['createTable("tokens", { id: "binary" }, (t) => {})', "Uint8Array"],
+    ['createTable("tokens", { id: "date" }, (t) => {})', "Temporal.PlainDate"],
     ['createTable("tokens", { id: "serial" }, (t) => {})', "number"],
     ['createTable("tokens", { id: "bigserial" }, (t) => {})', "number"],
     ['createTable("tokens", { id: "bigint" }, (t) => {})', "number"],
