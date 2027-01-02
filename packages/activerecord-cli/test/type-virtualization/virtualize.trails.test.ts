@@ -472,6 +472,30 @@ describe("virtualize — state machines", () => {
   });
 });
 
+describe("virtualize — a retyped attribute", () => {
+  const record =
+    'class Record extends Base {\n  static { this.abstractClass = true; this.attribute("nick", "string"); }\n}\n';
+  const run = (own: string, before = "", after = ""): string =>
+    virtualize(
+      `import { include } from "@blazetrails/activesupport";\n${before}${record}export class Post extends Record {\n  static { ${own} }\n}\n${after}`,
+      "post.ts",
+      { baseNames: ["Base", "Record"] },
+    ).text;
+
+  test("the first interface of the class carries the @ts-ignore", () => {
+    const own = 'this.attribute("nick", "integer");';
+    const ignored = /\/\*\* @ts-ignore \*\/\nexport interface Post/;
+    const first = (text: string): string => text.slice(0, text.indexOf("class Record"));
+    expect(run(own)).toMatch(ignored);
+    expect(first(run(own, "", "include(Post, Trackable);\n"))).toMatch(ignored);
+    expect(first(run(own, "export interface Post {}\n"))).toMatch(ignored);
+  });
+
+  test("a narrowed attribute carries none", () => {
+    expect(run('this.enum("nick", { a: 0 });')).not.toContain("@ts-ignore");
+  });
+});
+
 describe("virtualize — deltas", () => {
   test("records one delta per injected block", () => {
     const src =

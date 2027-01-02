@@ -5,12 +5,12 @@ await Schema.get(8).define({ version: 2027_01_01_000001 }, async (ctx) => {
     t.integer("source_id", { null: false });
     t.integer("sink_id", { null: false });
   });
-  await ctx.createTable("loans", { primaryKey: "code", force: "cascade" }, (t) => {
-    t.integer("book_id");
+  await ctx.createTable("movies", { primaryKey: "movieid", force: "cascade" }, (t) => {
+    t.string("name");
   });
-  await ctx.createTable("letters", { force: "cascade" }, (t) => {
-    t.string("sent_at");
-    t.integer("state", { null: false });
-    t.text("body");
+  await ctx.createTable("traffic_lights", { force: "cascade" }, (t) => {
+    t.string("location");
+    t.string("state");
+    t.text("long_state", { null: false });
   });
 });

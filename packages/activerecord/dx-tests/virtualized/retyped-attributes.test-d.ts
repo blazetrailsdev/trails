@@ -1,15 +1,15 @@
 import { describe, expectTypeOf, it } from "vitest";
 import { Book } from "./book.js";
-import Memo, { Document, Letter } from "./letter.js";
+import Memo, { SignalRecord, TrafficLight } from "./traffic-light.js";
 
-class Postcard extends Letter {
+class Postcard extends TrafficLight {
   static {
-    this.serialize("body");
-    this.enum("state", { draft: 0, sent: 1 });
+    this.serialize("long_state");
+    this.enum("location", { north: 0, south: 1 });
   }
 }
 
-class Telegram extends Letter {
+class Telegram extends TrafficLight {
   static {
     this.enum("rank", { low: 0, urgent: 2 });
   }
@@ -19,7 +19,7 @@ interface Parcel {
   weigh(): number;
 }
 
-class Parcel extends Document {
+class Parcel extends SignalRecord {
   static {
     this.attribute("nick", "integer");
   }
@@ -29,7 +29,7 @@ class Parcel extends Document {
   }
 }
 
-abstract class Notice extends Document {
+abstract class Notice extends SignalRecord {
   static {
     this.abstractClass = true;
     this.attribute("nick", "integer");
@@ -38,7 +38,7 @@ abstract class Notice extends Document {
 
 class Poster extends Notice {}
 
-class Misfit extends Document {
+class Misfit extends SignalRecord {
   static {
     this.attribute("nick", "integer");
   }
@@ -49,12 +49,14 @@ class Misfit extends Document {
 
 describe("a subclass that changes an inherited attribute's type", () => {
   it("is typed by its own call where the attribute has no column", () => {
-    const letter = new Letter();
-    expectTypeOf(letter.nick).toEqualTypeOf<unknown>();
-    expectTypeOf(letter.nickWas()).toEqualTypeOf<unknown>();
-    expectTypeOf(letter.handle).toEqualTypeOf<unknown>();
-    expectTypeOf(letter.rank).toEqualTypeOf<"low" | "high">();
-    expectTypeOf(letter.rankChange()).toEqualTypeOf<["low" | "high", "low" | "high"] | null>();
+    const trafficLight = new TrafficLight();
+    expectTypeOf(trafficLight.nick).toEqualTypeOf<unknown>();
+    expectTypeOf(trafficLight.nickWas()).toEqualTypeOf<unknown>();
+    expectTypeOf(trafficLight.handle).toEqualTypeOf<unknown>();
+    expectTypeOf(trafficLight.rank).toEqualTypeOf<"low" | "high">();
+    expectTypeOf(trafficLight.rankChange()).toEqualTypeOf<
+      ["low" | "high", "low" | "high"] | null
+    >();
     expectTypeOf(new Memo().nick).toEqualTypeOf<unknown>();
     expectTypeOf(new Memo().nickWas()).toEqualTypeOf<unknown>();
     expectTypeOf(new Parcel().nick).toEqualTypeOf<number>();
@@ -62,20 +64,20 @@ describe("a subclass that changes an inherited attribute's type", () => {
   });
 
   it("is typed by its own call where the attribute has a column", () => {
-    const letter = new Letter();
-    expectTypeOf(letter.sent_at).toEqualTypeOf<number>();
-    expectTypeOf(letter.sent_atWas()).toEqualTypeOf<number>();
-    letter.sent_at = 1;
-    // @ts-expect-error an integer attribute does not take a boolean
-    letter.sent_at = true;
+    const trafficLight = new TrafficLight();
+    expectTypeOf(trafficLight.state).toEqualTypeOf<string>();
+    expectTypeOf(trafficLight.stateWas()).toEqualTypeOf<string>();
+    trafficLight.state = "red";
+    // @ts-expect-error a string attribute does not take a date
+    trafficLight.state = new Date();
   });
 
   it("is typed by its own call where a superclass has the column", () => {
     const postcard = new Postcard();
-    expectTypeOf(postcard.body).toEqualTypeOf<unknown>();
-    expectTypeOf(postcard.state).toEqualTypeOf<"draft" | "sent">();
-    expectTypeOf(postcard.sent_at).toEqualTypeOf<number>();
-    expectTypeOf(new Letter().body).toEqualTypeOf<string | null>();
+    expectTypeOf(postcard.long_state).toEqualTypeOf<unknown>();
+    expectTypeOf(postcard.location).toEqualTypeOf<"north" | "south" | null>();
+    expectTypeOf(postcard.state).toEqualTypeOf<string>();
+    expectTypeOf(new TrafficLight().long_state).toEqualTypeOf<string>();
   });
 
   it("redefines a superclass's enum", () => {
@@ -83,19 +85,19 @@ describe("a subclass that changes an inherited attribute's type", () => {
   });
 
   it("keeps the superclass's own types and members", () => {
-    expectTypeOf(new Document().nick).toEqualTypeOf<string>();
-    expectTypeOf(new Document().sent_at).toEqualTypeOf<string>();
-    expectTypeOf(new Letter().sealed()).toEqualTypeOf<string>();
-    expectTypeOf(Letter.recent().take()).resolves.toEqualTypeOf<Letter | null>();
+    expectTypeOf(new SignalRecord().nick).toEqualTypeOf<string>();
+    expectTypeOf(new SignalRecord().state).toEqualTypeOf<number>();
+    expectTypeOf(new TrafficLight().sealed()).toEqualTypeOf<number>();
+    expectTypeOf(TrafficLight.recent().take()).resolves.toEqualTypeOf<TrafficLight | null>();
     expectTypeOf(
-      Letter.where({ rank: "low" }).recent().take(),
-    ).resolves.toEqualTypeOf<Letter | null>();
+      TrafficLight.where({ rank: "low" }).recent().take(),
+    ).resolves.toEqualTypeOf<TrafficLight | null>();
     expectTypeOf(
       Telegram.where({ id: 1 }).recent().take(),
     ).resolves.toEqualTypeOf<Telegram | null>();
-    // @ts-expect-error Book is not a Document
+    // @ts-expect-error Book is not a SignalRecord
     void Book.all().recent();
-    expectTypeOf(Letter.all().sentAt("1").take()).resolves.toExtend<Document | null>();
+    expectTypeOf(TrafficLight.all().inState(1).take()).resolves.toExtend<SignalRecord | null>();
     void Misfit;
   });
 });
