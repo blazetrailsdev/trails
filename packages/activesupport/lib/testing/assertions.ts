@@ -1293,19 +1293,22 @@ interface DeferredIds {
 }
 
 interface RecordLike {
+  _attributes: { writeFromUser(name: string, value: unknown): unknown };
   attributes: Record<string, unknown>;
   changedAttributeNamesToSave: string[];
+  association(name: string): { klass: AsyncRelation["model"] | null; target: unknown };
   inspect(): string;
   isPersisted(): boolean;
-  _writeAttribute(name: string, value: unknown): unknown;
 }
 
 interface ReflectionLike {
+  name: string;
   klass: AsyncRelation["model"];
-  chain: ReflectionLike[];
   scope?: ((...args: unknown[]) => unknown) | null;
-  isPolymorphic?(): boolean;
-  scopeFor(relation: AsyncRelation): AsyncRelation;
+  throughReflection: ReflectionLike | null;
+  sourceReflection: ReflectionLike | null;
+  isPolymorphic(): boolean;
+  scopeFor(relation: AsyncRelation, owner?: RecordLike): AsyncRelation;
 }
 
 interface ResultLike {
@@ -1332,10 +1335,14 @@ export interface AsyncRelation {
       ): T;
     };
     _reflectOnAssociation(name: string): ReflectionLike | null;
+    primaryKey: string | string[] | null;
+    columnsHash(): Record<string, { collation: string | null; isCaseSensitive?(): boolean }>;
+    ensureSchemaLoaded(): Promise<void>;
     scopeForAssociation(): AsyncRelation;
     typeForAttribute(name: string): {
       cast(value: unknown): unknown;
       deserialize(value: unknown): unknown;
+      type(): string | undefined;
     };
     unscoped(): AsyncRelation;
   };
@@ -1354,13 +1361,15 @@ export interface AsyncRelation {
   preloadValues: unknown[];
   selectValues: unknown[];
   groupValues: unknown[];
-  hasLimitOrOffset: boolean;
+  limitValue: unknown;
+  offsetValue: unknown;
   isEagerLoading: boolean;
   whereClause: { predicates: DeferredIds[] };
   target?: RecordLike[];
   proxyAssociation?: AssociationLike;
   scope?(): AsyncRelation;
   clone(): AsyncRelation;
+  ids(): unknown[] | Promise<unknown[]>;
   skipPreloadingBang(): AsyncRelation;
   toAry(): unknown[] | null;
   load(): Promise<object>;
