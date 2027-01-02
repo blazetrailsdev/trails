@@ -24,7 +24,7 @@ export function seatEngines(
   vfs: VirtualFs,
   { modules, views }: Starter,
   availableLocales: () => string | string[] | null | undefined,
-  load: (url: string) => Promise<unknown> = (url) => import(url),
+  load: (url: string) => Promise<unknown> = (url) => import(new URL(url, location.href).href),
 ): void {
   for (const [path, source] of Object.entries(views)) vfs.write(path, source, false);
   const compiled: Record<string, () => Promise<unknown>> = {};
