@@ -14,8 +14,8 @@ export const ActionView = {
           this: {
             readonly sanitizerVendor: {
               safeListSanitizer: {
-                allowedTags: Iterable<string>;
-                allowedAttributes: Iterable<string>;
+                allowedTags: Iterable<string> | null;
+                allowedAttributes: Iterable<string> | null;
               };
             };
           },
@@ -28,8 +28,8 @@ export const ActionView = {
           this: {
             readonly sanitizerVendor: {
               safeListSanitizer: {
-                allowedTags: Iterable<string>;
-                allowedAttributes: Iterable<string>;
+                allowedTags: Iterable<string> | null;
+                allowedAttributes: Iterable<string> | null;
               };
             };
           },

@@ -375,8 +375,8 @@ export class HTML4SafeListSanitizer extends Sanitizer {
     include(this, Concern.Serializer.UTF8Encode);
   }
 
-  declare static allowedTags: Set<string>;
-  declare static allowedAttributes: Set<string>;
+  declare static allowedTags: Iterable<string> | null;
+  declare static allowedAttributes: Iterable<string> | null;
 
   /** @internal */
   readonly _prune: boolean;
@@ -470,8 +470,8 @@ export class HTML5SafeListSanitizer extends Sanitizer {
     include(this, Concern.Serializer.UTF8Encode);
   }
 
-  declare static allowedTags: Set<string>;
-  declare static allowedAttributes: Set<string>;
+  declare static allowedTags: Iterable<string> | null;
+  declare static allowedAttributes: Iterable<string> | null;
 
   /** @internal */
   readonly _prune: boolean;

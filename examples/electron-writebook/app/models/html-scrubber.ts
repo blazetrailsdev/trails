@@ -27,7 +27,7 @@ export class HtmlScrubber extends PermitScrubber {
   constructor() {
     super();
     this.tags = [
-      ...HTML.WhiteListSanitizer.allowedTags,
+      ...HTML.WhiteListSanitizer.allowedTags!,
       ...[
         "audio",
         "details",
