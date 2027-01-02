@@ -210,11 +210,16 @@ export function openapiDocument(
     });
     return alias;
   };
+  const portable = (key: string): string =>
+    key.replace(/import\("([^"]+)"/g, (_, file: string) => {
+      const relative = getPath().relative!(program.getCurrentDirectory(), file);
+      return `import("${relative}"`;
+    });
   const component = (model: { name: string; type: ts.Type }, node: ts.Node): string => {
     const key = checker.typeToString(model.type, undefined, PRINT);
     let name = model.name;
     while (components.has(name) && components.get(name)!.key !== key) {
-      name = `${name}_${fnv(key)}`;
+      name = `${name}_${fnv(portable(key))}`;
     }
     named.set(model.type, name);
     if (!components.has(name)) {

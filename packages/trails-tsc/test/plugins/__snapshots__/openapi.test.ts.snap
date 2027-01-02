@@ -70,7 +70,7 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         ],
         "type": "object",
       },
-      "Box_0cf51399": {
+      "Box_3a41d2dd": {
         "properties": {
           "value": {
             "anyOf": [
@@ -92,7 +92,7 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         ],
         "type": "object",
       },
-      "Box_547b195c": {
+      "Box_872cb650": {
         "properties": {
           "value": {
             "items": {
@@ -106,7 +106,22 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         ],
         "type": "object",
       },
-      "Box_978a9739": {
+      "Box_ebd0908b": {
+        "properties": {
+          "value": {
+            "enum": [
+              1,
+              2,
+            ],
+            "type": "number",
+          },
+        },
+        "required": [
+          "value",
+        ],
+        "type": "object",
+      },
+      "Box_ffe469a5": {
         "properties": {
           "value": {
             "properties": {
@@ -125,21 +140,6 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
               "record",
             ],
             "type": "object",
-          },
-        },
-        "required": [
-          "value",
-        ],
-        "type": "object",
-      },
-      "Box_f07e11ef": {
-        "properties": {
-          "value": {
-            "enum": [
-              1,
-              2,
-            ],
-            "type": "number",
           },
         },
         "required": [
@@ -2444,16 +2444,16 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                       "$ref": "#/components/schemas/Box",
                     },
                     "boxes": {
-                      "$ref": "#/components/schemas/Box_547b195c",
+                      "$ref": "#/components/schemas/Box_872cb650",
                     },
                     "level": {
-                      "$ref": "#/components/schemas/Box_f07e11ef",
+                      "$ref": "#/components/schemas/Box_ebd0908b",
                     },
                     "literal": {
-                      "$ref": "#/components/schemas/Box_978a9739",
+                      "$ref": "#/components/schemas/Box_ffe469a5",
                     },
                     "status": {
-                      "$ref": "#/components/schemas/Box_0cf51399",
+                      "$ref": "#/components/schemas/Box_3a41d2dd",
                     },
                   },
                   "required": [
