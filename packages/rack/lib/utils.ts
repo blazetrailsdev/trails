@@ -98,13 +98,18 @@ export function parseNestedQuery(qs: string | null | undefined, d?: string): Rec
   return _defaultQueryParser.parseNestedQuery(qs, d);
 }
 
-export function buildQuery(params: Record<string, string | string[] | null>): string {
-  return Object.entries(params)
+export function buildQuery(
+  params:
+    | Record<string, string | (string | null)[] | null>
+    | [string, string | (string | null)[] | null][],
+): string {
+  return (Array.isArray(params) ? params : Object.entries(params))
     .map(([k, v]) => {
       if (Array.isArray(v)) {
-        return v.map((x) => `${escape(k)}=${escape(x)}`).join("&");
+        return buildQuery(v.map((x): [string, string | null] => [k, x]));
+      } else {
+        return v === null || v === undefined ? escape(k) : `${escape(k)}=${escape(v)}`;
       }
-      return v === null || v === undefined ? escape(k) : `${escape(k)}=${escape(v)}`;
     })
     .join("&");
 }

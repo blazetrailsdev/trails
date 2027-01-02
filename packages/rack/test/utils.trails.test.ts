@@ -131,3 +131,7 @@ it("parse_query hands its block to the parser as the unescaper", () => {
   expect(Utils.parseQuery("a%62=1;c=%64", ";,", (s) => s)).toEqual({ "a%62": "1", c: "%64" });
   expect(Utils.parseQuery("a%62=1&c=%64")).toEqual({ ab: "1", c: "d" });
 });
+
+it("builds a bare key for a null inside an array", () => {
+  expect(Utils.buildQuery({ a: [null, "1"], b: null })).toBe("a&a=1&b");
+});

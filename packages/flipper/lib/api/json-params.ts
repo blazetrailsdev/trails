@@ -24,7 +24,7 @@ import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { Flipper } from "../flipper.js";
 import { Typecast } from "../typecast.js";
 import { ErrorResponse, type Error } from "./error-response.js";
-import { ParameterParsing, type Input } from "./parameter-parsing.js";
+import { ParameterParsing } from "./parameter-parsing.js";
 
 type Shape = typeof Object | typeof Array | typeof String;
 
@@ -229,7 +229,7 @@ export class JsonParams {
 
   /** @internal */
   private readBody(env: RackEnv, length: number | null): string | Uint8Array {
-    const input = env[JsonParams.REQUEST_BODY] as Input | null | undefined;
+    const input = env[JsonParams.REQUEST_BODY] as StringIO | null | undefined;
     if (!input) return "";
 
     const body =

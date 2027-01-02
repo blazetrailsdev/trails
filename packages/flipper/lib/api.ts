@@ -18,6 +18,9 @@ import { ErrorResponse } from "./api/error-response.js";
 import { JsonParams } from "./api/json-params.js";
 import { Middleware } from "./api/middleware.js";
 import { ParameterParsing } from "./api/parameter-parsing.js";
+import { Feature } from "./api/v1/actions/feature.js";
+import { Feature as FeatureDecorator } from "./api/v1/decorators/feature.js";
+import { Gate as GateDecorator } from "./api/v1/decorators/gate.js";
 import { Flipper } from "./flipper.js";
 import type { FlipperInstance } from "./middleware/setup-env.js";
 
@@ -41,6 +44,11 @@ export class Api {
   static readonly ParameterParsing: typeof ParameterParsing = ParameterParsing;
   static readonly RequestMethodNotSupported: typeof RequestMethodNotSupported =
     RequestMethodNotSupported;
+
+  static readonly V1 = {
+    Actions: { Feature },
+    Decorators: { Feature: FeatureDecorator, Gate: GateDecorator },
+  };
 
   static app(
     flipper: FlipperInstance | (() => FlipperInstance) | null = null,

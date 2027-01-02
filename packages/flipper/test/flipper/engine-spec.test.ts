@@ -193,7 +193,8 @@ describe("Flipper::Engine", () => {
   const post = async (path: string, body?: string, env?: Record<string, string>) =>
     await new Session(application().routes()).post(path, body, env);
 
-  const SYNC = /features\?exclude_gate_names=true&_cb=\d+/;
+  const SYNC =
+    /https:\/\/www\.flippercloud\.io\/adapter\/features\?exclude_gate_names=true&_cb=\d+/;
 
   describe("cloudless", () => {
     configStrict(config, subject, initializer);

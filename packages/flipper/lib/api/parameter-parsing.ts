@@ -10,16 +10,12 @@ import { deleteIf } from "@blazetrails/ruby-compat/hash";
 import { classModule, constDefined } from "@blazetrails/ruby-compat/include";
 import { isPlainHash, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import type { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { isValidEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 
 type ErrorClass = abstract new (...args: never) => globalThis.Error;
-
-export interface Input {
-  read(length?: number): string | Uint8Array | null;
-  rewind(): unknown;
-}
 
 export class InvalidParameterShape extends StandardError {}
 
@@ -122,7 +118,10 @@ export class ParameterParsing {
     return true;
   }
 
-  static readBounded(input: Input | null | undefined, limit: number): Uint8Array {
+  static readBounded(
+    input: Pick<StringIO, "read" | "rewind"> | null | undefined,
+    limit: number,
+  ): Uint8Array {
     let body = new Uint8Array(0);
     if (!input) return body;
 
@@ -149,7 +148,7 @@ export class ParameterParsing {
   }
 
   static validateMultipartShapes(env: RackEnv): void {
-    const input = env["rack.input"] as Input | null | undefined;
+    const input = env["rack.input"] as StringIO | null | undefined;
     if (!input) return;
 
     try {

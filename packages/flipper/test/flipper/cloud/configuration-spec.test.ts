@@ -26,7 +26,7 @@ describe("Flipper::Cloud::Configuration", () => {
   });
 
   afterEach(() => {
-    for (const key of Object.keys(ENV)) {
+    for (const key of Object.keys({ ...savedEnv, ...ENV })) {
       if (key.startsWith("FLIPPER_CLOUD_")) setEnv(key, savedEnv[key] ?? null);
     }
   });

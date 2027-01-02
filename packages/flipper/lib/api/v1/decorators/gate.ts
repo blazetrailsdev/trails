@@ -26,7 +26,7 @@ export class Gate {
   /** @internal */
   private valueAsJson(): unknown {
     return Gate.JSON_ARRAY_TYPES.has(this._gate.dataType)
-      ? [...(this._value as Iterable<string>)]
+      ? [...((this._value ?? []) as Iterable<string>)]
       : this._value;
   }
 }

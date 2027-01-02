@@ -1,5 +1,13 @@
-import { MockRequest, Request, type RackEnv, type RackResponse } from "@blazetrails/rack";
-import { rbInspect } from "@blazetrails/ruby-compat/object";
+import {
+  MockRequest,
+  Request,
+  type RackApp,
+  type RackEnv,
+  type RackResponse,
+} from "@blazetrails/rack";
+import { Session } from "@blazetrails/rack-test";
+import { rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Api } from "../../lib/api.js";
 import { Action } from "../../lib/api/action.js";
@@ -12,6 +20,7 @@ import {
   buildFlipper,
   callApp,
   callWithoutRackInput,
+  jsonResponse,
 } from "../support/spec-helpers.js";
 
 class FeatureAction extends Action {
@@ -49,6 +58,9 @@ const multipart = (...names: string[]) =>
     ...names.map((name) => `--AaB\r\ncontent-disposition: form-data; name="${name}"\r\n\r\n1\r\n`),
     "--AaB--\r\n",
   ].join("");
+
+const { Feature } = Api.V1.Actions;
+const { Decorators } = Api.V1;
 
 describe("Flipper::Api", () => {
   let flipper: DSL;
@@ -110,6 +122,65 @@ describe("Flipper::Api", () => {
     it("accepts a body of exactly 1 MiB, and leaves an import body alone", async () => {
       expect(await answer(json("/x", `{"a":"${"x".repeat(1024 * 1024 - 8)}"}`))).toEqual([404, {}]);
       expect(await answer(json("/import", "{"))).toEqual([404, {}]);
+    });
+  });
+
+  it("names its v1 constants", () => {
+    expect([Feature, Decorators.Feature, Decorators.Gate].map((klass) => rbModName(klass))).toEqual(
+      [
+        "Flipper::Api::V1::Actions::Feature",
+        "Flipper::Api::V1::Decorators::Feature",
+        "Flipper::Api::V1::Decorators::Gate",
+      ],
+    );
+  });
+
+  it("shows a set gate without a value as an empty array", () => {
+    const gate = flipper.get("search").gate("actor")!;
+    expect(new Decorators.Gate(gate).asJson()).toEqual({ key: "actors", name: "actor", value: [] });
+  });
+
+  it("decodes a gzipped response", async () => {
+    const session = new Session(app as RackApp);
+    await session.get("/nope", {}, { HTTP_ACCEPT_ENCODING: "gzip" });
+    expect(session.lastResponse().get("content-encoding")).toBe("gzip");
+    expect(jsonResponse(session.lastResponse())).toEqual({});
+  });
+
+  describe("dispatch to an action", () => {
+    const get = (path: string, method = "GET") => envFor(path, method, "", "");
+    let middleware: InstanceType<typeof Api.Middleware>;
+
+    beforeEach(async () => {
+      middleware = new Api.Middleware(() => Promise.reject(new RuntimeError("not dispatched")));
+      middleware["_actionCollection"].add(Feature);
+      await flipper.enable("search");
+    });
+
+    const dispatch = async (env: RackEnv) => {
+      const [status, , body] = await callApp(middleware, { ...env, flipper });
+      return [status, JSON.parse(body)];
+    };
+
+    it("shows a feature, with its gates unless they are excluded", async () => {
+      const [status, body] = await dispatch(get("/features/search"));
+      expect([status, body.key, body.state]).toEqual([200, "search", "on"]);
+      expect(body.gates[0]).toEqual({ key: "boolean", name: "boolean", value: "true" });
+      expect(await dispatch(get("/features/search?exclude_gates=TRUE"))).toEqual([
+        200,
+        { key: "search", state: "on" },
+      ]);
+      expect((await dispatch(get("/features/search", "HEAD")))[0]).toBe(200);
+    });
+
+    it("answers 404 for a missing feature and 405 for a method it lacks", async () => {
+      expect(await dispatch(get("/features/nope"))).toEqual([404, apiNotFoundResponse()]);
+      expect((await dispatch(get("/features/search", "POST")))[0]).toBe(405);
+    });
+
+    it("removes a feature", async () => {
+      expect((await dispatch(get("/features/search", "DELETE")))[0]).toBe(204);
+      expect([...(await flipper.features())]).toEqual([]);
     });
   });
 
