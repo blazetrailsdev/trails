@@ -204,7 +204,7 @@ async function settle<T>(promise: T | Promise<T>): Promise<PromiseSettledResult<
   return settled;
 }
 
-async function valueOf<T>(result: Promise<PromiseSettledResult<T>>): Promise<T> {
+async function unwrap<T>(result: Promise<PromiseSettledResult<T>>): Promise<T> {
   const settled = await result;
   if (settled.status === "rejected") throw settled.reason;
   return settled.value;
@@ -304,7 +304,7 @@ function queryAtCall<T>(
       return predicate;
     }
     const reads = innerRelations.map((inner) => idsAtCall(inner));
-    const ids = async () => (await Promise.all(reads.map(({ result }) => valueOf(result)))).flat(1);
+    const ids = async () => (await Promise.all(reads.map(({ result }) => unwrap(result)))).flat(1);
     deferred.push({ predicate, reads, ids });
     return Object.create(predicate, {
       innerRelations: { value: [{ ids }] },
@@ -344,7 +344,7 @@ function idsAtCall(inner: InnerRelation): Read<unknown[]> {
     const pluck = () => {
       const read = pluckAtCall(copy, columnNames.flat(), () => copy.pluck(...columnNames));
       plucked.set(inner, read);
-      return valueOf(read.result);
+      return unwrap(read.result);
     };
     let ids!: Promise<unknown[]>;
     stub(relation, "pluck", pluck, [], () => {
@@ -508,7 +508,7 @@ function preloadAtCall(copy: AsyncRelation, load: RelationLoad, read: Read<unkno
     try {
       const runs = await Promise.all(held.map(({ granted }) => granted));
       if (held.length === 0 || !read.isReady) return void later.push(preload);
-      await valueOf(read.result);
+      await unwrap(read.result);
       await runs.reduce((block, run) => () => run(block), preloadHeld)();
     } finally {
       for (const { release } of held) release();
@@ -526,7 +526,7 @@ function preloadAtCall(copy: AsyncRelation, load: RelationLoad, read: Read<unkno
     preload() {
       if (started) return started;
       started = (async () => {
-        await valueOf(read.result);
+        await unwrap(read.result);
         await preloading;
         for (const preload of later) await preload();
       })();
@@ -643,7 +643,7 @@ function readAtCall(relation: AsyncRelation): RelationLoad {
     const copy = (association ? relation.scope!() : relation).clone().skipPreloadingBang();
     const read = readRecords(copy, load);
     load.query = { copy, read };
-    const records = [...(await valueOf(read.result))];
+    const records = [...(await unwrap(read.result))];
     load.isLate = read.isLate;
     if (!association) return records;
     load.rows = records;
@@ -768,7 +768,7 @@ function seat(
   if (preloads) {
     load.compared = (async () => {
       const records = await load.records;
-      await valueOf(preloads.preloaded);
+      await unwrap(preloads.preloaded);
       return records;
     })();
     load.settle = () => Promise.allSettled([preloads.preload(), start()]);
