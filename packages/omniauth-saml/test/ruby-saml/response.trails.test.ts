@@ -553,6 +553,11 @@ describe("several service provider decryption keys", () => {
     certificate: cert.toPem(),
   });
   const spCertMulti = { encryption: [pair(EXPIRED), pair(SP)] };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   const messages = async (
     ...args: [pair: typeof SP, algorithm?: string, keyAlgorithm?: string]
   ) => [
@@ -579,6 +584,18 @@ describe("several service provider decryption keys", () => {
       await expect(receive(message, { spCertMulti, soft: false }).isValid()).rejects.toThrow(
         ValidationError,
       );
+    }
+  });
+
+  it("are tried until the plaintext is XML", async () => {
+    for (const message of await messages(SP)) {
+      const decryptData = vi.spyOn(Utils, "decryptData").mockResolvedValueOnce("garbage");
+      expect((await accept(message, { spCertMulti })).nameId).toBe(NAME_ID);
+      expect(decryptData.mock.calls.map(([, key]) => key.toPem())).toEqual([
+        EXPIRED.key.toPem(),
+        SP.key.toPem(),
+      ]);
+      vi.restoreAllMocks();
     }
   });
 
@@ -609,7 +626,6 @@ describe("several service provider decryption keys", () => {
     const decryptData = vi.spyOn(Utils, "decryptData").mockRejectedValueOnce(first);
     await expect(Utils.decryptMulti(root!, [EXPIRED.key, SP.key])).rejects.toBe(first);
     expect(decryptData).toHaveBeenCalledTimes(2);
-    decryptData.mockRestore();
     await expect(Utils.decryptMulti(root!, [])).rejects.toThrow(
       new ArgumentError("privateKeys must be specified"),
     );
