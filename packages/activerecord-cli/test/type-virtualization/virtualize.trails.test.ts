@@ -631,6 +631,18 @@ describe("virtualize — deltas", () => {
     expect(body("Novel")).toMatch(/get author\(\): Novelist \| import/);
   });
 
+  test("a member the subclass generates is declared once beside a superclass's belongsTo", () => {
+    const src =
+      'class ApplicationRecord extends Base { static { this.belongsTo("author"); } }\n' +
+      'class Book extends ApplicationRecord { static { this.storeAccessor("settings", ["author"]); } }\n';
+    const { text } = virtualize(src, "book.ts", {
+      isModelClass: () => true,
+      schemaColumnsByTable: { books: { author_id: { type: "integer", null: false } } },
+    });
+    const book = text.slice(text.indexOf("class Book"));
+    expect(book.match(/get author\(\): .*;/g)).toEqual(["get author(): unknown;"]);
+  });
+
   test("belongsTo keeps a nullable reader where the foreign key cannot be read as NOT NULL", () => {
     const src =
       "export class Book extends Base {\n" +

@@ -222,6 +222,7 @@ export function synthesizeDeclares(
   const writtenMembers = new Set(opts.inheritedDeclarations?.writtenMembers);
   for (const line of renderInheritedBelongsTo(info, inheritedBelongsTo, opts)) {
     if (writtenMembers.has(line.declaredName) || memberPresent(info, line)) continue;
+    if (synthesizedInstanceNames.has(line.declaredName)) continue;
     emit(line);
     synthesizedInstanceNames.add(line.declaredName);
   }
