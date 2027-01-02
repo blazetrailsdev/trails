@@ -137,8 +137,7 @@ describe("== on a loaded relation", () => {
   });
 
   it("equals answers a promise for an unloaded relation", async () => {
-    const posts = Post.where({ id: 1 });
-    const answer = posts.equals([await Post.find(1)]);
+    const answer = Post.where({ id: 1 }).equals([await Post.find(1)]);
     expect(answer).toBeInstanceOf(Promise);
     expect(await answer).toBe(true);
   });

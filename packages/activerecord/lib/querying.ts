@@ -577,6 +577,7 @@ export function minimum<T extends AbstractModel, K extends keyof InstanceType<T>
   this: T,
   column: K,
 ): Promise<InstanceType<T>[K] | null>;
+/** @returnsUnknown PERMANENT */
 export function minimum<T extends AbstractModel>(
   this: T,
   column: string | import("@blazetrails/arel").ArelNode,
