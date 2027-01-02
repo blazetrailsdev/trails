@@ -142,7 +142,10 @@ export class Everything extends ApplicationRecord {
     );
   }
 
-  /** Whether the account could still sign in with this login, or this passkey, gone. */
+  /**
+   * Whether the account could still sign in with this login, or this passkey, gone. A linked login is no way
+   * in while a second factor is on, since `config/initializers/everything.ts` refuses it.
+   */
   async hasAnotherWayIn({
     identityId = 0,
     passkeyId = 0,
@@ -152,6 +155,8 @@ export class Everything extends ApplicationRecord {
   }): Promise<boolean> {
     if (!this.has_generated_password) return true;
     if (await this.passkeys.where().not({ id: passkeyId }).isAny()) return true;
+    if (this.otp_required_for_login) return false;
+    if (await this.webauthnCredentials.where().not({ id: passkeyId }).isAny()) return false;
     const provider = Everything.omniauthProviders;
     return await this.identities.where({ provider }).where().not({ id: identityId }).isAny();
   }

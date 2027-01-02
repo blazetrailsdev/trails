@@ -30,6 +30,10 @@
   <% const providers = Everything.omniauthProviders; %>
   <% if (account != null) { %>
     <h3>Linked logins</h3>
+    <p>
+      Once this account has codes, a passkey or a security key, these no longer sign in, since they do not ask for
+      a second factor.
+    </p>
     <% if (identities.length === 0) { %>
       <p class="status">None yet.</p>
     <% } else { %>

@@ -367,6 +367,23 @@ describe("IdentitiesTest", () => {
       expect(await page.flash("alert")).toContain("the only way in");
       expect(await ada.passkeys.count()).toBe(1);
 
+      await ada.identities.createBang({ provider, uid: UID });
+      const key = await ada.secondFactorWebauthnCredentials.createBang({
+        ...{ external_id: "c", public_key: "x", sign_count: 0, name: "Key" },
+      });
+      await removePasskey(last.id);
+      expect(await page.flash("alert")).toContain("the only way in");
+      await key.destroyBang();
+      await ada.updateColumns({ otp_required_for_login: true });
+      await removePasskey(last.id);
+      expect(await page.flash("alert")).toContain("the only way in");
+      await ada.updateColumns({ otp_required_for_login: false });
+      await removePasskey(last.id);
+      expect(await ada.passkeys.count()).toBe(0);
+      await signOut();
+      await answer(provider, ADA);
+      expect(await signedIn()).toEqual([`everything: ${ADA}`]);
+
       const other = await Identity.findByBang({ uid: EMAIL });
       await unlink(other.id);
       expect(t.response.status).toBe(404);

@@ -300,12 +300,12 @@ invitation confirms it. An expired password signs in, and is then asked for a ne
 table, with a row for each, unique on the provider and its ID.
 `Everythings::OmniauthCallbacksController` has a method for each provider, and the rules are the same for all:
 
-| A login that is                    | For a visitor                             | For someone signed in                 |
-| ---------------------------------- | ----------------------------------------- | ------------------------------------- |
-| Linked already                     | Signs in, whatever its email is now       | Refused, if it is another account's   |
-| New, with an email nobody here has | Gets a new account                        | Linked, once they give their password |
-| New, with the email of an account  | Refused: sign in to it first, then link   | Linked, once they give their password |
-| New, with no email                 | Is asked for one, then gets a new account | Linked, once they give their password |
+| A login that is                    | For a visitor                                                     | For someone signed in                 |
+| ---------------------------------- | ----------------------------------------------------------------- | ------------------------------------- |
+| Linked already                     | Signs in, whatever its email is now, unless a second factor is on | Refused, if it is another account's   |
+| New, with an email nobody here has | Gets a new account                                                | Linked, once they give their password |
+| New, with the email of an account  | Refused: sign in to it first, then link                           | Linked, once they give their password |
+| New, with no email                 | Is asked for one, then gets a new account                         | Linked, once they give their password |
 
 - **Who checked the email.** A new account can sign in at once only if the provider says that it checked the
   address. Otherwise Devise sends a confirmation message first:
@@ -329,8 +329,13 @@ table, with a row for each, unique on the provider and its ID.
   `has_generated_password` says so. It never expires, as the form for a new one would ask for it.
   "Email me a link to set a password" sends Devise's message for a forgotten password, and signs out, because
   Devise opens that link only to a visitor.
-- **The last way in cannot be removed.** A password, a passkey and a linked login count as one, but not a login
-  whose provider is no longer set up. `Everythings::PasskeysController` holds the gem's "Remove" to the same rule.
+- **A second factor turns linked logins off**, and any passkey, security key or code is one. The table
+  [above](#the-everything-account) has every way in.
+- **The last way in cannot be removed.** A password and a passkey count as one. So does a linked login, if no second
+  factor would be left and its provider is still set up. `Everythings::PasskeysController` holds the gem's "Remove" to
+  the same rule.
+- **Adding a security key can still shut you out**, if nobody knows the password: the key needs one before it, and your
+  linked logins stop. Set a password before you add a key. Afterwards, "Forgot your password?" sets one.
 
 `config/initializers/omniauth.ts` sets up the providers. Developer needs no keys, and is not in production. Each of
 the others is loaded, and gets its button, only when both its keys are set where the server starts:
