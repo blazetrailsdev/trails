@@ -199,7 +199,7 @@ export class Tokenizer {
 
       case "U":
       case "u":
-        if (this._options.unicodeRanges && RE_UNICODE_RANGE_START.test(this.s.peek(2))) {
+        if (rtest(this._options.unicodeRanges) && RE_UNICODE_RANGE_START.test(this.s.peek(2))) {
           this.s.consume();
           return this.consumeUnicodeRange();
         } else {

@@ -1,3 +1,4 @@
+import "@blazetrails/vitest-matchers";
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import { Trailtie as I18nTrailtie } from "../../lib/trailties/i18n.js";
 
@@ -91,11 +92,11 @@ describe("RailtieTest", () => {
     const app = blogApp();
     await runTrailtieInitializers(Trailtie, app);
     (app.config.get("globalId") as GlobalIdConfig).app = "foobar";
-    (app.config.get("globalId") as GlobalIdConfig).expiresIn = months(12).toI();
+    (app.config.get("globalId") as GlobalIdConfig).expiresIn = months(12);
     await runLoadHooks("after_initialize", app);
 
     expect(GlobalID.app).toBe("foobar");
-    expect(SignedGlobalID.expiresIn).toBe(months(12).toI());
+    expect(SignedGlobalID.expiresIn).toEqualRuby(months(12));
   });
 
   it("config.global_id can be used to explicitly set SignedGlobalID.expires_in to nil after the railtie has been loaded", async () => {

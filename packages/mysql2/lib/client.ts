@@ -99,11 +99,11 @@ const CR_SSL_CONNECTION_ERROR = 2026;
 const CR_AUTH_PLUGIN_ERR = 2061;
 
 const CLIENT_ERRORS: Record<number, string> = {
-  [CR_CONNECTION_ERROR]: "Can't connect to local server through socket '%-.100s' (%d)",
-  [CR_CONN_HOST_ERROR]: "Can't connect to MySQL server on '%-.100s' (%d)",
+  [CR_CONNECTION_ERROR]: "Can't connect to local server through socket '%-.64s' (%d)",
+  [CR_CONN_HOST_ERROR]: "Can't connect to server on '%-.64s' (%d)",
   [CR_UNKNOWN_HOST]: "Unknown server host '%-.100s' (%d)",
-  [CR_SERVER_GONE_ERROR]: "MySQL server has gone away",
-  [CR_SERVER_LOST]: "Lost connection to MySQL server during query",
+  [CR_SERVER_GONE_ERROR]: "Server has gone away",
+  [CR_SERVER_LOST]: "Lost connection to server during query",
 };
 
 const MYSQL_ESCAPES: Record<string, string> = {
@@ -232,7 +232,7 @@ function clientSideError(e: Error, code: unknown): [number, string] | null {
 }
 
 const CR_ERRNOS: Record<string, number> = {
-  ENOENT: CR_CONNECTION_ERROR,
+  EAI_AGAIN: CR_UNKNOWN_HOST,
   ENOTFOUND: CR_UNKNOWN_HOST,
   ECONNREFUSED: CR_CONN_HOST_ERROR,
   EHOSTUNREACH: CR_CONN_HOST_ERROR,
@@ -248,6 +248,8 @@ const CR_ERRNOS: Record<string, number> = {
   PROTOCOL_ENQUEUE_HANDSHAKE_TWICE: CR_SERVER_GONE_ERROR,
   POOL_CLOSED: CR_SERVER_GONE_ERROR,
 };
+
+const GAI_ERRNOS: Record<number, number> = { [-3001]: -3, [-3007]: -5, [-3008]: -2 };
 
 const CLIENT_FLAGS: Record<string, number> = {
   LONG_PASSWORD: 0x00000001,
@@ -1488,7 +1490,8 @@ export class Client {
   ): never {
     if (!(e instanceof globalThis.Error)) throw e;
     if (connectionLost(this.connection?.connection)) this.connected = false;
-    const { code, errno, sqlState } = e as { code?: unknown; errno?: unknown; sqlState?: string };
+    const last = ((e as Partial<AggregateError>).errors?.at(-1) ?? e) as Record<string, unknown>;
+    const { code, errno, syscall, sqlState } = last;
     if (code === "PROTOCOL_SEQUENCE_TIMEOUT" && this.readTimeout != null) {
       this.connected = false;
       this.connection?.connection?.stream?.destroy?.(e);
@@ -1504,6 +1507,8 @@ export class Client {
     if (clientError !== null) [errorNumber, message] = clientError;
     else if (typeof errno === "number" && errno > 0) {
       errorNumber = errno;
+    } else if (syscall === "connect") {
+      errorNumber = CR_CONN_HOST_ERROR;
     } else if (typeof code === "string" && Object.hasOwn(CR_ERRNOS, code)) {
       errorNumber = CR_ERRNOS[code];
     } else if (/add new command when connection is in closed state/i.test(e.message)) {
@@ -1513,24 +1518,30 @@ export class Client {
     if (errorNumber === CR_SERVER_GONE_ERROR || errorNumber === CR_SERVER_LOST) {
       this.connected = false;
     }
-    const { hostname, address, port } = e as { hostname?: string; address?: string; port?: number };
+    const { hostname, address, port } = last;
     if (errorNumber === CR_CONN_HOST_ERROR && config?.socketPath != null && port === undefined) {
       errorNumber = CR_CONNECTION_ERROR;
     }
     const target =
       errorNumber === CR_CONNECTION_ERROR
         ? (config?.socketPath ?? address)
-        : (hostname ?? address ?? config?.host);
+        : (config?.host ?? hostname ?? address);
     if (clientError === null && errorNumber !== errno) {
       message = CLIENT_ERRORS[errorNumber]
-        .replace("%-.100s", String(target ?? "localhost").slice(0, 100))
-        .replace("%d", String(typeof errno === "number" ? Math.abs(errno) : 0));
+        .replace(/%-\.(\d+)s/, (_, length) =>
+          String(target ?? "localhost").slice(0, Number(length)),
+        )
+        .replace(
+          "%d",
+          String(typeof errno === "number" ? (GAI_ERRNOS[errno] ?? Math.abs(errno)) : 0),
+        );
+      if (errorNumber === CR_CONN_HOST_ERROR) errorNumber = CR_CONNECTION_ERROR;
     }
     const error = Mysql2Error.newWithArgs(
       message,
       this.mysqlGetServerVersion(),
       errorNumber,
-      sqlState ?? "HY000",
+      (sqlState as string | undefined) ?? "HY000",
     );
     error.cause = e;
     throw error;

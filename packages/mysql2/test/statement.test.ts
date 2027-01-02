@@ -439,17 +439,22 @@ describe("Mysql2::Statement", () => {
       expect(test_result["enum_test"]).toBe("val1");
     });
     it("should raise an error given an invalid DATETIME", async () => {
-      const result = (await state.client.query(
-        "SELECT CAST('1972-00-27 00:00:00' AS DATETIME) as bad_datetime",
-      ))!;
-      expect(() => result.each()).toThrow(Mysql2.Error);
-      let message: string | null = null;
-      try {
-        result.each();
-      } catch (e) {
-        message = (e as Error).message;
+      /* eslint-disable vitest/no-conditional-in-test, vitest/no-conditional-expect -- statement_spec.rb branches on the server version */
+      if (state.client.serverInfo().version! < "8.0") {
+        const result = (await state.client.query(
+          "SELECT CAST('1972-00-27 00:00:00' AS DATETIME) as bad_datetime",
+        ))!;
+        expect(() => result.each()).toThrow(
+          new Mysql2.Error("Invalid date in field 'bad_datetime': 1972-00-27 00:00:00"),
+        );
+      } else {
+        expect(
+          (await state.client.query(
+            "SELECT CAST('1972-00-27 00:00:00' AS DATETIME) as bad_datetime",
+          ))!.toA()[0],
+        ).toEqual({ bad_datetime: null });
       }
-      expect(message).toBe("Invalid date in field 'bad_datetime': 1972-00-27 00:00:00");
+      /* eslint-enable vitest/no-conditional-in-test, vitest/no-conditional-expect */
     });
     describe("string encoding for ENUM values", () => {
       // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either".

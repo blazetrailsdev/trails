@@ -13,7 +13,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import { Trails } from "@blazetrails/trailties";
+import "@blazetrails/trailties";
 import type { Base } from "./base.js";
 import type { BaseController } from "./app/controllers/action-mailbox/base-controller.js";
 import type { Callbacks } from "./callbacks.js";
@@ -57,14 +57,6 @@ export const ActionMailbox = { name: "ActionMailbox", loadPath } as AutoloadModu
 };
 extend(ActionMailbox, Autoload);
 constSet(TopLevel, "ActionMailbox", ActionMailbox);
-
-const Ingresses = constSet(ActionMailbox, "Ingresses", {});
-for (const ingress of ["Mailgun", "Mandrill", "Postmark", "Relay", "Sendgrid"]) {
-  constSet(Ingresses, ingress, {});
-}
-
-const Conductor = constSet(Trails, "Conductor", {});
-constSet(constSet(Conductor, "ActionMailbox", {}), "InboundEmails", {});
 
 ActionMailbox.autoload("Base");
 ActionMailbox.autoload("Router");

@@ -5,7 +5,9 @@ import { isPlainHash, rbFSend } from "@blazetrails/ruby-compat/object";
 import type { Builder } from "./builder.js";
 import { ImageProcessing } from "./namespaces.js";
 
-export type Operation = [string, unknown[]] | [string, unknown[], (...args: never[]) => unknown];
+type OperationBlock = (...args: unknown[]) => unknown;
+
+export type Operation = [string, unknown[]] | [string, unknown[], OperationBlock];
 
 export interface Options {
   source: unknown;
@@ -39,10 +41,16 @@ export interface ChainableHost extends Operations {
   saver(options?: Record<string, unknown>): Builder;
   instrumenter(block: Options["instrumenter"]): Builder;
   apply(operations: Record<string, unknown> | [string, unknown][]): ChainableHost;
-  operation(name: string, ...args: unknown[]): Builder;
+  operation(
+    name: string,
+    ...args: [...args: unknown[], block: OperationBlock] | unknown[]
+  ): Builder;
   call(file?: unknown, options?: { destination?: string | null; save?: boolean }): Promise<unknown>;
   branch(newOptions?: Record<string, unknown>): Builder;
-  methodMissing(name: string, ...args: unknown[]): unknown;
+  methodMissing(
+    name: string,
+    ...args: [...args: unknown[], block: OperationBlock] | unknown[]
+  ): unknown;
   [operation: string]: unknown;
 }
 
@@ -85,7 +93,11 @@ export const Chainable = {
     }, this);
   },
 
-  operation(this: ChainableHost, name: string, ...args: unknown[]): Builder {
+  operation(
+    this: ChainableHost,
+    name: string,
+    ...args: [...args: unknown[], block: OperationBlock] | unknown[]
+  ): Builder {
     const block = rbBlockGivenP(args.at(-1)) ? [args.pop() as () => unknown] : [];
     return this.branch({ operations: [[name, args, ...block] as Operation] });
   },
@@ -134,7 +146,11 @@ export const Chainable = {
   },
 
   /** @internal */
-  methodMissing(this: ChainableHost, name: string, ...args: unknown[]): unknown {
+  methodMissing(
+    this: ChainableHost,
+    name: string,
+    ...args: [...args: unknown[], block: OperationBlock] | unknown[]
+  ): unknown {
     if (/^is[A-Z]/.test(name)) {
       throw new NoMethodError(
         `undefined method '${name}' for an instance of ${this.constructor.name}`,

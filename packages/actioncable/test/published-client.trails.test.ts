@@ -84,7 +84,7 @@ describe("published client", () => {
 
   it("the published client subscribes, performs, receives a broadcast and is disconnected by the server", async () => {
     const app = ActionCable.server() as ServerBase;
-    const httpServer = await Handler.Node.run(app as never, { Host: "127.0.0.1", Port: 0 });
+    const httpServer = await Handler.Node.start(app as never, { Host: "127.0.0.1", Port: 0 });
     const port = (httpServer.address() as { port: number }).port;
     const consumer = Client.createConsumer(`ws://127.0.0.1:${port}/?id=1`);
 

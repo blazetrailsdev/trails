@@ -1,5 +1,5 @@
 import type {} from "@blazetrails/vitest-matchers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type RouteSet } from "@blazetrails/actionpack";
 import { IntegrationTest } from "@blazetrails/actionpack/testing";
 import { TopLevel } from "@blazetrails/activesupport";
@@ -8,7 +8,6 @@ import type { Message } from "@blazetrails/mail";
 import { Trails } from "@blazetrails/trailties";
 import "../../../test-helper.js";
 import { InboundEmail } from "../../../../lib/app/models/action-mailbox/inbound-email.js";
-import "../../../../lib/app/controllers/trails/conductor/action-mailbox/inbound-emails-controller.js";
 
 const routes = TopLevel.Trails!.application!.routes() as unknown as RouteSet;
 const trailsConductorInboundEmailsPath = () =>
@@ -16,7 +15,7 @@ const trailsConductorInboundEmailsPath = () =>
     routes.urlHelpers() as unknown as Record<string, () => string>
   ).trailsConductorInboundEmailsPath();
 
-let t: IntegrationTest;
+let t: InboundEmailsControllerTest;
 
 async function withTrailsEnv(env: string, block: () => Promise<void>): Promise<void> {
   const oldTrailsEnv = Trails.env;
@@ -32,10 +31,19 @@ async function lastMail(): Promise<Message> {
   return ((await InboundEmail.last()) as InboundEmail).mail();
 }
 
+class InboundEmailsControllerTest extends IntegrationTest {
+  receivingAnInboundEmail(): void {}
+}
+
 describe("Trails::Conductor::ActionMailbox::InboundEmailsControllerTest", () => {
-  beforeEach(() => {
-    t = new IntegrationTest(expect.getState().currentTestName!);
+  beforeEach(async () => {
+    t = new InboundEmailsControllerTest("receivingAnInboundEmail");
+    await t.beforeSetup();
     t.app = routes;
+  });
+
+  afterEach(async () => {
+    await t.afterTeardown();
   });
 
   it("create inbound email", async () => {

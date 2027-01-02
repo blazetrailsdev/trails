@@ -148,7 +148,7 @@ export const SOURCES: readonly UpstreamSource[] = [
           "actionmailbox/app/models/action_mailbox",
           "actionmailbox/app/jobs/action_mailbox",
           "actionmailbox/app/controllers/action_mailbox",
-          "actionmailbox/app/controllers/rails/conductor",
+          "actionmailbox/app/controllers/rails",
           "actionmailbox/lib/./generators",
         ],
         testPath: "actionmailbox/test",

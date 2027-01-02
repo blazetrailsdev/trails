@@ -22,7 +22,7 @@ export function systemSession(): SystemSession {
 
   beforeAll(async () => {
     const node = (await Handler.get("node")) as typeof Handler.Node;
-    const server = await node.run(Trails.application!, { Host: "127.0.0.1", Port: 0 });
+    const server = await node.start(Trails.application!, { Host: "127.0.0.1", Port: 0 });
     session.origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     browser = await chromium.launch({
       args: ["--no-sandbox", "--disable-dev-shm-usage"],

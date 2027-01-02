@@ -22,7 +22,7 @@ import {
 import { ServerConfigParser } from "./server-config-parser.js";
 import { StringMarshaller } from "./string-marshaller.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { Fiber } from "@blazetrails/ruby-compat/fiber";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { bindOwner, type Monitor } from "@blazetrails/ruby-compat/monitor";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { isPlainHash, rbInspect, rbObjClassname, rtest } from "@blazetrails/ruby-compat/object";
@@ -341,11 +341,11 @@ export class Base {
 
   unlockBang(): void {}
 
-  isQuiet(): boolean {
-    return Fiber.get(QUIET) === Fiber.current();
+  isQuiet(): boolean | null {
+    return Thread.current().get(QUIET) as boolean | null;
   }
 
-  isMulti(): boolean {
+  isMulti(): boolean | null {
     return this.isQuiet();
   }
 

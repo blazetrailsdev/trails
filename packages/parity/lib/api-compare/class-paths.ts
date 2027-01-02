@@ -1155,6 +1155,7 @@ async function checkSeatedPaths(
   const errors: string[] = [];
   const cwd = packageDirPath(dir);
   const distDir = path.dirname(await entryFile(cwd));
+  const loaderRoot = parityConfig.packages.find((p) => p.name === dir)?.loaderRoot;
   const rows = await Promise.all(
     paths.map(async (p) => {
       if (typeof p === "string") return [p, null, null];
@@ -1169,6 +1170,15 @@ async function checkSeatedPaths(
     `await import(${JSON.stringify(await entryFile(cwd))});`,
     ...requires.map((file) => `await import(${JSON.stringify(file)});`),
     'const { classPathMismatches, constGet } = await import("@blazetrails/ruby-compat");',
+    ...(loaderRoot !== undefined
+      ? [
+          'const { Loader } = await import("@blazetrails/zeitwerk");',
+          "const loader = new Loader();",
+          `await loader.pushDir(${JSON.stringify(path.join(cwd, distDir, loaderRoot))});`,
+          "await loader.setup();",
+          "await loader.eagerLoad();",
+        ]
+      : []),
     `for (const [p, file, binding] of ${JSON.stringify(rows)}) {`,
     "  try { constGet(Object, p); } catch (e) {",
     "    if (file !== null && binding !== null && (await import(file))[binding] === undefined) continue;",

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import type { QueueEvent } from "../../lib/event/queue.js";
 import { QueueOptimizer } from "../../lib/queue-optimizer.js";
 
@@ -12,7 +13,8 @@ const smooshChanges = async (
 ) => {
   const config = {
     isExist: async (path: string) => exist[path] ?? true,
-    isSilenced: (path: string, type: string) => type === "file" && path === "ignored",
+    isSilenced: (path: Pathname, type: string) =>
+      type === "file" && Pathname("ignored").equals(path),
     debug: () => true,
   } as unknown as InstanceType<typeof QueueOptimizer.Config>;
   const events = changes.map(([change, path, options]): QueueEvent => [

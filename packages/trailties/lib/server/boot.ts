@@ -47,7 +47,7 @@ export async function serve(options: ServeOptions = {}): Promise<HttpServer> {
   const host = serverHost(options);
   const port = serverPort(options);
   const node = (await Handler.get("node")) as typeof Handler.Node;
-  const server = await node.run(app, {
+  const server = await node.start(app, {
     Port: port,
     Host: host,
   });

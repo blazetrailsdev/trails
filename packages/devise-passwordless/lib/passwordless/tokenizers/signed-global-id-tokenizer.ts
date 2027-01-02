@@ -21,11 +21,10 @@ export class SignedGlobalIDTokenizer {
     } else {
       return (resource as Resource)
         .toSgid({
-          expiresIn: (
+          expiresIn:
             expiresIn ??
             (resource.constructor as unknown as { passwordlessLoginWithin: Duration })
-              .passwordlessLoginWithin
-          ).toI(),
+              .passwordlessLoginWithin,
           for: "login",
         })
         .toString();

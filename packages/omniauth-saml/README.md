@@ -101,7 +101,7 @@ they ask for:
     attributes
   - an encrypted assertion that does not declare its own namespace prefix, and relies on
     the Response for it. It is reported as an invalid signature
-  - an assertion encrypted with AES-192, an `EncryptedID` or an `EncryptedAttribute`
+  - an assertion, an `EncryptedID` or an `EncryptedAttribute` encrypted with AES-192
 - `isValid(true)` collects every error up to an invalid signature, and skips every check
   after the signature. The gem checks the signature last.
 - `skipSubjectConfirmation` and `skipConditions` skip the checks the gem makes, and not

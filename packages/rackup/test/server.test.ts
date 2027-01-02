@@ -490,12 +490,17 @@ describe("Rackup::Server", () => {
       daemonize: false,
       server: "node",
     });
-    const http = (await server.start()) as { address(): { port: number } };
+    let t!: Promise<unknown>;
+    const http = await new Promise<{ address(): { port: number } }>((resolve, reject) => {
+      t = server.start((s) => resolve(s as { address(): { port: number } }));
+      t.catch(reject);
+    });
     try {
       const body = await (await fetch(`http://localhost:${http.address().port}/`)).text();
       expect(body).toBe("success");
     } finally {
       await signals["SIGINT"]();
+      await t;
     }
     expect(await File.readAsync(pidfile)).toBe(`${Process.pid}`);
     await File.deleteAsync(pidfile);

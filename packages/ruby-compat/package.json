@@ -123,6 +123,7 @@
     "./dist/open-uri.js",
     "./dist/openssl.js",
     "./dist/optparse.js",
+    "./dist/pathname.js",
     "./dist/pp.js",
     "./dist/process-adapter.js",
     "./dist/process.js",

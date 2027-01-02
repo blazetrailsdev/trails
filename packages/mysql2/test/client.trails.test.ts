@@ -103,7 +103,45 @@ describe("Mysql2::Client error boundary", () => {
     listeners.error({ code: "PROTOCOL_CONNECTION_LOST" });
     const error = await result!.toA().catch((e: unknown) => e);
     expect(error).toBeInstanceOf(Mysql2.Error.ConnectionError);
-    expect((error as Error).message).toBe("Lost connection to MySQL server during query");
+    expect((error as Error).message).toBe("Lost connection to server during query");
+  });
+  it("raises client_errors[] of Connector/C v3.4.8 (libmariadb/ma_errmsg.c:27-51) for a failed connect", async () => {
+    const connect = async (error: object, options: object) => {
+      const createConnection = vi
+        .spyOn(mysql, "createConnection")
+        .mockRejectedValue(Object.assign(new Error("npm"), error));
+      try {
+        return await Mysql2.Client.new(options).catch((e: unknown) => e);
+      } finally {
+        createConnection.mockRestore();
+      }
+    };
+    const host = "h".repeat(120);
+    const socket = `/${"s".repeat(120)}`;
+    const syscall = "connect";
+    expect(await connect({ code: "EACCES", errno: -13, syscall }, { socket })).toMatchObject({
+      message: `Can't connect to local server through socket '${socket.slice(0, 64)}' (13)`,
+      errorNumber: 2002,
+    });
+    const refused = { code: "ECONNREFUSED", errno: -111, syscall, address: "::1", port: 1 };
+    const errors = [refused, { ...refused, code: "EADDRNOTAVAIL", errno: -99 }];
+    expect(await connect({ code: "ECONNREFUSED", errors }, { host })).toMatchObject({
+      message: `Can't connect to server on '${host.slice(0, 64)}' (99)`,
+      errorNumber: 2002,
+    });
+    expect(await connect({ code: "EAI_AGAIN", errno: -3001 }, { host })).toMatchObject({
+      message: `Unknown server host '${host.slice(0, 100)}' (-3)`,
+      errorNumber: 2005,
+    });
+    expect(await connect({ code: "ENOTFOUND", errno: -3008 }, { host })).toMatchObject({
+      message: `Unknown server host '${host.slice(0, 100)}' (-2)`,
+      errorNumber: 2005,
+    });
+  });
+  it("reads ENOENT as a connect failure only on connect", async () => {
+    const raised = Object.assign(new Error("no file"), { code: "ENOENT", errno: -2 });
+    const client = await clientOn({ query: () => Promise.reject(raised) });
+    expect(await client.query("").catch((e: unknown) => e)).toBe(raised);
   });
   it("raises TimeoutError and ConnectionError for the driver's timeout and connection codes", async () => {
     const timeout = Object.assign(new Error("t"), { code: "PROTOCOL_SEQUENCE_TIMEOUT" });
@@ -678,12 +716,10 @@ describe("Mysql2::Client#initialize option writers", () => {
       const client = await newClient();
       const stmt = await client.prepare("SELECT 1");
       (client.connection.connection as unknown as { close(): void }).close();
-      await expect(stmt.execute({ stream })).rejects.toThrow("MySQL server has gone away");
+      await expect(stmt.execute({ stream })).rejects.toThrow("Server has gone away");
       const other = await newClient();
       (other.connection.connection as unknown as { close(): void }).close();
-      await expect(other.query("SELECT 1", { stream })).rejects.toThrow(
-        "MySQL server has gone away",
-      );
+      await expect(other.query("SELECT 1", { stream })).rejects.toThrow("Server has gone away");
     }
   });
 
@@ -693,7 +729,7 @@ describe("Mysql2::Client#initialize option writers", () => {
       const pending = prepared
         ? (await client.prepare("SELECT SLEEP(2)")).execute({ stream: true })
         : client.query("SELECT SLEEP(2)", { stream: true });
-      const error = expect(pending).rejects.toThrow("Lost connection to MySQL server during query");
+      const error = expect(pending).rejects.toThrow("Lost connection to server during query");
       (client.connection.connection!.stream as unknown as { destroy(): void }).destroy();
       await error;
     }

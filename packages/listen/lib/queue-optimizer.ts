@@ -28,7 +28,7 @@ export class Config {
     return File.isExistAsync(path);
   }
 
-  isSilenced(path: string, type: "dir" | "file"): boolean {
+  isSilenced(path: string | Pathname, type: "dir" | "file"): boolean {
     return this._silencer.isSilenced(path, type);
   }
 
@@ -124,7 +124,7 @@ export class QueueOptimizer {
         return [["modified", ...editorModified] as Change];
       } else {
         const notSilenced = changes.filter(
-          ([type, , , path]) => !this._config.isSilenced(path, type),
+          ([type, , , path]) => !this._config.isSilenced(Pathname(path), type),
         );
         return notSilenced.map(([, change, dir, path]): Change => [
           fetch(table, change, change),
@@ -159,8 +159,8 @@ export class QueueOptimizer {
     if (
       from != null &&
       to != null &&
-      this._config.isSilenced(from, fromType!) &&
-      !this._config.isSilenced(to, toType!)
+      this._config.isSilenced(Pathname(from), fromType!) &&
+      !this._config.isSilenced(Pathname(to), toType!)
     ) {
       return [toDir!, to];
     }

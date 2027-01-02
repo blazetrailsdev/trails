@@ -1,6 +1,5 @@
 import { ActionDispatch } from "@blazetrails/actionpack";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
-import { constSet } from "@blazetrails/ruby-compat/include";
 import { JSON } from "@blazetrails/ruby-compat/json";
 import { rbStrPlus } from "@blazetrails/ruby-compat/string/method-table";
 import type { Logger } from "@blazetrails/activesupport";
@@ -41,9 +40,3 @@ export class InboundEmailsController extends BaseController {
     return JSON.parse(this.params.require("envelope") as string) as Record<string, unknown>;
   }
 }
-
-constSet(
-  (ActionMailbox as unknown as Record<string, Record<string, object>>).Ingresses.Sendgrid,
-  "InboundEmailsController",
-  InboundEmailsController,
-);

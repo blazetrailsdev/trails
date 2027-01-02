@@ -3,6 +3,7 @@ import {
   Hash,
   deleteIf,
   eachPair,
+  fetch,
   hashAref,
   hashAset,
   hashDelete,
@@ -23,6 +24,7 @@ import {
   rbProcCall,
   rtest,
 } from "@blazetrails/ruby-compat/object";
+import { toI } from "@blazetrails/ruby-compat/numeric";
 import { stdout as $stdout } from "@blazetrails/ruby-compat/process-adapter";
 import { casecmp } from "@blazetrails/ruby-compat/string/case-mapping";
 import { URI, type Generic } from "@blazetrails/ruby-compat/uri";
@@ -143,17 +145,17 @@ export class Client {
     } = {},
     block: ((builder: Connection) => void) | null = null,
   ) {
-    const opts: Params = { ...options };
+    const opts = rbObjDup(options) as Params;
     this.id = clientId;
     this.secret = clientSecret;
     this._site = hashDelete(opts, "site") as string | null;
     const ssl = hashDelete(opts, "ssl") as Record<string, unknown> | null;
-    if (rtest(opts.extractAccessToken)) {
+    if (rtest(hashAref(opts, "extractAccessToken"))) {
       warn(
         "OAuth2::Client#initialize argument `extract_access_token` will be removed in oauth2 v3. Refactor to use `access_token_class`.",
       );
     }
-    this.options = {
+    const defaults: ClientOptions = {
       authorizeUrl: "oauth/authorize",
       revokeUrl: "oauth/revoke",
       tokenUrl: "oauth/token",
@@ -166,9 +168,10 @@ export class Client {
       logger: new Logger($stdout),
       accessTokenClass: AccessToken,
       allowCrossOriginRedirects: false,
-      ...opts,
     };
-    if (ssl != null) this.options.connectionOpts.ssl = ssl;
+    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- opts may be a Hash or Mash (Map), which merge dispatches
+    this.options = merge(defaults, opts) as ClientOptions;
+    if (ssl != null) hashAset(this.options.connectionOpts, "ssl", ssl);
     this._thingFilter = new AUTH_SANITIZER.ThingFilter(new.target.filteredAttributeNames(), {
       label: AUTH_SANITIZER.filteredLabel(),
     });
@@ -228,13 +231,14 @@ export class Client {
 
     switch (true) {
       case status === 301 || status === 302 || status === 303 || status === 307: {
-        const redirectCount = Math.trunc(reqOpts.redirectCount ?? 0) + 1;
-        reqOpts.redirectCount = redirectCount;
+        const redirectCount = Number(toI(hashAref(reqOpts, "redirectCount") ?? 0)) + 1;
+        hashAset(reqOpts, "redirectCount", redirectCount);
         if (redirectCount > this.options.maxRedirects) return response;
 
         if (status === 303) {
           verb = "get";
-          delete reqOpts.body;
+          // eslint-disable-next-line blazetrails/ruby-compat-native-required -- reqOpts may be a Hash or Mash (Map)
+          hashDelete(reqOpts, "body");
         }
         const location = hashAref(response.headers(), "location") as string | null;
         if (location != null) {
@@ -255,11 +259,7 @@ export class Client {
       case (status >= 200 && status <= 299) || (status >= 300 && status <= 399):
         return response;
       case status >= 400 && status <= 599: {
-        if (
-          rtest(
-            Object.hasOwn(reqOpts, "raiseErrors") ? reqOpts.raiseErrors : this.options.raiseErrors,
-          )
-        ) {
+        if (rtest(fetch(reqOpts, "raiseErrors", this.options.raiseErrors))) {
           const error = new Error(response);
           throw error;
         }
@@ -421,9 +421,10 @@ export class Client {
     url = this.connection.buildUrl(url).toString();
     const reqOpts: RequestOptions = {};
     const oauthOpts: RequestOptions = {};
-    for (const [key, value] of Object.entries(opts)) {
+    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- opts may be a Hash or Mash (Map), which eachPair dispatches
+    eachPair(opts, (key, value) => {
       (Client.RESERVED_REQ_KEYS.includes(key) ? reqOpts : oauthOpts)[key] = value;
-    }
+    });
 
     let response;
     try {
@@ -498,10 +499,10 @@ export class Client {
       });
     }
 
-    const safeOpts = { ...reqOpts };
+    const safeOpts = rbObjDup(reqOpts);
 
     for (const key of ["headers"]) {
-      const headers = safeOpts[key] as Params | null | undefined;
+      const headers = hashAref(safeOpts, key) as Params | null | undefined;
       if (
         headers == null ||
         !(headers instanceof Map ? [...headers.keys()] : Object.keys(headers)).some((header) =>
@@ -512,11 +513,13 @@ export class Client {
 
       const safeHeaders = rbObjDup(headers);
       deleteIf(safeHeaders, (header: string) => this.isAuthorizationHeader(header));
-      safeOpts[key] = safeHeaders;
+      hashAset(safeOpts, key, safeHeaders);
     }
 
-    delete safeOpts.body;
-    delete safeOpts.params;
+    /* eslint-disable blazetrails/ruby-compat-native-required -- safeOpts may be a Hash or Mash (Map) */
+    hashDelete(safeOpts, "body");
+    hashDelete(safeOpts, "params");
+    /* eslint-enable blazetrails/ruby-compat-native-required */
     return safeOpts;
   }
 

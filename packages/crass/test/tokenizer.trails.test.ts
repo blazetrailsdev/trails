@@ -22,6 +22,11 @@ describe("Crass::Tokenizer", () => {
     expect(bad).not.toHaveProperty("error");
   });
 
+  it("reads unicodeRanges with Ruby truthiness", () => {
+    const options = { unicodeRanges: 0 as unknown as boolean };
+    expect(Tokenizer.tokenize("U+26", options)[0].node).toBe("unicode_range");
+  });
+
   it("keeps the IE * hack on a function token", () => {
     expect(Tokenizer.tokenize("*zoom(", { preserveHacks: true })[0]).toEqual({
       node: "function",
@@ -89,6 +94,25 @@ describe("Crass::Tokenizer", () => {
 });
 
 describe("Crass::Parser", () => {
+  it("reads excludeComments with Ruby truthiness", () => {
+    const nodes = Parser.parseProperties("a:b/*c*/", { preserveComments: true });
+    expect(Parser.stringify(nodes, { excludeComments: 0 as unknown as boolean })).toBe("a:b");
+  });
+
+  it("reads strict with Ruby truthiness", () => {
+    const parser = new Parser("a:b; ");
+    const nodes = parser.consumeDeclarations(parser.tokens, { strict: 0 as unknown as boolean });
+    expect(nodes.map(({ node }) => node)).toEqual(["declaration"]);
+  });
+
+  it("takes the default maximumDepth for false and keeps 0", () => {
+    const maximumDepth = (value: unknown) =>
+      new Parser("", { maximumDepth: value as number })["_maximumDepth"];
+    for (const value of [false, null, undefined])
+      expect(maximumDepth(value)).toBe(Parser.DEFAULT_MAXIMUM_DEPTH);
+    expect(maximumDepth(0)).toBe(0);
+  });
+
   it("parses a missing block as empty input, as nil.to_s does", () => {
     expect(Parser.parseProperties(undefined)).toEqual([]);
     expect(Parser.parseRules(null)).toEqual([]);

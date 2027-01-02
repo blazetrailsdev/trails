@@ -56,7 +56,6 @@ describe("trails server environment (trails)", () => {
     ) => {
       runApps.push(app);
       runOptions.push(options);
-      return { on() {} };
     }) as never);
     vi.spyOn(Trails, "root").mockReturnValue(new Pathname(tmpDir));
     vi.spyOn(Builder, "parseFile").mockImplementation(async () => {
@@ -140,7 +139,6 @@ describe("trails server environment (trails)", () => {
     } as never);
     vi.mocked(Handler.Node.run).mockImplementation((async () => {
       order.push("run");
-      return { on() {} };
     }) as never);
 
     await run("-e", "production");

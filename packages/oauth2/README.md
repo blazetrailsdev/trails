@@ -55,12 +55,14 @@ const client = new OAuth2.Client("id", "secret", { site: "https://provider.examp
 - `connectionOpts: { request: { timeout: 5 } }` sets a timeout in seconds. A
   timeout raises `OAuth2.TimeoutError`, and a failed connection
   `OAuth2.ConnectionError`.
-- With `ssl`, `proxy` or `request.openTimeout`, the default adapter sends the
-  request through ruby-compat's `Net::HTTP` instead of `fetch`:
+- With `ssl`, a proxy, `request.openTimeout`, `request.readTimeout` or
+  `request.writeTimeout`, the default adapter sends the request through
+  ruby-compat's `Net::HTTP` instead of `fetch`:
   - `request.openTimeout` bounds the connect, TLS handshake included, and not the
-    response. `request.timeout` then bounds each read and write, and the connect
-    where there is no `openTimeout`; with `fetch` it bounds the whole request.
-    Without `timeout`, each read and write may take 60 seconds.
+    response. `request.readTimeout` bounds each read and `request.writeTimeout`
+    each write. `request.timeout` is the value of each of the three that is not
+    given; with `fetch` it bounds the whole request. Without any, each read and
+    write may take 60 seconds.
   - `ssl` takes Faraday's options: `caFile`, `caPath`, `certStore`, `clientCert`,
     `clientKey`, `verify`, `verifyHostname`, `verifyMode`, `verifyDepth`,
     `version`, `minVersion`, `maxVersion` and `ciphers`. `clientCert` and
@@ -68,7 +70,8 @@ const client = new OAuth2.Client("id", "secret", { site: "https://provider.examp
     are accepted and not used, as in Faraday's `net_http` adapter. Any other key
     raises `ArgumentError`.
   - `proxy` is the URL of an `http://` proxy, or `{ uri, user, password }`.
-    `HTTP_PROXY` and the like are not read.
+    Without it, the proxy `http_proxy` or `https_proxy` names for the request's
+    URL is used, and `no_proxy` is honoured.
 - A TLS certificate failure is not an `OAuth2.ConnectionError`: it is thrown as
   `fetch` reports it, or as `OpenSSL.SSL.SSLError`.
 - `fetch` refuses a `GET` or `HEAD` request with a body.

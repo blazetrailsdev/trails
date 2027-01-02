@@ -1,14 +1,11 @@
-import { Trails } from "@blazetrails/trailties";
-import { constSet } from "@blazetrails/ruby-compat/include";
-import { constGet } from "@blazetrails/ruby-compat/variable";
 import { isPresent } from "@blazetrails/activesupport";
 import type { Parameters, UploadedFile } from "@blazetrails/actionpack";
 import { Mail, type Message } from "@blazetrails/mail";
 import { ActionMailbox } from "../../../../../action-mailbox.js";
 import type { InboundEmail } from "../../../../models/action-mailbox/inbound-email.js";
-import "../../../action-mailbox/base-controller.js";
+import { BaseController } from "../base-controller.js";
 
-export class InboundEmailsController extends Trails.Conductor.BaseController {
+export class InboundEmailsController extends BaseController {
   declare inboundEmails: InboundEmail[];
   declare inboundEmail: InboundEmail;
 
@@ -61,12 +58,6 @@ export class InboundEmailsController extends Trails.Conductor.BaseController {
     return ActionMailbox.InboundEmail.createAndExtractMessageIdBang(mail.toString());
   }
 }
-
-constSet(
-  constGet(Trails, "Conductor::ActionMailbox") as object,
-  "InboundEmailsController",
-  InboundEmailsController,
-);
 
 type MainApp<Helper extends string> = { mainApp: Record<Helper, (...args: unknown[]) => string> };
 

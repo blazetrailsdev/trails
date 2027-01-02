@@ -1,15 +1,16 @@
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Trails as TopLevelTrails } from "@blazetrails/trailties";
-import type { Trailtie as TrailsTrailtie } from "@blazetrails/trailties/trailtie";
 
-const Trails = TopLevel.Trails as unknown as typeof TopLevelTrails | undefined;
-const BaseTrailtie = (Trails?.Trailtie ?? Object) as typeof TrailsTrailtie;
+const TrailsTrailtie = (TopLevel.Trails as unknown as typeof TopLevelTrails | undefined)?.Trailtie;
+const Trails = (
+  TrailsTrailtie === undefined ? { Trailtie: Object } : TopLevel.Trails
+) as typeof TopLevelTrails;
 
-export class Trailtie extends BaseTrailtie {
+export class Trailtie extends Trails.Trailtie {
   static {
     /** @inventedArm if — PERMANENT */
-    if (Trails?.Trailtie !== undefined) {
-      BaseTrailtie.register(this);
+    if (TrailsTrailtie !== undefined) {
+      Trails.Trailtie.register(this);
 
       if (parseFloat(Trails.RAILS_VERSION.STRING) >= 8.0) {
         this.initializer("pundit.stats_directories", async () => {

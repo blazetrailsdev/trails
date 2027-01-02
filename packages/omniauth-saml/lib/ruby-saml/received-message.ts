@@ -5,6 +5,7 @@ import { SamlMessage } from "./saml-message.js";
 import type { Settings } from "./settings.js";
 import { Utils, type Params } from "./utils.js";
 import { ValidationError } from "./validation-error.js";
+import { BaseDocument } from "./xml-security.js";
 
 type Validation = () => boolean | Promise<boolean>;
 
@@ -70,6 +71,38 @@ export abstract class ReceivedMessage extends SamlMessage {
 
   protected formatDrift(sign: "+" | "-", drift: number): string {
     return ` ${sign} ${Math.ceil(drift)}s`;
+  }
+
+  protected decryptNameid(encryptedIdNode: Node): Promise<Node> {
+    return this.decryptElement(encryptedIdNode, "NameID", /(.*<\/(\w+:)?NameID>)/s);
+  }
+
+  protected async decryptElement(encryptNode: Node, name: string, regexp: RegExp): Promise<Node> {
+    const [privateKey] = this.settings?.getSpDecryptionKeys() ?? [];
+    if (privateKey === undefined) {
+      throw new ValidationError(
+        `An ${encryptNode.name} found and no SP private key found on the settings to decrypt it`,
+      );
+    }
+
+    const nodeHeader =
+      encryptNode.name === "EncryptedAttribute"
+        ? '<node xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+        : '<node xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">';
+
+    let element: Node | null = null;
+    try {
+      const elemPlaintext = regexp.exec(await Utils.decryptData(encryptNode, privateKey))?.[0];
+      const { root } = BaseDocument.safeLoadXml(`${nodeHeader}${elemPlaintext ?? ""}</node>`);
+      const elements = this.xpathMatch(root, "./*");
+      if (elements.length === 1) element = this.xpathFirst(root, `./a:${name}`);
+    } catch {
+      element = null;
+    }
+    if (element == null) {
+      throw new ValidationError(`The ${encryptNode.name} could not be decrypted`);
+    }
+    return element;
   }
 
   protected validateMessageStructure(document: Document, errorMsg: string): boolean {

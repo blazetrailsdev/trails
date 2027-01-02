@@ -331,7 +331,7 @@ describe("gate exemptions", () => {
   it("exempts exactly these units: the set only shrinks", () => {
     const pinned = {
       rubyCompatCalls: ["ruby-compat"],
-      callArgsNaming: ["chat", "listen", "ruby-compat"],
+      callArgsNaming: ["chat", "ruby-compat"],
       hookDefinition: [
         "abstractcontroller",
         "actioncontroller",
