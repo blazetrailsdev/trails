@@ -23,6 +23,9 @@ class BareRaiseScan
       @rows << [owner, "initialize", owner&.split("::")&.last, "errinfo"] if node[1][1] == "initialize" && errinfo?(node)
     when :defs
       methods = [node[3][1]]
+    when :assign, :opassign
+      name = constant_name(node[1])
+      methods = [name] if name && methods.empty?
     when :method_add_block
       name = define_method_name(node[1])
       methods = [name, *methods] if name
@@ -52,6 +55,10 @@ class BareRaiseScan
       when :const_ref, :var_ref, :top_const_ref then node[1][0] == :@const ? node[1][1] : nil
       when :const_path_ref then [const_path(node[1]), node[2][1]].compact.join("::")
       end
+    end
+
+    def constant_name(target)
+      target[1][1] if target[0] == :var_field && target[1].is_a?(Array) && target[1][0] == :@const
     end
 
     def define_method_name(call)

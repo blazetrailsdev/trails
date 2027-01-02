@@ -627,6 +627,7 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
     methodOrder: `${pairTable.filter((r) => ["arel", "activemodel"].includes(String(r[0]))).reduce((n, r) => n + Number(r[1]), 0)} arel/activemodel lib files change`,
     testNames: `${await changedUnder("actionview/test")} actionview + ${await changedUnder("activerecord/test/cases/arel")} arel test files change`,
     arTests: `${await changedUnder("activerecord/test/cases")} activerecord test files change`,
+    errorManifest: `${changedLib.size} lib files change`,
     fixtures: `${await changedUnder("activerecord/test/fixtures")} fixture files change`,
     models: `${await changedUnder("activerecord/test/models")} model files change`,
     lockCitations:

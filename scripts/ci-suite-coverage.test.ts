@@ -657,6 +657,8 @@ const SCOPED_COMPARISON_SKIPS: Record<string, string> = {
     "reads the ledger against the whole surface and the PR's git history",
   "packages/parity/lib/api-compare/build-rails-file-structure-manifest.ts":
     "method order: arel and activemodel only",
+  "scripts/build-rails-error-manifest.ts":
+    "scans every gem at once, and no scoped package's diff moves it",
   "scripts/build-rails-test-names-manifest.ts": "test names: no scoped package path is enrolled",
   "packages/parity/lib/conventions-doc.ts": "generated from conventions.ts",
   "packages/parity/lib/api-compare/lint-naming-shape.ts":

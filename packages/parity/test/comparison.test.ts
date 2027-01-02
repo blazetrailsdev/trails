@@ -45,6 +45,7 @@ const NOT_IN_COMMAND: Record<string, string> = {
     "runs a file of trails' scripts/, or tests one, over files only trails has",
     ...["test-deps/rails-test-deps", "test-deps/build-fixture-baseline", "schema-compare/compare"]
       .concat("build-rails-test-names-manifest", "fixtures-compare/compare")
+      .concat("build-rails-error-manifest")
       .map((name) => `pnpm scripts/${name}.ts`),
     "pnpm scripts/fixtures-compare/compare.ts activerecord",
     "pnpm vitest scripts/schema-compare scripts/deps/coupled-trix-pin.test.ts packages/parity/test/vendor-lock-citations.test.ts packages/parity/test/unported-live-test.test.ts packages/app-parity/test",
@@ -57,7 +58,7 @@ const NOT_IN_COMMAND: Record<string, string> = {
   ...because(
     "diffs committed files that another gate rewrote in CI's checkout",
     ...["api-compare/lint-call-mismatches.ts --write", "Ratchet baseline reseed drift"],
-    "ESLint exclude baselines up to date",
+    ...["ESLint exclude baselines up to date", "Rails error manifest up to date"],
   ),
 };
 

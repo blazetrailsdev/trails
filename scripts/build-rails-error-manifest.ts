@@ -172,7 +172,7 @@ function lastSegment(qualified: string): string {
 
 async function scanPackage(pkg: Pkg): Promise<ErrorClass[]> {
   const libDir = resolveSourcePath("rails", `${PKG_GEM[pkg]}/lib`);
-  const files = await walkRubyFiles(libDir);
+  const files = (await walkRubyFiles(libDir)).sort();
 
   // Pass 1: collect every `class X < Y` declaration with its source file.
   interface Decl {
@@ -225,17 +225,20 @@ async function scanPackage(pkg: Pkg): Promise<ErrorClass[]> {
     }
   }
 
-  // Emit recognised classes, deduping by name and preferring the errors.rb
-  // declaration when a name appears more than once.
-  const byName = new Map<string, ErrorClass>();
+  // Emit recognised classes, deduping by name: the first errors.rb declaration
+  // in path order, else the first declaration, so the result does not depend on
+  // the order readdir answers in. DeprecatedAssociationError is in two errors.rb.
+  const byName = new Map<string, Decl>();
   for (const d of decls) {
     if (!known.has(d.name)) continue;
     if (!d.rubyFile.startsWith(PKG_NS[pkg])) continue; // keep each package to its own namespace
     const existing = byName.get(d.name);
-    if (existing && !d.fromErrorsFile) continue;
-    byName.set(d.name, { name: d.name, parent: d.parent, rubyFile: d.rubyFile });
+    if (existing && (existing.fromErrorsFile || !d.fromErrorsFile)) continue;
+    byName.set(d.name, d);
   }
-  return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return [...byName.values()]
+    .map(({ name, parent, rubyFile }) => ({ name, parent, rubyFile }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 async function main() {

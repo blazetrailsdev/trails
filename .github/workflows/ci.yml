@@ -2815,6 +2815,7 @@ jobs:
           ruby-tests: if [ "$RUBY_EXTRACTION_HIT" = true ]; then echo "rails-tests.json restored from cache"; else node packages/parity/bin/parity.js test:ruby-extract; fi
           deprecated: pnpm exec tsx packages/parity/lib/api-compare/build-rails-privates-manifest.ts --check-deprecated
           eslint-excludes: pnpm exec tsx scripts/test-deps/rails-test-deps.ts && pnpm exec tsx scripts/test-deps/build-fixture-baseline.ts
+          error-manifest: pnpm exec tsx scripts/build-rails-error-manifest.ts
           privates-manifest after ruby-api,deprecated: pnpm exec tsx packages/parity/lib/api-compare/build-rails-privates-manifest.ts
           method-order-manifest after ruby-api: RAILS_STRUCTURE_REPORT=1 pnpm exec tsx packages/parity/lib/api-compare/build-rails-file-structure-manifest.ts
           test-names-manifest after ruby-tests: pnpm exec tsx scripts/build-rails-test-names-manifest.ts
@@ -3036,6 +3037,22 @@ jobs:
           fi
           echo "::error title=ESLint exclude baseline drift::A committed ESLint exclude baseline differs from a fresh regeneration. Run the generators and commit the result — the diff below is what your branch is missing."
           git --no-pager diff -- $baselines
+          exit 1
+      - name: Rails error manifest up to date
+        # The Lint job has no vendored sources, so its prelint skips the scan
+        # and lints against the committed manifest. The scan runs here instead;
+        # fail if it throws or if the committed manifest drifts from it.
+        # Regenerate with `pnpm rails-errors:manifest`.
+        run: |
+          set -euo pipefail
+          node scripts/ci/bg-gates.mjs wait error-manifest
+          manifest='packages/parity/eslint/rails-error-classes.json'
+          if git diff --quiet -- "$manifest"; then
+            echo "The Rails error manifest is in sync with a fresh scan."
+            exit 0
+          fi
+          echo "::error title=Rails error manifest drift::$manifest differs from a fresh scan. Run \`pnpm rails-errors:manifest\` and commit the result."
+          git --no-pager diff -- "$manifest"
           exit 1
       - name: Schema comparison
         # Structural parity of TEST_SCHEMA against the vendored

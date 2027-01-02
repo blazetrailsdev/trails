@@ -168,6 +168,12 @@ export const NOT_EXERCISED: {
     predictor: "arTests",
   },
   {
+    name: "Rails error manifest up to date",
+    covers: ["scripts/build-rails-error-manifest.ts"],
+    reason: "scans the active version directory's lib files",
+    predictor: "errorManifest",
+  },
+  {
     name: "Fixtures comparison",
     covers: ["scripts/fixtures-compare/compare.ts"],
     reason: "reads the active version directory's fixtures",
