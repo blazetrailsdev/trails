@@ -59,6 +59,94 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         ],
         "type": "object",
       },
+      "Box": {
+        "properties": {
+          "value": {
+            "$ref": "#/components/schemas/Local",
+          },
+        },
+        "required": [
+          "value",
+        ],
+        "type": "object",
+      },
+      "Box_0cf51399": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean",
+              },
+              {
+                "const": "draft",
+                "type": "string",
+              },
+              {
+                "type": "null",
+              },
+            ],
+          },
+        },
+        "required": [
+          "value",
+        ],
+        "type": "object",
+      },
+      "Box_547b195c": {
+        "properties": {
+          "value": {
+            "items": {
+              "$ref": "#/components/schemas/Local",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "value",
+        ],
+        "type": "object",
+      },
+      "Box_978a9739": {
+        "properties": {
+          "value": {
+            "properties": {
+              "local": {
+                "$ref": "#/components/schemas/Local",
+              },
+              "record": {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/Local",
+                },
+                "type": "object",
+              },
+            },
+            "required": [
+              "local",
+              "record",
+            ],
+            "type": "object",
+          },
+        },
+        "required": [
+          "value",
+        ],
+        "type": "object",
+      },
+      "Box_f07e11ef": {
+        "properties": {
+          "value": {
+            "enum": [
+              1,
+              2,
+            ],
+            "type": "number",
+          },
+        },
+        "required": [
+          "value",
+        ],
+        "type": "object",
+      },
       "Comment": {
         "properties": {
           "author": {
@@ -71,6 +159,17 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         "required": [
           "body",
           "author",
+        ],
+        "type": "object",
+      },
+      "Deep": {
+        "properties": {
+          "z": {
+            "type": "number",
+          },
+        },
+        "required": [
+          "z",
         ],
         "type": "object",
       },
@@ -117,6 +216,36 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         ],
         "type": "object",
       },
+      "Hidden": {
+        "properties": {
+          "h": {
+            "type": "number",
+          },
+        },
+        "required": [
+          "h",
+        ],
+        "type": "object",
+      },
+      "Inner": {
+        "properties": {
+          "at": {
+            "type": "string",
+          },
+          "deep": {
+            "$ref": "#/components/schemas/Deep",
+          },
+          "hidden": {
+            "$ref": "#/components/schemas/Hidden",
+          },
+        },
+        "required": [
+          "at",
+          "deep",
+          "hidden",
+        ],
+        "type": "object",
+      },
       "Kind": {
         "properties": {
           "a": {
@@ -136,6 +265,17 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
         "required": [
           "name",
+        ],
+        "type": "object",
+      },
+      "Local": {
+        "properties": {
+          "a": {
+            "type": "number",
+          },
+        },
+        "required": [
+          "a",
         ],
         "type": "object",
       },
@@ -2288,6 +2428,51 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
       },
     },
+    "/shapes/boxed": {
+      "get": {
+        "operationId": "shapes#boxed",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "at": {
+                      "type": "string",
+                    },
+                    "box": {
+                      "$ref": "#/components/schemas/Box",
+                    },
+                    "boxes": {
+                      "$ref": "#/components/schemas/Box_547b195c",
+                    },
+                    "level": {
+                      "$ref": "#/components/schemas/Box_f07e11ef",
+                    },
+                    "literal": {
+                      "$ref": "#/components/schemas/Box_978a9739",
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/Box_0cf51399",
+                    },
+                  },
+                  "required": [
+                    "at",
+                    "box",
+                    "boxes",
+                    "level",
+                    "status",
+                    "literal",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
     "/shapes/branch": {
       "get": {
         "operationId": "shapes#branch",
@@ -2590,6 +2775,77 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
       },
     },
+    "/shapes/mapped": {
+      "get": {
+        "operationId": "shapes#mapped",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "partial": {
+                      "properties": {
+                        "link": {
+                          "properties": {
+                            "url": {
+                              "type": "string",
+                            },
+                          },
+                          "required": [
+                            "url",
+                          ],
+                          "type": "object",
+                        },
+                      },
+                      "type": "object",
+                    },
+                    "record": {
+                      "additionalProperties": {
+                        "properties": {
+                          "url": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "url",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "object",
+                    },
+                    "records": {
+                      "items": {
+                        "additionalProperties": {
+                          "properties": {
+                            "url": {
+                              "type": "string",
+                            },
+                          },
+                          "required": [
+                            "url",
+                          ],
+                          "type": "object",
+                        },
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                  },
+                  "required": [
+                    "record",
+                    "records",
+                    "partial",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
     "/shapes/metas": {
       "get": {
         "operationId": "shapes#metas",
@@ -2725,6 +2981,31 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                   },
                   "required": [
                     "row",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/scoped": {
+      "get": {
+        "operationId": "shapes#scoped",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "scoped": {
+                      "$ref": "#/components/schemas/Inner",
+                    },
+                  },
+                  "required": [
+                    "scoped",
                   ],
                   "type": "object",
                 },

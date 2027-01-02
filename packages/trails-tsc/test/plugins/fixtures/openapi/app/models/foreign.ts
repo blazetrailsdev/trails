@@ -21,3 +21,25 @@ export interface Timed {
 export interface Plain {
   child: Plain | Leaf;
 }
+
+export interface Box<T> {
+  value: T;
+}
+
+export declare namespace Scoped {
+  export {};
+
+  interface Hidden {
+    h: number;
+  }
+
+  export interface Deep {
+    z: number;
+  }
+
+  export interface Inner {
+    at: Time;
+    deep: Deep;
+    hidden: Hidden;
+  }
+}

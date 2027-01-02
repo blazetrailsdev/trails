@@ -1,6 +1,6 @@
 import { Time } from "../../../../../../../date/lib/time.js";
 import { Errors } from "../../../../../../../activemodel/lib/errors.js";
-import type { Foreign, Plain, Timed } from "../models/foreign.js";
+import type { Box, Foreign, Plain, Scoped, Timed } from "../models/foreign.js";
 import { Metadata } from "../models/metadata.js";
 
 class Link {
@@ -52,6 +52,26 @@ declare const foreign: Foreign;
 declare const timed: Timed;
 declare const plain: Plain;
 declare const cycle: Cycle;
+enum Level {
+  Low = 1,
+  High = 2,
+}
+
+type Status = "draft" | boolean | null;
+
+interface Local {
+  a: number;
+}
+
+declare const at: Time;
+declare const box: Box<Local>;
+declare const boxes: Box<Local[]>;
+declare const level: Box<Level>;
+declare const status: Box<Status>;
+declare const literal: Box<{ local: Local; record: Record<string, Local> }>;
+declare const scoped: Scoped.Inner;
+declare const record: Record<string, Link>;
+declare const partial: Partial<{ link: Link }>;
 declare const both: { at: Time } & { link: Link };
 declare const set: Set<Link>;
 declare const numbers: ReadonlySet<number>;
@@ -109,6 +129,18 @@ export class ShapesController {
 
   cycle(): void {
     this.render({ json: { cycle, rejected: rejected } });
+  }
+
+  boxed(): void {
+    this.render({ json: { at, box, boxes, level, status, literal } });
+  }
+
+  scoped(): void {
+    this.render({ json: { scoped } });
+  }
+
+  mapped(): void {
+    this.render({ json: { record, records: [record], partial } });
   }
 
   both(): void {

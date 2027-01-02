@@ -95,6 +95,9 @@ export function routeSet(): RouteSet {
       "plain",
       "cycle",
       "both",
+      "boxed",
+      "scoped",
+      "mapped",
       "sets",
       "deep",
     ]) {

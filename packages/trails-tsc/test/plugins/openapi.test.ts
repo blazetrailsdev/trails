@@ -183,6 +183,13 @@ describe("openapi", { timeout: 60_000 }, () => {
     expect(schema("row")).toEqual(object({ row: { $ref: "#/components/schemas/Row" } }));
     expect(schemas.Row).toEqual(object({ at: { type: "string" }, link }));
     expect(schema("both")).toEqual(object({ both: object({ at: { type: "string" }, link }) }));
+    expect(schema("mapped")).toEqual(
+      object({
+        record: hash(link),
+        records: { type: "array", items: hash(link) },
+        partial: { type: "object", properties: { link } },
+      }),
+    );
     expect(schema("sets")).toEqual(
       object({
         links: { type: "array", items: link },
@@ -223,6 +230,30 @@ describe("openapi", { timeout: 60_000 }, () => {
     expect(schemas.Plain).toMatchObject({
       properties: { child: { anyOf: [ref("Leaf"), ref("Plain")] } },
     });
+    const boxed = body("boxed") as { properties: Record<string, { $ref: string }> };
+    const value = (name: string) => {
+      const box = schemas[boxed.properties[name].$ref.split("/").at(-1)!];
+      return (box as { properties: { value: unknown } }).properties.value;
+    };
+    expect(value("box")).toEqual(ref("Local"));
+    expect(value("boxes")).toEqual({ type: "array", items: ref("Local") });
+    expect(value("level")).toEqual({ type: "number", enum: [1, 2] });
+    expect(value("status")).toEqual({
+      anyOf: [{ type: "boolean" }, { type: "string", const: "draft" }, { type: "null" }],
+    });
+    expect(value("literal")).toMatchObject({
+      properties: {
+        local: ref("Local"),
+        record: { type: "object", additionalProperties: ref("Local") },
+      },
+    });
+    expect(schemas.Local).toMatchObject({ properties: { a: { type: "number" } } });
+    expect(body("scoped")).toMatchObject({ properties: { scoped: ref("Inner") } });
+    expect(schemas.Inner).toMatchObject({
+      properties: { at: { type: "string" }, deep: ref("Deep"), hidden: ref("Hidden") },
+    });
+    expect(schemas.Deep).toMatchObject({ properties: { z: { type: "number" } } });
+    expect(schemas.Hidden).toMatchObject({ properties: { h: { type: "number" } } });
     expect(body("cycle")).toBeUndefined();
     expect(schemas).not.toHaveProperty("Rejected");
     expect(JSON.stringify(document)).not.toMatch(/__trailsOpenapi|#\/definitions\//);
