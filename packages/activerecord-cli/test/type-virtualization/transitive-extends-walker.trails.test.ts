@@ -1074,6 +1074,8 @@ type P<T> = T | Logs; const s: P<any> = make(); s.f(Post);
 type In<T> = T | null; type Out<T> = In<T> | S; const s: Out<Logs> = make(); s.f(Post);
 type L = Logs | { f(k: any): void }; const s: L = make(); s.f(Post);
 const m: Map<string, { all: App[] }> = new Map(); m.set("a", { all: [make()] }); m.get("a")!.all[0].f(Post);
+type A<T> = keyof T; const s: A<Logs> = make(); s.f(Post);
+type A = readonly App[] | null; const l: A = make(); l![0].f(Post);
 interface I { f(k: any): void } type L = Logs | I; const s: L = make(); s.f(Post);
 interface I { f(k: any): void } type L = Logs | I; (make() as L).f(Post);
 interface I { f(k: any): void } type L = Logs | I; class H { s: L = make(); go() { this.s.f(Post); } } new H().go();
@@ -1569,6 +1571,22 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
       [
         "an alias that names itself",
         `type N<T> = Promise<T | N<T>>; const s: Logs | N<Logs> = new Logs(); s.f(Post);`,
+      ],
+      [
+        "a generic alias of a nullable readonly list",
+        `type A<T> = readonly T[] | null; const l: A<Logs> = [new Logs()]; l![0].f(Post);`,
+      ],
+      [
+        "an alias of a nullable readonly list",
+        `type A = readonly Logs[] | null; const l: A = [new Logs()]; l![0].f(Post);`,
+      ],
+      [
+        "a nullable readonly list in a typed Map",
+        `const m: Map<string, readonly Logs[] | null> = new Map(); m.get("a")![0].f(Post);`,
+      ],
+      [
+        "an awaited nullable readonly list",
+        `async function g(): Promise<readonly Logs[] | undefined> { return make(); } (await g())![0].f(Post);`,
       ],
       ["a static field a third file reads", `Fills.add(Post.x);`, `Fills.get().join();`],
     ])("%s in a linked file that only reads changes no column", (_, write, third = "") => {

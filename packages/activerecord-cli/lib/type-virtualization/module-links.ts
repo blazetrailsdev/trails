@@ -882,7 +882,9 @@ function expanded(
   const { types, elements, elementType } = type as Partial<ts.UnionTypeNode> &
     Partial<ts.TupleTypeNode> &
     Partial<ts.ArrayTypeNode>;
-  if (kind === "ParenthesizedType" || /^readonly\b/.test(type.getText()))
+  const { operator } = type as Partial<ts.TypeOperatorNode>;
+  const isReadonly = kind === "TypeOperator" && operator === ts.SyntaxKind.ReadonlyKeyword;
+  if (kind === "ParenthesizedType" || isReadonly)
     return expand((type as ts.ParenthesizedTypeNode).type);
   if (kind === "UnionType") return expandAll(types!);
   if (kind === "ArrayType") return expand(elementType!);
