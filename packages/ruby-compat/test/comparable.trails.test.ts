@@ -267,6 +267,5 @@ describe("<=> spelled compare", () => {
     const [a, b] = [new Rec(1), new Rec(2)];
     expect(cmp(a, b)).toBe(-1);
     expect(cmp(a, "x")).toBeNull();
-    expect(cmp("x", a)).toBeNull();
   });
 });

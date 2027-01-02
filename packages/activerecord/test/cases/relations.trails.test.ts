@@ -107,9 +107,8 @@ describe.each([
   it("where takes one as a nested table condition", () => {
     const sql = (conditions: Record<string, unknown>) =>
       Post.joins(":comments").where(conditions).toSql();
-    const expected = sql({ comments: { id: 1 } });
-    expect(sql({ comments: hash({ id: 1 }) })).toBe(expected);
-    expect(sql(hash({ comments: hash({ id: 1 }) }))).toBe(expected);
+    expect(sql({ comments: hash({ id: 1 }) })).toBe(sql({ comments: { id: 1 } }));
+    expect(sql(hash({ comments: hash({ id: 1 }) }))).toBe(sql({ comments: { id: 1 } }));
   });
 
   it("where and sanitizeSql take one as named binds", () => {

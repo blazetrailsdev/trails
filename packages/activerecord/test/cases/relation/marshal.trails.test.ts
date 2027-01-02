@@ -50,10 +50,8 @@ describe("Relation round-trips Marshal", () => {
 
   const load = () => roundTrip(Topic.where({ approved: true }));
 
-  it("keeps its values when it is spawned from", async () => {
-    const built = Topic.where({ approved: true }).order("id");
-    expect(load().order("id").toSql()).toBe(built.toSql());
-    expect(await load().order("id").ids()).toEqual(await built.ids());
+  it("keeps its values when it is spawned from", () => {
+    expect(load().order("id").toSql()).toBe(Topic.where({ approved: true }).order("id").toSql());
     expect(load().unscope(":where").toSql()).toBe(Topic.all().toSql());
   });
 

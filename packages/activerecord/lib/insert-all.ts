@@ -547,9 +547,7 @@ export class Builder implements InsertBuilder {
     } finally {
       await Promise.all(loads);
     }
-    if (loads.length > 0) {
-      valuesList = await Promise.all(valuesList.map((values) => Promise.all(values)));
-    }
+    if (loads.length > 0) valuesList = await Promise.all(valuesList.map((v) => Promise.all(v)));
     return this.connection.visitor.compile(new Nodes.ValuesList(valuesList));
   }
 

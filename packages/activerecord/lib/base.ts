@@ -2033,7 +2033,9 @@ export interface Base
     value: unknown,
     options?: { touch?: import("./timestamp.js").CounterCacheTouchOption | null },
   ): Promise<boolean>;
-  updateColumns(attributes: Record<string, unknown> | Map<string, unknown>): Promise<boolean>;
+  updateColumns(
+    attributes: Record<string, unknown> | Map<string | symbol, unknown>,
+  ): Promise<boolean>;
   /** @noRailsEquivalent PERMANENT */
   clone(): this;
   becomes<K extends typeof Base>(klass: K): InstanceType<K>;

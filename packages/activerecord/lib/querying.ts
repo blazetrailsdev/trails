@@ -475,7 +475,7 @@ export async function touchAll<T extends AbstractModel>(
 
 export async function updateAll<T extends AbstractModel>(
   this: T,
-  updates: Record<string, unknown> | string | [string, ...unknown[]],
+  updates: Parameters<Relation<InstanceType<T>>["updateAll"]>[0],
 ): Promise<number> {
   return this.all().updateAll(updates);
 }

@@ -621,7 +621,7 @@ export async function updateColumn<T extends UpdateColumnsRecord>(
 
 export async function updateColumns<T extends UpdateColumnsRecord>(
   this: T,
-  attributes: Record<string, unknown> | Map<string, unknown>,
+  attributes: Record<string, unknown> | Map<string | symbol, unknown>,
 ): Promise<boolean> {
   if (this.isNewRecord()) throw new ActiveRecordError("cannot update a new record");
   if (this.isDestroyed()) throw new ActiveRecordError("cannot update a destroyed record");
@@ -649,7 +649,7 @@ export async function updateColumns<T extends UpdateColumnsRecord>(
 
   const updateConstraints = this._queryConstraintsHash();
   attributes = eachWithObject(
-    attributes instanceof Map ? attributes : Object.entries(attributes),
+    attributes instanceof Map ? (attributes as Map<string, unknown>) : Object.entries(attributes),
     {} as Record<string, unknown>,
     ([k, v], h) => {
       h[k] = this._attributes.writeCastValue(k, v);

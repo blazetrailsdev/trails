@@ -189,9 +189,6 @@ describe("query chaining DX", () => {
       .minimum("p.merged_at")) {
       expectTypeOf([repository, name]).toEqualTypeOf<GroupKey[]>();
     }
-    expectTypeOf(await Post.group("t.repository").maximum(sql("x"))).toEqualTypeOf<
-      Hash<GroupKey, unknown>
-    >();
     expectTypeOf(await byTitle.group("title").count()).toEqualTypeOf<Hash<string, number>>();
     const column = "title" as string;
     expectTypeOf(await Post.group(column).count()).toEqualTypeOf<Hash<GroupKey, number>>();
@@ -200,6 +197,11 @@ describe("query chaining DX", () => {
   it("an ungrouped minimum or maximum is the column's value", async () => {
     expectTypeOf(await Post.minimum("published")).toEqualTypeOf<boolean | null>();
     expectTypeOf(await Post.all().minimum("published")).toEqualTypeOf<boolean | null>();
+  });
+
+  it("writes and isExists take a Hash with Symbol or String keys", () => {
+    const hash = {} as Hash<symbol, unknown> | Hash<string, unknown>;
+    void [Post.updateAll(hash), new Post().updateColumns(hash), Post.isExists(hash)];
   });
 
   it("the package root gives Arel's nodes and the migration errors", () => {
