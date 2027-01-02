@@ -1671,6 +1671,7 @@ describe("a layout yield in an output tag", () => {
       "take<B, { yield }>({ a })",
       "take<B, { yield }, D>(a)",
       "take<B, { yield() }>(a)",
+      "take<B, { a: new () => C; b: (c: D) => E; yield }>(a)",
       "take<B, { contentFor(a) }>(a)",
       "take<B, { a: { yield() } }>(a)",
       "new Map<string, { yield }>()",
@@ -1685,6 +1686,14 @@ describe("a layout yield in an output tag", () => {
       ["a as B || { yield }", "a as B || { yield: (await yield) }"],
       ["(a as B)({ yield })", "(a as B)({ yield: (await yield) })"],
       ["a as B ? { yield } : c", "a as B ? { yield: (await yield) } : c"],
+      [
+        "take(a < b, { x: f(), yield }, c > (d))",
+        "take(a < b, { x: f(), yield: (await yield) }, c > (d))",
+      ],
+      [
+        "take(a < b, [{ x: g.h(), yield }], c > (d))",
+        "take(a < b, [{ x: g.h(), yield: (await yield) }], c > (d))",
+      ],
       ["take(a < b, { yield }, c > d)", "take(a < b, { yield: (await yield) }, c > d)"],
       ["a ? b as C : { yield }", "a ? b as C : { yield: (await yield) }"],
       ["take(a ? b as C : { yield })", "take(a ? b as C : { yield: (await yield) })"],
