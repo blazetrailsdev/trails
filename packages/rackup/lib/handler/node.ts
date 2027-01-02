@@ -1138,13 +1138,24 @@ async function readBody(
     res.writeHead(408, { "content-length": "0", connection: "close" });
     res.end();
   };
+  let disarm = (): void => {};
   try {
     const { body } = await threadPool.withForceShutdown(() =>
       Thread.blockingRegion<{ body: Promise<Uint8Array | null> | null }>((wake) => {
-        req.setTimeout?.(Math.max(firstDataTimeout * 1000, 1), () => {
-          timeout();
-          wake({ body: null });
-        });
+        let timer: ReturnType<typeof setTimeout>;
+        const arm = (): void => {
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            timeout();
+            wake({ body: null });
+          }, firstDataTimeout * 1000);
+        };
+        disarm = () => {
+          clearTimeout(timer);
+          req.removeListener("data", arm);
+        };
+        arm();
+        req.on("data", arm);
         const body = finish();
         const finished = (): void => wake({ body });
         body.then(finished, finished);
@@ -1157,7 +1168,7 @@ async function readBody(
     timeout();
     return null;
   } finally {
-    (req.socket as HttpSocket).setTimeout?.(0);
+    disarm();
   }
 }
 

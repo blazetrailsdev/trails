@@ -204,6 +204,33 @@ describe("Node thread pool", () => {
     client.destroy();
   });
 
+  it.each([false, true])(
+    "gives up a stalled body pipelined behind a complete one (shutting down: %s)",
+    async (isShuttingDown) => {
+      const url = await run(async (env) => [200, {}, [env["PATH_INFO"] as string]], {
+        firstDataTimeout: 0.3,
+      });
+      const client = connect(Number(new URL(url).port), "127.0.0.1");
+      let received = "";
+      let isClosed = false;
+      client.on("data", (chunk) => (received += chunk.toString()));
+      client.on("close", () => (isClosed = true));
+      client.write(
+        "POST /1 HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\nhi" +
+          "POST /2 HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\nhi",
+      );
+      await rbFSleep(0.05);
+      const stopped = isShuttingDown ? Node.shutdown() : null;
+      try {
+        await expect.poll(() => isClosed, { timeout: 2000 }).toBe(true);
+        expect(received).toMatch(/\/1HTTP\/1.1 408 Request Timeout\r\n/);
+      } finally {
+        client.destroy();
+        await stopped;
+      }
+    },
+  );
+
   it("gives up a request whose body stops arriving, and answers one that goes on", async () => {
     const url = await run(async (env) => [200, {}, [env["PATH_INFO"] as string]], {
       firstDataTimeout: 0.3,
