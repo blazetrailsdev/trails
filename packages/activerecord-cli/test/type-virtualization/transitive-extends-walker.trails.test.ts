@@ -1024,7 +1024,73 @@ class K { model(k: any) { k.x = []; } } app.fill(new K(), Post); ## app.fill(new
 class H { constructor(private s: any = new Logs()) {} go() { this.s.f(Post); } } new H(make()).go();
 function go(s: any = new Logs()) { s.f(Post); } go(make()); ## ${typed}
 const o = { s: new Logs(), ...opts }; o.s.f(Post); ## ${logs}(<any>o).s = new S(); o.s.f(Post);
-class P { s: any = new Logs(); go() { this.s.f(Post); } } class Q extends P { s = new S(); } new Q().go();`;
+class P { s: any = new Logs(); go() { this.s.f(Post); } } class Q extends P { s = new S(); } new Q().go();
+interface I { f(k: any): void } const s: I = new S(); s.f(Post);
+interface I { f(k: any): void } const s: I = make(); s.f(Post);
+interface I { f(k: any): void } (new S() as I).f(Post);
+interface I { f(k: any): void } (make() as I).f(Post);
+interface I { f(k: any): void } class H { s: I = new S(); go() { this.s.f(Post); } } new H().go();
+interface I { f(k: any): void } class H { s: I = make(); go() { this.s.f(Post); } } new H().go();
+type L = S; const s: L = new S(); s.f(Post);
+type L = S; const s: L = make(); s.f(Post);
+function g(): any { return new S(); } g().f(Post);
+function g(): any { return make(); } g().f(Post);
+class B { m(): this { return this; } f(k: any) { k.x = []; } } new B().m().f(Post);
+class B { m(): this { return make(); } f(k: any) { log(k); } } new B().m().f(Post);
+const s: Logs | App = make(); s.f(Post);
+interface I { f(k: any): void } function go(s: I) { s.f(Post); } go(make());
+interface I { f(k: any): void } export function go(s: I) { s.f(Post); }
+const l: S[] = []; l.push(make()); for (const s of l) s.f(Post);
+const l: Logs[] = []; l.push(new S() as any); for (const s of l) s.f(Post);
+const l: App[] = []; l.push(make()); for (const s of l) s.f(Post);
+const l: (Logs | App)[] = []; l.push(make()); for (const s of l) s.f(Post);
+const m: Map<string, App> = new Map(); m.set("a", make()); m.get("a")!.f(Post);
+const m: Map<Logs, App> = new Map(); m.set(new Logs(), make()); m.get(a)!.f(Post);
+class K { model(k: any) { k.x = []; } } async function g(): Promise<App> { return make(); } (await g()).fill(new K(), Post);
+class K { model(k: any) { k.x = []; } } async function g(): Promise<Map<any, any> | App> { return make(); } (await g()).fill(new K(), Post);
+class K { model(k: any) { k.x = []; } } const w: Map<string, App> = new Map(); for (const [, m] of w.entries()) m.fill(new K(), Post);
+class K { model(k: any) { k.x = []; } } class H { w: Map<string, App> = new Map(); go() { const { w } = this; w.get("a")!.fill(new K(), Post); } } new H().go();
+type L = Logs | App; const s: L = make(); s.f(Post);
+const l: App[] = []; register(l); l[0].f(Post);
+const l: App[] = []; register(l); l.forEach((s) => s.f(Post));
+const m = new Map<App, Logs>(); m.set(make(), new Logs()); for (const [s] of m) s.f(Post);
+const l: (Logs | { f(k: any): void })[] = []; l.push(make()); for (const s of l) s.f(Post);
+const l: (Logs | any)[] = []; l.push(make()); for (const s of l) s.f(Post);
+interface I { f(k: any): void } class H { s: I | null = null; go() { this.s?.f(Post); } } make(new H());
+interface I { f(k: any): void } function g(): I { if (a) return make(); return new Logs(); } g().f(Post);
+class K { model(k: any) { k.x = []; } } class H { w: Map<any, any> = new Map(); } const { w } = a ? new H() : make(); w.fill(new K(), Post);
+class K { model(k: any) { k.x = []; } } class H { w: Map<any, any> = new Map(); } (a ? new H() : make()).w.fill(new K(), Post);
+class K { model(k: any) { k.x = []; } } const w: Map<string, Map<any, any>> = new Map(); for (const [m] of w.entries()) (m as any).fill(new K(), Post);
+class K { model(k: any) { k.x = []; } } async function g(): Promise<any> { return make(); } (await g()).fill(new K(), Post);
+class K { model(k: any) { k.x = []; } } class R { entries(): [string, App][] { return make(); } } const r = new R(); for (const [, m] of r.entries()) m.fill(new K(), Post);
+type Lazy<T> = T | null; const s: Lazy<App> = make(); s!.f(Post);
+const m: Map<string, App[]> = new Map(); m.set("a", [make()]); m.get("a")![0].f(Post);
+const m: Map<string, Logs[]> = new Map(); m.set("a", [new S() as any]); m.get("a")![0].f(Post);
+const o: { all: App[] } = { all: [] }; o.all.push(make()); o.all[0].f(Post);
+const m = new Map<any, Logs[]>(); m.set([make()], []); for (const [l] of m) l[0].f(Post);
+type Lazy<T> = T | S; const s: Lazy<Logs> = make(); s.f(Post);
+type W<T> = S; const s: W<Logs> = make(); s.f(Post);
+type P<T> = T | Logs; const s: P<any> = make(); s.f(Post);
+type In<T> = T | null; type Out<T> = In<T> | S; const s: Out<Logs> = make(); s.f(Post);
+type L = Logs | { f(k: any): void }; const s: L = make(); s.f(Post);
+const m: Map<string, { all: App[] }> = new Map(); m.set("a", { all: [make()] }); m.get("a")!.all[0].f(Post);
+type A<T> = keyof T; const s: A<Logs> = make(); s.f(Post);
+type A = readonly App[] | null; const l: A = make(); l![0].f(Post);
+interface I { f(k: any): void } type L = Logs | I; const s: L = make(); s.f(Post);
+interface I { f(k: any): void } type L = Logs | I; (make() as L).f(Post);
+interface I { f(k: any): void } type L = Logs | I; class H { s: L = make(); go() { this.s.f(Post); } } new H().go();
+interface I { f(k: any): void } type L = Logs | I; function go(s: L) { s.f(Post); } go(make());
+type L = Logs | Other; const s: L = make(); s.f(Post);
+interface I { f(k: any): void } type P<T> = T | I; const s: P<Logs> = make(); s.f(Post);
+interface I { f(k: any): void } const s: Logs | I = make(); s.f(Post);
+interface I { f(k: any): void } function go(s: Logs | I) { s.f(Post); } go(make());
+interface I { f(k: any): void } type L = Logs | I; const s: L = new S(); s.f(Post);
+interface I { f(k: any): void } type L = Logs | I; export function go(s: L) { s.f(Post); }
+type P<T> = T | { f(k: any): void }; const s: P<Logs> = make(); s.f(Post);
+type W<T> = any; const s: W<Logs> = make(); s.f(Post);
+type P<T> = T | Logs; const s: P<Logs | any> = make(); s.f(Post);
+type Q<T> = Promise<T>; async function g(): Q<App> { return make(); } (await g()).f(Post);
+type A<T> = T[]; const l: A<App> = make(); l[0].f(Post);`;
     test.each(linkedForms.split(/ ## |\n/))("%s in a linked file writes to one model", (write) => {
       expectOnlyPost(linkedApp(write, ""));
     });
@@ -1343,6 +1409,185 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
         "class H { a = new Logs(); b = new Logs(); } const h = new H(); (h.a ?? h.b).f(Post);",
       ],
       ["a model beside an instance that reads", `app.fill(new Logs(), Post);`],
+      [
+        "an instance typed by an interface",
+        `interface I { f(k: any): void } const s: I = new Logs(); s.f(Post);`,
+      ],
+      [
+        "an instance cast to an interface",
+        `interface I { f(k: any): void } (new Logs() as I).f(Post);`,
+      ],
+      [
+        "a field typed by an interface",
+        `interface I { f(k: any): void } class H { s: I = new Logs(); go() { this.s.f(Post); } } new H().go();`,
+      ],
+      [
+        "an instance typed by a class's alias",
+        `type L = Logs; const s: L = new Logs(); s.f(Post);`,
+      ],
+      ["an unread call typed by a class's alias", `type L = Logs; const s: L = make(); s.f(Post);`],
+      ["an instance returned as any", `function g(): any { return new Logs(); } g().f(Post);`],
+      [
+        "an instance returned as this",
+        `class B { m(): this { return this; } f(k: any) { log(k); } } new B().m().f(Post);`,
+      ],
+      [
+        "an unread item of a typed list",
+        `const l: Logs[] = []; l.push(make()); for (const s of l) s.f(Post);`,
+      ],
+      [
+        "an unread item of a typed list field",
+        `class H { l: Logs[] = []; go() { this.l.push(make()); this.l[0].f(Post); } } new H().go();`,
+      ],
+      [
+        "an unread item of a typed Map",
+        `const m: Map<string, Logs> = new Map(); m.set("a", make()); m.get("a")!.f(Post);`,
+      ],
+      [
+        "an unread item of a typed Map field",
+        `class H { m: Map<string, Logs> = new Map(); go() { this.m.set("a", make()); this.m.get("a")!.f(Post); } } new H().go();`,
+      ],
+      [
+        "an awaited Map",
+        `class K { model(k: any) { k.x = []; } } async function g(): Promise<Map<any, any>> { return make(); } (await g()).set(new K(), Post);`,
+      ],
+      [
+        "a Map's entries",
+        `class K { model(k: any) { k.x = []; } } const w: Map<string, Map<any, any>> = new Map(); for (const [, m] of w.entries()) m.set(new K(), Post);`,
+      ],
+      [
+        "a Map taken from this",
+        `class K { model(k: any) { k.x = []; } } class H { w: Map<string, Map<any, any>> = new Map(); go() { const { w } = this; w.get("a")!.set(new K(), Post); } } new H().go();`,
+      ],
+      [
+        "an unread item of a made Map",
+        `const m = new Map<string, Logs>(); m.set("a", make()); m.get("a")!.f(Post);`,
+      ],
+      [
+        "an unread item of a list assigned later",
+        `class H { l: Logs[]; constructor() { this.l = []; } go() { this.l.push(make()); this.l[0].f(Post); } } new H().go();`,
+      ],
+      [
+        "a Map awaited into a local",
+        `class K { model(k: any) { k.x = []; } } async function g(): Promise<Map<any, any>> { return make(); } const w = await g(); w.set(new K(), Post);`,
+      ],
+      [
+        "a Map a list's entries give",
+        `class K { model(k: any) { k.x = []; } } const l: Map<any, any>[] = []; for (const [, m] of l.entries()) m.set(new K(), Post);`,
+      ],
+      [
+        "an instance passed to an interface",
+        `interface I { f(k: any): void } function go(s: I) { s.f(Post); } go(new Logs());`,
+      ],
+      [
+        "a method named entries",
+        `class K { model(k: any) { k.x = []; } } class R { entries(): [string, Map<any, any>][] { return make(); } } const r = new R(); for (const [, m] of r.entries()) m.set(new K(), Post);`,
+      ],
+      [
+        "the first of a method named entries",
+        `class K { model(k: any) { k.x = []; } } class R { entries(): [Map<any, any>, string][] { return make(); } } const r = new R(); for (const [m] of r.entries()) m.set(new K(), Post);`,
+      ],
+      [
+        "a generic alias of a class",
+        `type Lazy<T> = T | null; const s: Lazy<Logs> = make(); s!.f(Post);`,
+      ],
+      [
+        "an unread item of a list in a typed Map",
+        `const m: Map<string, Logs[]> = new Map(); m.set("a", [make()]); m.get("a")![0].f(Post);`,
+      ],
+      [
+        "an unread item of a list in a typed object",
+        `const o: { all: Logs[] } = { all: [] }; o.all.push(make()); o.all[0].f(Post);`,
+      ],
+      [
+        "an unread item of a list in a typed list",
+        `const l: Logs[][] = [[]]; l[0].push(make()); l[0][0].f(Post);`,
+      ],
+      [
+        "an interface's list an unread call takes",
+        `interface I { f(k: any): void } const l: I[] = [new Logs()]; wire(l); l[0].f(Post);`,
+      ],
+      [
+        "a generic alias of a generic alias",
+        `type In<T> = T | null; type Out<T> = In<T>; const s: Out<Logs> = make(); s!.f(Post);`,
+      ],
+      [
+        "an alias of a generic alias",
+        `type In<T> = T | null; type L = In<Logs>; const s: L = make(); s!.f(Post);`,
+      ],
+      [
+        "an unread item of a list in an object in a typed Map",
+        `const m: Map<string, { all: Logs[] }> = new Map(); m.set("a", { all: [make()] }); m.get("a")!.all[0].f(Post);`,
+      ],
+      [
+        "an instance typed by an alias of a class and an interface",
+        `interface I { f(k: any): void } type L = Logs | I; const s: L = new Logs(); s.f(Post);`,
+      ],
+      [
+        "an instance cast to an alias of a class and an interface",
+        `interface I { f(k: any): void } type L = Logs | I; (new Logs() as L).f(Post);`,
+      ],
+      [
+        "a field typed by an alias of a class and an interface",
+        `interface I { f(k: any): void } type L = Logs | I; class H { s: L = new Logs(); go() { this.s.f(Post); } } new H().go();`,
+      ],
+      [
+        "an instance passed to an alias of a class and an interface",
+        `interface I { f(k: any): void } type L = Logs | I; function go(s: L) { s.f(Post); } go(new Logs());`,
+      ],
+      [
+        "an instance typed by an alias of a class and an unread type",
+        `type L = Logs | Other; const s: L = new Logs(); s.f(Post);`,
+      ],
+      [
+        "an instance typed by a generic alias of an interface",
+        `interface I { f(k: any): void } type P<T> = T | I; const s: P<Logs> = new Logs(); s.f(Post);`,
+      ],
+      [
+        "an instance typed by a class or an interface",
+        `interface I { f(k: any): void } const s: Logs | I = new Logs(); s.f(Post);`,
+      ],
+      [
+        "an instance passed to a class or an interface",
+        `interface I { f(k: any): void } function go(s: Logs | I) { s.f(Post); } go(new Logs());`,
+      ],
+      ["a generic alias of a list", `type A<T> = T[]; const l: A<Logs> = make(); l[0].f(Post);`],
+      [
+        "a generic alias of a readonly list",
+        `type A<T> = readonly T[]; const l: A<Logs> = make(); l[0].f(Post);`,
+      ],
+      [
+        "a generic alias of a promise",
+        `type Q<T> = Promise<T>; async function g(): Q<Logs> { return make(); } (await g()).f(Post);`,
+      ],
+      [
+        "a generic alias of a Map",
+        `type M<T> = Map<string, T>; const m: M<Logs> = make(); m.get("a")!.f(Post);`,
+      ],
+      [
+        "a generic alias of an object",
+        `type B<T> = { v: T }; const b: B<Logs> = { v: new Logs() }; b.v.f(Post);`,
+      ],
+      [
+        "an alias that names itself",
+        `type N<T> = Promise<T | N<T>>; const s: Logs | N<Logs> = new Logs(); s.f(Post);`,
+      ],
+      [
+        "a generic alias of a nullable readonly list",
+        `type A<T> = readonly T[] | null; const l: A<Logs> = [new Logs()]; l![0].f(Post);`,
+      ],
+      [
+        "an alias of a nullable readonly list",
+        `type A = readonly Logs[] | null; const l: A = [new Logs()]; l![0].f(Post);`,
+      ],
+      [
+        "a nullable readonly list in a typed Map",
+        `const m: Map<string, readonly Logs[] | null> = new Map(); m.get("a")![0].f(Post);`,
+      ],
+      [
+        "an awaited nullable readonly list",
+        `async function g(): Promise<readonly Logs[] | undefined> { return make(); } (await g())![0].f(Post);`,
+      ],
       ["a static field a third file reads", `Fills.add(Post.x);`, `Fills.get().join();`],
     ])("%s in a linked file that only reads changes no column", (_, write, third = "") => {
       expect(readers(linkedApp(write, third), "post", SENT_AT)).toEqual([TWZ, TWZ]);
@@ -1692,6 +1937,20 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
         `import { Acc } from "./post/acc.js";\n${record(" static { include(this, Acc); } ")}`;
       const found = readers(app, "post", /owner\(\): (\w+) \|/);
       expect(found).toEqual([expected, expected]);
+    });
+
+    test.each([
+      ["a superclass", "sent", `this.belongsTo("sent", { foreignKey: "sent_at" });`, ""],
+      ["a superclass's concern", "sent", "include(this, Acc);", "sent"],
+    ])("types the belongsTo of %s by the class's own table", (_, name, parent, hook) => {
+      const app = concern("", "", "");
+      app["app/models/post/acc.ts"] =
+        `export const Acc = extend({}, Concern);\nAcc.included(null, function () { ${hook && `this.belongsTo("${hook}", { foreignKey: "sent_at" });`} });\n`;
+      app["app/models/application-record.ts"] =
+        `import { Acc } from "./post/acc.js";\n${record(` static { ${parent} } `)}`;
+      const reader = RegExp(`get (${name})\\(\\): NonNullable<Exclude<InstanceType<typeof App`);
+      expect(readers(app, "post", reader)).toEqual([name, name]);
+      expect(readers(app, "application-record", / (null) \| import/)).toEqual(["null", "null"]);
     });
 
     test("leaves what a superclass's concern adds to the superclass", () => {

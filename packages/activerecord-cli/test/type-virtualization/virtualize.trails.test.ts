@@ -587,6 +587,109 @@ describe("virtualize — deltas", () => {
     );
   });
 
+  test("a superclass's belongsTo is typed by the subclass's table", () => {
+    const schemaColumnsByTable = {
+      books: {
+        author_id: { type: "integer", null: false },
+        genre_id: { type: "integer", null: true },
+        owner_id: { type: "integer", null: false },
+        editor_id: { type: "integer", null: false },
+        printer_id: { type: "integer", null: false },
+      },
+      admin_notes: { author_id: { type: "integer", null: false } },
+    };
+    const src =
+      "export abstract class ApplicationRecord extends Base {\n" +
+      "  static {\n" +
+      '    this.belongsTo("author");\n' +
+      '    this.belongsTo("genre");\n' +
+      '    this.belongsTo("owner", { polymorphic: true });\n' +
+      '    this.belongsTo("editor");\n' +
+      '    this.belongsTo("printer");\n' +
+      "  }\n" +
+      "}\n" +
+      "export class Middle extends ApplicationRecord { declare printer: Printer; }\n" +
+      "export class Book extends Middle { declare editor: Editor; }\n" +
+      "export class Novel extends Book {\n" +
+      '  static { this.belongsTo("author", { className: "Novelist" }); }\n' +
+      "}\n" +
+      'export class Note extends Middle { static { this.tableName = "admin_notes"; } }\n';
+    const { text } = virtualize(src, "book.ts", {
+      isModelClass: () => true,
+      globalSuperNameOf: new Map([["Novelist", "Author"]]),
+      schemaColumnsByTable,
+    });
+    const body = (name: string): string =>
+      text.slice(text.indexOf(`class ${name} `)).split(/\nexport (?:abstract )?class /)[0];
+    const author = /get author\(\): NonNullable<Exclude<InstanceType<typeof Middle>\["author"\], /;
+    expect(body("ApplicationRecord")).toMatch(/get author\(\): Author \| null \| /);
+    expect(body("Book")).toMatch(author);
+    expect(body("Book")).toContain("typed Preloaded<Book, 'author'>");
+    expect(body("Book")).not.toMatch(/get (genre|owner|editor|printer)\(\)/);
+    expect(body("Middle")).not.toMatch(/get author\(\)/);
+    expect(body("Note")).toMatch(author);
+    expect(body("Novel")).toMatch(/get author\(\): Novelist \| import/);
+  });
+
+  test.each([
+    ["a has_one", 'this.hasOne("author");', "Author | null"],
+    [
+      "a nullable foreign key",
+      'this.belongsTo("author", { foreignKey: "ghost_id" });',
+      "Author | null",
+    ],
+    ["another class", 'this.belongsTo("author", { className: "Novelist" });', "Novelist"],
+    ["an unread foreign key", 'this.belongsTo("author", { foreignKey: KEY });', "Author"],
+  ])("a superclass's required belongsTo redefined as %s", (_, body, read) => {
+    const src =
+      'class Zine extends Base { static { this.belongsTo("author"); } }\n' +
+      `class SubZine extends Zine { static { ${body} } }\n`;
+    const { text } = virtualize(src, "zine.ts", {
+      isModelClass: () => true,
+      globalSuperNameOf: new Map([["Novelist", "Author"]]),
+      schemaColumnsByTable: {
+        zines: {
+          author_id: { type: "integer", null: false },
+          ghost_id: { type: "integer", null: true },
+        },
+      },
+    });
+    const sub = text.slice(text.indexOf("class SubZine"));
+    expect(sub).toContain(`get author(): ${read} | import("@blazetrails/activerecord").Assoc`);
+  });
+
+  test("a superclass's belongsTo is typed by a prefixed table", () => {
+    const file = "/app/models/lib/book.ts";
+    const src =
+      "abstract class ApplicationRecord extends Base {\n" +
+      '  static { this.abstractClass = true; this.belongsTo("author"); }\n}\n' +
+      "class Book extends ApplicationRecord {}\n" +
+      'class Novel extends Book { static { this.belongsTo("author", { className: "Novelist" }); } }\n';
+    const render = (tableNamePrefixes?: Record<string, string>): string =>
+      virtualize(src, file, {
+        isModelClass: () => true,
+        globalSuperNameOf: new Map([["Novelist", "Author"]]),
+        tableNamePrefixes,
+        schemaColumnsByTable: { lib_books: { author_id: { type: "integer", null: false } } },
+      }).text;
+    const prefixed = render({ [file]: "lib_" });
+    expect(prefixed).toMatch(/get author\(\): NonNullable<Exclude<InstanceType<typeof Application/);
+    expect(prefixed).toMatch(/get author\(\): Novelist \| import/);
+    expect(render()).not.toMatch(/get author\(\): (NonNullable|Novelist \| import)/);
+  });
+
+  test("a member the subclass generates is declared once beside a superclass's belongsTo", () => {
+    const src =
+      'class ApplicationRecord extends Base { static { this.belongsTo("author"); } }\n' +
+      'class Book extends ApplicationRecord { static { this.storeAccessor("settings", ["author"]); } }\n';
+    const { text } = virtualize(src, "book.ts", {
+      isModelClass: () => true,
+      schemaColumnsByTable: { books: { author_id: { type: "integer", null: false } } },
+    });
+    const book = text.slice(text.indexOf("class Book"));
+    expect(book.match(/get author\(\): .*;/g)).toEqual(["get author(): unknown;"]);
+  });
+
   test("belongsTo keeps a nullable reader where the foreign key cannot be read as NOT NULL", () => {
     const src =
       "export class Book extends Base {\n" +
@@ -1805,6 +1908,21 @@ describe("virtualize — attribute accessor pairs", () => {
       schemaColumnsByTable: { posts: { views: { type: "integer", null: false } } },
     });
     expect(text).toMatch(/set views\(value: number \| string \| bigint\);/);
+  });
+
+  test("a bigint column reads and writes as an integer of either size", () => {
+    const { text } = virtualize("export class Blob extends Base {}\n", "blob.ts", {
+      schemaColumnsByTable: parseSchemaTs(
+        'ctx.createTable("blobs", {}, (t) => { t.bigint("byte_size", { null: false }); t.bigint("offset"); t.bigserial("position", { null: false }); });',
+        "schema.ts",
+      ),
+    });
+    for (const name of ["byte_size", "position"]) {
+      expect(text).toContain(`get ${name}(): number | bigint;`);
+      expect(text).toContain(`set ${name}(value: number | bigint | string);`);
+    }
+    expect(text).toContain("get offset(): (number | bigint) | null;");
+    expect(text).toContain("set offset(value: (number | bigint) | null | string);");
   });
 
   test("a nullable column's writer takes null", () => {
