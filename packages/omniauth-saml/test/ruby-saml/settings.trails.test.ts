@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { XML } from "@blazetrails/nokogiri";
 import { KeyStore } from "@blazetrails/omniauth/key-store.js";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { describe, expect, it } from "vitest";
 import {
@@ -114,6 +115,23 @@ describe("OneLogin::RubySaml::Settings", () => {
       expect(() => build({ ...pair, spCertMulti: { signing: [pair] } }).getSpCerts()).toThrow(
         /^Cannot specify both spCertMulti and/,
       );
+    });
+
+    it("spCertMulti, whose pairs are checked when they are read", () => {
+      const { certificate } = pem(SP);
+      for (const [encryption, message] of [
+        [{ certificate }, "spCertMulti encryption node must be an Array of Hashes"],
+        [
+          [{ certificate }],
+          "spCertMulti encryption node Hashes must specify keys certificate and privateKey",
+        ],
+      ]) {
+        const settings = build({ spCertMulti: { encryption } });
+        expect(() => settings.getSpDecryptionKeys()).toThrow(new ArgumentError(message as string));
+      }
+      for (const encryption of [null, [], {}]) {
+        expect(build({ spCertMulti: { encryption } }).getSpDecryptionKeys()).toEqual([]);
+      }
     });
 
     it("nameIdentifierFormat, and not spNameQualifier", () => {
