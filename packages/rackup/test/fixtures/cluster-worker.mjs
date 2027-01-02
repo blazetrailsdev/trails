@@ -1,8 +1,9 @@
-import { File, Process, env, exit } from "@blazetrails/ruby-compat";
+import { File, Process, env, exit, trap } from "@blazetrails/ruby-compat";
 import { Node } from "../../dist/handler/node.js";
 
 const app = async (request) => {
   if (request.PATH_INFO === "/block") for (;;);
+  if (request.PATH_INFO === "/trap") trap("TERM", () => {});
   if (request.PATH_INFO === "/slow") {
     await File.writeAsync(env.CLUSTER_WORKER_SLOW, "");
     await new Promise((resolve) => setTimeout(resolve, 1000));

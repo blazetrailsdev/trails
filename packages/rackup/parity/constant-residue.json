@@ -1,6 +1,7 @@
 {
   "excluded": [
     "cluster.ts::Cluster",
+    "cluster/worker-handle.ts::WorkerHandle",
     "dsl.ts::DSL",
     "plugin.ts::Events",
     "plugin.ts::LogWriter",

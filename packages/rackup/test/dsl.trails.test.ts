@@ -63,6 +63,24 @@ describe("DSL", () => {
     expect(() => new DSL().workerTimeout(5)).toThrow("worker reporting interval (5)");
   });
 
+  it("records the shutdown settings, as Puma's DSL does", () => {
+    const dsl = new DSL();
+    dsl.firstDataTimeout("40");
+    dsl.workerShutdownTimeout("90");
+    expect(dsl.options).toMatchObject({ firstDataTimeout: 40, workerShutdownTimeout: 90 });
+    for (const [val, seconds] of [
+      [undefined, -1],
+      [":forever", -1],
+      [":immediately", 0],
+      ["1.5", 1.5],
+      [3, 3],
+    ] as const) {
+      dsl.forceShutdownAfter(val);
+      expect(dsl.options.forceShutdownAfter).toBe(seconds);
+    }
+    expect(() => dsl.forceShutdownAfter("soon")).toThrow('invalid value for Float(): "soon"');
+  });
+
   it("records persistent_timeout as an integer number of seconds", () => {
     const dsl = new DSL();
     expect(dsl.options.persistentTimeout).toBeUndefined();

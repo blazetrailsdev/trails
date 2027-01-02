@@ -29,6 +29,10 @@ await Node.run(
       await new Promise((resolve) => setTimeout(resolve, 1000));
       return [200, {}, ["finished"]];
     }
+    if (rackEnv.PATH_INFO === "/never") {
+      ProbePlugin.launcher.logWriter.log("never");
+      await new Promise(() => {});
+    }
     if (rackEnv.PATH_INFO === "/late") {
       ProbePlugin.launcher.logWriter.log("late");
       await new Promise((resolve) => setTimeout(resolve, 500));

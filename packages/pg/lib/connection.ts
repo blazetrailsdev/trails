@@ -920,6 +920,8 @@ export class Connection {
     client.on?.("error", () => {});
     engine!.listen(this, conn);
     this.client = conn;
+    this.parameterStatuses = {};
+    this.sversion = 0;
   }
 
   connectPoll(): number {
@@ -1587,7 +1589,7 @@ export class Connection {
 function escapeString(this: Connection | typeof Connection, string: string): string {
   const std =
     this instanceof Connection
-      ? this.parameterStatuses["standard_conforming_strings"] !== "off"
+      ? this.parameterStatuses["standard_conforming_strings"] === "on"
       : false;
   let result = "";
   for (const c of stringValue(string)) {
@@ -1600,7 +1602,7 @@ function escapeString(this: Connection | typeof Connection, string: string): str
 function escapeBytea(this: Connection | typeof Connection, str: Uint8Array | string): string {
   const from = typeof str === "string" ? Buffer.from(str, "binary") : Buffer.from(str);
   if (this instanceof Connection) {
-    const std = this.parameterStatuses["standard_conforming_strings"] !== "off";
+    const std = this.parameterStatuses["standard_conforming_strings"] === "on";
     return `${std ? "" : "\\"}\\x${from.toString("hex")}`;
   }
   let to = "";

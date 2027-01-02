@@ -1,4 +1,5 @@
 import { File } from "@blazetrails/ruby-compat/file";
+import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { getOs } from "@blazetrails/ruby-compat/os-adapter";
@@ -17,16 +18,24 @@ export interface DSLOptions extends ClusterOptions {
   environment?: string;
   /** @noRailsEquivalent PERMANENT */
   persistentTimeout?: number;
+  /** @noRailsEquivalent PERMANENT */
+  firstDataTimeout?: number;
+  /** @noRailsEquivalent PERMANENT */
+  forceShutdownAfter?: number;
 }
 
 /** @noRailsEquivalent PERMANENT */
 export const DEFAULTS = Object.freeze({
   autoTrimTime: 30,
+  firstDataTimeout: 30,
+  forceShutdownAfter: -1,
   maxThreads: 5,
   minThreads: 0,
   persistentTimeout: 65,
+  reapingTime: 1,
   workerBootTimeout: 60,
   workerCheckInterval: 5,
+  workerShutdownTimeout: 30,
   workerTimeout: 60,
 });
 
@@ -103,6 +112,11 @@ export class DSL {
   }
 
   /** @noRailsEquivalent PERMANENT */
+  firstDataTimeout(seconds: number | string): void {
+    this.options.firstDataTimeout = Number(kernelInteger(seconds));
+  }
+
+  /** @noRailsEquivalent PERMANENT */
   pidfile(path: string): void {
     this.options.pidfile = String(path);
   }
@@ -110,6 +124,12 @@ export class DSL {
   /** @noRailsEquivalent PERMANENT */
   environment(environment: string): void {
     this.options.environment = environment;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  forceShutdownAfter(val: number | string = ":forever"): void {
+    const i = val === ":forever" ? -1 : val === ":immediately" ? 0 : kernelFloat(val);
+    this.options.forceShutdownAfter = i;
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -137,6 +157,11 @@ export class DSL {
   /** @noRailsEquivalent PERMANENT */
   workerBootTimeout(timeout: number | string): void {
     this.options.workerBootTimeout = Number(kernelInteger(timeout));
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  workerShutdownTimeout(timeout: number | string): void {
+    this.options.workerShutdownTimeout = Number(kernelInteger(timeout));
   }
 
   /** @noRailsEquivalent PERMANENT */

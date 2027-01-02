@@ -38,6 +38,8 @@ const CLOSED =
   "\tThis probably means the server terminated abnormally\n" +
   "\tbefore or while processing the request.\n";
 const RESET = Buffer.from("reset");
+const CLOSE_NOTIFY = Buffer.from("close_notify");
+const EOF = Buffer.from("eof");
 const status = (statuses: Record<string, string>) =>
   Buffer.concat([
     authentication(0),
@@ -100,10 +102,14 @@ async function serve(
       received.push(data.toString("latin1"));
       if (answer === null || data[0] !== "Q".charCodeAt(0)) return;
       if (answer === RESET) raw.resetAndDestroy();
+      else if (answer === CLOSE_NOTIFY) socket.end();
+      else if (answer === EOF) raw.destroySoon();
       else socket.write(answer);
     });
     if (reply === null) return;
     if (reply === RESET) return void socket.resetAndDestroy();
+    if (reply === CLOSE_NOTIFY) return void socket.end();
+    if (reply === EOF) return raw.destroySoon();
     if (reply[0] === "E".charCodeAt(0)) socket.end(reply);
     else socket.write(reply);
   };
@@ -366,6 +372,26 @@ describe("PG::ConnectionBad from a failed connect", () => {
     const error = await failure({ hostaddr: "127.0.0.1", port, sslmode: "require" });
     expect(error.message).toBe(at("127.0.0.1", port) + CLOSED + CLOSED);
   });
+
+  it.each([
+    [CLOSE_NOTIFY, "TLSv1.3", "SSL connection has been closed unexpectedly\n"],
+    [CLOSE_NOTIFY, "TLSv1.2", "SSL connection has been closed unexpectedly\n"],
+    [EOF, "TLSv1.3", "SSL error: unexpected eof while reading\n"],
+    [EOF, "TLSv1.2", "SSL error: unexpected eof while reading\n"],
+  ] as const)(
+    "reports a TLS session closed with %s in %s as libpq does",
+    async (how, maxVersion, why) => {
+      const options = { hostaddr: "127.0.0.1", sslmode: "require" };
+      const started = await serve(how, { offersTls: true, maxVersion });
+      expect((await failure({ ...options, port: started.port })).message).toBe(
+        at("127.0.0.1", started.port) + why,
+      );
+      const { port } = await serve(TRUST, { offersTls: true, maxVersion, answer: how });
+      expect((await failure({ ...options, port, targetSessionAttrs: "read-write" })).message).toBe(
+        at("127.0.0.1", port) + why,
+      );
+    },
+  );
 
   it("reports an invalid port and tries the next host", async () => {
     const options = { hostaddr: "127.0.0.1,127.0.0.2" };
@@ -837,25 +863,63 @@ describe("PG::Connection target_session_attrs and load_balance_hosts", () => {
   it("stops at a server that is lost while it is asked, and passes over one that refuses", async () => {
     const targetSessionAttrs = "read-write";
     const good = await serve(PRIMARY);
-    const fatal = message("E", "SFATAL\0VFATAL\0C57P01\0Mbye\0\0");
-    for (const answer of [RESET, fatal]) {
-      const { port } = await serve(TRUST, { answer });
-      const error = await failure({ ...two, port: `${port},${good.port}`, targetSessionAttrs });
-      expect(error.message).toBe(at("127.0.0.1", port) + CLOSED);
-    }
+    const reset = await serve(TRUST, { answer: RESET });
+    expect(
+      (await failure({ ...two, port: `${reset.port},${good.port}`, targetSessionAttrs })).message,
+    ).toBe(at("127.0.0.1", reset.port) + CLOSED);
     const { port } = await serve(TRUST, { answer: RESET, offersTls: true });
     expect(
       (await failure({ ...options, sslmode: "require", port, targetSessionAttrs })).message,
     ).toBe(at("127.0.0.1", port) + CLOSED + CLOSED);
 
     const no = Buffer.concat([message("E", "SERROR\0VERROR\0C42601\0Mno\0\0"), message("Z", "I")]);
-    const refusing = await serve(TRUST, { answer: no });
-    expect(
-      await portOf({ ...two, port: `${refusing.port},${good.port}`, targetSessionAttrs }),
-    ).toBe(good.port);
-    expect((await failure({ ...options, port: refusing.port, targetSessionAttrs })).message).toBe(
-      `${at("127.0.0.1", refusing.port)}ERROR:  no\n"SHOW transaction_read_only" failed\n`,
+    for (const [answer, why] of [
+      [no, "ERROR:  no"],
+      [fatal("57P01", "Mbye"), "FATAL:  bye"],
+    ] as const) {
+      const refusing = await serve(TRUST, { answer });
+      expect(
+        await portOf({ ...two, port: `${refusing.port},${good.port}`, targetSessionAttrs }),
+      ).toBe(good.port);
+      expect((await failure({ ...options, port: refusing.port, targetSessionAttrs })).message).toBe(
+        `${at("127.0.0.1", refusing.port)}${why}\n"SHOW transaction_read_only" failed\n`,
+      );
+    }
+  });
+
+  it("holds only the parameters the server it kept reported", async () => {
+    const standby = await serve(
+      status({
+        in_hot_standby: "on",
+        default_transaction_read_only: "off",
+        server_version: "9.6.1",
+        standard_conforming_strings: "on",
+      }),
     );
+    const primary = await serve(PRIMARY);
+    const conn = await PG.Connection.connectStart({
+      ...two,
+      port: `${standby.port},${primary.port}`,
+      user: "u",
+      dbname: "d",
+      targetSessionAttrs: "read-write",
+    });
+    const first = conn.client.connection!;
+    await expect.poll(() => conn.connectPoll()).toBe(PG.PGRES_POLLING_OK);
+    const reported = { in_hot_standby: "off", default_transaction_read_only: "off" };
+    expect([conn.parameterStatuses, conn.sversion]).toEqual([reported, 0]);
+    expect(conn.escapeString("\\")).toBe("\\\\");
+    expect(conn.escapeBytea("a")).toBe("\\\\x61");
+
+    first.emit("parameterStatus", { parameterName: "server_version", parameterValue: "9.6.1" });
+    first.emit("readyForQuery", { status: "T" });
+    expect([conn.parameterStatuses, conn.sversion, conn.readyForQuery]).toEqual([reported, 0, "I"]);
+
+    conn.parameterStatuses["only_first"] = "x";
+    conn.sversion = 90601;
+    await conn.reset();
+    expect([conn.parameterStatuses, conn.sversion]).toEqual([reported, 0]);
+    await conn.finish();
   });
 
   it("does not hear the connection it passed over once it has another", async () => {

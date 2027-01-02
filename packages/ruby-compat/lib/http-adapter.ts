@@ -13,6 +13,7 @@ export interface HttpRequest {
   on(event: "close", listener: () => void): unknown;
   once(event: "end" | "error", listener: (error: Error) => void): unknown;
   removeListener(event: "data", listener: (chunk: Uint8Array) => void): unknown;
+  setTimeout?(msecs: number, callback?: () => void): unknown;
   destroy(): unknown;
   readonly destroyed?: boolean | undefined;
   readonly readableEnded?: boolean | undefined;
@@ -37,6 +38,7 @@ export interface HttpSocket {
   readonly writableLength: number;
   readonly writableHighWaterMark: number;
   readonly errored?: Error | null | undefined;
+  readonly bytesRead?: number;
   write(chunk: string | Uint8Array): unknown;
   end(chunk?: string | Uint8Array): unknown;
   destroy(): unknown;
@@ -50,6 +52,7 @@ export interface HttpSocket {
   removeListener(event: "data", listener: (chunk: Uint8Array) => void): unknown;
   removeListener(event: "close" | "end" | "drain", listener: () => void): unknown;
   removeListener(event: "error", listener: (error: Error) => void): unknown;
+  setTimeout?(timeout: number, callback?: () => void): unknown;
   setNoDelay?(noDelay: boolean): unknown;
   setKeepAlive?(options: {
     enable: boolean;
