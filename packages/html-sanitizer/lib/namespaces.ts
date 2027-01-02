@@ -1,5 +1,6 @@
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type {
+  Concern,
   HTML4FullSanitizer,
   HTML4LinkSanitizer,
   HTML4SafeListSanitizer,
@@ -20,6 +21,7 @@ export interface VendorMethods {
 export const HTML = { name: "Trails::HTML" } as {
   name: string;
   Sanitizer: typeof Sanitizer;
+  Concern: typeof Concern;
   FullSanitizer: typeof HTML4FullSanitizer;
   LinkSanitizer: typeof HTML4LinkSanitizer;
   SafeListSanitizer: typeof HTML4SafeListSanitizer;

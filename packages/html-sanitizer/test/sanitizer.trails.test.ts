@@ -1,5 +1,6 @@
 import "./test-helper.js";
 import { describe, expect, test } from "vitest";
+import { isModuleIncluded } from "@blazetrails/ruby-compat/include";
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { HTML, HTML4, HTML5 } from "../lib/index.js";
 
@@ -70,5 +71,32 @@ describe("U+00A0 serialization", () => {
     expect(new HTML5.SafeListSanitizer().sanitize(input)).toBe(expected);
     expect(new HTML5.LinkSanitizer().sanitize(input)).toBe(expected);
     expect(new HTML5.FullSanitizer().sanitize(input)).toBe("a&nbsp;b&nbsp;c");
+  });
+});
+
+describe("HTML::Concern", () => {
+  const { ComposedSanitize, Parser, Scrubber, Serializer } = HTML.Concern;
+
+  test.each([
+    [HTML4.FullSanitizer, Parser.HTML4, Scrubber.Full],
+    [HTML4.LinkSanitizer, Parser.HTML4, Scrubber.Link],
+    [HTML4.SafeListSanitizer, Parser.HTML4, Scrubber.SafeList],
+    [HTML5.FullSanitizer, Parser.HTML5, Scrubber.Full],
+    [HTML5.LinkSanitizer, Parser.HTML5, Scrubber.Link],
+    [HTML5.SafeListSanitizer, Parser.HTML5, Scrubber.SafeList],
+  ])("composes %o", (klass, parser, scrubber) => {
+    for (const concern of [ComposedSanitize, parser, scrubber, Serializer.UTF8Encode]) {
+      expect(isModuleIncluded(klass, concern)).toBe(true);
+    }
+  });
+
+  test("SafeList gives each class its own copy of the defaults", () => {
+    const { DEFAULT_ALLOWED_TAGS, DEFAULT_ALLOWED_ATTRIBUTES } = Scrubber.SafeList;
+    for (const klass of [HTML4.SafeListSanitizer, HTML5.SafeListSanitizer]) {
+      expect(klass.allowedTags).toEqual(DEFAULT_ALLOWED_TAGS);
+      expect(klass.allowedTags).not.toBe(DEFAULT_ALLOWED_TAGS);
+      expect(klass.allowedAttributes).toEqual(DEFAULT_ALLOWED_ATTRIBUTES);
+    }
+    expect(HTML4.SafeListSanitizer.allowedTags).not.toBe(HTML5.SafeListSanitizer.allowedTags);
   });
 });

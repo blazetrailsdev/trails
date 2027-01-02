@@ -1003,9 +1003,12 @@ export async function collectClassPaths(only?: string): Promise<Map<string, Clas
             namespaced.test(await read(entry.file)) &&
             nested.every((p) => p !== null && p.includes("."))
           ) {
-            ambiguous
-              .get(key)!
-              .forEach((fqn, i) => entries.push({ ...entry, fqn, tsName: nested[i]!, ...placed }));
+            // A sibling of the same short name outside the namespace block
+            // (`Rails::HTML4` beside `Concern::Parser::HTML4`) is not its object.
+            ambiguous.get(key)!.forEach((fqn, i) => {
+              if (!fqn.endsWith(`::${nested[i]!.replaceAll(".", "::")}`)) return;
+              entries.push({ ...entry, fqn, tsName: nested[i]!, ...placed });
+            });
             continue;
           }
           ambiguousUnseated.add(`${dir}/${entry.file}::${entry.tsName}`);
