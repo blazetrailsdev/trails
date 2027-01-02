@@ -1,23 +1,37 @@
 import type { Middleware } from "@blazetrails/actionpack";
 import { Dependencies, Logger, Notifications } from "@blazetrails/activesupport";
+import { Time } from "@blazetrails/date";
 import { CONTENT_TYPE, MockRequest, type RackEnv, type RackResponse } from "@blazetrails/rack";
+import { Session } from "@blazetrails/rack-test";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { rbObjDig } from "@blazetrails/ruby-compat/hash";
 import { constSet } from "@blazetrails/ruby-compat/include";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { rbInspect, rbProcCall, TopLevel } from "@blazetrails/ruby-compat/object";
 import { env as ENV, setEnv, stdout } from "@blazetrails/ruby-compat/process-adapter";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { stringToSym } from "@blazetrails/ruby-compat/symbol";
+import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { Application, Trails } from "@blazetrails/trailties";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Adapter } from "../../lib/adapter.js";
 import type { ActorLimit } from "../../lib/adapters/actor-limit.js";
+import type { DualWrite } from "../../lib/adapters/dual-write.js";
 import type { Strict } from "../../lib/adapters/strict.js";
+import { DSL as CloudDSL } from "../../lib/cloud/dsl.js";
+import { Telemetry } from "../../lib/cloud/telemetry.js";
+import { Cloud } from "../../lib/cloud.js";
+import { DSL } from "../../lib/dsl.js";
 import "../../lib/engine.js";
 import type { FlipperOptions } from "../../lib/engine.js";
 import { Flipper as FlipperModule } from "../../lib/flipper.js";
-import type { NamedConfiguration } from "../../lib/named-configuration.js";
+import type { NamedCloudOptions, NamedConfiguration } from "../../lib/named-configuration.js";
 import type { NamedProxy } from "../../lib/named-proxy.js";
 import { TestHelp } from "../../lib/test-help.js";
 import { silence } from "../support/spec-helpers.js";
+import { stubRequest } from "../support/webmock.js";
 
 const Flipper = FlipperModule as typeof FlipperModule & { crossApp: NamedProxy };
 
@@ -30,9 +44,8 @@ function configStrict(
   config: () => FlipperOptions,
   subject: () => Promise<unknown>,
   initializer: (block: () => unknown) => void,
+  adapter = () => wrapped<Strict>(Flipper.adapter),
 ): void {
-  const adapter = () => wrapped<Strict>(Flipper.adapter);
-
   it("can set strict=true from ENV", async () => {
     setEnv("FLIPPER_STRICT", "true");
     await subject();
@@ -121,6 +134,7 @@ describe("Flipper::Engine", () => {
   }
 
   beforeEach(() => {
+    stubRequest("GET", /flippercloud\.io/, { body: "{}" });
     _application = null;
     savedEnv = { ...ENV };
     trailsEnv = Trails.env.toString();
@@ -165,6 +179,19 @@ describe("Flipper::Engine", () => {
     initializer(() =>
       Flipper.configure((flipperConfig) => flipperConfig.named("cross_app", block)),
     );
+
+  const webhookBody = () =>
+    JSON.stringify({
+      environment_id: 1,
+      webhook_id: 1,
+      delivery_id: SecureRandom.uuid(),
+      action: "sync",
+    });
+
+  const post = async (path: string, body?: string, env?: Record<string, string>) =>
+    await new Session(application().routes()).post(path, body, env);
+
+  const SYNC = /features\?exclude_gate_names=true&_cb=\d+/;
 
   describe("cloudless", () => {
     configStrict(config, subject, initializer);
@@ -387,6 +414,199 @@ describe("Flipper::Engine", () => {
       );
     });
 
+    it("boots test apps with named Cloud configured and no credentials", async () => {
+      Trails.env = "test";
+      configureCrossApp((named) => {
+        named.cloud({ path: "_cross_app" });
+      });
+
+      await expect(subject()).resolves.not.toThrow();
+      expect(Flipper.crossApp.instance).toBeInstanceOf(DSL);
+      expect(await Flipper.crossApp.isEnabled("chat")).toBe(false);
+    });
+
+    describe("with named Cloud", () => {
+      const webhookPathsMustBeUnique = new Flipper.InvalidConfigurationValue(
+        "Flipper Cloud webhook paths must be unique",
+      );
+      let namedCloudOptions: NamedCloudOptions;
+
+      async function postWebhook(path: string) {
+        const requestBody = webhookBody();
+        const timestamp = Time.now();
+        const signature = new Cloud.MessageVerifier({ secret: "named-secret" }).generate(
+          requestBody,
+          timestamp,
+        );
+        return await post(path, requestBody, {
+          HTTP_FLIPPER_CLOUD_SIGNATURE: new Cloud.MessageVerifier({
+            secret: "header-secret",
+          }).header(signature, timestamp),
+        });
+      }
+
+      const stubNamedSync = () =>
+        stubRequest("GET", SYNC, {
+          with: { headers: { "flipper-cloud-token": "named-token" } },
+          body: JSON.stringify({ features: {} }),
+        });
+
+      function setDefaultCloudEnv(): void {
+        setEnv("FLIPPER_CLOUD_TOKEN", "default-token");
+        setEnv("FLIPPER_CLOUD_SYNC_SECRET", "default-secret");
+      }
+
+      beforeEach(() => {
+        namedCloudOptions = { path: "_cross_app" };
+        setEnv("FLIPPER_CLOUD_CROSS_APP_TOKEN", "named-token");
+        setEnv("FLIPPER_CLOUD_CROSS_APP_SYNC_SECRET", "named-secret");
+        configureCrossApp((named) => {
+          named.cloud(namedCloudOptions);
+          named.register("cross_app_group", () => true);
+        });
+      });
+
+      it("mounts a separate webhook using the named credentials and groups", async () => {
+        await silence(() => application().initializeBang());
+        const stub = stubNamedSync();
+
+        const lastResponse = await postWebhook("/_cross_app");
+
+        expect(lastResponse.status).toEqual(200);
+        expect(JSON.parse(lastResponse.body)).toEqual({ groups: [{ name: "cross_app_group" }] });
+        expect(stub).toHaveBeenCalledTimes(1);
+        expect(Flipper.instance).toBeInstanceOf(DSL);
+        expect(Flipper.crossApp.instance).toBeInstanceOf(CloudDSL);
+      });
+
+      describe("when nested under the default Cloud path", () => {
+        beforeEach(() => {
+          namedCloudOptions = { path: "_flipper/cross_app" };
+          setDefaultCloudEnv();
+        });
+
+        it("routes the more specific named webhook first", async () => {
+          await silence(() => application().initializeBang());
+          const stub = stubNamedSync();
+
+          const lastResponse = await postWebhook("/_flipper/cross_app");
+
+          expect(lastResponse.status).toEqual(200);
+          expect(stub).toHaveBeenCalledTimes(1);
+        });
+      });
+
+      describe("when the path matches the default", () => {
+        beforeEach(() => {
+          namedCloudOptions = { path: "/_flipper/" };
+        });
+
+        it("normalizes paths before checking uniqueness", async () => {
+          setDefaultCloudEnv();
+
+          await expect(silence(() => application().initializeBang())).rejects.toThrow(
+            webhookPathsMustBeUnique,
+          );
+        });
+      });
+
+      describe("when the path matches the default webhook alias", () => {
+        beforeEach(() => {
+          namedCloudOptions = { path: "_flipper/webhooks" };
+        });
+
+        it("rejects the effective endpoint collision", async () => {
+          setDefaultCloudEnv();
+
+          await expect(silence(() => application().initializeBang())).rejects.toThrow(
+            webhookPathsMustBeUnique,
+          );
+        });
+      });
+
+      describe("with an empty sync secret", () => {
+        beforeEach(() => {
+          setEnv("FLIPPER_CLOUD_CROSS_APP_SYNC_SECRET", "");
+        });
+
+        it("does not mount a webhook", async () => {
+          await silence(() => application().initializeBang());
+
+          expect((await postWebhook("/_cross_app")).status).toEqual(404);
+        });
+      });
+
+      describe("without the named token", () => {
+        beforeEach(() => {
+          setEnv("FLIPPER_CLOUD_CROSS_APP_TOKEN", null);
+        });
+
+        it("boots, mounts no named webhook and uses the named adapter", async () => {
+          await expect(silence(() => application().initializeBang())).resolves.not.toThrow();
+
+          expect((await postWebhook("/_cross_app")).status).toEqual(404);
+          await expect(() => void Flipper.crossApp.instance).toOutput(/CROSS_APP_TOKEN/, "stderr");
+          expect(Flipper.crossApp.instance).toBeInstanceOf(DSL);
+        });
+      });
+
+      describe("with a false sync secret", () => {
+        beforeEach(() => {
+          namedCloudOptions = { path: "_cross_app", syncSecret: false };
+        });
+
+        it("does not mount a webhook", async () => {
+          await silence(() => application().initializeBang());
+
+          expect((await postWebhook("/_cross_app")).status).toEqual(404);
+        });
+      });
+    });
+
+    it("rejects effective webhook endpoint collisions between named instances", async () => {
+      initializer(() =>
+        Flipper.configure((flipperConfig) => {
+          flipperConfig.named("people", (named) => {
+            named.cloud({ token: "people-token", syncSecret: "people-secret", path: "_shared" });
+          });
+          flipperConfig.named("services", (named) => {
+            named.cloud({
+              token: "services-token",
+              syncSecret: "services-secret",
+              path: "_shared/webhooks",
+            });
+          });
+        }),
+      );
+
+      await expect(silence(() => application().initializeBang())).rejects.toThrow(
+        new Flipper.InvalidConfigurationValue("Flipper Cloud webhook paths must be unique"),
+      );
+    });
+
+    it("loads named Cloud credentials from the matching Trails credential scope", async () => {
+      const credentials = {
+        flipper: {
+          cross_app: {
+            cloud_token: "credentials-token",
+            cloud_sync_secret: "credentials-secret",
+          },
+        },
+      };
+      vi.spyOn(application(), "credentials").mockResolvedValue({
+        dig: (...keys: [string, ...string[]]) => rbObjDig(credentials, ...keys),
+      } as never);
+      configureCrossApp((named) => {
+        named.cloud();
+      });
+
+      await silence(() => application().initializeBang());
+      const cloud = (Flipper.crossApp.instance as unknown as CloudDSL).cloudConfiguration;
+
+      expect(cloud.token).toEqual("credentials-token");
+      expect(cloud.syncSecret).toEqual("credentials-secret");
+    });
+
     describe("test_help", () => {
       const require = vi.fn(() => ({ TestHelp }));
 
@@ -432,6 +652,121 @@ describe("Flipper::Engine", () => {
         await subject();
         expect(require).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe("with cloud", () => {
+    beforeEach(() => {
+      setEnv("FLIPPER_CLOUD_TOKEN", "test-token");
+    });
+
+    configStrict(config, subject, initializer, () => {
+      const dualWrite = wrapped<DualWrite & Adapter>(Flipper.adapter);
+      return wrapped<Strict>(dualWrite.local);
+    });
+
+    it("initializes cloud configuration", async () => {
+      await silence(() => application().initializeBang());
+
+      const instance = Flipper.instance as unknown as CloudDSL;
+      expect(instance).toBeInstanceOf(CloudDSL);
+      expect(instance.instrumenter).toBeInstanceOf(Telemetry.Instrumenter);
+      expect(
+        (instance.instrumenter as InstanceType<typeof Telemetry.Instrumenter>).instrumenter,
+      ).toBe(Notifications);
+      expect(instance.cloudConfiguration.isMemoryReads()).toBe(true);
+      expect(instance.isPreload()).toBe(false);
+    });
+
+    describe("with CLOUD_SYNC_SECRET", () => {
+      beforeEach(() => {
+        setEnv("FLIPPER_CLOUD_SYNC_SECRET", "test-secret");
+      });
+
+      it("configures webhook app and uses cache busting", async () => {
+        await silence(() => application().initializeBang());
+
+        const stub = stubRequest("GET", SYNC, {
+          with: { headers: { "flipper-cloud-token": ENV["FLIPPER_CLOUD_TOKEN"]! } },
+          body: JSON.stringify({ features: {} }),
+        });
+
+        const requestBody = webhookBody();
+        const timestamp = Time.now();
+        const signature = new Cloud.MessageVerifier({
+          secret: ENV["FLIPPER_CLOUD_SYNC_SECRET"]!,
+        }).generate(requestBody, timestamp);
+        const lastResponse = await post("/_flipper", requestBody, {
+          HTTP_FLIPPER_CLOUD_SIGNATURE: Cloud.MessageVerifier.header(signature, timestamp),
+        });
+
+        expect(lastResponse.status).toEqual(200);
+        expect(stub).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe("without CLOUD_SYNC_SECRET", () => {
+      it("does not configure webhook app", async () => {
+        await silence(() => application().initializeBang());
+
+        expect((await post("/_flipper")).status).toEqual(404);
+      });
+    });
+
+    describe("with empty CLOUD_SYNC_SECRET", () => {
+      beforeEach(() => {
+        setEnv("FLIPPER_CLOUD_SYNC_SECRET", "");
+      });
+
+      it("does not configure webhook app", async () => {
+        await silence(() => application().initializeBang());
+
+        expect((await post("/_flipper")).status).toEqual(404);
+      });
+    });
+
+    describe("without FLIPPER_CLOUD_TOKEN", () => {
+      it("gracefully skips configuring webhook app", async () => {
+        setEnv("FLIPPER_CLOUD_TOKEN", null);
+        await silence(() => application().initializeBang());
+        expect(Flipper.instance).toBeInstanceOf(DSL);
+
+        expect((await post("/_flipper")).status).toEqual(404);
+      });
+    });
+  });
+
+  describe("with cloud secrets in Trails.credentials", () => {
+    beforeEach(async () => {
+      const dir = Dir.mktmpdir();
+      const masterKey = ENV["TRAILS_MASTER_KEY"] ?? null;
+      setEnv("TRAILS_MASTER_KEY", "a".repeat(32));
+
+      const { credentials } = application().config;
+      credentials.contentPath = new Pathname(dir).join("credentials.yml.enc");
+      const encrypted = await application().encrypted(credentials.contentPath, {
+        keyPath: credentials.keyPath,
+      });
+      await encrypted.write(
+        YAML.dump({
+          flipper: {
+            cloud_token: "credentials-token",
+            cloud_sync_secret: "credentials-secret",
+          },
+        }),
+      );
+
+      return async () => {
+        setEnv("TRAILS_MASTER_KEY", masterKey);
+        await FileUtils.rmRfAsync(dir);
+      };
+    });
+
+    it("enables cloud", async () => {
+      await silence(() => application().initializeBang());
+      expect(ENV["FLIPPER_CLOUD_TOKEN"]).toEqual("credentials-token");
+      expect(ENV["FLIPPER_CLOUD_SYNC_SECRET"]).toEqual("credentials-secret");
+      expect(Flipper.instance).toBeInstanceOf(CloudDSL);
     });
   });
 

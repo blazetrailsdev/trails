@@ -305,7 +305,7 @@ export class Parser {
     return Tempfile.new(["RackMultipart", extension]);
   };
   /** @internal */ state: State = "FAST_FORWARD";
-  private queryParser: QueryParser;
+  private queryParser: Pick<QueryParser, "makeParams" | "normalizeParams">;
   private params: ReturnType<QueryParser["makeParams"]>;
   private bufsize: number;
   private mimeIndex = 0;
@@ -345,7 +345,7 @@ export class Parser {
     contentType: string | null | undefined,
     tmpfile: ((filename: string, contentType: string) => any) | null,
     bufsize: number,
-    qp: QueryParser,
+    qp: Pick<QueryParser, "makeParams" | "normalizeParams">,
   ): MultipartInfo {
     if (contentLength === 0) return EMPTY;
     const boundary = Parser.parseBoundary(contentType);
@@ -375,7 +375,7 @@ export class Parser {
     boundary: string,
     tempfile: ((filename: string, contentType: string) => any) | null,
     bufsize: number,
-    queryParser: QueryParser,
+    queryParser: Pick<QueryParser, "makeParams" | "normalizeParams">,
   ) {
     this.queryParser = queryParser;
     this.params = queryParser.makeParams();

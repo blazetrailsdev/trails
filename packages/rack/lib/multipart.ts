@@ -47,7 +47,7 @@ include(MissingInputError, BadRequest);
 
 export function parseMultipart(
   env: Record<string, any>,
-  params: QueryParser = defaultQueryParser(),
+  params: Pick<QueryParser, "makeParams" | "normalizeParams"> = defaultQueryParser(),
 ): Record<string, any> | null {
   const io = env[RACK_INPUT];
   if (io == null || io === false) {
