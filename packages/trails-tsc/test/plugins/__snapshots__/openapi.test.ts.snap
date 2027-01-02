@@ -59,6 +59,117 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         ],
         "type": "object",
       },
+      "Box": {
+        "properties": {
+          "value": {
+            "$ref": "#/components/schemas/Local",
+          },
+        },
+        "required": [
+          "value",
+        ],
+        "type": "object",
+      },
+      "Box_07a95c5c": {
+        "properties": {
+          "value": {
+            "properties": {
+              "a": {
+                "type": "number",
+              },
+              "count": {
+                "type": "number",
+              },
+            },
+            "required": [
+              "a",
+              "count",
+            ],
+            "type": "object",
+          },
+        },
+        "required": [
+          "value",
+        ],
+        "type": "object",
+      },
+      "Box_636dba2c": {
+        "properties": {
+          "value": {
+            "enum": [
+              1,
+              2,
+            ],
+            "type": "number",
+          },
+        },
+        "required": [
+          "value",
+        ],
+        "type": "object",
+      },
+      "Box_69840eec": {
+        "properties": {
+          "value": {
+            "properties": {
+              "local": {
+                "$ref": "#/components/schemas/Local",
+              },
+              "record": {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/Local",
+                },
+                "type": "object",
+              },
+            },
+            "required": [
+              "local",
+              "record",
+            ],
+            "type": "object",
+          },
+        },
+        "required": [
+          "value",
+        ],
+        "type": "object",
+      },
+      "Box_dc42e1f7": {
+        "properties": {
+          "value": {
+            "items": {
+              "$ref": "#/components/schemas/Local",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "value",
+        ],
+        "type": "object",
+      },
+      "Box_eaef5f10": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean",
+              },
+              {
+                "const": "draft",
+                "type": "string",
+              },
+              {
+                "type": "null",
+              },
+            ],
+          },
+        },
+        "required": [
+          "value",
+        ],
+        "type": "object",
+      },
       "Comment": {
         "properties": {
           "author": {
@@ -74,6 +185,31 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         ],
         "type": "object",
       },
+      "Deep": {
+        "properties": {
+          "z": {
+            "type": "number",
+          },
+        },
+        "required": [
+          "z",
+        ],
+        "type": "object",
+      },
+      "Dictionary": {
+        "additionalProperties": {
+          "properties": {
+            "url": {
+              "type": "string",
+            },
+          },
+          "required": [
+            "url",
+          ],
+          "type": "object",
+        },
+        "type": "object",
+      },
       "Feed": {
         "properties": {
           "titles": {
@@ -85,6 +221,102 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
         "required": [
           "titles",
+        ],
+        "type": "object",
+      },
+      "Foreign": {
+        "properties": {
+          "at": {
+            "type": "string",
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind",
+          },
+        },
+        "required": [
+          "at",
+          "kind",
+        ],
+        "type": "object",
+      },
+      "Hidden": {
+        "properties": {
+          "h": {
+            "type": "number",
+          },
+        },
+        "required": [
+          "h",
+        ],
+        "type": "object",
+      },
+      "Inner": {
+        "properties": {
+          "at": {
+            "type": "string",
+          },
+          "deep": {
+            "$ref": "#/components/schemas/Deep",
+          },
+          "hidden": {
+            "$ref": "#/components/schemas/Hidden",
+          },
+        },
+        "required": [
+          "at",
+          "deep",
+          "hidden",
+        ],
+        "type": "object",
+      },
+      "Kind": {
+        "properties": {
+          "a": {
+            "type": "number",
+          },
+        },
+        "required": [
+          "a",
+        ],
+        "type": "object",
+      },
+      "Leaf": {
+        "properties": {
+          "name": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+        ],
+        "type": "object",
+      },
+      "Local": {
+        "properties": {
+          "a": {
+            "type": "number",
+          },
+        },
+        "required": [
+          "a",
+        ],
+        "type": "object",
+      },
+      "Plain": {
+        "properties": {
+          "child": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Leaf",
+              },
+              {
+                "$ref": "#/components/schemas/Plain",
+              },
+            ],
+          },
+        },
+        "required": [
+          "child",
         ],
         "type": "object",
       },
@@ -152,6 +384,89 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
         "required": [
           "id",
+        ],
+        "type": "object",
+      },
+      "Preview": {
+        "properties": {
+          "at": {
+            "type": "string",
+          },
+          "link": {
+            "properties": {
+              "at": {
+                "type": "string",
+              },
+              "url": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "url",
+              "at",
+            ],
+            "type": "object",
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Preview",
+              },
+              {
+                "type": "null",
+              },
+            ],
+          },
+        },
+        "required": [
+          "at",
+          "link",
+          "parent",
+        ],
+        "type": "object",
+      },
+      "Row": {
+        "properties": {
+          "at": {
+            "type": "string",
+          },
+          "link": {
+            "properties": {
+              "url": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "url",
+            ],
+            "type": "object",
+          },
+        },
+        "required": [
+          "at",
+          "link",
+        ],
+        "type": "object",
+      },
+      "Timed": {
+        "properties": {
+          "at": {
+            "type": "string",
+          },
+          "child": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timed",
+              },
+              {
+                "$ref": "#/components/schemas/Leaf",
+              },
+            ],
+          },
+        },
+        "required": [
+          "at",
+          "child",
         ],
         "type": "object",
       },
@@ -1752,6 +2067,1079 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
               },
             },
             "description": "423",
+          },
+        },
+      },
+    },
+    "/renders/flag": {
+      "get": {
+        "operationId": "renders#flag",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/renders/indexed": {
+      "get": {
+        "operationId": "renders#indexed",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/renders/kept": {
+      "get": {
+        "operationId": "renders#kept",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "count": {
+                      "type": "number",
+                    },
+                  },
+                  "required": [
+                    "count",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/renders/link": {
+      "get": {
+        "operationId": "renders#link",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "at": {
+                      "type": "string",
+                    },
+                    "url": {
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "url",
+                    "at",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/renders/links": {
+      "get": {
+        "operationId": "renders#links",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "links": {
+                      "items": {
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                          },
+                          "url": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "url",
+                          "at",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                  },
+                  "required": [
+                    "links",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/renders/metadata": {
+      "get": {
+        "operationId": "renders#metadata",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/renders/missing": {
+      "get": {
+        "operationId": "renders#missing",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/renders/mixed": {
+      "get": {
+        "operationId": "renders#mixed",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "count": {
+                      "type": "number",
+                    },
+                  },
+                  "required": [
+                    "count",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/renders/nested": {
+      "get": {
+        "operationId": "renders#nested",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/renders/nullable": {
+      "get": {
+        "operationId": "renders#nullable",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/renders/opaque": {
+      "get": {
+        "operationId": "renders#opaque",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/renders/opengraph": {
+      "get": {
+        "operationId": "renders#opengraph",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "title": {
+                      "type": [
+                        "string",
+                        "null",
+                      ],
+                    },
+                  },
+                  "required": [
+                    "title",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/renders/optional": {
+      "get": {
+        "operationId": "renders#optional",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "count": {
+                      "type": "number",
+                    },
+                  },
+                  "required": [
+                    "count",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/renders/preview": {
+      "get": {
+        "operationId": "renders#preview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/renders/text": {
+      "get": {
+        "operationId": "renders#text",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/renders/times": {
+      "get": {
+        "operationId": "renders#times",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "at": {
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "at",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/renders/unfurled": {
+      "get": {
+        "operationId": "renders#unfurled",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/both": {
+      "get": {
+        "operationId": "shapes#both",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "both": {
+                      "properties": {
+                        "at": {
+                          "type": "string",
+                        },
+                        "link": {
+                          "properties": {
+                            "url": {
+                              "type": "string",
+                            },
+                          },
+                          "required": [
+                            "url",
+                          ],
+                          "type": "object",
+                        },
+                      },
+                      "required": [
+                        "at",
+                        "link",
+                      ],
+                      "type": "object",
+                    },
+                  },
+                  "required": [
+                    "both",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/boxed": {
+      "get": {
+        "operationId": "shapes#boxed",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "at": {
+                      "type": "string",
+                    },
+                    "box": {
+                      "$ref": "#/components/schemas/Box",
+                    },
+                    "boxes": {
+                      "$ref": "#/components/schemas/Box_dc42e1f7",
+                    },
+                    "counted": {
+                      "$ref": "#/components/schemas/Box_07a95c5c",
+                    },
+                    "level": {
+                      "$ref": "#/components/schemas/Box_636dba2c",
+                    },
+                    "literal": {
+                      "$ref": "#/components/schemas/Box_69840eec",
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/Box_eaef5f10",
+                    },
+                  },
+                  "required": [
+                    "at",
+                    "box",
+                    "boxes",
+                    "level",
+                    "status",
+                    "counted",
+                    "literal",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/branch": {
+      "get": {
+        "operationId": "shapes#branch",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/branded": {
+      "get": {
+        "operationId": "shapes#branded",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/cycle": {
+      "get": {
+        "operationId": "shapes#cycle",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/deep": {
+      "get": {
+        "operationId": "shapes#deep",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "a": {
+                      "properties": {
+                        "b": {
+                          "properties": {
+                            "c": {
+                              "properties": {
+                                "d": {
+                                  "properties": {
+                                    "e": {
+                                      "properties": {
+                                        "f": {
+                                          "properties": {
+                                            "g": {
+                                              "properties": {
+                                                "h": {
+                                                  "properties": {
+                                                    "i": {
+                                                      "properties": {
+                                                        "j": {
+                                                          "properties": {
+                                                            "at": {
+                                                              "type": "string",
+                                                            },
+                                                          },
+                                                          "required": [
+                                                            "at",
+                                                          ],
+                                                          "type": "object",
+                                                        },
+                                                      },
+                                                      "required": [
+                                                        "j",
+                                                      ],
+                                                      "type": "object",
+                                                    },
+                                                  },
+                                                  "required": [
+                                                    "i",
+                                                  ],
+                                                  "type": "object",
+                                                },
+                                              },
+                                              "required": [
+                                                "h",
+                                              ],
+                                              "type": "object",
+                                            },
+                                          },
+                                          "required": [
+                                            "g",
+                                          ],
+                                          "type": "object",
+                                        },
+                                      },
+                                      "required": [
+                                        "f",
+                                      ],
+                                      "type": "object",
+                                    },
+                                  },
+                                  "required": [
+                                    "e",
+                                  ],
+                                  "type": "object",
+                                },
+                              },
+                              "required": [
+                                "d",
+                              ],
+                              "type": "object",
+                            },
+                          },
+                          "required": [
+                            "c",
+                          ],
+                          "type": "object",
+                        },
+                      },
+                      "required": [
+                        "b",
+                      ],
+                      "type": "object",
+                    },
+                  },
+                  "required": [
+                    "a",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/dictionary": {
+      "get": {
+        "operationId": "shapes#dictionary",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dictionary",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/errors": {
+      "get": {
+        "operationId": "shapes#errors",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "items": {
+                      "type": "string",
+                    },
+                    "type": "array",
+                  },
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/failure": {
+      "get": {
+        "operationId": "shapes#failure",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "errors": {
+                      "additionalProperties": {
+                        "items": {
+                          "type": "string",
+                        },
+                        "type": "array",
+                      },
+                      "type": "object",
+                    },
+                  },
+                  "required": [
+                    "errors",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/foreign": {
+      "get": {
+        "operationId": "shapes#foreign",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "foreign": {
+                      "$ref": "#/components/schemas/Foreign",
+                    },
+                  },
+                  "required": [
+                    "foreign",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/forest": {
+      "get": {
+        "operationId": "shapes#forest",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/holder": {
+      "get": {
+        "operationId": "shapes#holder",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/links": {
+      "get": {
+        "operationId": "shapes#links",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "links": {
+                      "additionalProperties": {
+                        "properties": {
+                          "url": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "url",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "object",
+                    },
+                  },
+                  "required": [
+                    "links",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/mapped": {
+      "get": {
+        "operationId": "shapes#mapped",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "partial": {
+                      "properties": {
+                        "link": {
+                          "properties": {
+                            "url": {
+                              "type": "string",
+                            },
+                          },
+                          "required": [
+                            "url",
+                          ],
+                          "type": "object",
+                        },
+                      },
+                      "type": "object",
+                    },
+                    "record": {
+                      "additionalProperties": {
+                        "properties": {
+                          "url": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "url",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "object",
+                    },
+                    "records": {
+                      "items": {
+                        "additionalProperties": {
+                          "properties": {
+                            "url": {
+                              "type": "string",
+                            },
+                          },
+                          "required": [
+                            "url",
+                          ],
+                          "type": "object",
+                        },
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                  },
+                  "required": [
+                    "record",
+                    "records",
+                    "partial",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/metas": {
+      "get": {
+        "operationId": "shapes#metas",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/pair": {
+      "get": {
+        "operationId": "shapes#pair",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": [
+                    {
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "url",
+                      ],
+                      "type": "object",
+                    },
+                    {
+                      "type": "number",
+                    },
+                  ],
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "type": "array",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/plain": {
+      "get": {
+        "operationId": "shapes#plain",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "plain": {
+                      "$ref": "#/components/schemas/Plain",
+                    },
+                  },
+                  "required": [
+                    "plain",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/rest": {
+      "get": {
+        "operationId": "shapes#rest",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalItems": {
+                    "properties": {
+                      "url": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "url",
+                    ],
+                    "type": "object",
+                  },
+                  "items": [
+                    {
+                      "type": "string",
+                    },
+                  ],
+                  "minItems": 1,
+                  "type": "array",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/ring": {
+      "get": {
+        "operationId": "shapes#ring",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/row": {
+      "get": {
+        "operationId": "shapes#row",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "row": {
+                      "$ref": "#/components/schemas/Row",
+                    },
+                  },
+                  "required": [
+                    "row",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/scoped": {
+      "get": {
+        "operationId": "shapes#scoped",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "scoped": {
+                      "$ref": "#/components/schemas/Inner",
+                    },
+                  },
+                  "required": [
+                    "scoped",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/sets": {
+      "get": {
+        "operationId": "shapes#sets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "links": {
+                      "items": {
+                        "properties": {
+                          "url": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "url",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                    "numbers": {
+                      "items": {
+                        "type": "number",
+                      },
+                      "type": "array",
+                    },
+                  },
+                  "required": [
+                    "links",
+                    "numbers",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/timed": {
+      "get": {
+        "operationId": "shapes#timed",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Timed",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/tree": {
+      "get": {
+        "operationId": "shapes#tree",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/written": {
+      "get": {
+        "operationId": "shapes#written",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "properties": {
+                      "url": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "url",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
           },
         },
       },

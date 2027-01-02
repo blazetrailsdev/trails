@@ -8,7 +8,7 @@ import { User } from "../../models/user.ts";
 type Scope = Omit<Relation<User>, "then">;
 
 export class UsersController extends ApplicationController {
-  declare page: Page;
+  declare page: { records(): Relation<User> } & Page;
 
   async index(): Promise<void> {
     this.setPageAndExtractPortionFrom(

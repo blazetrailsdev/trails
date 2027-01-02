@@ -53,6 +53,56 @@ export function routeSet(): RouteSet {
     ]) {
       this.post(`hooks/${action}`, { to: `hooks#${action}` });
     }
+    for (const action of [
+      "kept",
+      "text",
+      "mixed",
+      "link",
+      "links",
+      "metadata",
+      "unfurled",
+      "opengraph",
+      "times",
+      "nullable",
+      "missing",
+      "flag",
+      "optional",
+      "preview",
+      "nested",
+      "indexed",
+      "opaque",
+    ]) {
+      this.get(`renders/${action}`, { to: `renders#${action}` });
+    }
+    for (const action of [
+      "errors",
+      "failure",
+      "links",
+      "metas",
+      "written",
+      "dictionary",
+      "pair",
+      "rest",
+      "tree",
+      "forest",
+      "branch",
+      "ring",
+      "branded",
+      "holder",
+      "row",
+      "foreign",
+      "timed",
+      "plain",
+      "cycle",
+      "both",
+      "boxed",
+      "scoped",
+      "mapped",
+      "sets",
+      "deep",
+    ]) {
+      this.get(`shapes/${action}`, { to: `shapes#${action}` });
+    }
     this.get("hooks/search", { to: "hooks#search" });
     this.resources("hooks", { only: ["create", "destroy"] });
     this.namespace("admin", function (this: Mapper) {
@@ -74,5 +124,5 @@ export function build(): ReturnType<typeof openapiDocument> {
   const config = ts.readConfigFile(configPath, ts.sys.readFile);
   const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, fixture);
   const program = ts.createProgram({ rootNames: parsed.fileNames, options: parsed.options });
-  return openapiDocument(program, routes);
+  return openapiDocument(program, routes, undefined, [], undefined, fixture);
 }

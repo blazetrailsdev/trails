@@ -612,6 +612,41 @@ describe("virtualizeTse", () => {
       ]);
     };
 
+    it("maps columns past the forEach queue a rewrite inserts", () => {
+      const inner = "\n<%= x %>\n";
+      const contexts: [string, string][] = [
+        ["", ""],
+        ["<% async function f() { %>", "<% } %>"],
+        ["<% T(1, () => { %>", "<% }) %>"],
+      ];
+      const closesAt = (source: string): string => {
+        const { ts, mappings } = virtualizeTseWithDeltas(source, scope);
+        const lines = ts.split("\n");
+        const genLine = lines.findIndex((line) => line.includes("})().then("));
+        const settled = "})().then(() => {});";
+        const genCol = lines[genLine].indexOf(
+          "})",
+          lines[genLine].indexOf(settled) + settled.length,
+        );
+        const m = mappings
+          .filter((x) => x.genLine === genLine && x.genCol! <= genCol)
+          .sort((x, y) => y.genCol! - x.genCol!)[0];
+        const srcCol = m.srcCol! + genCol - m.genCol!;
+        return source.split("\n")[m.srcLine].slice(srcCol, srcCol + 5);
+      };
+      for (const [open, close] of contexts) {
+        for (const opener of ["xs.forEach((x) => {", "(await xs).forEach((x) => {"]) {
+          const body = `${open}<% ${opener} %>${inner}`;
+          expectColumn(`${body}<% }); %>${close}`, "xs");
+          expectColumn(`${body}<% }, nope) %>${close}`, "nope");
+          expectColumn(`${body}<% }, nope); %>${close}`, "nope");
+          expectColumn(`${body}<% }, nope) // done %>${close}`, "nope");
+          expect(closesAt(`${body}<% }) %>${close}`)).toBe("}) %>");
+        }
+        expectColumn(`${open}<% xs.forEach((x) => { %>${inner}<% },\nnope) %>${close}`, "nope");
+      }
+    });
+
     it("maps the columns beside a layout yield in an output tag", () => {
       const waits = "<% const g = () => { times(1, (i) => { %><%= later(i) %><% }) }; %>";
       for (const tag of [

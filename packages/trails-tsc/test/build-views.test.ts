@@ -1777,9 +1777,8 @@ describe("buildViews render typing", () => {
         target: ts.ScriptTarget.ESNext,
         paths: { "@blazetrails/*": [path.join(__dirname, "../../*/lib/index.ts")] },
       });
-      const messages = ts
-        .getPreEmitDiagnostics(program)
-        .filter((d) => d.file?.fileName.startsWith(cwd))
+      const messages = roots
+        .flatMap((root) => ts.getPreEmitDiagnostics(program, program.getSourceFile(root)))
         .map(
           (d) =>
             `${path.basename(d.file?.fileName ?? "")}: ${ts.flattenDiagnosticMessageText(d.messageText, "\n")}`,
