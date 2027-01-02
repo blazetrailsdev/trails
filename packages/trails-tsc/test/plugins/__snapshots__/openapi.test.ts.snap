@@ -102,6 +102,61 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         ],
         "type": "object",
       },
+      "Foreign": {
+        "properties": {
+          "at": {
+            "type": "string",
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind",
+          },
+        },
+        "required": [
+          "at",
+          "kind",
+        ],
+        "type": "object",
+      },
+      "Kind": {
+        "properties": {
+          "a": {
+            "type": "number",
+          },
+        },
+        "required": [
+          "a",
+        ],
+        "type": "object",
+      },
+      "Leaf": {
+        "properties": {
+          "name": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+        ],
+        "type": "object",
+      },
+      "Plain": {
+        "properties": {
+          "child": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Leaf",
+              },
+              {
+                "$ref": "#/components/schemas/Plain",
+              },
+            ],
+          },
+        },
+        "required": [
+          "child",
+        ],
+        "type": "object",
+      },
       "Post": {
         "properties": {
           "author": {
@@ -227,6 +282,28 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         "required": [
           "at",
           "link",
+        ],
+        "type": "object",
+      },
+      "Timed": {
+        "properties": {
+          "at": {
+            "type": "string",
+          },
+          "child": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timed",
+              },
+              {
+                "$ref": "#/components/schemas/Leaf",
+              },
+            ],
+          },
+        },
+        "required": [
+          "at",
+          "child",
         ],
         "type": "object",
       },
@@ -2166,6 +2243,51 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
       },
     },
+    "/shapes/both": {
+      "get": {
+        "operationId": "shapes#both",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "both": {
+                      "properties": {
+                        "at": {
+                          "type": "string",
+                        },
+                        "link": {
+                          "properties": {
+                            "url": {
+                              "type": "string",
+                            },
+                          },
+                          "required": [
+                            "url",
+                          ],
+                          "type": "object",
+                        },
+                      },
+                      "required": [
+                        "at",
+                        "link",
+                      ],
+                      "type": "object",
+                    },
+                  },
+                  "required": [
+                    "both",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
     "/shapes/branch": {
       "get": {
         "operationId": "shapes#branch",
@@ -2186,6 +2308,124 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
           "200": {
             "content": {
               "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/cycle": {
+      "get": {
+        "operationId": "shapes#cycle",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/deep": {
+      "get": {
+        "operationId": "shapes#deep",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "a": {
+                      "properties": {
+                        "b": {
+                          "properties": {
+                            "c": {
+                              "properties": {
+                                "d": {
+                                  "properties": {
+                                    "e": {
+                                      "properties": {
+                                        "f": {
+                                          "properties": {
+                                            "g": {
+                                              "properties": {
+                                                "h": {
+                                                  "properties": {
+                                                    "i": {
+                                                      "properties": {
+                                                        "j": {
+                                                          "properties": {
+                                                            "at": {
+                                                              "type": "string",
+                                                            },
+                                                          },
+                                                          "required": [
+                                                            "at",
+                                                          ],
+                                                          "type": "object",
+                                                        },
+                                                      },
+                                                      "required": [
+                                                        "j",
+                                                      ],
+                                                      "type": "object",
+                                                    },
+                                                  },
+                                                  "required": [
+                                                    "i",
+                                                  ],
+                                                  "type": "object",
+                                                },
+                                              },
+                                              "required": [
+                                                "h",
+                                              ],
+                                              "type": "object",
+                                            },
+                                          },
+                                          "required": [
+                                            "g",
+                                          ],
+                                          "type": "object",
+                                        },
+                                      },
+                                      "required": [
+                                        "f",
+                                      ],
+                                      "type": "object",
+                                    },
+                                  },
+                                  "required": [
+                                    "e",
+                                  ],
+                                  "type": "object",
+                                },
+                              },
+                              "required": [
+                                "d",
+                              ],
+                              "type": "object",
+                            },
+                          },
+                          "required": [
+                            "c",
+                          ],
+                          "type": "object",
+                        },
+                      },
+                      "required": [
+                        "b",
+                      ],
+                      "type": "object",
+                    },
+                  },
+                  "required": [
+                    "a",
+                  ],
+                  "type": "object",
+                },
+              },
             },
             "description": "200",
           },
@@ -2253,6 +2493,31 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                   },
                   "required": [
                     "errors",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/foreign": {
+      "get": {
+        "operationId": "shapes#foreign",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "foreign": {
+                      "$ref": "#/components/schemas/Foreign",
+                    },
+                  },
+                  "required": [
+                    "foreign",
                   ],
                   "type": "object",
                 },
@@ -2373,6 +2638,31 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
       },
     },
+    "/shapes/plain": {
+      "get": {
+        "operationId": "shapes#plain",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "plain": {
+                      "$ref": "#/components/schemas/Plain",
+                    },
+                  },
+                  "required": [
+                    "plain",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
     "/shapes/rest": {
       "get": {
         "operationId": "shapes#rest",
@@ -2437,6 +2727,66 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                     "row",
                   ],
                   "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/sets": {
+      "get": {
+        "operationId": "shapes#sets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "links": {
+                      "items": {
+                        "properties": {
+                          "url": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "url",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                    "numbers": {
+                      "items": {
+                        "type": "number",
+                      },
+                      "type": "array",
+                    },
+                  },
+                  "required": [
+                    "links",
+                    "numbers",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/shapes/timed": {
+      "get": {
+        "operationId": "shapes#timed",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Timed",
                 },
               },
             },

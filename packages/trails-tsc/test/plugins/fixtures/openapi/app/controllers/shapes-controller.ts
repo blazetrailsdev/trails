@@ -1,5 +1,6 @@
 import { Time } from "../../../../../../../date/lib/time.js";
 import { Errors } from "../../../../../../../activemodel/lib/errors.js";
+import type { Foreign, Plain, Timed } from "../models/foreign.js";
 import { Metadata } from "../models/metadata.js";
 
 class Link {
@@ -10,6 +11,12 @@ class Link {
   }
 }
 
+interface Rejected {
+  at: Time;
+}
+
+declare const rejected: Rejected;
+
 interface Dictionary {
   [key: string]: Link;
 }
@@ -17,6 +24,8 @@ interface Dictionary {
 type Tree = { at: Time; kids: Tree[] };
 
 type Branch = { kids: Branch[] };
+
+type Cycle = { at: Time; next: Cycle | Link };
 
 type Ring = Time | Ring[];
 
@@ -39,6 +48,16 @@ declare const tree: Tree;
 declare const branch: Branch;
 declare const ring: Ring;
 declare const branded: string & { __brand: "x" };
+declare const foreign: Foreign;
+declare const timed: Timed;
+declare const plain: Plain;
+declare const cycle: Cycle;
+declare const both: { at: Time } & { link: Link };
+declare const set: Set<Link>;
+declare const numbers: ReadonlySet<number>;
+declare const deep: {
+  a: { b: { c: { d: { e: { f: { g: { h: { i: { j: { at: Time } } } } } } } } } };
+};
 declare const metas: Map<string, Metadata>;
 
 export class ShapesController {
@@ -74,6 +93,34 @@ export class ShapesController {
 
   rest(): void {
     this.render({ json: rest });
+  }
+
+  foreign(): void {
+    this.render({ json: { foreign } });
+  }
+
+  timed(): void {
+    this.render({ json: timed });
+  }
+
+  plain(): void {
+    this.render({ json: { plain } });
+  }
+
+  cycle(): void {
+    this.render({ json: { cycle, rejected: rejected } });
+  }
+
+  both(): void {
+    this.render({ json: { both } });
+  }
+
+  sets(): void {
+    this.render({ json: { links: set, numbers } });
+  }
+
+  deep(): void {
+    this.render({ json: deep });
   }
 
   tree(): void {

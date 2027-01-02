@@ -74,10 +74,11 @@ describe("openapi", { timeout: 60_000 }, () => {
       "ShapesController#metas: json body type cannot be named (Map<string, Metadata>): Object#asJson serializes the instance variables of Metadata, which its type does not name; declare asJson on Metadata",
       "ShapesController#branded: json body is untyped (string)",
       "ShapesController#holder: json body type cannot be named (Holder): Object#asJson serializes the instance variables of Metadata, which its type does not name; declare asJson on Metadata",
-      "ShapesController#tree: json body type cannot be named (Tree): it nests itself or too deeply; declare it as an interface",
-      "ShapesController#forest: json body type cannot be named ({ trees: Tree[]; }): it nests itself or too deeply; declare it as an interface",
-      "ShapesController#branch: json body type cannot be named (Branch): it nests itself or too deeply; declare it as an interface",
-      "ShapesController#ring: json body type cannot be named (Ring): it nests itself or too deeply; declare it as an interface",
+      "ShapesController#tree: json body type cannot be named (Tree): it nests itself; declare it as an interface",
+      "ShapesController#forest: json body type cannot be named ({ trees: Tree[]; }): it nests itself; declare it as an interface",
+      "ShapesController#branch: json body type cannot be named (Branch): it nests itself; declare it as an interface",
+      "ShapesController#ring: json body type cannot be named (Ring): it nests itself; declare it as an interface",
+      "ShapesController#cycle: json body type cannot be named ({ cycle: Cycle; rejected: Rejected; }): it nests itself; declare it as an interface",
     ]);
   });
 
@@ -181,9 +182,50 @@ describe("openapi", { timeout: 60_000 }, () => {
     expect(schema("rest")).toMatchObject({ items: [{ type: "string" }], additionalItems: link });
     expect(schema("row")).toEqual(object({ row: { $ref: "#/components/schemas/Row" } }));
     expect(schemas.Row).toEqual(object({ at: { type: "string" }, link }));
+    expect(schema("both")).toEqual(object({ both: object({ at: { type: "string" }, link }) }));
+    expect(schema("sets")).toEqual(
+      object({
+        links: { type: "array", items: link },
+        numbers: { type: "array", items: { type: "number" } },
+      }),
+    );
+    expect(schema("deep")).toEqual(
+      [..."jihgfedcba"].reduce(
+        (at, key) => object({ [key]: at }),
+        object({ at: { type: "string" } }),
+      ),
+    );
     for (const action of ["metas", "holder", "branded", "tree", "forest", "branch", "ring"]) {
       expect(schema(action)).toBeUndefined();
     }
+  });
+
+  it("refers to a nested model, and publishes no component of a rejected body", () => {
+    const { document } = generate();
+    const paths = document.paths as Paths;
+    const { schemas } = document.components as { schemas: Record<string, unknown> };
+    const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
+    const body = (action: string) =>
+      (
+        paths[`/shapes/${action}`].get.responses["200"] as {
+          content: Record<string, { schema?: unknown }>;
+        }
+      ).content["application/json"].schema;
+    expect(body("foreign")).toMatchObject({ properties: { foreign: ref("Foreign") } });
+    expect(schemas.Foreign).toMatchObject({
+      properties: { at: { type: "string" }, kind: ref("Kind") },
+    });
+    expect(body("timed")).toEqual(ref("Timed"));
+    expect(schemas.Timed).toMatchObject({
+      properties: { at: { type: "string" }, child: { anyOf: [ref("Timed"), ref("Leaf")] } },
+    });
+    expect(body("plain")).toMatchObject({ properties: { plain: ref("Plain") } });
+    expect(schemas.Plain).toMatchObject({
+      properties: { child: { anyOf: [ref("Leaf"), ref("Plain")] } },
+    });
+    expect(body("cycle")).toBeUndefined();
+    expect(schemas).not.toHaveProperty("Rejected");
+    expect(JSON.stringify(document)).not.toMatch(/__trailsOpenapi|#\/definitions\//);
   });
 
   it("emits a request body from a raw body read", () => {

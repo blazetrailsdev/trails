@@ -90,6 +90,13 @@ export function routeSet(): RouteSet {
       "branded",
       "holder",
       "row",
+      "foreign",
+      "timed",
+      "plain",
+      "cycle",
+      "both",
+      "sets",
+      "deep",
     ]) {
       this.get(`shapes/${action}`, { to: `shapes#${action}` });
     }
