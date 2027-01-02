@@ -29,6 +29,7 @@ describe("openapi from an ActiveRecord::Base model", { timeout: 120_000 }, () =>
       this.resources("posts", { only: ["index", "show"] });
       this.get("posts/:id/rooted", { to: "posts#rooted" });
       this.get("posts/:id/nested", { to: "posts#nested" });
+      this.get("posts/:id/dated", { to: "posts#dated" });
       this.get("posts/:id/whole", { to: "posts#whole" });
     });
     TopLevel.Trails = {
@@ -75,9 +76,15 @@ describe("openapi from an ActiveRecord::Base model", { timeout: 120_000 }, () =>
       },
       required: ["title", "author"],
     });
+    expect(component(body("/posts/{id}/dated"))).toEqual({
+      type: "object",
+      properties: { title, publishedAt: { type: ["string", "null"] } },
+      required: ["title", "publishedAt"],
+    });
     expect(Object.keys(component(body("/posts/{id}/whole")).properties!).sort()).toEqual([
       "body",
       "id",
+      "publishedAt",
       "title",
     ]);
   });

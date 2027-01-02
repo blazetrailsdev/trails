@@ -90,6 +90,21 @@ const BEFORE_ACTIONS = new Set(["beforeAction", "appendBeforeAction", "prependBe
 const IMPORT_TYPE =
   /import\("(?![^"]*\.json")((?:\.{0,2}\/|[A-Za-z]:\/)[^"]+?)(?:\.[cm]?[jt]s)?"(?:, \{[^)]*\})?\)/g;
 const OPTIONAL = /\([^()]*\)/;
+const TEMPORAL_FILE = "/__trails_openapi_temporal.d.ts";
+const TEMPORAL_LIB = `declare namespace Temporal {
+${[
+  "Duration",
+  "Instant",
+  "PlainDate",
+  "PlainDateTime",
+  "PlainMonthDay",
+  "PlainTime",
+  "PlainYearMonth",
+  "ZonedDateTime",
+]
+  .map((name) => `  type ${name} = string;`)
+  .join("\n")}
+}`;
 const UNTYPED = new Set(["unknown", "any", "Record<string, unknown>", "Record<string, any>"]);
 
 export class OpenapiFormatter {
@@ -2530,13 +2545,27 @@ function pathParameters(path: string): ({ name: string } & Record<string, unknow
   }));
 }
 
+function createHost(options: ts.CompilerOptions): ts.CompilerHost {
+  const host = ts.createCompilerHost(options, true);
+  const fileExists = host.fileExists.bind(host);
+  const readFile = host.readFile.bind(host);
+  const getSourceFile = host.getSourceFile.bind(host);
+  host.fileExists = (name) => name === TEMPORAL_FILE || fileExists(name);
+  host.readFile = (name) => (name === TEMPORAL_FILE ? TEMPORAL_LIB : readFile(name));
+  host.getSourceFile = (name, languageVersion, ...rest) =>
+    name === TEMPORAL_FILE
+      ? ts.createSourceFile(name, TEMPORAL_LIB, languageVersion, true)
+      : getSourceFile(name, languageVersion, ...rest);
+  return host;
+}
+
 function generateSchemas(
   program: ts.Program,
   sources: readonly { file: ts.SourceFile; text: string }[],
   plugins: readonly TscPlugin[],
 ): Record<string, Schema> {
   const options = program.getCompilerOptions();
-  const host = ts.createCompilerHost(options, true);
+  const host = createHost(options);
   const readFile = host.readFile.bind(host);
   const virtual = new Map<string, string>();
   for (const { file, text } of sources) {
@@ -2645,9 +2674,10 @@ export async function buildOpenapi(
   const parsed = ts.parseJsonConfigFileContent(configFile.config, ts.sys, path.dirname(configPath));
   const plugins = await modelsPlugins(cwd, parsed.fileNames);
   const program = createVirtualizedProgram({
-    rootNames: parsed.fileNames,
+    rootNames: [...parsed.fileNames, TEMPORAL_FILE],
     options: parsed.options,
     plugins,
+    host: createHost(parsed.options),
   });
   const templates = await jbuilderTemplates(path.join(cwd, "app/views"));
   const result = openapiDocument(program, routes, undefined, plugins, templates);
