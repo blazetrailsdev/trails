@@ -338,6 +338,7 @@ export class CompositePrimaryKeyMismatchError extends ActiveRecordError {
 }
 
 export class AmbiguousSourceReflectionForThroughAssociation extends ActiveRecordError {
+  /** @openOptions options PERMANENT */
   constructor(
     klass: string,
     macro: string,
