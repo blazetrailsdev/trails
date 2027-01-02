@@ -81,6 +81,12 @@ export class Api {
 }
 
 constSet(Flipper, "Api", Api);
+constSet(Api, "V1", Api.V1);
+constSet(Api.V1, "Actions", Api.V1.Actions);
+constSet(Api.V1.Actions, "Feature", Feature);
+constSet(Api.V1, "Decorators", Api.V1.Decorators);
+constSet(Api.V1.Decorators, "Feature", FeatureDecorator);
+constSet(Api.V1.Decorators, "Gate", GateDecorator);
 
 declare module "./flipper.js" {
   namespace Flipper {
