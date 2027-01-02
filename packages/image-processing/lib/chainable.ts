@@ -5,7 +5,7 @@ import { isPlainHash, rbFSend } from "@blazetrails/ruby-compat/object";
 import type { Builder } from "./builder.js";
 import { ImageProcessing } from "./namespaces.js";
 
-type OperationBlock = (...args: never[]) => unknown;
+type OperationBlock = (...args: unknown[]) => unknown;
 
 export type Operation = [string, unknown[]] | [string, unknown[], OperationBlock];
 
