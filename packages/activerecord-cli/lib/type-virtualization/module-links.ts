@@ -856,11 +856,35 @@ function fieldsNamed(
 
 function typesIn(type: ts.Node | undefined, link: Link): ts.TypeReferenceNode[] {
   const references = type ? nodesIn(type).filter(ts.isTypeReferenceNode) : [];
-  return references.flatMap((reference) => {
-    const own = reference.typeArguments ? undefined : resolvedType(reference, link);
-    const isAlias = own && own !== reference && ts.isTypeReferenceNode(own);
-    return isAlias ? nodesIn(own).filter(ts.isTypeReferenceNode) : [reference];
-  });
+  return references.flatMap((reference) => expanded(reference, link) ?? [reference]);
+}
+
+type Expanded = ts.TypeReferenceNode[] | undefined;
+
+function expanded(
+  type: ts.Node,
+  link: Link,
+  given: ReadonlyMap<string, Expanded> = new Map(),
+  around: readonly ts.Node[] = [],
+): Expanded {
+  const kind = ts.SyntaxKind[type.kind];
+  const expand = (own: ts.Node): Expanded => expanded(own, link, given, around);
+  if (kind === "ParenthesizedType") return expand((type as ts.ParenthesizedTypeNode).type);
+  if (kind === "UnionType") {
+    const members = (type as ts.UnionTypeNode).types.map(expand);
+    return members.every((own) => own !== undefined) ? members.flat() : undefined;
+  }
+  if (PRIMITIVE_TYPE.test(kind)) return [];
+  if (!ts.isTypeReferenceNode(type)) return undefined;
+  const { typeName, typeArguments = [] } = type;
+  if (given.has(typeName.getText())) return given.get(typeName.getText());
+  const alias = typeNamed(typeName, link) as Partial<ts.TypeAliasDeclaration> | undefined;
+  if (!alias?.type) return nodesIn(type).filter(ts.isTypeReferenceNode);
+  if (around.includes(alias.type)) return undefined;
+  const taken = [...typeArguments].map(expand);
+  const names = [...(alias.typeParameters ?? [])].map(({ name }) => name.text);
+  const passed = new Map(names.map((name, i) => [name, taken[i]]));
+  return expanded(alias.type, link, passed, [...around, alias.type]);
 }
 
 function isClass(node: ts.Node): node is ClassNode {
@@ -1470,6 +1494,7 @@ function isBuiltIn(root: ts.Node, ...names: readonly RegExp[]): boolean {
 }
 
 const LIST = /^Array$/;
+const PRIMITIVE_TYPE = /^(Literal|(String|Number|Boolean|BigInt|Symbol|Undefined)Keyword)/;
 const COLLECTION_TYPE = /^(Readonly)?((Weak)?(Map|Set)|Array)$/;
 
 function isCollectionType(type: ts.Node | undefined): boolean {
@@ -1562,7 +1587,8 @@ function typeAround(at: ts.Node, link: Link): ts.Node | undefined {
   if (!ts.isCallExpression(parent) || !callee || !isAccess(callee)) return undefined;
   const name = accessName(callee) ?? "";
   const first = name === "set" ? 1 : name === "splice" ? 2 : 0;
-  const isItem = ADDS_ITEM.includes(name) && [...parent.arguments].indexOf(at as never) >= first;
+  const isItem =
+    ADDS_ITEM.includes(name) && [...parent.arguments].indexOf(at as ts.Expression) >= first;
   return isItem ? itemType(typeHeld(link)(callee.expression), link) : undefined;
 }
 
@@ -1581,9 +1607,7 @@ function isOfClasses(
   if (type.kind === ts.SyntaxKind.UnionType) return types!.every(isHeld);
   if (!isCollectionType(type))
     return (
-      /^(Literal|(String|Number|Boolean|BigInt|Symbol|Undefined)Keyword)/.test(
-        ts.SyntaxKind[type.kind],
-      ) ||
+      PRIMITIVE_TYPE.test(ts.SyntaxKind[type.kind]) ||
       (ts.isTypeReferenceNode(type) && instanceClasses([type], link).length > 0)
     );
   const items = elements ?? typeArguments ?? (elementType ? [elementType] : []);

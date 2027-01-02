@@ -1067,7 +1067,13 @@ type Lazy<T> = T | null; const s: Lazy<App> = make(); s!.f(Post);
 const m: Map<string, App[]> = new Map(); m.set("a", [make()]); m.get("a")![0].f(Post);
 const m: Map<string, Logs[]> = new Map(); m.set("a", [new S() as any]); m.get("a")![0].f(Post);
 const o: { all: App[] } = { all: [] }; o.all.push(make()); o.all[0].f(Post);
-const m = new Map<any, Logs[]>(); m.set([make()], []); for (const [l] of m) l[0].f(Post);`;
+const m = new Map<any, Logs[]>(); m.set([make()], []); for (const [l] of m) l[0].f(Post);
+type Lazy<T> = T | S; const s: Lazy<Logs> = make(); s.f(Post);
+type W<T> = S; const s: W<Logs> = make(); s.f(Post);
+type P<T> = T | Logs; const s: P<any> = make(); s.f(Post);
+type In<T> = T | null; type Out<T> = In<T> | S; const s: Out<Logs> = make(); s.f(Post);
+type L = Logs | { f(k: any): void }; const s: L = make(); s.f(Post);
+const m: Map<string, { all: App[] }> = new Map(); m.set("a", { all: [make()] }); m.get("a")!.all[0].f(Post);`;
     test.each(linkedForms.split(/ ## |\n/))("%s in a linked file writes to one model", (write) => {
       expectOnlyPost(linkedApp(write, ""));
     });
@@ -1483,6 +1489,18 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
       [
         "an interface's list an unread call takes",
         `interface I { f(k: any): void } const l: I[] = [new Logs()]; wire(l); l[0].f(Post);`,
+      ],
+      [
+        "a generic alias of a generic alias",
+        `type In<T> = T | null; type Out<T> = In<T>; const s: Out<Logs> = make(); s!.f(Post);`,
+      ],
+      [
+        "an alias of a generic alias",
+        `type In<T> = T | null; type L = In<Logs>; const s: L = make(); s!.f(Post);`,
+      ],
+      [
+        "an unread item of a list in an object in a typed Map",
+        `const m: Map<string, { all: Logs[] }> = new Map(); m.set("a", { all: [make()] }); m.get("a")!.all[0].f(Post);`,
       ],
       ["a static field a third file reads", `Fills.add(Post.x);`, `Fills.get().join();`],
     ])("%s in a linked file that only reads changes no column", (_, write, third = "") => {
