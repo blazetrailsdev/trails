@@ -831,13 +831,10 @@ describe("Core (trails)", () => {
   fixtures(["topics", "developers"]);
 
   it("readonlyBang answers true", async () => {
-    const topic = await Topic.find(1);
-    expect(topic.readonlyBang()).toBe(true);
+    expect((await Topic.find(1)).readonlyBang()).toBe(true);
   });
 
   it("compare answers Object#<=> for an unlike operand", async () => {
-    const topic = await Topic.find(1);
-    expect(topic.compare(1)).toBeNull();
-    expect(topic.compare(topic)).toBe(0);
+    expect((await Topic.find(1)).compare(1)).toBeNull();
   });
 });

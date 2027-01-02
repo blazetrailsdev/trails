@@ -27,9 +27,7 @@ const columnMethods = (t: Table): Record<string, (name: string) => Promise<void>
 describe("CommandRecorder", () => {
   it("changeTable with bulk answers the commands, as Array#<< does", async () => {
     const recorder = new CommandRecorder({ ...abstractDelegate, supportsBulkAlter: () => true });
-    const answer = await recorder.changeTable("fruits", { bulk: true }, async (t) => {
-      await t.string("name");
-    });
+    const answer = await recorder.changeTable("fruits", { bulk: true }, (t) => t.string("name"));
     expect(answer).toBe(recorder.commands);
     expect(recorder.commands).toHaveLength(1);
   });

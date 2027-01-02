@@ -1092,8 +1092,12 @@ function rIvar(
       } else if (obj instanceof String) {
         (obj as unknown as Record<string, unknown>)[sym] = val;
       } else {
-        const isPlainObject = val instanceof Hash && rbIvarIsPlainObject(obj as object, sym);
-        rbIvarSet(obj as object, sym, isPlainObject ? Object.fromEntries(val) : val);
+        const plain = (v: unknown): unknown => {
+          if (Array.isArray(v)) return v.map(plain);
+          if (!(v instanceof Hash) || [...v.keys()].some((k) => typeof k !== "string")) return v;
+          return Object.fromEntries([...v].map(([k, value]) => [k, plain(value)]));
+        };
+        rbIvarSet(obj as object, sym, rbIvarIsPlainObject(obj as object, sym) ? plain(val) : val);
       }
     } while (--len > 0);
   }

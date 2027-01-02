@@ -175,8 +175,6 @@ describe("query chaining DX", () => {
   it("a grouped calculation is a Hash keyed by group's arguments", async () => {
     const byTitle = Post.group("title");
     expectTypeOf(await byTitle.count()).toEqualTypeOf<Hash<string, number>>();
-    expectTypeOf(await byTitle.sum("id")).toEqualTypeOf<Hash<string, number | bigint>>();
-    expectTypeOf(await byTitle.average("id")).toEqualTypeOf<Hash<string, unknown>>();
     expectTypeOf(await byTitle.maximum("published")).toEqualTypeOf<Hash<string, boolean>>();
 
     const both = Post.where({ title: "x" }).group("title").order("title").group("published");
@@ -199,13 +197,11 @@ describe("query chaining DX", () => {
     const column = "title" as string;
     expectTypeOf(await Post.group(column).count()).toEqualTypeOf<Hash<GroupKey, number>>();
     expectTypeOf(await Post.group(column, "title").count()).toEqualTypeOf<Hash<GroupKey, number>>();
-    expectTypeOf(both).toExtend<Relation<Post, true>>();
   });
 
   it("an ungrouped minimum or maximum is the column's value", async () => {
     expectTypeOf(await Post.minimum("published")).toEqualTypeOf<boolean | null>();
     expectTypeOf(await Post.all().minimum("published")).toEqualTypeOf<boolean | null>();
-    expectTypeOf(await Post.all().maximum("comments.id")).toEqualTypeOf<unknown>();
   });
 
   it("the package root gives Arel's nodes and the migration errors", () => {

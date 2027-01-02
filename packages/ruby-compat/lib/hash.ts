@@ -626,7 +626,7 @@ export function hashAref(hash: object, key: unknown): unknown {
     const own = ownMethod(hash, "get");
     if (own) return own.call(hash, key);
     if (hash instanceof Map) {
-      if (hash.has(key)) return hash.get(key);
+      if (hash.has(key)) return hash.get(key) ?? null;
       return hash instanceof Hash ? (hash.default(key) ?? null) : null;
     }
     if (hasKey(hash, key as string)) return (hash as Record<string, unknown>)[key as string];

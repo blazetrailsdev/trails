@@ -216,8 +216,10 @@ describe("InsertAllTest (trails)", () => {
 
 class LoadedNameBook extends Book {
   static {
-    const cast = (value: unknown) =>
-      value === "pending" ? new Promise(() => {}) : Promise.reject(new Error("load failed"));
+    const cast = (value: unknown) => {
+      if (value === "raises") throw new Error("cast failed");
+      return value === "pending" ? new Promise(() => {}) : Promise.reject(new Error("load failed"));
+    };
     this.attribute("name", Object.assign(new ValueType(), { cast }));
   }
 }
@@ -225,10 +227,12 @@ class LoadedNameBook extends Book {
 describe("InsertAll on a model whose schema is not loaded", () => {
   fixtures([]);
 
-  it("raises a later row's failed load while an earlier row's is pending", async () => {
-    await expect(
-      LoadedNameBook.insertAllBang([{ name: "pending" }, { name: "bad" }]),
-    ).rejects.toThrow("load failed");
+  it.each([
+    [{ name: "pending" }, { name: "bad" }],
+    [{ name: "bad" }, { name: "raises" }],
+    [{ name: "bad" }, { name: "bad", status: 1 }],
+  ])("raises the failed load of %o and %o", async (...rows) => {
+    await expect(LoadedNameBook.insertAllBang(rows)).rejects.toThrow("load failed");
   });
 
   it("records timestamps on a model whose columns are not loaded yet", async () => {
@@ -245,12 +249,8 @@ describe("InsertAll on a model whose schema is not loaded", () => {
 describe("InsertAll::Builder", () => {
   it("delegates its timestamp readers to the InsertAll", () => {
     const keys = new Set(["name", "updated_at"]);
-    const builder = new Builder({
-      model: Book,
-      connection: {},
-      keysIncludingTimestamps: () => keys,
-      recordTimestamps: () => true,
-    } as never);
+    const readers = { keysIncludingTimestamps: () => keys, recordTimestamps: () => true };
+    const builder = new Builder({ model: Book, connection: {}, ...readers } as never);
     expect(builder.keysIncludingTimestamps()).toBe(keys);
     expect(builder.recordTimestamps()).toBe(true);
   });

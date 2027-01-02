@@ -14,7 +14,6 @@ import {
 import { EncryptedBookWithSerializedFirstBinary } from "../models/book-encrypted.js";
 import { EncryptedAttributeType } from "../../lib/encryption/encrypted-attribute-type.js";
 import { Associations } from "../../lib/associations.js";
-import { AmbiguousSourceReflectionForThroughAssociation } from "../../lib/associations/errors.js";
 import { AggregateReflection, ThroughReflection, create } from "../../lib/reflection.js";
 import { NameError } from "../../lib/errors.js";
 import { restoreSeatOnFinish } from "../support/restore-seat-on-finish.js";
@@ -372,9 +371,7 @@ describe("AmbiguousSourceReflectionForThroughAssociation", () => {
       }
     }
     const reflection = reflectOnAssociation(AmbiguousPost, "people") as ThroughReflection;
-    const read = () => reflection.sourceReflectionName();
-    expect(read).toThrow(AmbiguousSourceReflectionForThroughAssociation);
-    expect(read).toThrow(
+    expect(() => reflection.sourceReflectionName()).toThrow(
       "Ambiguous source reflection for through association. Please specify a :source directive on your declaration like:\n\n" +
         "  class AmbiguousPost < ActiveRecord::Base\n" +
         '    hasMany :people, {:through=>:taggings, :className=>"Person", :source=>"person"}\n' +

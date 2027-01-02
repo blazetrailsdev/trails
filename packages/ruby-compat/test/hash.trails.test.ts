@@ -1790,7 +1790,9 @@ describe("a Symbol key of a Hash merged into a plain object", () => {
 });
 
 describe("hashAref over a stored undefined", () => {
-  it("answers nil for a plain object and a null-prototype one", () => {
+  it("answers nil whichever hash holds it", () => {
+    expect(hashAref(new Map([["a", undefined]]), "a")).toBeNull();
+    expect(hashAref(new Hash<string, unknown>(7).set("a", undefined), "a")).toBeNull();
     expect(hashAref({ a: undefined }, "a")).toBeNull();
     expect(hashAref(Object.assign(Object.create(null), { a: undefined }), "a")).toBeNull();
   });

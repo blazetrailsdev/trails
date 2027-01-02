@@ -2772,7 +2772,7 @@ function floToS(flo: number | { valueOf(): number }): string {
 }
 
 const ivarFields = new WeakMap<object, Map<string, string>>();
-const plainObjectIvars = new WeakMap<object, Set<string>>();
+const plainObjectIvars: [proto: object, iv: string][] = [];
 
 /**
  * Read by `r_ivar` (`vendor/ruby/v3.3.11/marshal.c:1762`).
@@ -2781,10 +2781,7 @@ const plainObjectIvars = new WeakMap<object, Set<string>>();
  * @noRailsEquivalent PERMANENT
  */
 export function rbIvarIsPlainObject(obj: object, iv: string): boolean {
-  for (let proto = Object.getPrototypeOf(obj); proto; proto = Object.getPrototypeOf(proto)) {
-    if (plainObjectIvars.get(proto)?.has(iv)) return true;
-  }
-  return false;
+  return plainObjectIvars.some(([p, v]) => v === iv && Object.prototype.isPrototypeOf.call(p, obj));
 }
 
 /**
@@ -2805,10 +2802,7 @@ export function rbDeclareIvar(
   field: string,
   { isPlainObject = false }: { isPlainObject?: boolean } = {},
 ): void {
-  if (isPlainObject) {
-    const declared = plainObjectIvars.get(klass.prototype) ?? new Set();
-    plainObjectIvars.set(klass.prototype, declared.add(iv));
-  }
+  if (isPlainObject) plainObjectIvars.push([klass.prototype, iv]);
   let table = ivarFields.get(klass.prototype);
   if (!table) ivarFields.set(klass.prototype, (table = new Map()));
   table.set(iv, field);
