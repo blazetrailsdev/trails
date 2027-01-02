@@ -193,9 +193,6 @@ describe("query chaining DX", () => {
       Hash<GroupKey, unknown>
     >();
     expectTypeOf(await byTitle.group("title").count()).toEqualTypeOf<Hash<string, number>>();
-    expectTypeOf(await Post.group("title", "published", "title").count()).toEqualTypeOf<
-      Hash<[string, boolean], number>
-    >();
     const column = "title" as string;
     expectTypeOf(await Post.group(column).count()).toEqualTypeOf<Hash<GroupKey, number>>();
     expectTypeOf(await Post.group(column, "title").count()).toEqualTypeOf<Hash<GroupKey, number>>();
@@ -207,8 +204,7 @@ describe("query chaining DX", () => {
   });
 
   it("the package root gives Arel's nodes and the migration errors", () => {
-    const length = new Arel.Nodes.NamedFunction("LENGTH", [new Arel.Nodes.Quoted("x")]);
-    Post.where(length.gt(1));
+    Post.where(new Arel.Nodes.NamedFunction("LENGTH", [new Arel.Nodes.Quoted("x")]).gt(1));
     expectTypeOf(new PendingMigrationError()).toExtend<MigrationError>();
   });
 

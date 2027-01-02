@@ -221,8 +221,10 @@ class LoadedNameBook extends Book {
       return value === "pending" ? new Promise(() => {}) : Promise.reject(new Error("load failed"));
     };
     this.attribute("name", Object.assign(new ValueType(), { cast }));
-    const serialize = (value: unknown) => Promise.resolve(value);
-    this.attribute("format", Object.assign(new ValueType(), { serialize }));
+    this.attribute(
+      "format",
+      Object.assign(new ValueType(), { serialize: async (v: unknown) => v }),
+    );
   }
 }
 

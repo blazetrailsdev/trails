@@ -784,7 +784,7 @@ export function buildWhereClause(
   if (typeof opts === "string" || opts instanceof Nodes.SqlLiteral) {
     if (rest.length === 0) {
       parts = [Arel.sql(opts)];
-    } else if (isPlainObject(rest[0]) && /:\w+/.test(opts.toString())) {
+    } else if (isHash(rest[0]) && /:\w+/.test(opts.toString())) {
       parts = [buildNamedBoundSqlLiteral.call(this, opts.toString(), rest[0])];
     } else if (opts.toString().includes("?")) {
       parts = [buildBoundSqlLiteral.call(this, opts.toString(), rest)];
@@ -1521,10 +1521,11 @@ export function buildCastValue(name: string, value: unknown): Attribute {
 export function buildNamedBoundSqlLiteral(
   this: QueryMethodsHost,
   statement: string,
-  values: Record<string, unknown>,
+  values: Record<string, unknown> | Map<unknown, unknown>,
 ): Nodes.BoundSqlLiteral {
   const boundValues = Object.fromEntries(
-    Object.entries(values).map(([key, value]) => {
+    (values instanceof Map ? [...values] : Object.entries(values)).map(([name, value]) => {
+      const key = toS(name);
       if (value instanceof ActiveRecord.Relation) {
         return [key, Arel.sql(value.toSql())];
       } else if (rbObjRespondTo(value, "map") && !actsLike.call(value, "string")) {

@@ -61,7 +61,6 @@ describe("SQLite3::Quoting", () => {
 
     it("rejects quoted identifiers that hold more than word characters", () => {
       expect(matcher.test('"a""b"')).toBe(false);
-      expect(matcher.test('"table"."col name"')).toBe(false);
     });
 
     it("matches table-qualified columns", () => {

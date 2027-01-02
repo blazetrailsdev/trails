@@ -97,9 +97,11 @@ describe.each([
     expect(await Post.isExists(hash({}))).toBe(true);
   });
 
-  it("updateAll writes its entries", async () => {
+  it("updateAll and updateColumns write its entries", async () => {
     expect(await Topic.where({ id: 1 }).updateAll(hash({ title: "written" }))).toBe(1);
     expect((await Topic.find(1)).title).toBe("written");
+    await (await Topic.find(1)).updateColumns(hash({ title: "again" }));
+    expect((await Topic.find(1)).title).toBe("again");
   });
 
   it("where takes one as a nested table condition", () => {
@@ -111,9 +113,13 @@ describe.each([
   });
 
   it("where and sanitizeSql take one as named binds", () => {
-    expect(Post.where("title = :t", hash({ t: "x" })).toSql()).toBe(
-      Post.where("title = :t", { t: "x" }).toSql(),
-    );
+    for (const [sql, binds] of [
+      ["title = :t AND body <> '?'", { t: "x" }],
+      ["id = :a", { a: Post.arelTable.get("id") }],
+      ["id = :a", {}],
+    ] as const) {
+      expect(Post.where(sql, hash(binds)).toSql()).toBe(Post.where(sql, binds).toSql());
+    }
     expect(Post.sanitizeSql(["title = :t", hash({ t: "x" })])).toBe("title = 'x'");
   });
 });

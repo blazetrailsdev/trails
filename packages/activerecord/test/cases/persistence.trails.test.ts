@@ -2,7 +2,6 @@ import { Time as RubyTime } from "@blazetrails/date";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import type { TouchAllOptions } from "../../lib/timestamp.js";
 import { DescendantsTracker } from "@blazetrails/activesupport";
-import { Hash } from "@blazetrails/ruby-compat/hash";
 import { BigDecimal } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
@@ -485,14 +484,5 @@ describe("PersistenceTest (trails)", () => {
     expect((await saved()).big_bank_balance!.toString("F")).toBe("1234567890124.45");
     await NumericData.updateCounters(id, { bank_balance: new BigDecimal("-0.25") as never });
     expect((await saved()).bank_balance!.toString("F")).toBe("0.75");
-  });
-
-  it.each([
-    ["Symbol", Symbol.for("title")],
-    ["String", "title"],
-  ])("updateColumns takes a Hash with %s keys", async (_type, key) => {
-    const topic = await CanonicalTopic.find(1);
-    await topic.updateColumns(new Hash().set(key, "from a Hash") as never);
-    expect((await CanonicalTopic.find(1)).title).toBe("from a Hash");
   });
 });

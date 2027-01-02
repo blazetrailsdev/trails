@@ -2509,6 +2509,6 @@ describe("Hash#inspect of a plain object", () => {
   it("prints its symbol keys as Symbols", () => {
     const o = { a: 1, [Symbol.for("b")]: 2 };
     expect(inspect(o)).toBe('{"a"=>1, :b=>2}');
-    expect(toS(o)).toBe('{"a"=>1, :b=>2}');
+    expect(toS({ x: { [Symbol.for("b")]: 2 } })).toBe('{"x"=>{:b=>2}}');
   });
 });
