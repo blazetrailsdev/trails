@@ -309,8 +309,7 @@ export class HTTPResponse {
 }
 
 /** @noRailsEquivalent PERMANENT */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface HTTPResponse extends HTTPHeader {}
+export interface HTTPResponse extends HTTPHeader {} // eslint-disable-line @typescript-eslint/no-empty-object-type
 
 include(HTTPResponse, HTTPHeader);
 

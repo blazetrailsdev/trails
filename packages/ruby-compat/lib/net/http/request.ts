@@ -423,8 +423,7 @@ export class HTTPRequest {
 }
 
 /** @noRailsEquivalent PERMANENT */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface HTTPRequest extends HTTPHeader {}
+export interface HTTPRequest extends HTTPHeader {} // eslint-disable-line @typescript-eslint/no-empty-object-type
 
 include(HTTPRequest, HTTPHeader);
 

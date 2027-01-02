@@ -75,7 +75,7 @@ export function lintBareConvergeable(fileName: string, text: string): string[] {
   return errors;
 }
 
-const RUBY_COMPAT_PROSE_RECEIPTS = 1337;
+const RUBY_COMPAT_PROSE_RECEIPTS = 1335;
 
 /** How many `@noRailsEquivalent PERMANENT` receipts of `text` have prose after the token. */
 export function proseReceipts(text: string): number {
