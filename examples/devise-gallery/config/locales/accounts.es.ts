@@ -43,7 +43,9 @@ export const es = {
       no_email: "no has indicado ningún email",
       already_linked: "%{email} ya da acceso a otra cuenta",
       now_linked: "%{email} ya está vinculado a esta cuenta.",
-      not_linked: "no hay ninguna cuenta vinculada",
+      no_id: "el proveedor no ha enviado ningún identificador",
+      email_taken:
+        "ya hay una cuenta con este email. Inicia sesión en ella y vincula después este acceso desde su página",
     },
     shared: {
       minimum_password_length: {

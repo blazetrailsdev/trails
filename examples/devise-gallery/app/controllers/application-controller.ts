@@ -6,8 +6,8 @@ export class ApplicationController extends ActionController.Base {
   }
 
   /**
-   * An expired password or a pending verification code holds back the strict account's page and
-   * no other. devise-security checks every signed-in account on every page otherwise.
+   * An expired password or a pending verification code holds back the pages of the strict and the
+   * everything account, and no other. devise-security checks every signed-in account on every page otherwise.
    */
   override isIgnorePasswordExpire(): boolean {
     return true;

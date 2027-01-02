@@ -32,8 +32,11 @@ describe("package-names.ts", () => {
   it("names the file and the specifier of an import it lacks", async () => {
     const passkeys = "@blazetrails/devise-webauthn/app/controllers/devise/passkeys-controller.js";
     const listed = PACKAGE_NAMES.devise.filter((name) => name !== passkeys);
-    expect(await unlisted(STARTERS.devise[0], [...listed, ...DECLARED_ONLY.devise])).toEqual([
-      `app/controllers/passkey-users/passkeys-controller.ts imports ${passkeys}, which package-names.ts does not list`,
-    ]);
+    expect(await unlisted(STARTERS.devise[0], [...listed, ...DECLARED_ONLY.devise])).toEqual(
+      ["everythings", "passkey-users"].map(
+        (scope) =>
+          `app/controllers/${scope}/passkeys-controller.ts imports ${passkeys}, which package-names.ts does not list`,
+      ),
+    );
   });
 });

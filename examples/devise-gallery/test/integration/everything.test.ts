@@ -12,7 +12,7 @@ const { SeededEverything } = await import("../../app/models/seeded-everything.ts
 const { EMAIL, PASSWORD } = SeededEverything;
 const ORIGIN = "http://www.example.com";
 const BACKUP_CODE = "backup-code";
-const SIGN_IN = `${ORIGIN}/everythings/sign-in`;
+const PAGE = `${ORIGIN}/everything-account`;
 const KEYS = "/everythings/second_factor_webauthn_credentials";
 const START = "/everythings/auth/everything_developer";
 const REFUSED = "this way in does not ask for it";
@@ -225,21 +225,21 @@ describe("EverythingTest", () => {
 
   it("says why OmniAuth did not sign in, on this account type's own page", async () => {
     const failure = (reason: string) =>
-      `Could not authenticate you from EverythingDeveloper because "${reason}".`;
+      `Could not authenticate you from Developer because "${reason}".`;
     ActionController.Base.allowForgeryProtection = true;
     try {
       await t.post(START);
     } finally {
       ActionController.Base.allowForgeryProtection = false;
     }
-    expect(t.response.location).toBe(SIGN_IN);
+    expect(t.response.location).toBe(PAGE);
     expect(await pageOf(t).flash("alert")).toBe(
       failure("Actioncontroller::invalidauthenticitytoken"),
     );
 
-    await t.post(`${START}/callback`, { params: { email: "ada@example.com" } });
-    expect(t.response.location).toBe(SIGN_IN);
-    expect(await pageOf(t).flash("alert")).toBe(failure("no account is linked to it"));
+    await t.post(`${START}/callback`, { params: { email: "" } });
+    expect(t.response.location).toBe(PAGE);
+    expect(await pageOf(t).flash("alert")).toBe(failure("you gave no email"));
 
     await t.post(`${START}/callback`, { params: { email: " Katherine@Example.com" } });
     expect(await isSignedIn()).toBe(true);
@@ -247,15 +247,20 @@ describe("EverythingTest", () => {
 
   it("links to OmniAuth only where Devise has the provider, which production does not", async () => {
     const links = async () => {
-      await t.get("/everythings/sign-in");
-      expect(t.response.status).toBe(200);
-      return pageOf(t).nodes(`form[action='${START}']`).length;
+      const actions = [];
+      for (const path of ["/everythings/sign-in", "/everything-account"]) {
+        await t.get(path);
+        expect(t.response.status).toBe(200);
+        const forms = pageOf(t).nodes("form[action*='/auth/']");
+        actions.push(...forms.map((form) => form.get("action")));
+      }
+      return actions;
     };
-    expect(await links()).toBe(1);
+    expect(await links()).toEqual([START, START]);
     const { everything_developer } = Devise.omniauthConfigs;
     delete Devise.omniauthConfigs.everything_developer;
     try {
-      expect(await links()).toBe(0);
+      expect(await links()).toEqual([]);
     } finally {
       Devise.omniauthConfigs.everything_developer = everything_developer;
     }

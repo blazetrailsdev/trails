@@ -210,6 +210,10 @@ input[type="submit"]:disabled {
   overflow-wrap: anywhere;
 }
 
+.errors {
+  color: var(--alert);
+}
+
 .tracked {
   margin-block: 0.5rem 1rem;
   border-collapse: collapse;

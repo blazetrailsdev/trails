@@ -16,6 +16,10 @@
     <%= linkToSource("config/routes.ts") %> does for <code>Everything</code>.
   </p>
   <p>
+    <code>User</code> remembers one linked login, in two columns of its own. The
+    <%= linkTo("everything account", everythingRootPath()) %> has a table for them, and links as many as you like.
+  </p>
+  <p>
     <code>omniauth-rails-csrf-protection</code> checks the request that starts a sign-in, so another
     site cannot start one for you:
   </p>

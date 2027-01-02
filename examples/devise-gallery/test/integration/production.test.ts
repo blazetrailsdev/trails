@@ -3,9 +3,9 @@ import { Trails } from "@blazetrails/trailties";
 import { describe, expect, it } from "vitest";
 import "../test-helper.ts";
 
-const routes = async (environment: string) => {
+const routes = async (environment: string, keys = {}) => {
   const [output, status] = await Open3.capture2e(
-    { TRAILS_ENV: environment, SECRET_KEY_BASE: "a".repeat(64) },
+    { TRAILS_ENV: environment, SECRET_KEY_BASE: "a".repeat(64), ...keys },
     `"${Trails.root()!.join("bin/trails")}" routes`,
   );
   expect(status.isSuccess(), output).toBe(true);
@@ -25,5 +25,16 @@ describe("ProductionTest", () => {
 
     expect(test).toContain("/users/auth/developer");
     expect(production).not.toContain("/users/auth");
+    expect(production).not.toContain("/everythings/auth");
+  }, 60_000);
+
+  it("has the everything account's provider in production once both its keys are set", async () => {
+    const [both, one] = await Promise.all([
+      routes("production", { GITHUB_CLIENT_ID: "id", GITHUB_CLIENT_SECRET: "secret" }),
+      routes("production", { GITHUB_CLIENT_ID: "id" }),
+    ]);
+    expect(both).toContain("/everythings/auth/github/callback");
+    expect(both).not.toMatch(/everythings\/auth\/(?!github)/);
+    expect(one).not.toContain("/everythings/auth");
   }, 60_000);
 });

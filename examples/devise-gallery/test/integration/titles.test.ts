@@ -58,7 +58,9 @@ describe("TitlesTest", () => {
     expect(pageOf(t).texts("title")).toEqual([GALLERY]);
 
     const pages = Plugin.all().flatMap(({ path }) => path ?? []);
-    for (const path of new Set([...pages, "/letter-opener"])) await get(path);
+    for (const path of new Set([...pages, "/letter-opener", "/everything-account"])) {
+      await get(path);
+    }
     for (const [scope, paths] of Object.entries(SIGNED_OUT)) {
       for (const path of paths) await get(`/${scope}/${path}`);
     }

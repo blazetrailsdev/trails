@@ -13,7 +13,7 @@
 import { Schema } from "@blazetrails/activerecord";
 import type { SQLite3Adapter } from "@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js";
 
-await Schema.get(8.1).define<SQLite3Adapter>({ version: 2027_01_01_000004 }, async (ctx) => {
+await Schema.get(8.1).define<SQLite3Adapter>({ version: 2027_01_01_000005 }, async (ctx) => {
   await ctx.createTable("admins", { force: "cascade" }, (t) => {
     t.string("email", { default: "", null: false });
     t.string("encrypted_password", { default: "", null: false });
@@ -86,8 +86,6 @@ await Schema.get(8.1).define<SQLite3Adapter>({ version: 2027_01_01_000004 }, asy
     t.string("webauthn_id");
     t.integer("invitation_limit");
     t.datetime("remember_created_at");
-    t.string("provider");
-    t.string("uid");
     t.string("reset_password_token");
     t.datetime("reset_password_sent_at");
     t.string("confirmation_token");
@@ -113,18 +111,29 @@ await Schema.get(8.1).define<SQLite3Adapter>({ version: 2027_01_01_000004 }, asy
     t.datetime("paranoid_verified_at");
     t.datetime("created_at", { null: false });
     t.datetime("updated_at", { null: false });
+    t.boolean("has_generated_password", { default: false, null: false });
     t.index(["confirmation_token"], {
       name: "index_everythings_on_confirmation_token",
       unique: true,
     });
     t.index(["email"], { name: "index_everythings_on_email", unique: true });
-    t.index(["provider", "uid"], { name: "index_everythings_on_provider_and_uid", unique: true });
     t.index(["reset_password_token"], {
       name: "index_everythings_on_reset_password_token",
       unique: true,
     });
     t.index(["unlock_token"], { name: "index_everythings_on_unlock_token", unique: true });
     t.index(["webauthn_id"], { name: "index_everythings_on_webauthn_id", unique: true });
+  });
+
+  await ctx.createTable("identities", { force: "cascade" }, (t) => {
+    t.integer("everything_id", { null: false });
+    t.string("provider", { null: false });
+    t.string("uid", { null: false });
+    t.string("email");
+    t.datetime("created_at", { null: false });
+    t.datetime("updated_at", { null: false });
+    t.index(["everything_id"], { name: "index_identities_on_everything_id" });
+    t.index(["provider", "uid"], { name: "index_identities_on_provider_and_uid", unique: true });
   });
 
   await ctx.createTable("members", { force: "cascade" }, (t) => {
@@ -254,6 +263,7 @@ await Schema.get(8.1).define<SQLite3Adapter>({ version: 2027_01_01_000004 }, asy
     t.index(["passkey_user_id"], { name: "index_webauthn_credentials_on_passkey_user_id" });
   });
 
+  await ctx.addForeignKey("identities", "everythings");
   await ctx.addForeignKey("webauthn_credentials", "everythings");
   await ctx.addForeignKey("webauthn_credentials", "passkey_users");
 });

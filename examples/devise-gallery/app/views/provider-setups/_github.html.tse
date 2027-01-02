@@ -1,6 +1,10 @@
 <% contentFor("adds", async () => { %>
   <p><code>omniauth-github</code> signs in with GitHub.</p>
   <%= await render({ partial: "provider-setups/no-demo" }) %>
+  <p>
+    The <%= linkTo("everything account", everythingRootPath()) %> has this set up already. It shows a button
+    for GitHub once you give it the keys of an app that you registered.
+  </p>
 <% }); %>
 
 <% contentFor("flow", async () => { %>

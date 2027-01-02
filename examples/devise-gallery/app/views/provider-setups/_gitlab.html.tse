@@ -1,6 +1,10 @@
 <% contentFor("adds", async () => { %>
   <p><code>omniauth-gitlab</code> signs in with GitLab, on gitlab.com or a server of your own.</p>
   <%= await render({ partial: "provider-setups/no-demo" }) %>
+  <p>
+    The <%= linkTo("everything account", everythingRootPath()) %> has this set up already. It shows a button
+    for GitLab once you give it the keys of an app that you registered.
+  </p>
 <% }); %>
 
 <% contentFor("flow", async () => { %>

@@ -43,7 +43,9 @@ export const fr = {
       no_email: "vous n'avez donné aucun email",
       already_linked: "%{email} donne déjà accès à un autre compte",
       now_linked: "%{email} est maintenant lié à ce compte.",
-      not_linked: "aucun compte n'y est associé",
+      no_id: "le fournisseur n'a envoyé aucun identifiant",
+      email_taken:
+        "un compte utilise déjà cet email. Connectez-vous d'abord à ce compte, puis liez cet accès depuis sa page",
     },
   },
   admins: {
