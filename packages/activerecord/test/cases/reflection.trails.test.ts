@@ -78,6 +78,18 @@ describe("ReflectionTest", () => {
     ).not.toThrow();
   });
 
+  it("class for class name raises for a class with a comment after class and for a Proxy", () => {
+    for (const className of [
+      new Function("return class/**/{}")(),
+      new Function("return class // c\n{}")(),
+      new Proxy(Post, {}),
+    ]) {
+      expect(() => create("hasMany", "clients", null, { className }, Topic)).toThrow(
+        "A class was passed to `:class_name` but we are expecting a string.",
+      );
+    }
+  });
+
   it("reflection klass demodulize top-level-first resolution", async () => {
     class TopUser extends Base {
       static {

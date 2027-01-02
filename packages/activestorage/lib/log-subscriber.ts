@@ -9,7 +9,7 @@ import { ActiveStorage } from "./active-storage.js";
 
 export class LogSubscriber extends BaseLogSubscriber {
   serviceUpload(event: Event): void {
-    let message = `Uploaded file to key: ${this.keyIn(event)}`;
+    let message = `Uploaded file to key: ${this._keyIn(event)}`;
     if (event.payload.checksum) message += ` (checksum: ${event.payload.checksum})`;
     this.info(event, this.color(message, LogSubscriber.GREEN));
   }
@@ -17,7 +17,7 @@ export class LogSubscriber extends BaseLogSubscriber {
   serviceDownload(event: Event): void {
     this.info(
       event,
-      this.color(`Downloaded file from key: ${this.keyIn(event)}`, LogSubscriber.BLUE),
+      this.color(`Downloaded file from key: ${this._keyIn(event)}`, LogSubscriber.BLUE),
     );
   }
 
@@ -26,12 +26,12 @@ export class LogSubscriber extends BaseLogSubscriber {
   preview(event: Event): void {
     this.info(
       event,
-      this.color(`Previewed file from key: ${this.keyIn(event)}`, LogSubscriber.BLUE),
+      this.color(`Previewed file from key: ${this._keyIn(event)}`, LogSubscriber.BLUE),
     );
   }
 
   serviceDelete(event: Event): void {
-    this.info(event, this.color(`Deleted file from key: ${this.keyIn(event)}`, LogSubscriber.RED));
+    this.info(event, this.color(`Deleted file from key: ${this._keyIn(event)}`, LogSubscriber.RED));
   }
 
   serviceDeletePrefixed(event: Event): void {
@@ -45,7 +45,7 @@ export class LogSubscriber extends BaseLogSubscriber {
     this.debug(
       event,
       this.color(
-        `Checked if file exists at key: ${this.keyIn(event)} (${event.payload.exist ? "yes" : "no"})`,
+        `Checked if file exists at key: ${this._keyIn(event)} (${event.payload.exist ? "yes" : "no"})`,
         LogSubscriber.BLUE,
       ),
     );
@@ -55,14 +55,14 @@ export class LogSubscriber extends BaseLogSubscriber {
     this.debug(
       event,
       this.color(
-        `Generated URL for file at key: ${this.keyIn(event)} (${event.payload.url})`,
+        `Generated URL for file at key: ${this._keyIn(event)} (${event.payload.url})`,
         LogSubscriber.BLUE,
       ),
     );
   }
 
   serviceMirror(event: Event): void {
-    let message = `Mirrored file at key: ${this.keyIn(event)}`;
+    let message = `Mirrored file at key: ${this._keyIn(event)}`;
     if (event.payload.checksum) message += ` (checksum: ${event.payload.checksum})`;
     this.debug(event, this.color(message, LogSubscriber.GREEN));
   }
@@ -76,7 +76,7 @@ export class LogSubscriber extends BaseLogSubscriber {
     event: Event | string | null = null,
     coloredMessage?: string | (() => string),
   ): boolean | null {
-    return super.info(this.logPrefixForService(event as Event) + (coloredMessage as string));
+    return super.info(this._logPrefixForService(event as Event) + (coloredMessage as string));
   }
 
   /** @internal */
@@ -84,11 +84,11 @@ export class LogSubscriber extends BaseLogSubscriber {
     event: Event | string | null = null,
     coloredMessage?: string | (() => string),
   ): boolean | null {
-    return super.debug(this.logPrefixForService(event as Event) + (coloredMessage as string));
+    return super.debug(this._logPrefixForService(event as Event) + (coloredMessage as string));
   }
 
   /** @internal */
-  private logPrefixForService(event: Event): string {
+  private _logPrefixForService(event: Event): string {
     return this.color(
       `  ${event.payload.service} Storage (${round(event.duration, 1)}ms) `,
       LogSubscriber.CYAN,
@@ -96,7 +96,7 @@ export class LogSubscriber extends BaseLogSubscriber {
   }
 
   /** @internal */
-  private keyIn(event: Event): unknown {
+  private _keyIn(event: Event): unknown {
     return event.payload.key;
   }
 }

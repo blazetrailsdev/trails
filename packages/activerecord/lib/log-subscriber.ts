@@ -82,7 +82,7 @@ export class LogSubscriber extends BaseLogSubscriber {
     let binds: string | null = null;
 
     if (payload.binds != null && any(payload.binds)) {
-      const castedParams = this.typeCastedBinds(
+      const castedParams = this._typeCastedBinds(
         payload.type_casted_binds ?? payload.typeCastedBinds,
       );
       const bindPairs: [string | null, unknown][] = [];
@@ -94,17 +94,20 @@ export class LogSubscriber extends BaseLogSubscriber {
             ? attr[i].name
             : null;
 
-        const filteredParams = this.filter(attributeName, castedParams?.[i]);
+        const filteredParams = this._filter(attributeName, castedParams?.[i]);
 
-        bindPairs.push(this.renderBind(attr, filteredParams));
+        bindPairs.push(this._renderBind(attr, filteredParams));
       });
 
       binds = `  ${safeJsonStringify(bindPairs)}`;
     }
 
-    const colorizedName = this.colorizePayloadName(name, payload.name as string | null | undefined);
+    const colorizedName = this._colorizePayloadName(
+      name,
+      payload.name as string | null | undefined,
+    );
     const colorizedSql = this.colorizeLogging
-      ? this.color(sql, this.sqlColor(sql), { bold: true })
+      ? this.color(sql, this._sqlColor(sql), { bold: true })
       : sql;
 
     const message = `  ${colorizedName}  ${colorizedSql}${binds ?? ""}`;
@@ -120,24 +123,24 @@ export class LogSubscriber extends BaseLogSubscriber {
   protected override debug(progname: string | null = null, block?: () => string): boolean | null {
     if (!super.debug(progname, block)) return null;
 
-    return verboseQueryLogs() ? this.logQuerySource() : null;
+    return verboseQueryLogs() ? this._logQuerySource() : null;
   }
 
-  private logQuerySource(): boolean | null {
-    const source = this.querySourceLocation();
+  private _logQuerySource(): boolean | null {
+    const source = this._querySourceLocation();
     return source ? this.logger!.debug(`  ↳ ${source}`) : null;
   }
 
-  private querySourceLocation(): string | null {
+  private _querySourceLocation(): string | null {
     return this.backtraceCleaner.firstCleanFrame();
   }
 
-  private typeCastedBinds(castedBinds: unknown): any[] {
+  private _typeCastedBinds(castedBinds: unknown): any[] {
     if (typeof castedBinds === "function") return castedBinds();
     return (castedBinds as any[]) ?? [];
   }
 
-  private renderBind(attr: unknown, value: unknown): [string | null, unknown] {
+  private _renderBind(attr: unknown, value: unknown): [string | null, unknown] {
     if (attr instanceof Attribute) {
       if (attr.type!.isBinary() && rtest(attr.value())) {
         value = `<${byteLength(rbObjAsString(attr.valueForDatabase))} bytes of binary data>`;
@@ -151,14 +154,14 @@ export class LogSubscriber extends BaseLogSubscriber {
     return [(attr as { name?: string } | null)?.name ?? null, value];
   }
 
-  private colorizePayloadName(name: string, payloadName: string | null | undefined): string {
+  private _colorizePayloadName(name: string, payloadName: string | null | undefined): string {
     if (!payloadName || payloadName === "" || payloadName === "SQL") {
       return this.color(name, BaseLogSubscriber.MAGENTA, { bold: true });
     }
     return this.color(name, BaseLogSubscriber.CYAN, { bold: true });
   }
 
-  private sqlColor(sql: string): string {
+  private _sqlColor(sql: string): string {
     let match: RegExpMatchArray | null;
     let color: string | null = null;
     if ((match = sql.match(/^\s*(\w+)(?:\s|$)/))) {
@@ -199,7 +202,7 @@ export class LogSubscriber extends BaseLogSubscriber {
     }
   }
 
-  private filter(name: string | null, value: unknown): unknown {
+  private _filter(name: string | null, value: unknown): unknown {
     return ActiveRecord.Base.inspectionFilter().filterParam(name as string, value);
   }
 }

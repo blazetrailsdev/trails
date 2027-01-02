@@ -4,7 +4,8 @@ import { Range } from "./range.js";
 import { FloatDomainError } from "./float-domain-error.js";
 import { NoMethodError } from "./no-method-error.js";
 import { rbObjClone } from "./include.js";
-import { rbCString } from "./object.js";
+import { rbCString, rbObjClass } from "./object.js";
+import { rbHash } from "./rb-hash.js";
 
 const AF_UNSPEC = 0;
 const AF_INET = 2;
@@ -197,22 +198,20 @@ export class IPAddr {
     return this.isIpv6() && this._addr! >> 32n === 0xffffn;
   }
 
-  /**
-   * Ruby compares `hash` (`vendor/ruby/v3.3.11/lib/ipaddr.rb:401-403`, built from
-   * `@addr`, `@mask_addr`, `@zone_id` and the family); JS has no `hash`
-   * protocol, so the same components are compared directly.
-   *
-   * @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/ipaddr.rb:396`
-   */
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/ipaddr.rb:396` */
   eql(other: unknown): boolean {
     return (
-      other instanceof IPAddr &&
-      this.constructor === other.constructor &&
-      this._addr === other._addr &&
-      this._maskAddr === other._maskAddr &&
-      this._zoneId === other._zoneId &&
-      this.isIpv4() === other.isIpv4() &&
+      rbObjClass(this) === rbObjClass(other) &&
+      this.hash() === (other as IPAddr).hash() &&
       this.equals(other)
+    );
+  }
+
+  /** `hash` (`vendor/ruby/v3.3.11/lib/ipaddr.rb:401`).
+   * @noRailsEquivalent PERMANENT */
+  hash(): number {
+    return (
+      ((rbHash([this._addr, this._maskAddr, this._zoneId]) << 1) | (this.isIpv4() ? 0 : 1)) >>> 0
     );
   }
 

@@ -27,7 +27,7 @@ interface LoggedProcess {
 export class LogSubscriber extends BaseLogSubscriber {
   dispatchScheduled(event: Event): void {
     this.debug(
-      this.formattedEvent(event, {
+      this._formattedEvent(event, {
         action: "Dispatch scheduled jobs",
         ...slice(event.payload, "batch_size", "size"),
       }),
@@ -36,7 +36,7 @@ export class LogSubscriber extends BaseLogSubscriber {
 
   claim(event: Event): void {
     this.debug(
-      this.formattedEvent(event, {
+      this._formattedEvent(event, {
         action: "Claim jobs",
         ...slice(event.payload, "process_id", "job_ids", "claimed_job_ids", "size"),
       }),
@@ -45,7 +45,7 @@ export class LogSubscriber extends BaseLogSubscriber {
 
   releaseManyClaimed(event: Event): void {
     this.info(
-      this.formattedEvent(event, {
+      this._formattedEvent(event, {
         action: "Release claimed jobs",
         ...slice(event.payload, "size"),
       }),
@@ -55,15 +55,15 @@ export class LogSubscriber extends BaseLogSubscriber {
   failManyClaimed(event: Event): void {
     const attributes: { [key: string]: unknown } = slice(event.payload, "job_ids", "process_ids");
     if (event.payload.error != null && event.payload.error !== false) {
-      attributes.error = this.formattedError(event.payload.error as Error);
+      attributes.error = this._formattedError(event.payload.error as Error);
     }
 
-    this.warn(this.formattedEvent(event, { action: "Fail claimed jobs", ...attributes }));
+    this.warn(this._formattedEvent(event, { action: "Fail claimed jobs", ...attributes }));
   }
 
   releaseClaimed(event: Event): void {
     this.info(
-      this.formattedEvent(event, {
+      this._formattedEvent(event, {
         action: "Release claimed job",
         ...slice(event.payload, "job_id", "process_id"),
       }),
@@ -72,7 +72,7 @@ export class LogSubscriber extends BaseLogSubscriber {
 
   retryAll(event: Event): void {
     this.debug(
-      this.formattedEvent(event, {
+      this._formattedEvent(event, {
         action: "Retry failed jobs",
         ...slice(event.payload, "jobs_size", "size"),
       }),
@@ -81,7 +81,7 @@ export class LogSubscriber extends BaseLogSubscriber {
 
   retry(event: Event): void {
     this.debug(
-      this.formattedEvent(event, {
+      this._formattedEvent(event, {
         action: "Retry failed job",
         ...slice(event.payload, "job_id"),
       }),
@@ -90,7 +90,7 @@ export class LogSubscriber extends BaseLogSubscriber {
 
   discardAll(event: Event): void {
     this.debug(
-      this.formattedEvent(event, {
+      this._formattedEvent(event, {
         action: "Discard jobs",
         ...slice(event.payload, "jobs_size", "size", "status"),
       }),
@@ -99,7 +99,7 @@ export class LogSubscriber extends BaseLogSubscriber {
 
   discard(event: Event): void {
     this.debug(
-      this.formattedEvent(event, {
+      this._formattedEvent(event, {
         action: "Discard job",
         ...slice(event.payload, "job_id", "status"),
       }),
@@ -108,7 +108,7 @@ export class LogSubscriber extends BaseLogSubscriber {
 
   finishBatch(event: Event): void {
     this.info(
-      this.formattedEvent(event, {
+      this._formattedEvent(event, {
         action: "Finish batch",
         ...slice(event.payload, "batch_id", "total_jobs", "completed_jobs", "failed_jobs"),
       }),
@@ -117,7 +117,7 @@ export class LogSubscriber extends BaseLogSubscriber {
 
   sweepStalledBatches(event: Event): void {
     this.debug(
-      this.formattedEvent(event, {
+      this._formattedEvent(event, {
         action: "Sweep stalled batches",
         ...slice(event.payload, "stale_executions", "finished_batches", "started_batches"),
       }),
@@ -126,17 +126,17 @@ export class LogSubscriber extends BaseLogSubscriber {
 
   batchProgressError(event: Event): void {
     this.error(
-      this.formattedEvent(event, {
+      this._formattedEvent(event, {
         action: "Error updating batch progress",
         ...slice(event.payload, "batch_id", "job_id"),
-        error: this.formattedError(event.payload.error as Error),
+        error: this._formattedError(event.payload.error as Error),
       }),
     );
   }
 
   releaseManyBlocked(event: Event): void {
     this.debug(
-      this.formattedEvent(event, {
+      this._formattedEvent(event, {
         action: "Unblock jobs",
         ...slice(event.payload, "limit", "size"),
       }),
@@ -145,7 +145,7 @@ export class LogSubscriber extends BaseLogSubscriber {
 
   releaseBlocked(event: Event): void {
     this.debug(
-      this.formattedEvent(event, {
+      this._formattedEvent(event, {
         action: "Release blocked job",
         ...slice(event.payload, "job_id", "concurrency_key", "released", "failed"),
       }),
@@ -158,11 +158,11 @@ export class LogSubscriber extends BaseLogSubscriber {
 
     if (attributes.active_job_id == null && event.payload.skipped == null) {
       this.error(
-        this.formattedEvent(event, { action: "Error enqueuing recurring task", ...attributes }),
+        this._formattedEvent(event, { action: "Error enqueuing recurring task", ...attributes }),
       );
     } else if (event.payload.other_adapter != null && event.payload.other_adapter !== false) {
       this.debug(
-        this.formattedEvent(event, {
+        this._formattedEvent(event, {
           action: "Enqueued recurring task outside Solid Queue",
           ...attributes,
         }),
@@ -171,7 +171,7 @@ export class LogSubscriber extends BaseLogSubscriber {
       const action = isPresent(event.payload.skipped)
         ? "Skipped recurring task – already dispatched"
         : "Enqueued recurring task";
-      this.debug(this.formattedEvent(event, { action: action, ...attributes }));
+      this.debug(this._formattedEvent(event, { action: action, ...attributes }));
     }
   }
 
@@ -186,7 +186,7 @@ export class LogSubscriber extends BaseLogSubscriber {
       ...process.metadata!(),
     };
 
-    this.info(this.formattedEvent(event, { action: `Started ${process.kind}`, ...attributes }));
+    this.info(this._formattedEvent(event, { action: `Started ${process.kind}`, ...attributes }));
   }
 
   shutdownProcess(event: Event): void {
@@ -200,7 +200,7 @@ export class LogSubscriber extends BaseLogSubscriber {
       ...process.metadata!(),
     };
 
-    this.info(this.formattedEvent(event, { action: `Shutdown ${process.kind}`, ...attributes }));
+    this.info(this._formattedEvent(event, { action: `Shutdown ${process.kind}`, ...attributes }));
   }
 
   registerProcess(event: Event): void {
@@ -210,14 +210,14 @@ export class LogSubscriber extends BaseLogSubscriber {
     const error = event.payload.error;
     if (error != null && error !== false) {
       this.warn(
-        this.formattedEvent(event, {
+        this._formattedEvent(event, {
           action: `Error registering ${processKind}`,
           ...attributes,
-          error: this.formattedError(error as Error),
+          error: this._formattedError(error as Error),
         }),
       );
     } else {
-      this.debug(this.formattedEvent(event, { action: `Register ${processKind}`, ...attributes }));
+      this.debug(this._formattedEvent(event, { action: `Register ${processKind}`, ...attributes }));
     }
   }
 
@@ -237,22 +237,22 @@ export class LogSubscriber extends BaseLogSubscriber {
     const error = event.payload.error;
     if (error != null && error !== false) {
       this.warn(
-        this.formattedEvent(event, {
+        this._formattedEvent(event, {
           action: `Error deregistering ${process.kind}`,
           ...attributes,
-          error: this.formattedError(error as Error),
+          error: this._formattedError(error as Error),
         }),
       );
     } else {
       this.debug(
-        this.formattedEvent(event, { action: `Deregister ${process.kind}`, ...attributes }),
+        this._formattedEvent(event, { action: `Deregister ${process.kind}`, ...attributes }),
       );
     }
   }
 
   pruneProcesses(event: Event): void {
     this.debug(
-      this.formattedEvent(event, {
+      this._formattedEvent(event, {
         action: "Prune dead processes",
         ...slice(event.payload, "size"),
       }),
@@ -261,9 +261,9 @@ export class LogSubscriber extends BaseLogSubscriber {
 
   threadError(event: Event): void {
     this.error(
-      this.formattedEvent(event, {
+      this._formattedEvent(event, {
         action: "Error in thread",
-        error: this.formattedError(event.payload.error as Error),
+        error: this._formattedError(event.payload.error as Error),
       }),
     );
   }
@@ -274,21 +274,21 @@ export class LogSubscriber extends BaseLogSubscriber {
     const exceeded = event.payload.shutdown_timeout_exceeded;
     if (exceeded != null && exceeded !== false) {
       this.warn(
-        this.formattedEvent(event, {
+        this._formattedEvent(event, {
           action: "Supervisor wasn't terminated gracefully - shutdown timeout exceeded",
           ...attributes,
         }),
       );
     } else {
       this.info(
-        this.formattedEvent(event, { action: "Supervisor terminated gracefully", ...attributes }),
+        this._formattedEvent(event, { action: "Supervisor terminated gracefully", ...attributes }),
       );
     }
   }
 
   immediateTermination(event: Event): void {
     this.info(
-      this.formattedEvent(event, {
+      this._formattedEvent(event, {
         action: "Supervisor terminated immediately",
         ...slice(event.payload, "process_id", "supervisor_pid", "supervised_processes"),
       }),
@@ -297,7 +297,7 @@ export class LogSubscriber extends BaseLogSubscriber {
 
   unhandledSignalError(event: Event): void {
     this.error(
-      this.formattedEvent(event, {
+      this._formattedEvent(event, {
         action: "Received unhandled signal",
         ...slice(event.payload, "signal"),
       }),
@@ -325,7 +325,7 @@ export class LogSubscriber extends BaseLogSubscriber {
     const replacedFork = event.payload.fork as LoggedProcess | null | undefined;
     if (replacedFork != null) {
       this.info(
-        this.formattedEvent(event, {
+        this._formattedEvent(event, {
           action: `Replaced terminated ${replacedFork.kind}`,
           ...attributes,
           hostname: replacedFork.hostname,
@@ -334,7 +334,7 @@ export class LogSubscriber extends BaseLogSubscriber {
       );
     } else if (supervisorPid !== 1) {
       this.warn(
-        this.formattedEvent(event, {
+        this._formattedEvent(event, {
           action: "Tried to replace forked process but it had already died",
           ...attributes,
         }),
@@ -345,7 +345,7 @@ export class LogSubscriber extends BaseLogSubscriber {
   forkBootTimeout(event: Event): void {
     const process = event.payload.process as LoggedProcess;
     this.warn(
-      this.formattedEvent(event, {
+      this._formattedEvent(event, {
         action: `Terminate ${process.kind} that failed to boot in time`,
         ...slice(event.payload, "pid"),
         hostname: process.hostname,
@@ -355,22 +355,22 @@ export class LogSubscriber extends BaseLogSubscriber {
   }
 
   /** @internal */
-  private formattedEvent(
+  private _formattedEvent(
     event: Event,
     { action, ...attributes }: { action: string } & Attributes,
   ): string {
-    return `SolidQueue-${VERSION} ${action} (${rbObjAsString(new Number(round(event.duration, 1)))}ms)  ${this.formattedAttributes(attributes)}`;
+    return `SolidQueue-${VERSION} ${action} (${rbObjAsString(new Number(round(event.duration, 1)))}ms)  ${this._formattedAttributes(attributes)}`;
   }
 
   /** @internal */
-  private formattedAttributes(attributes: Attributes): string {
+  private _formattedAttributes(attributes: Attributes): string {
     return Object.entries(attributes)
       .map(([attr, value]) => `${attr}: ${rbInspect(value)}`)
       .join(", ");
   }
 
   /** @internal */
-  private formattedError(error: Error): string {
+  private _formattedError(error: Error): string {
     return [rbModName(rbObjClass(error)), error.message].filter((part) => part != null).join(" ");
   }
 

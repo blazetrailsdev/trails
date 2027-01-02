@@ -4,27 +4,27 @@ import { Base } from "./base.js";
 
 export class ActionCable extends Base {
   performAction(event: Event): void {
-    this.processMainEvent(event);
+    this._processMainEvent(event);
   }
 
   subscribe(event: Event): void {
-    this.processMainEvent(event);
+    this._processMainEvent(event);
   }
 
   unsubscribe(event: Event): void {
-    this.processMainEvent(event);
+    this._processMainEvent(event);
   }
 
   connect(event: Event): void {
-    this.processMainEvent(event);
+    this._processMainEvent(event);
   }
 
   disconnect(event: Event): void {
-    this.processMainEvent(event);
+    this._processMainEvent(event);
   }
 
   /** @internal */
-  protected override initialData(payload: Record<string, unknown>): Record<string, unknown> {
+  protected override _initialData(payload: Record<string, unknown>): Record<string, unknown> {
     return {
       method: null,
       path: null,
@@ -36,12 +36,12 @@ export class ActionCable extends Base {
   }
 
   /** @internal */
-  protected override defaultStatus(): number {
+  protected override _defaultStatus(): number {
     return 200;
   }
 
   /** @internal */
-  protected override extractRuntimes(
+  protected override _extractRuntimes(
     event: Event,
     _payload: Record<string, unknown>,
   ): Record<string, unknown> {

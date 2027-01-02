@@ -3,6 +3,7 @@ import { Hash, dup, update } from "./hash.js";
 import { rbDefineAllocFunc, rbObjDup, constSet } from "./include.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { rbEqual } from "./rb-equal.js";
+import { rbHash } from "./rb-hash.js";
 
 import { rbCheckStringType } from "./string/support.js";
 import {
@@ -179,6 +180,14 @@ export class Set<T> extends JsSet<T> {
    */
   override has(o: T): boolean {
     return this._hash.has(o);
+  }
+
+  /**
+   * `Set#hash` (`vendor/ruby/v3.3.11/lib/set.rb:686`).
+   * @noRailsEquivalent PERMANENT
+   */
+  hash(): number {
+    return rbHash(this._hash);
   }
 
   /**

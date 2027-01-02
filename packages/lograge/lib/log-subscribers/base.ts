@@ -22,49 +22,49 @@ export class Base extends LogSubscriber {
   }
 
   /** @internal */
-  protected processMainEvent(event: Event): void {
+  protected _processMainEvent(event: Event): void {
     if (Lograge.isIgnore(event)) return;
 
     const payload = event.payload;
-    let data = this.extractRequest(event, payload);
-    data = this.beforeFormat(data, payload);
+    let data = this._extractRequest(event, payload);
+    data = this._beforeFormat(data, payload);
     const formattedMessage = Lograge.formatter!.call(data);
     rbFSend(this.logger, Lograge.logLevel, formattedMessage);
   }
 
   /** @internal */
-  protected extractRequest(event: Event, payload: Payload): Data {
-    const data = this.initialData(payload);
-    Object.assign(data, this.extractStatus(payload));
-    Object.assign(data, this.extractAllocations(event));
-    Object.assign(data, this.extractRuntimes(event, payload));
-    Object.assign(data, this.extractLocation());
-    Object.assign(data, this.extractUnpermittedParams());
-    return this.mergeOptions(data, this.customOptions(event));
+  protected _extractRequest(event: Event, payload: Payload): Data {
+    const data = this._initialData(payload);
+    Object.assign(data, this._extractStatus(payload));
+    Object.assign(data, this._extractAllocations(event));
+    Object.assign(data, this._extractRuntimes(event, payload));
+    Object.assign(data, this._extractLocation());
+    Object.assign(data, this._extractUnpermittedParams());
+    return this._mergeOptions(data, this._customOptions(event));
   }
 
   /** @internal */
-  protected initialData(..._arg: unknown[]): Data {
+  protected _initialData(..._arg: unknown[]): Data {
     return {};
   }
 
   /** @internal */
-  protected extractRuntimes(..._arg: unknown[]): Data {
+  protected _extractRuntimes(..._arg: unknown[]): Data {
     return {};
   }
 
   /** @internal */
-  protected extractLocation(..._arg: unknown[]): Data {
+  protected _extractLocation(..._arg: unknown[]): Data {
     return {};
   }
 
   /** @internal */
-  protected extractUnpermittedParams(..._arg: unknown[]): Data {
+  protected _extractUnpermittedParams(..._arg: unknown[]): Data {
     return {};
   }
 
   /** @internal */
-  protected extractStatus(payload: Payload): Data {
+  protected _extractStatus(payload: Payload): Data {
     const status = payload.status;
     const error = payload.exception;
     if (status != null && status !== false) {
@@ -72,26 +72,26 @@ export class Base extends LogSubscriber {
     } else if (error != null && error !== false) {
       const [exception, message] = error as [string, unknown];
       return {
-        status: this.getErrorStatusCode(exception),
+        status: this._getErrorStatusCode(exception),
         error: `${exception}: ${rbObjAsString(message)}`,
       };
     } else {
-      return { status: this.defaultStatus() };
+      return { status: this._defaultStatus() };
     }
   }
 
   /** @internal */
-  protected defaultStatus(): number {
+  protected _defaultStatus(): number {
     return 0;
   }
 
   /** @internal */
-  protected getErrorStatusCode(exceptionClassName: string): number {
+  protected _getErrorStatusCode(exceptionClassName: string): number {
     return ExceptionWrapper.statusCodeForException(exceptionClassName);
   }
 
   /** @internal */
-  protected extractAllocations(event: Event): Data {
+  protected _extractAllocations(event: Event): Data {
     const allocations = rbObjRespondTo(event, "allocations") ? event.allocations : null;
     if (allocations != null) {
       return { allocations };
@@ -101,26 +101,26 @@ export class Base extends LogSubscriber {
   }
 
   /** @internal */
-  protected customOptions(event: Event): Data {
+  protected _customOptions(event: Event): Data {
     const customOptions = Lograge.customOptions(event);
     const options = rtest(customOptions) ? customOptions : {};
     const { customPayload } = event.payload;
-    return this.mergeOptions(
+    return this._mergeOptions(
       rbObjDup(options),
       rtest(customPayload) ? (customPayload as Data) : {},
     );
   }
 
   /** @internal */
-  protected mergeOptions(data: Data, options: Data): Data {
+  protected _mergeOptions(data: Data, options: Data): Data {
     for (const [key, value] of Object.entries(options)) {
-      hashAset(data, this.existingKey(data, key), value);
+      hashAset(data, this._existingKey(data, key), value);
     }
     return data;
   }
 
   /** @internal */
-  protected existingKey(data: Data, key: string): string {
+  protected _existingKey(data: Data, key: string): string {
     if (Object.hasOwn(data, key)) return key;
 
     const counterpart = key.startsWith(":") ? key.slice(1) : `:${key}`;
@@ -128,7 +128,7 @@ export class Base extends LogSubscriber {
   }
 
   /** @internal */
-  protected beforeFormat(data: Data, payload: Payload): Data {
+  protected _beforeFormat(data: Data, payload: Payload): Data {
     return Lograge.beforeFormat(data, payload);
   }
 }
