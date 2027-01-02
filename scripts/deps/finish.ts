@@ -3,7 +3,6 @@ import { DECLARED, type Manifest, manifests, readRoot } from "./workspace.js";
 
 type Owners = Record<string, string>;
 
-/** `viteAssets` ranges are the constants of `packages/vite-assets/lib/version.ts`, which mirror the gem's. */
 const { trailties, activerecordCli, viteAssets } = RANGE_OWNERS;
 const aliases: Owners = RANGE_OWNERS.aliases;
 
