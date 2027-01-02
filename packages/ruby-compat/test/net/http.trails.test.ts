@@ -12,6 +12,7 @@ import { Hash } from "../../lib/hash.js";
 import { rbObjIsKindOf } from "../../lib/include.js";
 import { rbDbl2num } from "../../lib/numeric.js";
 import { OpenSSL } from "../../lib/openssl.js";
+import { rbObjClassname } from "../../lib/object.js";
 import { Range } from "../../lib/range.js";
 import { type BasicSocket, Socket, SocketError, TCPSocket, UNIXSocket } from "../../lib/socket.js";
 import { HTTPS, URI } from "../../lib/uri.js";
@@ -38,6 +39,14 @@ async function listen(server: Server | ReturnType<typeof createNetServer>): Prom
   );
   return (server.address() as { port: number }).port;
 }
+
+describe("Net::Protocol", () => {
+  it("names each class it defines under Net", () => {
+    expect(rbObjClassname(new Net.OpenTimeout())).toBe("Net::OpenTimeout");
+    expect(rbObjClassname(new Net.ReadTimeout())).toBe("Net::ReadTimeout");
+    expect(rbObjClassname(new Net.ProtoAuthError())).toBe("Net::ProtoAuthError");
+  });
+});
 
 describe("Net::HTTP", () => {
   it("posts and answers the CODE_TO_OBJ class for the status", async () => {

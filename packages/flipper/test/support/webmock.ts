@@ -13,7 +13,7 @@ export interface StubbedResponse {
   headers?: Record<string, string>;
 }
 
-class NetConnectNotAllowedError extends Exception {}
+export class NetConnectNotAllowedError extends Exception {}
 
 const RESPONSES = {
   200: () => new Net.HTTPOK("1.1", "200", "OK"),
@@ -25,6 +25,10 @@ const RESPONSES = {
   503: () => new Net.HTTPServiceUnavailable("1.1", "503", "Service Unavailable"),
 };
 
+type Recorder = (http: Http, req: Parameters<Http["request"]>[0]) => void;
+
+const recorders = new WeakMap<Http["request"], Recorder>();
+
 export function stubRequest(
   method: string,
   uri: string | RegExp,
@@ -35,31 +39,37 @@ export function stubRequest(
   const request = vi.isMockFunction(current)
     ? (current.getMockImplementation() as typeof current)
     : current;
-  vi.spyOn(HTTP.prototype, "request").mockImplementation(async function (this: Http, req, ...args) {
-    const scheme = this.isUseSsl() ? "https" : "http";
-    const requested = `${scheme}://${this.addrPort()}${req.path}`;
-    if (
-      (method !== "ANY" && req.method !== method) ||
-      !(typeof uri === "string" ? requested === uri : uri.test(requested))
-    ) {
-      return await request.call(this, req, ...args);
-    }
+  let answered = 0;
+  const nextResponse = () => responses[Math.min(answered, responses.length - 1)];
+
+  const sentHeaders = (req: Parameters<Recorder>[1]) => {
     const sent: Record<string, string> = {};
     req.eachCapitalized((key, value) => (sent[key.toLowerCase()] = value));
-    stub(sent, req.body);
-    const response = responses[Math.min(stub.mock.calls.length, responses.length) - 1];
-    const expected = response.with;
-    if (
-      expected &&
-      !(
-        Object.entries(expected.headers).every(([key, value]) => sent[key] === value) &&
-        (expected.body?.(req.body) ?? true)
-      )
-    ) {
-      throw new NetConnectNotAllowedError(
-        `Real HTTP connections are disabled. Unregistered request: ${method} ${requested}`,
-      );
-    }
+    return sent;
+  };
+  const isMatch = (...[http, req]: Parameters<Recorder>): boolean => {
+    const scheme = http.isUseSsl() ? "https" : "http";
+    const requested = `${scheme}://${http.addrPort()}${req.path}`;
+    if (method !== "ANY" && req.method !== method) return false;
+    if (!(typeof uri === "string" ? requested === uri : uri.test(requested))) return false;
+    const expected = nextResponse().with;
+    if (!expected) return true;
+    const sent = sentHeaders(req);
+    return (
+      Object.entries(expected.headers).every(([key, value]) => sent[key] === value) &&
+      (expected.body?.(req.body) ?? true)
+    );
+  };
+  const record: Recorder = (http, req) => {
+    if (isMatch(http, req)) stub(sentHeaders(req), req.body);
+    recorders.get(request)?.(http, req);
+  };
+
+  const respond: Http["request"] = async function (this: Http, req, ...args) {
+    if (!isMatch(this, req)) return await request.call(this, req, ...args);
+    record(this, req);
+    const response = nextResponse();
+    answered += 1;
     if (response.raise) throw response.raise;
     const result = RESPONSES[response.status ?? 200]();
     for (const [key, value] of Object.entries(response.headers ?? {})) result.set(key, value);
@@ -67,6 +77,8 @@ export function stubRequest(
       _body: new TextEncoder().encode(response.body ?? ""),
       _read: true,
     });
-  });
+  };
+  recorders.set(respond, record);
+  vi.spyOn(HTTP.prototype, "request").mockImplementation(respond);
   return stub;
 }

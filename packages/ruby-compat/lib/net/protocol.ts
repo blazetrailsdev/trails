@@ -423,6 +423,7 @@ export const Net = {
   ProtoRetriableError,
 } as NetModule;
 constSet(TopLevel, "Net", Net);
+for (const [id, value] of Object.entries(Net)) if (id !== "name") constSet(Net, id, value);
 
 type _Responses = typeof Responses;
 type _Exceptions = typeof Exceptions;

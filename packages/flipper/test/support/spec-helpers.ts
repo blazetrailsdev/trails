@@ -1,5 +1,13 @@
-import type { RackApp } from "@blazetrails/rack";
+import {
+  MockRequest,
+  type RackApp,
+  type RackBody,
+  type RackEnv,
+  type RackHeaders,
+  type RackResponse,
+} from "@blazetrails/rack";
 import { Cookie } from "@blazetrails/rack-session";
+import { rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { stderr, stdout } from "@blazetrails/ruby-compat/process-adapter";
 import type { Adapter } from "../../lib/adapter.js";
@@ -19,6 +27,33 @@ export function buildFlipper(adapter: Adapter = buildMemoryAdapter()): DSL {
 
 export function buildMemoryAdapter(): InstanceType<typeof Flipper.Adapters.Memory> {
   return new Flipper.Adapters.Memory();
+}
+
+export async function callWithoutRackInput(
+  app: RackApp,
+  path: string,
+  options: Record<string, unknown> = {},
+): Promise<[status: number, headers: RackHeaders, body: string]> {
+  const env = MockRequest.envFor(path, options);
+  delete env["rack.input"];
+  return await callApp(app, env);
+}
+
+export async function callApp(
+  app: RackApp,
+  env: RackEnv,
+): Promise<[status: number, headers: RackHeaders, body: string]> {
+  let body: RackBody | undefined;
+  try {
+    let status: number;
+    let headers: RackHeaders;
+    [status, headers, body] = (await rbProcCall(app, env)) as RackResponse;
+    let responseBody = "";
+    for await (const part of body) responseBody += part;
+    return [status, headers, responseBody];
+  } finally {
+    if (rbObjRespondTo(body, "close")) await (body as unknown as { close(): unknown }).close();
+  }
 }
 
 export async function silence<T>(block: () => T | Promise<T>): Promise<T> {
