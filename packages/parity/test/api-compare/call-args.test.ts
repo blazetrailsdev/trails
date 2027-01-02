@@ -1247,6 +1247,7 @@ describe("pairCallSites", () => {
     const ts = [{ ...site("offset", ["id:offset"]), recv: "id:um" }];
     const comparable = comparableRubySites(ruby, ts, () => false);
     expect(pairCallSites(comparable, ts)).toEqual([]);
+    expect(pairCallSites([site("offset", [], ["guarded"])], ts)).toEqual([]);
   });
 
   it("pairs same-named sites by argument agreement, not source order", () => {

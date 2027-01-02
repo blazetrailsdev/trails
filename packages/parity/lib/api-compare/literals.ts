@@ -272,7 +272,6 @@ export function normalizeConstantSpelling(name: string): string | null {
   return CONSTANT_SPELLINGS[name] ?? null;
 }
 
-/** The same, for the constant under a unary minus. */
 export function normalizeNegatedConstantSpelling(name: string): string | null {
   const key = normalizeConstantSpelling(name);
   if (key === null) return null;

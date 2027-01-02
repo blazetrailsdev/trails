@@ -1323,7 +1323,7 @@ function isSelfReaderAgainstLocalSend(ruby: CallSite, ts: CallSite): boolean {
   return (
     ruby.recv === undefined &&
     ruby.args.length === 0 &&
-    ruby.flags.length === 0 &&
+    ruby.flags.every((flag) => flag === "guarded") &&
     ts.args.length > 0 &&
     ts.recv?.startsWith("id:") === true
   );

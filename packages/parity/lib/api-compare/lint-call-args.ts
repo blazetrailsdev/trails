@@ -221,7 +221,6 @@ export function renderNamingFindings(findings: NamingFinding[]): string {
   ].join("\n");
 }
 
-/** The gate key of each package's `optional-call-mark.json`. */
 export const OPTIONAL_CALL_GATE = "optional-call";
 
 export const OPTIONAL_CALL_FIX =
@@ -230,7 +229,6 @@ export const OPTIONAL_CALL_FIX =
   `\`${ARGS_TAG} <ruby call> — PERMANENT | CONVERGEABLE <story-id>\` on the enclosing ` +
   "declaration.\n";
 
-/** Each package's committed mark, zero where it commits none. */
 export function optionalCallMarks(
   committed: ParamNameMarks,
   packages: readonly string[],
@@ -240,7 +238,6 @@ export function optionalCallMarks(
   );
 }
 
-/** The optional-call gate's failure text, or null when it passes. */
 export function optionalCallFailure(
   rows: NonNullable<CallArgArtifact["optionalCalls"]>,
   committed: ParamNameMarks,
