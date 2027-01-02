@@ -255,6 +255,10 @@ export class CheckConstraintDefinition {
     return "validate" in this.options ? (this.options.validate as boolean | null) : true;
   }
 
+  get isValidated(): boolean | null {
+    return this.isValidate;
+  }
+
   get isExportNameOnSchemaDump(): boolean | null {
     return this.name != null ? !rbRegMatchP(SchemaDumper.chkIgnorePattern, this.name) : null;
   }
@@ -312,7 +316,7 @@ export interface ColumnOptions {
   limit?: number | null;
   precision?: number | null;
   scale?: number;
-  index?: boolean;
+  index?: boolean | AddIndexOptions;
   unique?: boolean;
   primaryKey?: boolean;
   array?: boolean;
@@ -340,6 +344,11 @@ export interface AddColumnOptions extends ColumnOptions {
   column?: ColumnDefinition;
 }
 
+export interface ChangeColumnOptions extends ColumnOptions {
+  using?: string;
+  castAs?: string;
+}
+
 export interface AddIndexOptions {
   unique?: boolean;
   name?: string;
@@ -351,7 +360,7 @@ export interface AddIndexOptions {
   comment?: string;
   ifNotExists?: boolean;
   length?: number | null | Record<string, number>;
-  opclass?: Record<string, string>;
+  opclass?: string | Record<string, string>;
   include?: string | string[] | null;
   nullsNotDistinct?: boolean;
   algorithm?: string;

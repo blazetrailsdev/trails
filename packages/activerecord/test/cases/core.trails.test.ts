@@ -826,3 +826,15 @@ describe("Base's inherited chain is deferred to own-property memo guards", () =>
     expect(Leaf.inspectionFilter()).toBe(Middle.inspectionFilter());
   });
 });
+
+describe("Core (trails)", () => {
+  fixtures(["topics", "developers"]);
+
+  it("readonlyBang answers true", async () => {
+    expect((await Topic.find(1)).readonlyBang()).toBe(true);
+  });
+
+  it("compare answers Object#<=> for an unlike operand", async () => {
+    expect((await Topic.find(1)).compare(1)).toBeNull();
+  });
+});

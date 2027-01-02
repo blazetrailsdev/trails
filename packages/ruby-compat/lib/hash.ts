@@ -622,23 +622,18 @@ export function hashClear(hash: object): unknown {
  */
 export function hashAref(hash: object, key: unknown): unknown {
   const proto: unknown = Object.getPrototypeOf(hash);
-  if (proto === null) {
-    if (!Object.hasOwn(hash, key as PropertyKey)) return null;
-    return (hash as Record<string, unknown>)[key as string] ?? null;
-  }
-  if (proto !== Object.prototype) {
+  if (proto !== Object.prototype && proto !== null) {
     const own = ownMethod(hash, "get");
     if (own) return own.call(hash, key);
     if (hash instanceof Map) {
-      if (hash.has(key)) return hash.get(key);
+      if (hash.has(key)) return hash.get(key) ?? null;
       return hash instanceof Hash ? (hash.default(key) ?? null) : null;
     }
     if (hasKey(hash, key as string)) return (hash as Record<string, unknown>)[key as string];
     return null;
   }
-  if (Object.hasOwn(hash, key as PropertyKey))
-    return (hash as Record<string, unknown>)[key as string];
-  return null;
+  if (!Object.hasOwn(hash, key as PropertyKey)) return null;
+  return (hash as Record<string, unknown>)[key as string] ?? null;
 }
 
 /**
@@ -782,6 +777,10 @@ export function keepIf<T>(hash: Record<string, T>, block: PairBlock<T>): Record<
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#reject` (`vendor/ruby/v3.3.11/hash.c:2626`).
  */
 export function reject<T>(hash: Record<string, T>, block: PairBlock<T>): Record<string, T> {
+  if (hash instanceof Hash) {
+    const result: object = hash.reject(block);
+    return result as Record<string, T>;
+  }
   return deleteIf(dup(hash), block);
 }
 
@@ -1417,9 +1416,9 @@ export class Hash<K, V> extends Map<K, V> {
    */
   override set(key: K, value: V): this {
     this.modifyCheck();
-    const stored = this.hashStlikeLookup(key);
-    if (stored === key && !this.#identhash && isObjectKey(key) && !super.has(key)) {
-      const h = rbHash(key);
+    const h = !this.#identhash && isObjectKey(key) ? rbHash(key) : undefined;
+    const stored = this.hashStlikeLookup(key, h);
+    if (h !== undefined && isObjectKey(key) && stored === key && !super.has(key)) {
       if (key instanceof Uint8Array || key instanceof rbCString) this.#stringObjectKeys = true;
       this.#stHash.set(key, h);
       const bucket = this.#eqlKeys.get(h);
@@ -1501,13 +1500,13 @@ export class Hash<K, V> extends Map<K, V> {
    * over `rb_str_comparable`, `string.c:3671`), so either finds the other, and
    * so does an instance of a String subclass, whose class neither function reads.
    */
-  private hashStlikeLookup(key: K): K {
+  private hashStlikeLookup(key: K, h?: number): K {
     if (typeof key === "bigint" && Number.isSafeInteger(Number(key))) return Number(key) as K;
     if (this.#identhash) return key;
     if (typeof key === "string" ? !this.#stringObjectKeys || super.has(key) : !isObjectKey(key)) {
       return key;
     }
-    const stored = this.#eqlKeys.get(rbHash(key))?.find((k) => rbEql(k, key));
+    const stored = this.#eqlKeys.get(h ?? rbHash(key))?.find((k) => rbEql(k, key));
     if (stored !== undefined) return stored;
     if (key instanceof Uint8Array && key.every((byte) => byte < 0x80)) {
       const str = new TextDecoder().decode(key) as K;
@@ -1570,7 +1569,7 @@ export class Hash<K, V> extends Map<K, V> {
     if ((state as { [generatorState]?: true } | null)?.[generatorState]) return this;
     const result = Object.create(null) as Record<string, V>;
     for (const [key, value] of this) {
-      result[typeof key === "symbol" ? key.description! : String(key)] = value;
+      result[typeof key === "symbol" ? key.description! : String(key ?? "")] = value;
     }
     return result;
   }

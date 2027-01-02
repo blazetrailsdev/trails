@@ -2,6 +2,7 @@ import { Time as RubyTime } from "@blazetrails/date";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import type { TouchAllOptions } from "../../lib/timestamp.js";
 import { DescendantsTracker } from "@blazetrails/activesupport";
+import { BigDecimal } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { describe, it, expect } from "vitest";
@@ -12,6 +13,7 @@ import { Topic as CanonicalTopic } from "../models/topic.js";
 import { Developer as CanonicalDeveloper } from "../models/developer.js";
 import { Item as CanonicalItem } from "../models/item.js";
 import { ClothingItem } from "../models/clothing-item.js";
+import { NumericData } from "../models/numeric-data.js";
 import { Minimalistic } from "../models/minimalistic.js";
 import { Minivan } from "../models/minivan.js";
 import { Aircraft } from "../models/aircraft.js";
@@ -464,5 +466,23 @@ describe("PersistenceTest (trails)", () => {
     expect(built.post_id).toBe(post!.id);
     const created = await scope.scoping(() => Comment.create({ body: "created" }));
     expect((await Comment.find(created.id)).post_id).toBe(post!.id);
+  });
+});
+
+describe("PersistenceTest (trails)", () => {
+  fixtures(["topics"]);
+
+  it("incrementBang, decrementBang and updateCounters save a decimal's exact sum", async () => {
+    const big_bank_balance = "1234567890123.45";
+    const { id } = await NumericData.create({ bank_balance: "1.50", big_bank_balance });
+    const saved = async () => (await NumericData.find(id)) as NumericData;
+    await (await saved()).incrementBang("bank_balance", 0.5);
+    expect((await saved()).bank_balance!.toString("F")).toBe("2.0");
+    await (await saved()).decrementBang("bank_balance", 1);
+    expect((await saved()).bank_balance!.toString("F")).toBe("1.0");
+    await (await saved()).incrementBang("big_bank_balance");
+    expect((await saved()).big_bank_balance!.toString("F")).toBe("1234567890124.45");
+    await NumericData.updateCounters(id, { bank_balance: new BigDecimal("-0.25") as never });
+    expect((await saved()).bank_balance!.toString("F")).toBe("0.75");
   });
 });

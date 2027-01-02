@@ -1,6 +1,7 @@
 import "./constants.test-databases.generated.js";
 import { ActiveSupport, getEnv } from "@blazetrails/activesupport";
 import { Parallelization } from "@blazetrails/activesupport/testing/parallelization";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { Base } from "./base.js";
 import { DEFAULT_ENV } from "./connection-handling.js";
@@ -13,7 +14,7 @@ export class TestDatabases {
 
     try {
       for (const dbConfig of Base.configurations().configsFor({ envName, includeHidden: true })) {
-        dbConfig._database = `${dbConfig.database}_${i}`;
+        dbConfig._database = `${rbObjAsString(dbConfig.database)}_${i}`;
 
         if (dbConfig.databaseTasks()) {
           await DatabaseTasks.reconstructFromSchema(dbConfig, undefined);
@@ -38,7 +39,7 @@ Parallelization.afterForkHook(async (i) => {
       envName: DEFAULT_ENV(),
       includeHidden: true,
     })) {
-      dbConfig._database = `${dbConfig.database}_${i}`;
+      dbConfig._database = `${rbObjAsString(dbConfig.database)}_${i}`;
     }
     await Base.establishConnection();
   }

@@ -1323,7 +1323,9 @@ export class ThroughReflection extends AbstractReflection {
       if (names.length > 1) {
         throw new AmbiguousSourceReflectionForThroughAssociation(
           this.activeRecord.name,
+          this.macro,
           this.name,
+          this.options,
           this.sourceReflectionNames(),
         );
       }

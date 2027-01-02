@@ -1,8 +1,9 @@
 import "../constants.sqlite-database-tasks.generated.js";
-import { getChildProcessAsync } from "@blazetrails/ruby-compat/child-process-adapter";
 import { Errno } from "@blazetrails/ruby-compat/errno";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { rbEqq } from "@blazetrails/ruby-compat/rb-equal";
 import { kernelArray } from "@blazetrails/activesupport";
 import type { AbstractAdapter as DatabaseAdapter } from "../connection-adapters/abstract-adapter.js";
@@ -84,10 +85,9 @@ export class SQLiteDatabaseTasks extends AbstractTasks {
   async structureLoad(filename: string, extraFlags: string[] | null): Promise<void> {
     let flags: string | undefined;
     if (extraFlags != null) flags = extraFlags.join(" ");
-    const childProcess = await getChildProcessAsync();
-    const words = (flags ?? "").split(/\s+/).filter((word) => word !== "");
-    const args = [...words, this.dbConfig.database as string];
-    childProcess.spawnSync("sqlite3", args, { encoding: "utf8", in: filename });
+    await rbFBackquote(
+      `sqlite3 ${rbObjAsString(flags)} ${rbObjAsString(this.dbConfig.database)} < "${filename}"`,
+    );
   }
 
   override async checkCurrentProtectedEnvironmentBang(

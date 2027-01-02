@@ -47,7 +47,7 @@ describe("SQLiteDatabaseTasks structure_load input redirect", () => {
     expect(result.stdout.trim()).toBe("FF");
   });
 
-  it("passes the flags as the shell would split them, and none for an empty list", async () => {
+  it("runs the command line Rails does", async () => {
     const database = path.join(os.tmpdir(), `trails-structure-load-${randomUUID()}.sqlite3`);
     const filename = path.join(os.tmpdir(), `trails-structure-load-${randomUUID()}.sql`);
     created.push(database, filename);
@@ -56,16 +56,16 @@ describe("SQLiteDatabaseTasks structure_load input redirect", () => {
       new HashConfig("development", "primary", { adapter: "sqlite3", database }),
       "/rails/root",
     );
-    const spawnSync = vi.spyOn(await getChildProcessAsync(), "spawnSync");
+    const capture3 = vi.spyOn(await getChildProcessAsync(), "capture3");
 
     await tasks.structureLoad(filename, []);
-    await tasks.structureLoad(filename, ["--bail", "", "--batch"]);
+    await tasks.structureLoad(filename, ["--bail", "--batch"]);
     await tasks.structureLoad(filename, null);
 
-    expect(spawnSync.mock.calls.map(([, args]) => args)).toEqual([
-      [database],
-      ["--bail", "--batch", database],
-      [database],
+    expect(capture3.mock.calls.map(([command]) => command)).toEqual([
+      `sqlite3  ${database} < "${filename}"`,
+      `sqlite3 --bail --batch ${database} < "${filename}"`,
+      `sqlite3  ${database} < "${filename}"`,
     ]);
   });
 });

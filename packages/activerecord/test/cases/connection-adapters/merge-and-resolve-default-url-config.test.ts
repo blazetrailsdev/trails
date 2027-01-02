@@ -15,7 +15,7 @@ const ENV_KEYS = [
   "PRIMARY_DATABASE_URL",
   "ANIMALS_DATABASE_URL",
   "TRAILS_ENV",
-  "NODE_ENV",
+  "RACK_ENV",
 ];
 let savedEnv: Record<string, string | undefined>;
 let savedProtocolMapping: InheritableOptions;
@@ -96,7 +96,7 @@ describe("MergeAndResolveDefaultUrlConfigTest", () => {
 
   it("resolver with database uri and current env symbol key and rack env", () => {
     process.env["DATABASE_URL"] = "postgres://localhost/foo";
-    setEnv("NODE_ENV", "foo");
+    setEnv("RACK_ENV", "foo");
     const config = { not_production: { adapter: "abstract", database: "not_foo" } };
     const actual = resolveDbConfig(":foo", config);
     expect(actual.configurationHash).toEqual({
@@ -257,7 +257,7 @@ describe("MergeAndResolveDefaultUrlConfigTest", () => {
 
   it("blank with database url with rack env", () => {
     process.env["DATABASE_URL"] = "postgres://localhost/foo";
-    setEnv("NODE_ENV", "not_production");
+    setEnv("RACK_ENV", "not_production");
     const actual = resolveConfig({}, "not_production");
     expect(actual).toEqual({ adapter: "postgresql", database: "foo", host: "localhost" });
   });

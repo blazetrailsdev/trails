@@ -89,8 +89,11 @@ export class AssociationRelation<T extends Base> extends Relation<T, boolean> {
     return super.upsertAll(...args);
   }
 
-  override async equals(other: unknown): Promise<boolean | undefined> {
-    return rbEqual(other, await this.records());
+  override equals(other: unknown): boolean | undefined | Promise<boolean | undefined> {
+    const isEqual = (records: T[]) =>
+      other instanceof ActiveRecord.Relation ? other.equals(records) : rbEqual(other, records);
+    const records = this.toAry();
+    return records != null ? isEqual(records) : this.records().then(isEqual);
   }
 
   /** @internal */

@@ -1,7 +1,8 @@
 import type { AssociationReflection, ThroughReflection } from "../reflection.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { eachWithObject } from "@blazetrails/ruby-compat/enumerable";
-import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { hashAset, update } from "@blazetrails/ruby-compat/hash";
+import { rbObjDup, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import {
   rbCBasicObject as BasicObject,
   rbFSend,
@@ -101,7 +102,7 @@ export class PredicateBuilder {
           );
         });
         return this.groupingQueries(queries);
-      } else if (isPlainObject(value) && !this.table.hasColumn(key)) {
+      } else if (isHash(value) && !this.table.hasColumn(key)) {
         return this.table
           .associatedTable(key, block as (name: string) => never)
           .predicateBuilder.expandFromHash(stringifyKeys(value));
@@ -233,7 +234,7 @@ export class PredicateBuilder {
       entriesOf(attributes),
       [] as Nodes.SqlLiteral[],
       ([key, value], result) => {
-        if (isPlainObject(value)) {
+        if (isHash(value)) {
           result.push(sql(key as string, { retryable: true }));
         } else if ((idx = key.lastIndexOf(".")) !== -1) {
           result.push(sql((key as string).slice(0, idx), { retryable: true }));
@@ -253,11 +254,12 @@ export class PredicateBuilder {
       entriesOf(attributes),
       new Map<string | string[], unknown>(),
       ([key, value], converted) => {
-        if (isPlainObject(value)) {
+        if (isHash(value)) {
           if ((existing = converted.get(key) as Record<string, unknown> | undefined)) {
-            Object.assign(existing, value);
+            // eslint-disable-next-line blazetrails/ruby-compat-native-required -- either side may be a Map
+            update(existing, value);
           } else {
-            converted.set(key, { ...value });
+            converted.set(key, value instanceof Map ? rbObjDup(value) : { ...value });
           }
         } else if ((idx = key.lastIndexOf(".")) !== -1) {
           const [tableName, columnName] = [
@@ -266,7 +268,7 @@ export class PredicateBuilder {
           ];
 
           if ((existing = converted.get(tableName) as Record<string, unknown> | undefined)) {
-            existing[columnName] = value;
+            hashAset(existing, columnName, value);
           } else {
             converted.set(tableName, { [columnName]: value });
           }
@@ -315,6 +317,10 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
   const proto = Object.getPrototypeOf(value);
   return proto === Object.prototype || proto === null;
+}
+
+function isHash(value: unknown): value is Record<string, unknown> {
+  return value instanceof Map || isPlainObject(value);
 }
 
 function isSameHash(a: Attributes, b: Attributes): boolean {

@@ -1,5 +1,14 @@
 import { describe, it, expectTypeOf, assertType } from "vitest";
-import { type AssociationProxy, Base, Relation } from "@blazetrails/activerecord";
+import {
+  Arel,
+  type AssociationProxy,
+  Base,
+  type GroupKey,
+  type MigrationError,
+  PendingMigrationError,
+  Relation,
+} from "@blazetrails/activerecord";
+import type { Hash } from "@blazetrails/ruby-compat/hash";
 import { sql } from "@blazetrails/arel";
 
 class Post extends Base {
@@ -156,9 +165,48 @@ describe("query chaining DX", () => {
     expectTypeOf(Post.all().merge(scoped.visible())).toEqualTypeOf<Relation<Post>>();
     expectTypeOf(Post.all().merge(grouped)).toEqualTypeOf<Relation<Post, true>>();
     expectTypeOf(Post.all().merge(maybe)).toEqualTypeOf<Relation<Post, boolean>>();
-    expectTypeOf(Post.group("id").merge(scoped)).toEqualTypeOf<Relation<Post, true>>();
+    expectTypeOf(Post.group("title").merge(scoped)).toEqualTypeOf<
+      Relation<Post, true, Post, [["title", string]]>
+    >();
     expectTypeOf(Post.merge(scoped)).toEqualTypeOf<Relation<Post>>();
     expectTypeOf(Post.merge(grouped.hidden())).toEqualTypeOf<Relation<Post, true>>();
+  });
+
+  it("a grouped calculation is a Hash keyed by group's arguments", async () => {
+    const byTitle = Post.group("title");
+    expectTypeOf(await byTitle.count()).toEqualTypeOf<Hash<string, number>>();
+    expectTypeOf(await byTitle.sum("id")).toEqualTypeOf<Hash<string, number | bigint>>();
+    expectTypeOf(await byTitle.average("id")).toEqualTypeOf<Hash<string, unknown>>();
+    expectTypeOf(await byTitle.maximum("published")).toEqualTypeOf<Hash<string, boolean>>();
+
+    const both = Post.where({ title: "x" }).group("title").order("title").group("published");
+    expectTypeOf(await both.minimum("comments.id")).toEqualTypeOf<
+      Hash<[string, boolean], unknown>
+    >();
+    expectTypeOf(await both.regroup("published").count()).toEqualTypeOf<Hash<boolean, number>>();
+    for (const [[repository, name]] of await Post.joins("x")
+      .group("t.repository", "t.package")
+      .minimum("p.merged_at")) {
+      expectTypeOf([repository, name]).toEqualTypeOf<GroupKey[]>();
+    }
+    expectTypeOf(await byTitle.group("title").count()).toEqualTypeOf<Hash<string, number>>();
+    const column = "title" as string;
+    expectTypeOf(await Post.group(column).count()).toEqualTypeOf<Hash<GroupKey, number>>();
+  });
+
+  it("an ungrouped minimum or maximum is the column's value", async () => {
+    expectTypeOf(await Post.minimum("published")).toEqualTypeOf<boolean | null>();
+    expectTypeOf(await Post.all().minimum("published")).toEqualTypeOf<boolean | null>();
+  });
+
+  it("writes and isExists take a Hash with Symbol or String keys", () => {
+    const hash = {} as Hash<symbol, unknown> | Hash<string, unknown>;
+    void [Post.updateAll(hash), new Post().updateColumns(hash), Post.isExists(hash)];
+  });
+
+  it("the package root gives Arel's nodes and the migration errors", () => {
+    Post.where(new Arel.Nodes.NamedFunction("LENGTH", [new Arel.Nodes.Quoted("x")]).gt(1));
+    expectTypeOf(new PendingMigrationError()).toExtend<MigrationError>();
   });
 
   it("Post.asyncIds returns Promise<unknown[]>", () => {

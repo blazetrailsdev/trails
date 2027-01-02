@@ -7,10 +7,11 @@ import { Errno } from "./errno.js";
 import { getFs, getPath } from "./fs-adapter.js";
 import type { FsStatResult } from "./fs-adapter.js";
 import { getOs } from "./os-adapter.js";
-import { FMODE_WRITABLE, IO } from "./io.js";
+import { doWriteconv, FMODE_WRITABLE, IO } from "./io.js";
 import { IOError } from "./io-error.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { rbGetPath, type PathLike } from "./get-path.js";
+import { strNew } from "./string/bytes.js";
 
 const FLOCK_OPERATIONS: Record<number, "ex" | "exnb" | "sh" | "shnb" | "un"> = {
   1: "sh",
@@ -776,7 +777,7 @@ export class File extends IO {
    * `vendor/ruby/v3.3.11/io.c:12200`).
    */
   static async readAsync(name: string): Promise<string> {
-    return await getFs().readFile(name, "utf8");
+    return strNew(await getFs().readFile(name));
   }
 
   /**
@@ -784,7 +785,7 @@ export class File extends IO {
    * opens through `open_key_args` (`io.c:12163`), `rb_io_each_line`
    * (`io.c:4159`) yields each line with its separator retained, and
    * `rb_ensure` (`io.c:12180`) closes it. The file is read in chunks, never
-   * whole; the decoder streams so a character straddling two chunks survives.
+   * whole, and split on its bytes.
    *
    * @noRailsEquivalent PERMANENT — Ruby core `File.foreach` (`IO.foreach`,
    * `vendor/ruby/v3.3.11/io.c:12063`).
@@ -793,25 +794,24 @@ export class File extends IO {
     const fs = getFs();
     const fd = fs.openSync(name, "r");
     try {
-      const decoder = new TextDecoder();
       const buffer = new Uint8Array(8192);
       let pos = 0;
-      let rest = "";
+      let rest = new Uint8Array(0);
       for (;;) {
         const read = fs.readSync(fd, buffer, 0, buffer.length, pos);
-        rest +=
-          read === 0
-            ? decoder.decode()
-            : decoder.decode(buffer.subarray(0, read), { stream: true });
-        let at;
-        while ((at = rest.indexOf("\n")) !== -1) {
-          block(rest.slice(0, at + 1));
-          rest = rest.slice(at + 1);
-        }
         if (read === 0) break;
         pos += read;
+        const bytes = new Uint8Array(rest.length + read);
+        bytes.set(rest);
+        bytes.set(buffer.subarray(0, read), rest.length);
+        let [start, at] = [0, 0];
+        while ((at = bytes.indexOf(0x0a, start)) !== -1) {
+          block(strNew(bytes.subarray(start, at + 1)));
+          start = at + 1;
+        }
+        rest = bytes.slice(start);
       }
-      if (rest !== "") block(rest);
+      if (rest.length > 0) block(strNew(rest));
     } finally {
       fs.closeSync(fd);
     }
@@ -826,8 +826,7 @@ export class File extends IO {
    * `vendor/ruby/v3.3.11/io.c:12377`).
    */
   static write(name: string, string: string): number {
-    getFs().writeFileSync(name, string);
-    return new TextEncoder().encode(string).length;
+    return File.binwrite(name, string);
   }
 
   /**
@@ -869,9 +868,10 @@ export class File extends IO {
     { perm, mode }: { perm?: number; mode?: string } = {},
   ): Promise<number> {
     const fs = getFs();
-    if (fs.writeFile) await fs.writeFile(name, string, { mode: perm, flag: mode });
-    else fs.writeFileSync(name, string, { mode: perm, flag: mode });
-    return typeof string === "string" ? new TextEncoder().encode(string).length : string.length;
+    const bytes = typeof string === "string" ? doWriteconv(string, null) : string;
+    if (fs.writeFile) await fs.writeFile(name, bytes, { mode: perm, flag: mode });
+    else fs.writeFileSync(name, bytes, { mode: perm, flag: mode });
+    return bytes.length;
   }
 
   /**

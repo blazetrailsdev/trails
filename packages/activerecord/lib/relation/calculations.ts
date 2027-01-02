@@ -535,41 +535,74 @@ export type PluckColumn<T> = {
 
 export type PluckedRow<T, K extends readonly unknown[]> = { [I in keyof K]: T[K[I] & keyof T] };
 
-type Grouped<G extends boolean, S, M> = boolean extends G ? S | M : G extends true ? M : S;
+export type GroupKey = unknown;
 
-export interface CalculationMethods<G extends boolean = boolean> {
-  calculate(
-    operation: "count",
-    column?: string,
-  ): Promise<Grouped<G, number, Hash<unknown, number>>>;
+/** @internal */
+export type GroupParts<T, A extends readonly unknown[]> = {
+  -readonly [I in keyof A]: [A[I], A[I] extends PluckColumn<T> ? T[A[I]] : GroupKey];
+};
+
+/** @internal */
+export type GroupedParts<
+  G extends boolean,
+  P extends readonly unknown[],
+  A extends readonly unknown[],
+> = [G] extends [false] ? A : [G] extends [true] ? [...P, ...A] : unknown[];
+
+/** @internal */
+export type GroupKeyOf<
+  P extends readonly unknown[],
+  N = never,
+  K extends readonly unknown[] = [],
+> = number extends P["length"]
+  ? GroupKey
+  : P extends readonly [readonly [infer Name, infer Key], ...infer Rest]
+    ? [Name] extends [N]
+      ? Name extends string
+        ? GroupKeyOf<Rest, N, K>
+        : GroupKey
+      : string extends Name
+        ? [...K, ...Rest] extends readonly []
+          ? Key
+          : GroupKey
+        : GroupKeyOf<Rest, N | Name, [...K, Key]>
+    : K extends readonly [infer Only]
+      ? Only
+      : K;
+
+/** @internal */
+export type Grouped<G extends boolean, S, M> = boolean extends G ? S | M : G extends true ? M : S;
+
+export interface CalculationMethods<G extends boolean = boolean, K = unknown> {
+  calculate(operation: "count", column?: string): Promise<Grouped<G, number, Hash<K, number>>>;
   calculate(
     operation: "sum",
     column: string | ArelNode | number | null,
-  ): Promise<Grouped<G, number | bigint, Hash<unknown, number | bigint>>>;
+  ): Promise<Grouped<G, number | bigint, Hash<K, number | bigint>>>;
   calculate(
     operation: "average" | "minimum" | "maximum",
     column: string,
-  ): Promise<Grouped<G, unknown, Hash<unknown, unknown>>>;
+  ): Promise<Grouped<G, unknown, Hash<K, unknown>>>;
   calculate(operation: string, column?: string | ArelNode | number | null): Promise<unknown>;
   count(
     column?: string | ArelNode | null | CountBlock,
     block?: CountBlock,
-  ): Promise<Grouped<G, number, Hash<unknown, number>>>;
+  ): Promise<Grouped<G, number, Hash<K, number>>>;
   sum(block: SumBlock): Promise<number | bigint>;
   sum(initialValue: number | string, block: SumBlock): Promise<number | bigint>;
   sum(
     initialValueOrColumn?: string | ArelNode | number | null,
-  ): Promise<Grouped<G, number | bigint, Hash<unknown, number | bigint>>>;
-  average(column: string | ArelNode): Promise<Grouped<G, unknown, Hash<unknown, unknown>>>;
-  minimum(column: string | ArelNode): Promise<Grouped<G, unknown, Hash<unknown, unknown>>>;
-  maximum(column: string | ArelNode): Promise<Grouped<G, unknown, Hash<unknown, unknown>>>;
-  asyncCount(columnName?: string): Promise<Grouped<G, number, Hash<unknown, number>>>;
+  ): Promise<Grouped<G, number | bigint, Hash<K, number | bigint>>>;
+  average(column: string | ArelNode): Promise<Grouped<G, unknown, Hash<K, unknown>>>;
+  minimum(column: string | ArelNode): Promise<Grouped<G, unknown, Hash<K, unknown>>>;
+  maximum(column: string | ArelNode): Promise<Grouped<G, unknown, Hash<K, unknown>>>;
+  asyncCount(columnName?: string): Promise<Grouped<G, number, Hash<K, number>>>;
   asyncSum(
     identityOrColumn?: string | ArelNode | number | null,
-  ): Promise<Grouped<G, number | bigint, Hash<unknown, number | bigint>>>;
-  asyncAverage(columnName: string | ArelNode): Promise<Grouped<G, unknown, Hash<unknown, unknown>>>;
-  asyncMinimum(columnName: string | ArelNode): Promise<Grouped<G, unknown, Hash<unknown, unknown>>>;
-  asyncMaximum(columnName: string | ArelNode): Promise<Grouped<G, unknown, Hash<unknown, unknown>>>;
+  ): Promise<Grouped<G, number | bigint, Hash<K, number | bigint>>>;
+  asyncAverage(columnName: string | ArelNode): Promise<Grouped<G, unknown, Hash<K, unknown>>>;
+  asyncMinimum(columnName: string | ArelNode): Promise<Grouped<G, unknown, Hash<K, unknown>>>;
+  asyncMaximum(columnName: string | ArelNode): Promise<Grouped<G, unknown, Hash<K, unknown>>>;
   pluck(
     ...columns: Array<
       | string

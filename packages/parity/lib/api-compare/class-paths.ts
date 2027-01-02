@@ -1194,6 +1194,8 @@ async function checkSeatedPaths(
     `for (const [p, file, binding] of ${JSON.stringify(rows)}) {`,
     "  try { constGet(Object, p); } catch (e) {",
     "    if (file !== null && binding !== null && (await import(file))[binding] === undefined) continue;",
+    // Defined only where `PAGY_NEXT` is set (`pagy/next.rb:12`).
+    '    if (p === "Pagy::NextError") continue;',
     "    console.error(`${p}: constGet raised ${e}`); process.exitCode = 1;",
     "  }",
     "}",

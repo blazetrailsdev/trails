@@ -94,9 +94,6 @@ export function columnNameWithOrderMatcher(): RegExp {
   return COLUMN_NAME_WITH_ORDER_MATCHER;
 }
 
-const DANGEROUS_KEYWORDS =
-  /\b(?:SELECT|INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|UNION|INTO|FROM|WHERE|EXEC|EXECUTE)\b/i;
-
 export function quoteColumnName(name: unknown): string {
   return (QUOTED_COLUMN_NAMES[name as string] ||= `"${toS(name).replace(/"/g, '""')}"`);
 }
@@ -106,160 +103,29 @@ export function quoteTableName(name: unknown): string {
     `"${toS(name).replace(/"/g, '""').replace(/\./g, '"."')}"`);
 }
 
-function skipBalancedParens(s: string, pos: number): number {
-  if (s[pos] !== "(") return -1;
-  let depth = 1;
-  let i = pos + 1;
-  const start = i;
-  while (i < s.length && depth > 0) {
-    if (s[i] === "(") depth++;
-    else if (s[i] === ")") depth--;
-    i++;
-  }
-  if (depth !== 0) return -1;
-  const contents = s.slice(start, i - 1).replace(/'[^']*'/g, "");
-  if (DANGEROUS_KEYWORDS.test(contents)) return -1;
-  return i;
-}
+const NAME = String.raw`(?:\w+|"\w+")`;
+const COLUMN = String.raw`(?:\w+\.|"\w+"\.)?${NAME}`;
+const S = String.raw`[ \t\r\n\f\v]`;
+const NESTED_CALLS = new RegExp(String.raw`\b((?:\w+\()+)(?:${COLUMN})?(\)+)`, "g");
 
-function skipQuotedIdentifier(s: string, pos: number): number {
-  if (s[pos] !== '"') return -1;
-  let i = pos + 1;
-  while (i < s.length) {
-    if (s[i] === '"') {
-      if (s[i + 1] === '"') {
-        i += 2;
-      } else {
-        return i + 1;
-      }
-    } else {
-      i++;
-    }
-  }
-  return -1;
-}
-
-function matchColumnExpr(s: string, pos: number): number {
-  let i = pos;
-  if (s[i] === '"') {
-    const end = skipQuotedIdentifier(s, i);
-    if (end === -1) return -1;
-    if (s[end] === ".") {
-      i = end + 1;
-    } else {
-      return end;
-    }
-  } else {
-    const m = s.slice(i).match(/^\w+/);
-    if (!m) return -1;
-    if (s[i + m[0].length] === ".") {
-      i += m[0].length + 1;
-    } else if (s[i + m[0].length] === "(") {
-      return skipBalancedParens(s, i + m[0].length);
-    } else {
-      return i + m[0].length;
-    }
-  }
-  if (s[i] === '"') {
-    return skipQuotedIdentifier(s, i);
-  }
-  const nameMatch = s.slice(i).match(/^\w+/);
-  if (!nameMatch) return -1;
-  i += nameMatch[0].length;
-  if (s[i] === "(") {
-    const end = skipBalancedParens(s, i);
-    if (end === -1) return -1;
-    return end;
-  }
-  return i;
-}
-
-class ColumnMatcher extends RegExp {
-  private readonly _allowOrder: boolean;
-
-  constructor(allowOrder: boolean) {
-    super(".*");
-    this._allowOrder = allowOrder;
+class ColumnListMatcher extends RegExp {
+  constructor(suffix: string) {
+    const item = String.raw`(?:${COLUMN}|\w+\(\))${suffix}`;
+    super(`^${item}(?:${S}*,${S}*${item})*$`, "i");
   }
 
-  override test(s: string): boolean {
-    return matchColumnList(s, this._allowOrder);
-  }
-
-  override exec(s: string): RegExpExecArray | null {
-    if (!this.test(s)) return null;
-    const match = [s] as RegExpExecArray;
-    match.index = 0;
-    match.input = s;
-    match.groups = undefined;
-    return match;
+  override exec(string: string): RegExpExecArray | null {
+    return super.exec(
+      string.replace(NESTED_CALLS, (call, open: string, close: string) =>
+        open.split("(").length - 1 === close.length ? "f()" : call,
+      ),
+    );
   }
 }
 
-export const COLUMN_NAME_MATCHER: RegExp = new ColumnMatcher(false);
-export const COLUMN_NAME_WITH_ORDER_MATCHER: RegExp = new ColumnMatcher(true);
-
-function skipWhitespace(s: string, pos: number): number {
-  while (pos < s.length && /\s/.test(s[pos])) pos++;
-  return pos;
-}
-
-function matchColumnList(s: string, allowOrder: boolean): boolean {
-  let i = skipWhitespace(s, 0);
-  if (i >= s.length) return false;
-
-  while (true) {
-    const exprEnd = matchColumnExpr(s, i);
-    if (exprEnd === -1) return false;
-    i = skipWhitespace(s, exprEnd);
-
-    {
-      const saved = i;
-      let hasAs = false;
-      if (/^AS\b/i.test(s.slice(i))) {
-        i = skipWhitespace(s, i + 2);
-        hasAs = true;
-      }
-      const peek = s.slice(i);
-      if (peek[0] === '"') {
-        const end = skipQuotedIdentifier(s, i);
-        if (end !== -1) {
-          i = skipWhitespace(s, end);
-        } else if (hasAs) {
-          return false;
-        }
-      } else {
-        const alias = peek.match(/^\w+/);
-        if (alias && !/^(?:ASC|DESC|COLLATE|NULLS|,)\b/i.test(alias[0])) {
-          i = skipWhitespace(s, i + alias[0].length);
-        } else if (hasAs) {
-          return false;
-        } else {
-          i = saved;
-        }
-      }
-    }
-
-    if (allowOrder) {
-      if (/^COLLATE\b/i.test(s.slice(i))) {
-        i = skipWhitespace(s, i + 7);
-        const coll = s.slice(i).match(/^(?:\w+|"\w+")/);
-        if (!coll) return false;
-        i = skipWhitespace(s, i + coll[0].length);
-      }
-      if (/^(?:ASC|DESC)\b/i.test(s.slice(i))) {
-        i = skipWhitespace(s, i + s.slice(i).match(/^(?:ASC|DESC)/i)![0].length);
-      }
-      if (/^NULLS\s+(?:FIRST|LAST)\b/i.test(s.slice(i))) {
-        const nm = s.slice(i).match(/^NULLS\s+(?:FIRST|LAST)/i)!;
-        i = skipWhitespace(s, i + nm[0].length);
-      }
-    }
-
-    if (i >= s.length) return true;
-    if (s[i] !== ",") return false;
-    i = skipWhitespace(s, i + 1);
-  }
-}
+const COLUMN_NAME_MATCHER = new ColumnListMatcher(`(?:(?:${S}+AS)?${S}+${NAME})?`);
+const COLUMN_NAME_WITH_ORDER_MATCHER = new ColumnListMatcher(
+  `(?:${S}+COLLATE${S}+${NAME})?(?:${S}+ASC|${S}+DESC)?`,
+);
 
 ConnectionAdapters.SQLite3.Quoting = Quoting;

@@ -1,6 +1,7 @@
 import { ActiveRecord } from "../namespaces.js";
 import type { ThroughReflection } from "../reflection.js";
 import { singularize, toSentence } from "@blazetrails/activesupport";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { formatter, SpellChecker } from "@blazetrails/did-you-mean";
 import { ActiveRecordError, ConfigurationError } from "../errors.js";
 
@@ -337,9 +338,29 @@ export class CompositePrimaryKeyMismatchError extends ActiveRecordError {
 }
 
 export class AmbiguousSourceReflectionForThroughAssociation extends ActiveRecordError {
-  constructor(owner: string, association: string, sources: string[]) {
+  /** @openOptions options PERMANENT */
+  constructor(
+    klass: string,
+    macro: string,
+    associationName: string,
+    options: Record<string, unknown>,
+    possibleSources: string[],
+  ) {
+    const exampleOptions = new Map(
+      Object.entries({ ...options, source: possibleSources[0] }).map(([key, value]) => [
+        Symbol.for(key),
+        typeof value === "string" && !["className", "source", "sourceType"].includes(key)
+          ? Symbol.for(value)
+          : value,
+      ]),
+    );
+
     super(
-      `Ambiguous source reflection for through association '${association}' on ${owner}. Possible sources: ${sources.join(", ")}. Specify :source to resolve.`,
+      "Ambiguous source reflection for through association. Please " +
+        "specify a :source directive on your declaration like:\n\n" +
+        `  class ${klass} < ActiveRecord::Base\n` +
+        `    ${macro} :${associationName}, ${rbInspect(exampleOptions)}\n` +
+        "  end",
     );
     this.name = "ActiveRecord::AmbiguousSourceReflectionForThroughAssociation";
   }

@@ -1,3 +1,4 @@
+import "../../lib/destroy-association-async-job.js";
 import { connect } from "./connection.js";
 import { isBootLaidTablesRecorded } from "./drop-all-tables.js";
 import { getEnv } from "@blazetrails/activesupport";

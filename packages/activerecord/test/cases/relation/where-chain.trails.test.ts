@@ -117,6 +117,6 @@ describe("WhereChain through association (trails)", () => {
     expect(Post.where().not("title = ?", "x").toSql()).toBe(
       Post.where().not(["title = ?", "x"]).toSql(),
     );
-    expect(Post.where().not("title = ?", "x").toSql()).toContain("title = 'x'");
+    expect(Post.where().not("title = ?", "x").toSql()).toContain("WHERE NOT ((title = 'x'))");
   });
 });

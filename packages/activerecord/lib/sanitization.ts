@@ -2,7 +2,7 @@ import * as Arel from "@blazetrails/arel";
 import { Nodes, arelNode, type ArelNode } from "@blazetrails/arel";
 import { actsLike, isBlank } from "@blazetrails/activesupport";
 import { format } from "@blazetrails/ruby-compat/kernel-format";
-import { rbInspect, rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjAsString, rbObjRespondTo, toS } from "@blazetrails/ruby-compat/object";
 import { isSymbol } from "@blazetrails/ruby-compat/symbol";
 import type { Quoting } from "./connection-adapters/abstract/quoting.js";
 import type { AbstractAdapter } from "./connection-adapters/abstract-adapter.js";
@@ -55,6 +55,8 @@ interface QuoterHost {
 
 export function sanitizeSqlArray(this: QuoterHost, ary: [string, ...unknown[]]): string {
   const [statement, ...values] = ary;
+  if (values[0] instanceof Map)
+    values[0] = Object.fromEntries([...values[0]].map(([k, v]) => [toS(k), v]));
   if (isPlainHash(values[0]) && statement.match(/:\w+/) != null) {
     return this.connectionPool().withConnectionSync((c) =>
       replaceNamedBindVariables(c, statement, values[0] as Record<string, unknown>),

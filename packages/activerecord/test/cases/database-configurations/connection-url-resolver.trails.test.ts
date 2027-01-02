@@ -31,6 +31,20 @@ describe("ConnectionUrlResolver", () => {
     expect(hash.adapter).toBe("sqlite3");
   });
 
+  it.each("node-sqlite bun-sqlite expo-sqlite libsql libsql-remote libsql-replica".split(" "))(
+    "maps the %s scheme to that adapter, with the path sqlite3 gives",
+    (adapter) => {
+      expect(new ConnectionUrlResolver(`${adapter}:storage/x.sqlite3`).toHash()).toEqual({
+        adapter,
+        database: "storage/x.sqlite3",
+      });
+      expect(new ConnectionUrlResolver(`${adapter}:/var/x.sqlite3`).toHash()).toEqual({
+        ...new ConnectionUrlResolver("sqlite3:/var/x.sqlite3").toHash(),
+        adapter,
+      });
+    },
+  );
+
   it("lowercases the scheme (case-insensitive per RFC 3986)", () => {
     const hash = new ConnectionUrlResolver("Postgres://localhost/foo").toHash();
     expect(hash.adapter).toBe("postgresql");

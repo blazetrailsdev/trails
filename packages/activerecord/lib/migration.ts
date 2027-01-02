@@ -63,6 +63,8 @@ import {
   type ColumnExistsOptions,
   type IndexDefinition,
   type IndexExistsOptions,
+  type ChangeColumnOptions,
+  type RemoveForeignKeyOptions,
   type RemoveIndexOptions,
 } from "./connection-adapters/abstract/schema-definitions.js";
 import {
@@ -297,6 +299,24 @@ export type MigrationClass = new () => Migration;
 export type MigrationClassFor<A extends DatabaseAdapter> = Omit<typeof Migration, "prototype"> &
   (new (name?: string | null, version?: number) => Migration<A>);
 
+interface CreateTableOptions {
+  id?: false | ColumnType | IdHashOptions;
+  primaryKey?: string | string[] | false;
+  force?: boolean | "cascade";
+  ifNotExists?: boolean;
+  default?: unknown;
+  options?: string;
+  comment?: string;
+  charset?: string;
+  collation?: string;
+  as?: string;
+}
+
+interface DropTableOptions extends CreateTableOptions {
+  ifExists?: boolean;
+  temporary?: boolean;
+}
+
 type MigrationRunOptions = { direction?: "up" | "down"; revert?: boolean };
 
 function isCommandRecorder(connection: unknown): connection is CommandRecorder {
@@ -373,20 +393,7 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
   async createTable(
     ...args: [
       tableName: string,
-      options?:
-        | {
-            id?: false | ColumnType | IdHashOptions;
-            primaryKey?: string | string[] | false;
-            force?: boolean | "cascade";
-            ifNotExists?: boolean;
-            default?: unknown;
-            options?: string;
-            comment?: string;
-            charset?: string;
-            collation?: string;
-            as?: string;
-          }
-        | ((t: TableDefinitionOf<A>) => void),
+      options?: CreateTableOptions | ((t: TableDefinitionOf<A>) => void),
       fn?: (t: TableDefinitionOf<A>) => void,
     ]
   ): Promise<void> {
@@ -394,20 +401,14 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
   }
 
   async dropTable(
-    ...args: Array<
-      | string
-      | { ifExists?: boolean; force?: boolean | "cascade"; temporary?: boolean }
-      | ((t: TableDefinitionOf<A>) => void)
-    >
+    ...args: Array<string | DropTableOptions | ((t: TableDefinitionOf<A>) => void)>
   ): Promise<void> {
     const rest = [...args] as unknown[];
     const block = (typeof rest[rest.length - 1] === "function" ? rest.pop() : undefined) as
       ((t: TableDefinitionOf<A>) => void) | undefined;
     const last = rest[rest.length - 1];
     const hasOptions = last !== null && typeof last === "object";
-    const options = hasOptions
-      ? (last as { ifExists?: boolean; force?: boolean | "cascade"; temporary?: boolean })
-      : undefined;
+    const options = hasOptions ? (last as DropTableOptions) : undefined;
     const names = (hasOptions ? rest.slice(0, -1) : rest) as [string, ...string[]];
     if (options !== undefined && block !== undefined) {
       await this.methodMissing("dropTable", ...names, options, block);
@@ -464,7 +465,12 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
   }
 
   async changeColumn(
-    ...args: [tableName: string, columnName: string, type: ColumnType, options?: ColumnOptions]
+    ...args: [
+      tableName: string,
+      columnName: string,
+      type: ColumnType,
+      options?: ChangeColumnOptions,
+    ]
   ): Promise<void> {
     await this.methodMissing("changeColumn", ...args);
   }
@@ -551,11 +557,7 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
   }
 
   async removeForeignKey(
-    ...args: [
-      fromTable: string,
-      toTable?: string | null,
-      options?: { column?: string; name?: string; toTable?: string; ifExists?: boolean },
-    ]
+    ...args: [fromTable: string, toTable?: string | null, options?: RemoveForeignKeyOptions]
   ): Promise<void> {
     await this.methodMissing("removeForeignKey", ...args);
   }
@@ -2048,20 +2050,7 @@ export class Current<A extends DatabaseAdapter = DatabaseAdapter> extends Migrat
   override async createTable(
     ...args: [
       tableName: string,
-      options?:
-        | {
-            id?: false | ColumnType | IdHashOptions;
-            primaryKey?: string | string[] | false;
-            force?: boolean | "cascade";
-            ifNotExists?: boolean;
-            default?: unknown;
-            options?: string;
-            comment?: string;
-            charset?: string;
-            collation?: string;
-            as?: string;
-          }
-        | ((t: TableDefinitionOf<A>) => void),
+      options?: CreateTableOptions | ((t: TableDefinitionOf<A>) => void),
       fn?: (t: TableDefinitionOf<A>) => void,
     ]
   ): Promise<void> {
@@ -2118,11 +2107,7 @@ export class Current<A extends DatabaseAdapter = DatabaseAdapter> extends Migrat
   }
 
   override async dropTable(
-    ...args: Array<
-      | string
-      | { ifExists?: boolean; force?: boolean | "cascade"; temporary?: boolean }
-      | ((t: TableDefinitionOf<A>) => void)
-    >
+    ...args: Array<string | DropTableOptions | ((t: TableDefinitionOf<A>) => void)>
   ): Promise<void> {
     const rest = [...args];
     const block = (typeof rest[rest.length - 1] === "function" ? rest.pop() : undefined) as

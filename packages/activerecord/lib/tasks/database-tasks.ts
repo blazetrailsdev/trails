@@ -21,6 +21,7 @@ import { getCryptoAsync } from "@blazetrails/ruby-compat/crypto-adapter";
 import { excToS } from "@blazetrails/ruby-compat/exc-to-s";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { Hash, hashAset } from "@blazetrails/ruby-compat/hash";
 import { Kernel, constSet } from "@blazetrails/ruby-compat/include";
 import { puts } from "@blazetrails/ruby-compat/io";
 import { rbFLoad, resolveTsThenJs } from "@blazetrails/ruby-compat/load";
@@ -109,11 +110,11 @@ export class DatabaseTasks {
   static structureDumpFlags: string | string[] | Record<string, string | string[]> | null = null;
   static structureLoadFlags: string | string[] | Record<string, string | string[]> | null = null;
 
-  private static tasks: Map<RegExp | string, DatabaseTaskHandler | string>;
+  private static tasks: Hash<RegExp | string, DatabaseTaskHandler | string>;
 
   static registerTask(pattern: RegExp | string, task: DatabaseTaskHandler | string): void {
-    this.tasks ??= new Map();
-    this.tasks.set(pattern, task);
+    this.tasks ??= new Hash();
+    hashAset(this.tasks, pattern, task);
   }
 
   static {

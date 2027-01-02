@@ -261,3 +261,20 @@ describe("JSON.generate of a Hash", () => {
     expect(new Hash().set("a", 1).toJSON({ escape: false })).toEqual({ a: 1 });
   });
 });
+
+describe("JSON.generate of a Hash key and a Float", () => {
+  it("writes the key's to_s, which for nil is empty", () => {
+    const hash = new Hash<unknown, unknown>();
+    hash.set(null, 1).set(false, 2).set(3, 3).set(Symbol.for("b"), 4);
+    expect(JSON.generate([hash])).toBe('[{"":1,"false":2,"3":3,"b":4}]');
+    expect(JSON.prettyGenerate(new Hash<unknown, unknown>().set(null, 1))).toBe('{\n  "": 1\n}');
+  });
+
+  it("spells a Float as fpconv_dtoa does", () => {
+    expect(JSON.generate([1e-5, 1e-7, 5e-324])).toBe("[0.00001,0.0000001,5e-324]");
+    expect(JSON.generate([1e20, 1e21, 1.5e300])).toBe("[1e+20,1e+21,1.5e+300]");
+    expect(JSON.generate([0.1, -2.5, 123.456, -0])).toBe("[0.1,-2.5,123.456,-0.0]");
+    expect(JSON.generate([new Number(100), 1.25e-12])).toBe("[100.0,1.25e-12]");
+    expect(new JSON.Coder().dump([1e-5, 1e21])).toBe("[0.00001,1e+21]");
+  });
+});

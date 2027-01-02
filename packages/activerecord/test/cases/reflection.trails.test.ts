@@ -353,3 +353,29 @@ describe("AssociationReflection#associationScopeCache", () => {
     expect(await cacheFor("Author")).not.toBe(postCache);
   });
 });
+
+describe("AmbiguousSourceReflectionForThroughAssociation", () => {
+  it("prints an example declaration naming the first source", () => {
+    class AmbiguousTagging extends Base {
+      static {
+        this.tableName = "taggings";
+        this.belongsTo("person");
+        this.hasMany("people");
+      }
+    }
+    class AmbiguousPost extends Base {
+      static {
+        this.tableName = "posts";
+        this.hasMany("taggings", { anonymousClass: AmbiguousTagging } as never);
+        this.hasMany("people", { through: "taggings", className: "Person" });
+      }
+    }
+    const reflection = reflectOnAssociation(AmbiguousPost, "people") as ThroughReflection;
+    expect(() => reflection.sourceReflectionName()).toThrow(
+      "Ambiguous source reflection for through association. Please specify a :source directive on your declaration like:\n\n" +
+        "  class AmbiguousPost < ActiveRecord::Base\n" +
+        '    hasMany :people, {:through=>:taggings, :className=>"Person", :source=>"person"}\n' +
+        "  end",
+    );
+  });
+});

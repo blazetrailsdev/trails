@@ -1,3 +1,4 @@
+import "../../lib/destroy-association-async-job.js";
 import "../../lib/associations/collection-proxy.js";
 import "../../lib/association-relation.js";
 import "../../lib/associations/disable-joins-association-scope.js";

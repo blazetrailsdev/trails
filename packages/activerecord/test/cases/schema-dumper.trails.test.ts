@@ -344,6 +344,16 @@ describe("SchemaDumper types its dump against the connected adapter", () => {
   );
 
   it.skipIf(adapterType !== "postgres")(
+    "a PostgreSQL dump gives a decimal without a scale its precision alone",
+    { timeout: FULL_DUMP_TIMEOUT_MS },
+    async () => {
+      const output = await dumpTableSchema("numeric_data");
+      expect(output).toContain('t.decimal("world_population", { precision: 20 });');
+      expect(output).toContain('t.decimal("bank_balance", { precision: 10, scale: 2 });');
+    },
+  );
+
+  it.skipIf(adapterType !== "postgres")(
     "a PostgreSQL dump gives back infinite, range, null and hash defaults when it is loaded",
     { timeout: FULL_DUMP_TIMEOUT_MS },
     async () => {

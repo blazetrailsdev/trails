@@ -59,9 +59,8 @@ describe("SQLite3::Quoting", () => {
       expect(matcher.test('"name"')).toBe(true);
     });
 
-    it("matches quoted identifiers with escaped quotes", () => {
-      expect(matcher.test('"a""b"')).toBe(true);
-      expect(matcher.test('"table"."col""name"')).toBe(true);
+    it("rejects quoted identifiers that hold more than word characters", () => {
+      expect(matcher.test('"a""b"')).toBe(false);
     });
 
     it("matches table-qualified columns", () => {
@@ -89,23 +88,20 @@ describe("SQLite3::Quoting", () => {
       expect(matcher.test("MAX(age)")).toBe(true);
     });
 
-    it("matches function calls with multiple arguments", () => {
-      expect(matcher.test("COALESCE(a, b)")).toBe(true);
-      expect(matcher.test("IFNULL(name, 'unknown')")).toBe(true);
+    it("rejects function calls with more than one plain argument", () => {
+      expect(matcher.test("COALESCE(a, b)")).toBe(false);
+      expect(matcher.test("COUNT(*)")).toBe(false);
+      expect(matcher.test("LOWER( name )")).toBe(false);
     });
 
-    it("matches nested function calls", () => {
-      expect(matcher.test("COUNT(DISTINCT name)")).toBe(true);
-      expect(matcher.test("COALESCE(NULLIF(a, 0), b)")).toBe(true);
-    });
-
-    it("matches deeply nested function calls", () => {
-      expect(matcher.test("outer(inner(deep(x)))")).toBe(true);
-      expect(matcher.test("COALESCE(NULLIF(TRIM(name), ''), 'default')")).toBe(true);
+    it("matches function calls nested to any depth", () => {
+      expect(matcher.test('outer(inner(deep(a."x"))) AS b, c')).toBe(true);
+      expect(matcher.test(`${"f(".repeat(5000)}x${")".repeat(5000)}`)).toBe(true);
+      expect(matcher.test(`${"f(".repeat(5000)}x${")".repeat(4999)}`)).toBe(false);
     });
 
     it("matches mixed columns and functions", () => {
-      expect(matcher.test("COALESCE(a, b) AS val, name")).toBe(true);
+      expect(matcher.test("COALESCE(a) AS val, name")).toBe(true);
       expect(matcher.test("id, COUNT(name) AS cnt")).toBe(true);
     });
 
@@ -124,9 +120,8 @@ describe("SQLite3::Quoting", () => {
       expect(matcher.test("func(DROP TABLE users)")).toBe(false);
     });
 
-    it("allows SQL keywords inside string literals in function args", () => {
-      expect(matcher.test("IFNULL(name, 'from')")).toBe(true);
-      expect(matcher.test("COALESCE(x, 'select')")).toBe(true);
+    it("rejects string literals and comments", () => {
+      expect(matcher.test("LOWER('from')")).toBe(false);
       expect(matcher.test("name/**/UNION/**/SELECT")).toBe(false);
     });
 
@@ -150,19 +145,19 @@ describe("SQLite3::Quoting", () => {
       expect(matcher.test("name COLLATE NOCASE DESC")).toBe(true);
     });
 
-    it("matches column with NULLS FIRST/LAST", () => {
-      expect(matcher.test("name DESC NULLS FIRST")).toBe(true);
-      expect(matcher.test("age ASC NULLS LAST")).toBe(true);
+    it("rejects NULLS FIRST/LAST and an alias", () => {
+      expect(matcher.test("name DESC NULLS FIRST")).toBe(false);
+      expect(matcher.test("name AS n")).toBe(false);
     });
 
     it("matches comma-separated ordered columns", () => {
       expect(matcher.test("name DESC, age ASC")).toBe(true);
-      expect(matcher.test("name DESC NULLS FIRST, age")).toBe(true);
+      expect(matcher.test("name COLLATE NOCASE DESC, age")).toBe(true);
     });
 
     it("matches function calls with order", () => {
       expect(matcher.test("LOWER(name) ASC")).toBe(true);
-      expect(matcher.test("COALESCE(a, b) DESC")).toBe(true);
+      expect(matcher.test("LOWER(TRIM(name)) COLLATE NOCASE DESC")).toBe(true);
     });
 
     it("rejects SQL injection", () => {

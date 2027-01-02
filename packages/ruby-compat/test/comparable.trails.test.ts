@@ -15,6 +15,7 @@ import {
   lessThanOrEqual,
   max,
   min,
+  rbObjCmp,
 } from "../lib/comparable.js";
 
 describe("<=>", () => {
@@ -251,5 +252,20 @@ describe("Comparable#clamp", () => {
   it("is undefined on Complex", () => {
     expect((Complex.prototype as { clamp?: unknown }).clamp).toBeUndefined();
     expect((Rational.prototype as { clamp?: unknown }).clamp).toBe(clamp);
+  });
+});
+
+describe("<=> spelled compare", () => {
+  class Rec {
+    constructor(private id: number) {}
+    compare(other: unknown): number | null {
+      return other instanceof Rec ? cmp(this.id, other.id) : rbObjCmp(this, other);
+    }
+  }
+
+  it("is sent to the receiver", () => {
+    const [a, b] = [new Rec(1), new Rec(2)];
+    expect(cmp(a, b)).toBe(-1);
+    expect(cmp(a, "x")).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import type { Float } from "@blazetrails/ruby-compat/numeric";
+import { numericMinus, numericPlus, type Float } from "@blazetrails/ruby-compat/numeric";
 import { isPlainObject } from "@blazetrails/activesupport";
 import {
   type CounterCacheTouchOption,
@@ -433,7 +433,7 @@ export function increment<T extends AttributeIO>(
   by: number | Float = 1,
 ): T {
   if (!rtest(this.get(attribute))) this.set(attribute, 0);
-  this.set(attribute, (this.get(attribute) as number) + by.valueOf());
+  this.set(attribute, numericPlus(this.get(attribute), by));
   return this;
 }
 
@@ -465,8 +465,8 @@ export async function incrementBang<T extends CounterBangRecord>(
 
   this.increment(attribute, by);
   const inDatabase = rbFSend(this, `${attribute}InDatabase`);
-  const change =
-    (rbFSend(this, attribute) as number) - (rtest(inDatabase) ? (inDatabase as number) : 0);
+  const change = numericMinus(rbFSend(this, attribute), rtest(inDatabase) ? inDatabase : 0) as
+    number | Float;
   await this.constructor.updateCounters(this.id, { [attribute]: change, touch: options.touch });
   rbFSend(this, `clear${attribute.charAt(0).toUpperCase()}${attribute.slice(1)}Change`);
   return this;
@@ -621,14 +621,14 @@ export async function updateColumn<T extends UpdateColumnsRecord>(
 
 export async function updateColumns<T extends UpdateColumnsRecord>(
   this: T,
-  attributes: Record<string, unknown> | Map<string, unknown>,
+  attributes: Record<string, unknown> | Map<string | symbol, unknown>,
 ): Promise<boolean> {
   if (this.isNewRecord()) throw new ActiveRecordError("cannot update a new record");
   if (this.isDestroyed()) throw new ActiveRecordError("cannot update a destroyed record");
   if (this.isReadonly()) this._raiseReadonlyRecordError();
 
   attributes = transformKeys(attributes, (key) => {
-    let name = String(key);
+    let name = rbObjAsString(key);
     name = this.constructor.attributeAliases[name] || name;
     this.verifyReadonlyAttribute(name);
     return name;
@@ -649,7 +649,7 @@ export async function updateColumns<T extends UpdateColumnsRecord>(
 
   const updateConstraints = this._queryConstraintsHash();
   attributes = eachWithObject(
-    attributes instanceof Map ? attributes : Object.entries(attributes),
+    attributes instanceof Map ? (attributes as Map<string, unknown>) : Object.entries(attributes),
     {} as Record<string, unknown>,
     ([k, v], h) => {
       h[k] = this._attributes.writeCastValue(k, v);

@@ -1,7 +1,7 @@
 import { Time as RubyTime } from "@blazetrails/date";
 import { describe, it, expect, beforeAll } from "vitest";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
-import { UnknownAttributeError } from "@blazetrails/activemodel";
+import { UnknownAttributeError, ValueType } from "@blazetrails/activemodel";
 import { Builder } from "../../lib/insert-all.js";
 import { fixtures } from "../support/use-fixtures.js";
 import "../support/canonical-model-index.js";
@@ -95,8 +95,9 @@ describe("InsertAll configure_on_duplicate_update_logic", () => {
 
 describe("InsertAll::Builder format_columns", () => {
   const builder = Object.create(Builder.prototype) as Builder;
-  (builder as unknown as { _connection: { quoteColumnName(column: string): string } })._connection =
-    { quoteColumnName: (column: string): string => `"${column}"` };
+  (builder as unknown as { connection: { quoteColumnName(column: string): string } }).connection = {
+    quoteColumnName: (column: string): string => `"${column}"`,
+  };
   const formatColumns = (columns: string | Iterable<string>): string =>
     (
       builder as unknown as { formatColumns(columns: string | Iterable<string>): string }
@@ -213,8 +214,35 @@ describe("InsertAllTest (trails)", () => {
   );
 });
 
+class LoadedNameBook extends Book {
+  static {
+    const cast = (value: unknown) => {
+      if (value === "raises") throw new Error("cast failed");
+      return value === "pending" ? new Promise(() => {}) : Promise.reject(new Error("load failed"));
+    };
+    this.attribute("name", Object.assign(new ValueType(), { cast }));
+    this.attribute(
+      "format",
+      Object.assign(new ValueType(), { serialize: async (v: unknown) => v }),
+    );
+  }
+}
+
 describe("InsertAll on a model whose schema is not loaded", () => {
   fixtures([]);
+
+  it("awaits a serialize that is async where cast is not", async () => {
+    await LoadedNameBook.insertAllBang([{ format: "async" }]);
+    expect(await Book.where({ format: "async" }).count()).toBe(1);
+  });
+
+  it.each([
+    [{ name: "pending" }, { name: "bad" }],
+    [{ name: "bad" }, { name: "raises" }],
+    [{ name: "bad" }, { name: "bad", status: 1 }],
+  ])("raises the failed load of %o and %o", async (...rows) => {
+    await expect(LoadedNameBook.insertAllBang(rows)).rejects.toThrow("load failed");
+  });
 
   it("records timestamps on a model whose columns are not loaded yet", async () => {
     await (await Car.connection)!.schemaCache.clearDataSourceCacheBang("cars");

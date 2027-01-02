@@ -55,7 +55,7 @@ export function useSolidCache(): {
     old = TopLevel.Trails;
     TopLevel.Trails = {
       ...old,
-      env: old?.env ?? new EnvironmentInquirer(ActiveRecord.ConnectionHandling.DEFAULT_ENV()),
+      env: old?.env ?? new EnvironmentInquirer("test"),
     } as unknown as typeof TopLevel.Trails;
     await loadCacheSchema();
     oldConfiguration = SolidCache.configuration;

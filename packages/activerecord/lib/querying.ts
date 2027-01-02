@@ -13,6 +13,7 @@ import type { AbstractModel, Base } from "./base.js";
 import type { PreloadedBy } from "./associations/singular-association.js";
 import type { AbstractAdapter as DatabaseAdapter } from "./connection-adapters/abstract-adapter.js";
 import type { FutureResult, Complete } from "./future-result.js";
+import type { GroupParts } from "./relation/calculations.js";
 import type { FindEachOptions, IsGrouped, Relation } from "./relation.js";
 import type { Result } from "./result.js";
 import type {
@@ -331,11 +332,14 @@ export function order<T extends AbstractModel>(
   return this.all().order(...args);
 }
 
-export function group<T extends AbstractModel>(
+export function group<
+  T extends AbstractModel,
+  const A extends readonly (string | import("@blazetrails/arel").ArelNode)[],
+>(
   this: T,
-  ...columns: (string | import("@blazetrails/arel").ArelNode)[]
-): Relation<InstanceType<T>, true> {
-  return this.all().group(...columns);
+  ...columns: A
+): Relation<InstanceType<T>, true, InstanceType<T>, GroupParts<InstanceType<T>, A>> {
+  return this.all().group(...columns) as ReturnType<typeof group<T, A>>;
 }
 
 export function limit<T extends AbstractModel>(
@@ -471,7 +475,7 @@ export async function touchAll<T extends AbstractModel>(
 
 export async function updateAll<T extends AbstractModel>(
   this: T,
-  updates: Record<string, unknown> | string | [string, ...unknown[]],
+  updates: Parameters<Relation<InstanceType<T>>["updateAll"]>[0],
 ): Promise<number> {
   return this.all().updateAll(updates);
 }
@@ -569,12 +573,20 @@ export function count<T extends AbstractModel>(
   return rel.count(...args) as ReturnType<ReturnType<T["all"]>["count"]>;
 }
 
+export function minimum<T extends AbstractModel, K extends keyof InstanceType<T> & string>(
+  this: T,
+  column: K,
+): Promise<InstanceType<T>[K] | null>;
+/** @returnsUnknown PERMANENT */
 export function minimum<T extends AbstractModel>(
   this: T,
-  column: Parameters<ReturnType<T["all"]>["minimum"]>[0],
-): ReturnType<ReturnType<T["all"]>["minimum"]> {
-  const rel = this.all() as ReturnType<T["all"]>;
-  return rel.minimum(column) as ReturnType<ReturnType<T["all"]>["minimum"]>;
+  column: string | import("@blazetrails/arel").ArelNode,
+): Promise<unknown>;
+export function minimum<T extends AbstractModel>(
+  this: T,
+  column: string | import("@blazetrails/arel").ArelNode,
+): Promise<unknown> {
+  return this.all().minimum(column);
 }
 
 export function maximum<T extends AbstractModel, K extends keyof InstanceType<T> & string>(
@@ -918,11 +930,11 @@ export function rewhere<T extends AbstractModel>(
   return this.all().rewhere(conditions);
 }
 
-export function regroup<T extends AbstractModel>(
+export function regroup<T extends AbstractModel, const A extends readonly string[]>(
   this: T,
-  ...columns: string[]
-): Relation<InstanceType<T>, true> {
-  return this.all().regroup(...columns);
+  ...columns: A
+): Relation<InstanceType<T>, true, InstanceType<T>, GroupParts<InstanceType<T>, A>> {
+  return this.all().regroup(...columns) as ReturnType<typeof regroup<T, A>>;
 }
 
 export function having<T extends AbstractModel>(

@@ -103,7 +103,7 @@ export class CommandRecorder {
     tableName: string,
     options: Record<string, unknown> = {},
     block?: (t: Table) => Promise<T> | T,
-  ): Promise<T | undefined> {
+  ): Promise<T | MigrationCommand[] | undefined> {
     const delegate = this.delegate as {
       supportsBulkAlter(): boolean;
       updateTableDefinition(tableName: string, base: unknown): Table;
@@ -123,6 +123,7 @@ export class CommandRecorder {
             }
           ).bulkChangeTable(t.name, [...commands].reverse()),
       ]);
+      return this._commands;
     } else {
       return await block!(delegate.updateTableDefinition(tableName, this));
     }

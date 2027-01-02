@@ -1,5 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { cmp } from "@blazetrails/ruby-compat/comparable";
+import { cmp, rbObjCmp } from "@blazetrails/ruby-compat/comparable";
 import { Concurrent } from "@blazetrails/ruby-compat/concurrent/map";
 import { DelegateClass } from "@blazetrails/ruby-compat/delegate";
 import { filterMap } from "@blazetrails/ruby-compat/enumerable";
@@ -76,7 +76,7 @@ export interface Core {
   isPresent(): boolean;
   isBlank(): boolean;
   isReadonly(): boolean;
-  readonlyBang(): this;
+  readonlyBang(): true;
   isStrictLoading(): boolean;
   strictLoadingBang(value?: boolean, options?: { mode?: StrictLoadingMode }): boolean;
   strictLoadingMode(): StrictLoadingMode;
@@ -350,7 +350,7 @@ export function compare(this: Base, otherObject: unknown): number | null {
   if (rbObjIsKindOf(otherObject, this.constructor)) {
     return cmp(this.toKey(), (otherObject as ComparableRecord).toKey());
   } else {
-    return cmp(this, otherObject);
+    return rbObjCmp(this, otherObject);
   }
 }
 
@@ -389,9 +389,8 @@ export function isReadonly(this: ReadonlyFields): boolean {
   return this._readonly;
 }
 
-export function readonlyBang<T extends ReadonlyFields>(this: T): T {
-  this._readonly = true;
-  return this;
+export function readonlyBang(this: ReadonlyFields): true {
+  return (this._readonly = true);
 }
 
 export function isStrictLoading(this: StrictLoadingFields): boolean {

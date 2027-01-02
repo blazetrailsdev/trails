@@ -2561,7 +2561,16 @@ function inspectHash(
 ): string {
   if (recursing.has(hash)) return "{...}";
   const pairs: [unknown, unknown][] =
-    hash instanceof Map ? [...hash.entries()] : Object.keys(hash).map((key) => [key, hash[key]]);
+    hash instanceof Map
+      ? [...hash.entries()]
+      : [
+          ...Object.keys(hash),
+          ...Object.getOwnPropertySymbols(hash).filter(
+            (key) =>
+              Object.prototype.propertyIsEnumerable.call(hash, key) &&
+              Symbol.keyFor(key)?.startsWith("@blazetrails/") === false,
+          ),
+        ].map((key) => [key, hash[key as string]]);
   if (pairs.length === 0) return "{}";
   recursing.add(hash);
   try {
@@ -2763,6 +2772,17 @@ function floToS(flo: number | { valueOf(): number }): string {
 }
 
 const ivarFields = new WeakMap<object, Map<string, string>>();
+const plainObjectIvars: [proto: object, iv: string][] = [];
+
+/**
+ * Read by `r_ivar` (`vendor/ruby/v3.3.11/marshal.c:1762`).
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbIvarIsPlainObject(obj: object, iv: string): boolean {
+  return plainObjectIvars.some(([p, v]) => v === iv && Object.prototype.isPrototypeOf.call(p, obj));
+}
 
 /**
  * The ivar-table entry `rb_ivar_set` (`vendor/ruby/v3.3.11/variable.c:1923`) writes
@@ -2776,7 +2796,13 @@ const ivarFields = new WeakMap<object, Map<string, string>>();
  * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core ivar table (`vendor/ruby/v3.3.11/variable.c:1923`).
  */
-export function rbDeclareIvar(klass: { prototype: object }, iv: string, field: string): void {
+export function rbDeclareIvar(
+  klass: { prototype: object },
+  iv: string,
+  field: string,
+  { isPlainObject = false }: { isPlainObject?: boolean } = {},
+): void {
+  if (isPlainObject) plainObjectIvars.push([klass.prototype, iv]);
   let table = ivarFields.get(klass.prototype);
   if (!table) ivarFields.set(klass.prototype, (table = new Map()));
   table.set(iv, field);

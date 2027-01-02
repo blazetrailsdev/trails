@@ -384,7 +384,7 @@ export function appendToConnectedToStack(entry: {
 export const TRAILS_ENV = (): string | null | undefined =>
   TopLevel.Trails?.env?.toString() ??
   presence(getEnv("TRAILS_ENV")) ??
-  presence(getEnv("NODE_ENV"));
+  presence(getEnv("RACK_ENV"));
 
 export const DEFAULT_ENV = (): string => TRAILS_ENV() || "default_env";
 

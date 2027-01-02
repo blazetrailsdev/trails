@@ -1,5 +1,4 @@
 import { DescendantsTracker } from "@blazetrails/activesupport";
-import "../../lib/destroy-association-async-job.js";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
 import { TopLevel } from "@blazetrails/ruby-compat/object";

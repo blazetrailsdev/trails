@@ -1788,3 +1788,33 @@ describe("a Symbol key of a Hash merged into a plain object", () => {
     expect([...update(new Hash<string, number>(), other()).keys()]).toEqual([a, b]);
   });
 });
+
+describe("Hash#[], #reject and #[]=", () => {
+  it("answers nil for a stored undefined, whichever hash holds it", () => {
+    expect(hashAref(new Map([["a", undefined]]), "a")).toBeNull();
+    expect(hashAref(new Hash<string, unknown>(7).set("a", undefined), "a")).toBeNull();
+    expect(hashAref({ a: undefined }, "a")).toBeNull();
+    expect(hashAref(Object.assign(Object.create(null), { a: undefined }), "a")).toBeNull();
+  });
+
+  it("reject drops the receiver's default and keeps compare_by_identity", () => {
+    const hash = new Hash<string, number>(7).set("a", 1);
+    const rejected = reject(hash as never, () => false) as unknown as Hash<string, number>;
+    expect([...rejected]).toEqual([["a", 1]]);
+    expect(rejected.default()).toBeUndefined();
+
+    const ident = new Hash<unknown, number>().compareByIdentity().set([1], 1);
+    const kept = reject(ident as never, () => false) as unknown as Hash<unknown, number>;
+    expect(kept.isCompareByIdentity()).toBe(true);
+  });
+
+  it("hashes an object key once", () => {
+    let calls = 0;
+    const key = () => ({ hash: () => ++calls && 1, eql: () => true });
+    const hash = new Hash<object, number>().set(key(), 1);
+    expect(calls).toBe(1);
+    hash.set(key(), 2);
+    expect(calls).toBe(2);
+    expect([...hash.values()]).toEqual([2]);
+  });
+});

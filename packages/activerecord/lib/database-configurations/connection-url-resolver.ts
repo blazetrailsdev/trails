@@ -79,7 +79,7 @@ export class ConnectionUrlResolver {
 
   /** @internal */
   private databaseFromPath(): string | null {
-    if (this.adapter === "sqlite3") {
+    if (/^(sqlite3|(node|bun|expo)-sqlite|libsql(-remote|-replica)?)$/.test(this.adapter ?? "")) {
       return this.uri.path;
     } else {
       return this.uri.path!.replace(/^\//, "");

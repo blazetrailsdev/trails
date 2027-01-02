@@ -23,7 +23,7 @@ export async function loadDatabaseConfig(cwd: string): Promise<DatabaseConfigura
   DatabaseTasks.dbDir = resolve(join(cwd, "db"));
   DatabaseTasks.migrationsPaths = [resolve(join(cwd, "db/migrate"))];
   Migrator.migrationsPaths = await DatabaseTasks.migrationsPaths;
-  const env = presence(getEnv("TRAILS_ENV")) ?? presence(getEnv("NODE_ENV")) ?? "development";
+  const env = presence(getEnv("TRAILS_ENV")) ?? presence(getEnv("RACK_ENV")) ?? "development";
   DatabaseTasks.env = env;
   await establishEnvironmentConnection(env);
   return configs;

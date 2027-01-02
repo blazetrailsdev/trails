@@ -252,17 +252,19 @@ export function rbConstGet(klass: object, id: string, exclude = false, recurse =
     let tmp: object | null = klass;
     while (tmp !== null && !Object.hasOwn(tmp, id)) tmp = Object.getPrototypeOf(tmp) as object;
     if (tmp !== null) rbConstWarnIfDeprecated(tmp, id);
-    return (klass as Record<string, unknown>)[id];
+    const value = (klass as Record<string, unknown>)[id];
+    if (value !== undefined) return value;
   }
   if (recurse && typeof klass === "function") {
     for (const tmp of rbModAncestors(klass)) {
       if (Object.hasOwn(tmp, id)) {
         rbConstWarnIfDeprecated(tmp, id);
-        return (tmp as Record<string, unknown>)[id];
+        const value = (tmp as Record<string, unknown>)[id];
+        if (value !== undefined) return value;
       }
     }
   }
-  if (!exclude && Object.hasOwn(tbl, id)) return tbl[id];
+  if (!exclude && Object.hasOwn(tbl, id) && tbl[id] !== undefined) return tbl[id];
   const { constMissing } = klass as { constMissing?: (name: string) => unknown };
   if (constMissing !== undefined) return constMissing.call(klass, id);
   return rbModConstMissing(klass, id);

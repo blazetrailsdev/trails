@@ -1855,7 +1855,7 @@ export interface Base
   isPreviouslyNewRecord(): ReturnType<typeof _Persistence.isPreviouslyNewRecord>;
   isPreviouslyPersisted(): ReturnType<typeof _Persistence.isPreviouslyPersisted>;
   isReadonly(): ReturnType<typeof _Core.isReadonly>;
-  readonlyBang(): this;
+  readonlyBang(): true;
   isStrictLoading(): ReturnType<typeof _Core.isStrictLoading>;
   strictLoadingBang(
     ...args: Parameters<typeof _Core.strictLoadingBang>
@@ -2033,7 +2033,9 @@ export interface Base
     value: unknown,
     options?: { touch?: import("./timestamp.js").CounterCacheTouchOption | null },
   ): Promise<boolean>;
-  updateColumns(attributes: Record<string, unknown> | Map<string, unknown>): Promise<boolean>;
+  updateColumns(
+    attributes: Record<string, unknown> | Map<string | symbol, unknown>,
+  ): Promise<boolean>;
   /** @noRailsEquivalent PERMANENT */
   clone(): this;
   becomes<K extends typeof Base>(klass: K): InstanceType<K>;

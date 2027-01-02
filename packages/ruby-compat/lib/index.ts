@@ -44,6 +44,7 @@ export {
   max,
   min,
   rbCmpint,
+  rbObjCmp,
 } from "./comparable.js";
 export type { Comparable } from "./comparable.js";
 export {

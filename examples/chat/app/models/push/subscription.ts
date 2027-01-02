@@ -20,6 +20,7 @@ const PERMITTED_ENDPOINT_HOSTS = Object.freeze([
 export class Subscription extends ApplicationRecord {
   static readonly PERMITTED_ENDPOINT_HOSTS = PERMITTED_ENDPOINT_HOSTS;
 
+  declare user_id: number;
   declare endpoint: string | null;
   declare p256dh_key: string;
   declare auth_key: string;

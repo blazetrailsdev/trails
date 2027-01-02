@@ -854,7 +854,7 @@ describe("BasicsTest", async () => {
     const topic1 = (await Topic.createBang()) as any;
     const topic2 = (await Topic.createBang()) as any;
 
-    expect([topic1, topic2]).toEqual([topic2, topic1].sort((a, b) => a.compare(b)));
+    expect(sort([topic2, topic1])).toEqual([topic1, topic2]);
   });
 
   it("failed comparison of unlike class records", async () => {

@@ -48,6 +48,7 @@ FIXTURES = {
   "array subclass" => Ary[1],
   "hash" => { "a" => 1, b: [2], 3 => {} },
   "hash string keys" => { "a" => 1, "b" => nil },
+  "hash constructor key" => { "constructor" => 1 },
   "hash default" => Hash.new(5).merge!("a" => 1),
   "hash default false" => Hash.new(false),
   "hash subclass" => Hsh["a", 1],

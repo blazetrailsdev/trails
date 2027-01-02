@@ -521,3 +521,27 @@ describe("TestIO", () => {
     expect(r.read(0)).toEqual(new Uint8Array(0));
   });
 });
+
+describe("IO#read in text mode over invalid UTF-8", () => {
+  it("keeps the bytes, and writes them back", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "trails-io-"));
+    const path = join(dir, "raw");
+    writeFileSync(path, Uint8Array.from([0xff, 0xd8, 0xff, 0x61]));
+    const str = File.open(path, "r", (f) => f.read()) as string;
+    expect(b(str)).toEqual(Uint8Array.from([0xff, 0xd8, 0xff, 0x61]));
+    expect(await File.readAsync(path)).toBe(str);
+
+    const copy = join(dir, "copy");
+    const lines: string[] = [];
+    File.foreach(path, (line) => lines.push(line));
+    expect(lines).toEqual([str]);
+    for (const write of [
+      () => File.open(copy, "w", (f) => f.write(str)),
+      () => File.write(copy, str),
+      () => File.writeAsync(copy, str),
+    ]) {
+      expect(await write()).toBe(4);
+      expect(IO.binread(copy)).toEqual(IO.binread(path));
+    }
+  });
+});

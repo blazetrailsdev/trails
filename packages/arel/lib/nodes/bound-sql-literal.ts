@@ -1,7 +1,7 @@
 import { Nodes } from "../namespaces.js";
 import { ArgumentError, rbEqual, rbHash, symbolizeKeys } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
-import { rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
+import { rbDeclareIvar, rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
 import { strCount } from "@blazetrails/ruby-compat/string/tr";
 import { arelNode } from "../arel.js";
 import { NodeExpression } from "./node-expression.js";
@@ -98,3 +98,4 @@ type _AliasPredication = import("../alias-predication.js").AliasPredicationModul
 export interface BoundSqlLiteral extends _AliasPredication {}
 
 constSet(Nodes, "BoundSqlLiteral", BoundSqlLiteral);
+rbDeclareIvar(BoundSqlLiteral, "@named_binds", "namedBinds", { isPlainObject: true });

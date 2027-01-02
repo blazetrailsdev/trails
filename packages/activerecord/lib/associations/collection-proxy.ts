@@ -442,16 +442,19 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
     return super._isRecordsSynchronous || !this._association.isFindTarget();
   }
 
-  override async equals(other: unknown): Promise<boolean | undefined> {
-    const loadTarget = await this.loadTarget();
-    if (Array.isArray(other)) {
-      return sameRecordList(loadTarget, other as Base[]);
-    }
-    const otherEquals = (other as { equals?: (o: unknown) => unknown } | null)?.equals;
-    if (typeof otherEquals === "function") {
-      return (await otherEquals.call(other, loadTarget)) as boolean | undefined;
-    }
-    return false;
+  override equals(other: unknown): boolean | undefined | Promise<boolean | undefined> {
+    const isEqual = (loadTarget: T[]): boolean | undefined | Promise<boolean | undefined> => {
+      if (Array.isArray(other)) {
+        return sameRecordList(loadTarget, other as Base[]);
+      }
+      const otherEquals = (other as { equals?: (o: unknown) => unknown } | null)?.equals;
+      if (typeof otherEquals === "function") {
+        return otherEquals.call(other, loadTarget) as boolean | undefined;
+      }
+      return false;
+    };
+    const loadTarget = this.toAry();
+    return loadTarget != null ? isEqual(loadTarget) : this.loadTarget().then(isEqual);
   }
 
   async append(...records: T[]): Promise<Thenless<this> | false> {

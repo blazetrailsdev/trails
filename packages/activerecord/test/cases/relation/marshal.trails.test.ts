@@ -5,11 +5,12 @@ import type { CollectionProxy } from "../../../lib/associations/collection-proxy
 import type { Base } from "../../../lib/base.js";
 import type { Relation } from "../../../lib/relation.js";
 import { fixtures } from "../../support/use-fixtures.js";
+import { Post } from "../../models/post.js";
 import { Reply } from "../../models/reply.js";
 import { Topic } from "../../models/topic.js";
 
 describe("Relation round-trips Marshal", () => {
-  fixtures(["topics"]);
+  fixtures(["topics", "posts", "comments"]);
 
   async function ids(relation: { toArray(): Promise<Base[]> }): Promise<unknown[]> {
     return (await relation.toArray()).map((record) => record.id);
@@ -45,5 +46,31 @@ describe("Relation round-trips Marshal", () => {
 
     expect(rbModName(relation.constructor)).toBe("Reply::ActiveRecord_Relation");
     expect(await relation.inspect()).toBe("#<ActiveRecord::Relation []>");
+  });
+
+  const load = () => roundTrip(Topic.where({ approved: true }));
+
+  it("keeps its values when it is spawned from", () => {
+    expect(load().order("id").toSql()).toBe(Topic.where({ approved: true }).order("id").toSql());
+    expect(load().unscope(":where").toSql()).toBe(Topic.all().toSql());
+  });
+
+  it("keeps the Hashes its values hold", async () => {
+    expect((await roundTrip(Topic.createWith({ title: "x" })).create()).title).toBe("x");
+    for (const relation of [
+      Post.with({ c: Post.where({ id: 1 }) }),
+      Post.where("title = :t", { t: "x" }),
+      Post.joins({ comments: "post" }),
+      Post.eagerLoad({ comments: "post" }),
+    ]) {
+      expect(roundTrip(relation).order("id").toSql()).toBe(relation.order("id").toSql());
+    }
+  });
+
+  it("reads back a value set on it", () => {
+    const loaded = load();
+    loaded.limitValue = 3;
+    expect(loaded.limitValue).toBe(3);
+    expect(Object.keys(loaded.values()).sort()).toEqual(["limit", "where"]);
   });
 });
