@@ -17,3 +17,9 @@ export class Opengraph extends Metadata {
     return { title: this.title };
   }
 }
+
+export class Opaque extends Model {
+  asJson(): unknown {
+    return {};
+  }
+}

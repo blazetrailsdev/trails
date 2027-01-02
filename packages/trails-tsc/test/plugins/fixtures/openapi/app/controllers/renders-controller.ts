@@ -1,5 +1,5 @@
 import { Time } from "../../../../../../../date/lib/time.js";
-import { Metadata, Opengraph } from "../models/metadata.js";
+import { Metadata, Opaque, Opengraph } from "../models/metadata.js";
 
 class Stamp {
   #at = 0;
@@ -23,6 +23,20 @@ class Link {
 
 declare const text: string;
 declare const mixed: string | { count: number };
+declare const nullable: string | null;
+declare const missing: string | undefined;
+declare const flag: string | boolean;
+declare const optional: string | { count: number } | undefined;
+
+interface Preview {
+  at: Time;
+  link: Link;
+  parent: Preview | null;
+  label(): string;
+}
+
+declare const preview: Preview;
+declare const indexed: Record<string, Metadata>;
 
 export class RendersController {
   declare render: <J>(options: { json?: J; status?: string | number }) => void;
@@ -38,6 +52,38 @@ export class RendersController {
 
   mixed(): void {
     this.render({ json: mixed });
+  }
+
+  nullable(): void {
+    this.render({ json: nullable });
+  }
+
+  missing(): void {
+    this.render({ json: missing });
+  }
+
+  flag(): void {
+    this.render({ json: flag });
+  }
+
+  optional(): void {
+    this.render({ json: optional });
+  }
+
+  preview(): void {
+    this.render({ json: preview });
+  }
+
+  nested(): void {
+    this.render({ json: { pages: [{ meta: new Metadata() }] } });
+  }
+
+  indexed(): void {
+    this.render({ json: indexed });
+  }
+
+  opaque(): void {
+    this.render({ json: new Opaque() });
   }
 
   link(): void {

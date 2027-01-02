@@ -36,6 +36,11 @@ async function generate(extra: string[] = []): Promise<ReturnType<typeof openapi
       "collection",
       "inline",
       "inlines",
+      "paired",
+      "trailing",
+      "deep",
+      "shared",
+      "shelled",
     ]) {
       this.get(`nuts/${action}`, { to: `nuts#${action}` });
     }
@@ -439,9 +444,14 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
     expect(schema("collection")).toEqual({ type: "array", items: nut });
     expect(schema("inline")).toEqual(object({ nut }));
     expect(schema("inlines")).toEqual(object({ nuts: { type: "array", items: nut } }));
+    expect(schema("paired")).toEqual(object({ nuts: { type: "array", items: nut } }));
     expect(warnings.filter((w) => w.startsWith("NutsController"))).toEqual([
       "NutsController#late: json body is untyped (app/views/nuts/late.json.jbuilder)",
       "NutsController#listed: json body is untyped (app/views/nuts/listed.json.jbuilder)",
+      "NutsController#trailing: json body is untyped (app/views/nuts/trailing.json.jbuilder)",
+      "NutsController#deep: json body is untyped (app/views/nuts/deep.json.jbuilder)",
+      "NutsController#shared: json body is untyped (app/views/nuts/shared.json.jbuilder)",
+      "NutsController#shelled: json body is untyped (app/views/nuts/shelled.json.jbuilder): Object#asJson serializes the instance variables of Shell, which its type does not name; declare asJson on Shell",
     ]);
   });
 });

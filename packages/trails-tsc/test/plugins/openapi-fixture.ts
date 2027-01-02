@@ -63,6 +63,14 @@ export function routeSet(): RouteSet {
       "unfurled",
       "opengraph",
       "times",
+      "nullable",
+      "missing",
+      "flag",
+      "optional",
+      "preview",
+      "nested",
+      "indexed",
+      "opaque",
     ]) {
       this.get(`renders/${action}`, { to: `renders#${action}` });
     }

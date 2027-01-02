@@ -64,8 +64,13 @@ describe("openapi", { timeout: 60_000 }, () => {
       "HooksController#profile: params read not documented (other)",
       "HooksController#untyped: request body is untyped",
       "RendersController#text: json body is untyped (string)",
-      "RendersController#metadata: json body type cannot be named (Metadata): Object#asJson serializes its instance variables, which its type does not name; declare its asJson",
-      "RendersController#unfurled: json body type cannot be named (Metadata | null): Object#asJson serializes its instance variables, which its type does not name; declare its asJson",
+      "RendersController#metadata: json body type cannot be named (Metadata): Object#asJson serializes the instance variables of Metadata, which its type does not name; declare asJson on Metadata",
+      "RendersController#unfurled: json body type cannot be named (Metadata | null): Object#asJson serializes the instance variables of Metadata, which its type does not name; declare asJson on Metadata",
+      "RendersController#nullable: json body is untyped (string)",
+      "RendersController#missing: json body is untyped (string)",
+      "RendersController#nested: json body type cannot be named ({ pages: { meta: Metadata; }[]; }): Object#asJson serializes the instance variables of Metadata, which its type does not name; declare asJson on Metadata",
+      "RendersController#indexed: json body type cannot be named (Record<string, Metadata>): Object#asJson serializes the instance variables of Metadata, which its type does not name; declare asJson on Metadata",
+      "RendersController#opaque: json body type cannot be named (Opaque): Opaque#asJson is declared to return unknown",
     ]);
   });
 
@@ -85,10 +90,17 @@ describe("openapi", { timeout: 60_000 }, () => {
     };
     expect(paths["/renders/kept"].get.responses["200"]).toEqual(typed);
     expect(paths["/renders/mixed"].get.responses["200"]).toEqual(typed);
-    expect(paths["/renders/text"].get.responses["200"]).toEqual({
+    expect(paths["/renders/optional"].get.responses["200"]).toEqual(typed);
+    expect(paths["/renders/flag"].get.responses["200"]).toEqual({
       description: "200",
-      content: { "application/json": {} },
+      content: { "application/json": { schema: { type: "boolean" } } },
     });
+    for (const action of ["text", "nullable", "missing"]) {
+      expect(paths[`/renders/${action}`].get.responses["200"]).toEqual({
+        description: "200",
+        content: { "application/json": {} },
+      });
+    }
   });
 
   it("types a rendered object by its asJson", () => {
@@ -124,6 +136,14 @@ describe("openapi", { timeout: 60_000 }, () => {
         required: ["at"],
       }),
     );
+    const components = generate().document.components as { schemas: Record<string, unknown> };
+    const preview = { $ref: "#/components/schemas/Preview" };
+    expect(paths["/renders/preview"].get.responses["200"]).toEqual(json(preview));
+    expect(components.schemas.Preview).toEqual({
+      type: "object",
+      properties: { at: { type: "string" }, link, parent: { anyOf: [preview, { type: "null" }] } },
+      required: ["at", "link", "parent"],
+    });
   });
 
   it("emits a request body from a raw body read", () => {
