@@ -174,6 +174,7 @@ export interface ClassInfo {
   openBracePos: number;
   calls: RuntimeCall[];
   existingMembers: Set<string>;
+  definedMembers: Set<string>;
   existingStaticMembers: Set<string>;
   definedStaticMembers: Set<string>;
   declaredRelationScopes: Set<string>;
@@ -194,6 +195,7 @@ export interface ClassInfo {
   mutatesInheritedList?: boolean;
   tableName?: string;
   tableNamePrefix?: string;
+  primaryKey?: string | null;
 }
 
 export interface WalkOptions {
@@ -392,6 +394,7 @@ function buildClassInfo(
     openBracePos: findOpenBrace(sourceFile.text, cls),
     calls: [],
     existingMembers: new Set(),
+    definedMembers: new Set(),
     existingStaticMembers: new Set(),
     definedStaticMembers: new Set(),
     declaredRelationScopes: new Set(),
@@ -559,6 +562,8 @@ function readStaticValue(name: string, value: ts.Expression, info: ClassInfo): v
     info.tableName = literal ? value.text : undefined;
     info.dynamicTableName = !literal;
   }
+  if (name === "primaryKey")
+    info.primaryKey = ts.isStringLiteralLikeNode(value) ? value.text : null;
   if (name === "abstractClass" && value.kind === ts.SyntaxKind.TrueKeyword) info.abstract = true;
 }
 
@@ -1403,6 +1408,11 @@ function recordExistingMember(m: ts.ClassElement, info: ClassInfo): void {
   const isStatic = modifiers?.some((mod) => mod.kind === ts.SyntaxKind.StaticKeyword) ?? false;
   if (isStatic) info.existingStaticMembers.add(name);
   else info.existingMembers.add(name);
+  const isTypeOnly = modifiers?.some(
+    (mod) =>
+      mod.kind === ts.SyntaxKind.DeclareKeyword || mod.kind === ts.SyntaxKind.AbstractKeyword,
+  );
+  if (!isStatic && !isTypeOnly) info.definedMembers.add(name);
   if (isStatic && (!ts.isPropertyDeclaration(m) || m.initializer))
     info.definedStaticMembers.add(name);
   const isPublic = !modifiers?.some(
@@ -1413,6 +1423,11 @@ function recordExistingMember(m: ts.ClassElement, info: ClassInfo): void {
     info.classMethods.set(name, [...(info.classMethods.get(name) ?? []), m]);
   }
 
+  if (isStatic && name === "primaryKey") info.primaryKey = null;
+  const { type } = m as { type?: ts.TypeNode };
+  if (!isStatic && m.kind === ts.SyntaxKind.GetAccessor && type) {
+    info.existingMemberTypes.set(name, type.getText());
+  }
   if (!ts.isPropertyDeclaration(m)) return;
   if (isStatic && m.initializer) readStaticValue(name, m.initializer, info);
   if (!isStatic && m.type) info.existingMemberTypes.set(name, m.type.getText());

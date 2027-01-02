@@ -7,7 +7,7 @@ import {
   type WalkOptions,
   type ClassInfo,
 } from "./walker.js";
-import { defaultTableName, synthesizeDeclares } from "./synthesize.js";
+import { defaultTableName, synthesizeDeclares, TS_IGNORE } from "./synthesize.js";
 import { inheritDeclarations, type InheritedDeclarations } from "./inherited-declarations.js";
 import { classKey, classKeyFile, classKeyName } from "./transitive-extends-walker.js";
 
@@ -166,6 +166,7 @@ export function virtualize(
   const classMethodLines: string[] = [];
   const macroImports = new Map<string, string>();
   const macroPackages = new Set<string>();
+  const retypingClasses = new Set<string>();
   const isModule = sf.statements.some(
     (st) =>
       ts.isImportDeclaration(st) ||
@@ -235,11 +236,26 @@ export function virtualize(
             ?.reduceRight<InheritedDeclarations | undefined>(inheritDeclarations, undefined),
       tableNamePrefixes: options.tableNamePrefixes,
       superNameOf,
-      superName: directSuperName(info.classDecl),
+      superName: superEntityName(info.classDecl),
       modelMacros: options.modelMacros,
       constantTable: options.constantTable,
     });
-    const { classLines, interfaceLines, macros } = synthesized;
+    const { classLines, interfaceLines, macros, retypesAttribute } = synthesized;
+    if (retypesAttribute) {
+      retypingClasses.add(info.name);
+      classLines.push(...writtenProperties(info.classDecl));
+      const written = writtenInterfaces(info.classDecl).find((st) => st.pos < info.classDecl.pos);
+      if (written) {
+        const pos = written.getStart();
+        const exported = isExported(written) ? "export " : "";
+        edits.push({
+          pos,
+          text: `${TS_IGNORE}\n${exported}interface ${info.name}${typeParamsText(sf, written)} {}\n`,
+          originalLine: sf.getLineAndCharacterOfPosition(pos).line - 1,
+          lineCount: 2,
+        });
+      }
+    }
     for (const name of macros.imports) macroPackages.add(name);
     const interfaces = macros.interfaces.map(({ from, name, heritage, lines }) => {
       const [root, ...rest] = name.split(".");
@@ -272,13 +288,15 @@ export function virtualize(
           : "export default ";
       const extended = heritage.length > 0 ? ` extends ${heritage.join(", ")}` : "";
       const header = `${prefix}interface ${info.name}${typeParamsText(sf, info.classDecl)}${extended} {`;
-      const block = "\n" + [header, ...interfaceLines, "}"].join("\n") + "\n";
+      const ignored = retypesAttribute ? [TS_IGNORE] : [];
+      const lines = [...ignored, header, ...interfaceLines, "}"];
+      const block = "\n" + lines.join("\n") + "\n";
       const pos = info.classDecl.getEnd();
       edits.push({
         pos,
         text: block,
         originalLine: sf.getLineAndCharacterOfPosition(pos).line,
-        lineCount: interfaceLines.length + 3,
+        lineCount: lines.length + 1,
       });
     }
   }
@@ -380,6 +398,7 @@ export function virtualize(
       for (const [className, { mods, exported, typeParams }] of grouped) {
         const heritage = mods.map((m) => `${INCLUDED_ALIAS}<typeof ${m}>`).join(", ");
         const prefix = exported ? "export " : "";
+        if (retypingClasses.has(className)) interfaceLines.push(TS_IGNORE);
         interfaceLines.push(`${prefix}interface ${className}${typeParams} extends ${heritage} {}`);
       }
       if (interfaceLines.length > 0) {
@@ -412,11 +431,46 @@ function canMergeInterface(cls: ts.ClassDeclaration): boolean {
   return !(cls.modifiers ?? []).some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
 }
 
-function isExported(cls: ts.ClassDeclaration): boolean {
+function writtenInterfaces(cls: ts.ClassDeclaration): ts.InterfaceDeclaration[] {
+  const { statements } = cls.parent as ts.SourceFile | ts.ModuleBlock | ts.Block;
+  return statements
+    .filter(ts.isInterfaceDeclaration)
+    .filter((st) => st.name.text === cls.name?.text);
+}
+
+function writtenProperties(cls: ts.ClassDeclaration): string[] {
+  const nameOf = (m: ts.Node): string | undefined =>
+    (m as Partial<ts.NamedMemberBase>).name?.getText().replace(/^\[?["'`]?|["'`]?\]?$/g, "");
+  const properties = new Map<string, string>();
+  for (const m of writtenInterfaces(cls).flatMap((st) => [...st.members])) {
+    const name = nameOf(m);
+    if (m.kind !== ts.SyntaxKind.PropertySignature || name === undefined) continue;
+    if (!properties.has(name)) properties.set(name, m.getText().replace(/[;,]?$/, ";"));
+  }
+  properties.delete("constructor");
+  for (const m of cls.members) {
+    const { parameters = [] } = m as { parameters?: readonly ts.ParameterDeclaration[] };
+    const declared =
+      m.kind === ts.SyntaxKind.Constructor
+        ? parameters.filter((p) => (p.modifiers ?? []).length > 0)
+        : [m].filter((m) => !(m as Partial<ts.NamedMemberBase>).modifiers?.some(isStaticModifier));
+    for (const node of declared) properties.delete(nameOf(node) ?? "");
+  }
+  return [...properties.values()].flatMap((text) => `  declare ${text}`.split("\n"));
+}
+
+function isStaticModifier(m: ts.Node): boolean {
+  return m.kind === ts.SyntaxKind.StaticKeyword;
+}
+
+function isExported(cls: ts.ClassDeclaration | ts.InterfaceDeclaration): boolean {
   return (cls.modifiers ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
 }
 
-function typeParamsText(sf: ts.SourceFile, cls: ts.ClassDeclaration): string {
+function typeParamsText(
+  sf: ts.SourceFile,
+  cls: ts.ClassDeclaration | ts.InterfaceDeclaration,
+): string {
   const params = cls.typeParameters;
   if (!params || params.length === 0) return "";
   return `<${sf.text.slice(params[0].pos, params[params.length - 1].end)}>`;
@@ -450,11 +504,17 @@ function buildInheritance(classes: readonly ClassInfo[]): {
 }
 
 function directSuperName(cls: ts.ClassDeclaration): string | undefined {
+  const name = superEntityName(cls);
+  return name?.includes(".") ? undefined : name;
+}
+
+function superEntityName(cls: ts.ClassDeclaration): string | undefined {
   for (const hc of cls.heritageClauses ?? []) {
     if (hc.token !== ts.SyntaxKind.ExtendsKeyword) continue;
     const t = hc.types[0];
     if (!t || !ts.isExpressionWithTypeArguments(t)) continue;
-    if (ts.isIdentifier(t.expression)) return t.expression.text;
+    const name = t.expression.getText().replace(/\s*\.\s*/g, ".");
+    if (/^[\p{ID_Start}$_][\p{ID_Continue}$.]*$/u.test(name)) return name;
   }
   return undefined;
 }

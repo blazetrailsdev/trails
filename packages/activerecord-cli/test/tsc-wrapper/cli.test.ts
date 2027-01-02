@@ -1112,6 +1112,58 @@ describe("trails-tsc --print-virtualized and the constant table", () => {
   );
 });
 
+describe("trails-tsc retyped attributes", () => {
+  itIfCliBin(
+    "reports a property of a merged interface that does not match the superclass's",
+    () => {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "retyped-"));
+      onTestFinished(() => fs.rmSync(root, { recursive: true, force: true }));
+      fs.mkdirSync(path.join(root, "node_modules"));
+      fs.symlinkSync(
+        path.resolve(CURRENT_DIR, "../../.."),
+        path.join(root, "node_modules/@blazetrails"),
+      );
+      const compilerOptions = {
+        strict: true,
+        module: "nodenext",
+        target: "es2024",
+        lib: ["es2024", "esnext.temporal", "esnext.disposable", "dom"],
+        types: [],
+        noEmit: true,
+        skipLibCheck: true,
+      };
+      const config = path.join(root, "tsconfig.json");
+      fs.writeFileSync(config, JSON.stringify({ compilerOptions, include: ["*.ts"] }));
+      fs.writeFileSync(path.join(root, "package.json"), '{ "type": "module" }');
+      const codes = (member: string, own = "", heritage = ""): number[] => {
+        fs.writeFileSync(
+          path.join(root, "models.ts"),
+          `import { Base } from "@blazetrails/activerecord";
+interface HasRank { rank: Date }
+class Rec extends Base {
+  static { this.abstractClass = true; this.attribute("nick", "string"); this.attribute("rank", "integer"); }
+  weigh(): number { return 1; }
+}
+export interface Parcel ${heritage} { ${member} }
+export class Parcel extends Rec { static { this.attribute("nick", "integer"); } ${own} }
+`,
+        );
+        const { program } = createProgramWithArPlugin(config, {});
+        return getPreEmitDiagnostics(program).map((d) => d.code);
+      };
+      expect(codes("rank: number; readonly note?: string")).toEqual([]);
+      expect(codes("rank: Date")).toEqual([2416]);
+      expect(codes("z: number } export interface Parcel { z: number")).toEqual([]);
+      expect(codes('"z": number', "z: number = 1;")).toEqual([]);
+      expect(codes("z: number", "constructor(public z: number) { super(); }")).toEqual([]);
+      expect(codes("rank: Date", "static rank = 1;")).toEqual([2416]);
+      expect(codes("weigh(): string")).toEqual([]);
+      expect(codes("", "", "extends HasRank")).toEqual([]);
+    },
+    60_000,
+  );
+});
+
 describe("trails-tsc primary keys", () => {
   itIfCliBin(
     "compiles a model keyed by any mapped type, against the real Base#id",

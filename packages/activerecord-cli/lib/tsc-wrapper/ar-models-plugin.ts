@@ -43,7 +43,6 @@ import {
 } from "../type-virtualization/model-macros.js";
 import type { SchemaColumnValue } from "../type-virtualization/synthesize.js";
 
-const STATIC_BLOCK_PATTERN = /\bstatic\s*\{/;
 const INCLUDE_CALL_PATTERN = /^\s*include\s*\(/m;
 const ACTIVESUPPORT_INCLUDE_IMPORT_PATTERN =
   /import\s*\{[^}]*\binclude\b(?!\s+as\s+(?!include\b))[^}]*\}\s*from\s*["']@blazetrails\/activesupport["']/;
@@ -290,14 +289,6 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
   const files = new Set(modelFiles);
   if (modelFiles === undefined) for (const key of modelKeys) files.add(classKeyFile(key));
   const mailerFiles = new Set([...mailerKeys].map(classKeyFile));
-  const includedFiles = new Set(
-    [...(inheritedDeclarations ?? [])]
-      .filter(([, { includedCalls }]) => includedCalls)
-      .map(([key]) => classKeyFile(key)),
-  );
-  const hasSchemaColumns =
-    (schemaColumnsByTable && Object.keys(schemaColumnsByTable).length > 0) ||
-    (schemaScopes?.size ?? 0) > 0;
 
   function shouldVirtualize(filePath: string, text: string): boolean {
     if (INCLUDE_CALL_PATTERN.test(text) && ACTIVESUPPORT_INCLUDE_IMPORT_PATTERN.test(text)) {
@@ -305,8 +296,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
     }
     if (mailerFiles.has(filePath)) return true;
     if (urlHelpersInterfaces(urlHelpersIncluded, filePath).length > 0) return true;
-    if (!files.has(filePath)) return false;
-    return hasSchemaColumns || includedFiles.has(filePath) || STATIC_BLOCK_PATTERN.test(text);
+    return files.has(filePath);
   }
 
   return {

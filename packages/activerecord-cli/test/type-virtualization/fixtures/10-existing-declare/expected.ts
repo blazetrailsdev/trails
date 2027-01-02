@@ -24,6 +24,7 @@ export interface Post {
   isWillSaveChangeToBody(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   bodyChangeToBeSaved(): [string, string] | null;
   bodyInDatabase(): string;
+  id: string | number | bigint | null | undefined;
   constructor: typeof Post;
 }
 

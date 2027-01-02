@@ -8,6 +8,7 @@ export class Blog extends Base {
   }
 }
 export interface Blog {
+  id: string | number | bigint | null | undefined;
   constructor: typeof Blog;
 }
 

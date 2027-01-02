@@ -6,6 +6,7 @@ export class Post extends Base {
   }
 }
 export interface Post {
+  id: string | number | bigint | null | undefined;
   constructor: typeof Post;
 }
 

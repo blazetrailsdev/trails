@@ -25,13 +25,14 @@ export class User extends Base {
   }
 }
 export interface User {
+  id: string | number | bigint | null | undefined;
   constructor: typeof User;
 }
 
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
-    withAttachedAvatar<__Relation extends { _take?: User | null; model: abstract new (...args: any[]) => User }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
-    withAttachedCoverPhoto<__Relation extends { _take?: User | null; model: abstract new (...args: any[]) => User }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
-    withAttachedHighlights<__Relation extends { _take?: User | null; model: abstract new (...args: any[]) => User }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    withAttachedAvatar<__Relation extends { _take?: User | { _retypes(): User } | null; model: abstract new (...args: any[]) => User | (import("@blazetrails/activerecord").Base & { _retypes(): User }) }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    withAttachedCoverPhoto<__Relation extends { _take?: User | { _retypes(): User } | null; model: abstract new (...args: any[]) => User | (import("@blazetrails/activerecord").Base & { _retypes(): User }) }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    withAttachedHighlights<__Relation extends { _take?: User | { _retypes(): User } | null; model: abstract new (...args: any[]) => User | (import("@blazetrails/activerecord").Base & { _retypes(): User }) }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
   }
 }

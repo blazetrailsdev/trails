@@ -75,6 +75,22 @@ class Author extends Base {
 
 class Post extends Base {}
 
+class Book extends Base {
+  static {
+    this.attribute("author_id", "integer");
+  }
+}
+
+class Edge extends Base {}
+
+class Movie extends Base {}
+
+class Membership extends Base {
+  static {
+    this.primaryKey = ["club_id", "member_id"];
+  }
+}
+
 describe("hasSecurePassword", () => {
   const account = new Account();
 
@@ -105,7 +121,7 @@ describe("hasSecurePassword", () => {
     expectTypeOf(player.nick).toEqualTypeOf<"ace" | "king">();
     expectTypeOf(player.handle).toEqualTypeOf<"ace" | "king">();
     expectTypeOf(player).toExtend<Nicknamed>();
-    expectTypeOf(new Champion()).toExtend<Player>();
+    expectTypeOf(new Champion().nick).toEqualTypeOf<"ace" | "queen">();
     expectTypeOf(new Nicknamed().nick).toEqualTypeOf<string>();
   });
 
@@ -185,5 +201,62 @@ describe("acceptsNestedAttributesFor", () => {
     // @ts-expect-error misspelled
     void new Author().setPostAttributes;
     void Post;
+  });
+});
+
+describe("an integer foreign key", () => {
+  const book = new Book();
+  const edge = new Edge();
+  const movie = new Movie();
+
+  it("takes what casts to a key", () => {
+    expectTypeOf(book.author_id).toEqualTypeOf<string | number | bigint | null | undefined>();
+    book.author_id = 1;
+    book.author_id = 1n;
+    book.author_id = "1";
+    book.author_id = null;
+    edge.source_id = 1;
+    movie.movieid = 1;
+  });
+
+  it("takes the id of a model whose key is the default one", () => {
+    expectTypeOf(new Author().id).toEqualTypeOf<string | number | bigint | null | undefined>();
+    book.author_id = new Author().id;
+    book.author_id = new Post().id;
+    expectTypeOf(movie.id).toEqualTypeOf<number>();
+    book.author_id = movie.id;
+    edge.source_id = book.id;
+  });
+
+  it("rejects a value that is not a key", () => {
+    // @ts-expect-error a boolean is stored as 1
+    book.author_id = true;
+    // @ts-expect-error a date is stored as NULL
+    book.author_id = Temporal.PlainDate.from("2027-01-02");
+    // @ts-expect-error binary data is stored as NULL
+    book.author_id = new Uint8Array();
+    // @ts-expect-error an array is stored as NULL
+    book.author_id = [1];
+    // @ts-expect-error a composite key is an array
+    book.author_id = new Membership().id;
+    // @ts-expect-error a boolean is stored as 1
+    edge.source_id = true;
+    // @ts-expect-error a date is stored as NULL
+    edge.source_id = Temporal.PlainDate.from("2027-01-02");
+    // @ts-expect-error binary data is stored as NULL
+    edge.source_id = new Uint8Array();
+    // @ts-expect-error an array is stored as NULL
+    edge.source_id = [1];
+  });
+
+  it("rejects the same values as a named primary key of the default type", () => {
+    // @ts-expect-error a boolean is stored as 1
+    movie.movieid = true;
+    // @ts-expect-error a date is stored as NULL
+    movie.movieid = Temporal.PlainDate.from("2027-01-02");
+    // @ts-expect-error binary data is stored as NULL
+    movie.movieid = new Uint8Array();
+    // @ts-expect-error an array is stored as NULL
+    movie.movieid = [1];
   });
 });
