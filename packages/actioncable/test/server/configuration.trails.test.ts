@@ -82,7 +82,7 @@ describe("ActionCable::Server::Configuration", () => {
     }
     expect(error).toBeInstanceOf(LoadError);
     expect((error as Error).message).toBe(
-      "Error loading the 'redis' Action Cable pubsub adapter. Missing a gem it depends on? Cannot find package 'redis'",
+      "Error loading the 'redis' Action Cable pubsub adapter. Missing a package it depends on? Cannot find package 'redis'",
     );
   });
 
@@ -91,7 +91,7 @@ describe("ActionCable::Server::Configuration", () => {
     config.cable = { adapter: "bogus" };
     await config.loadPubsubAdapter();
     expect(() => config.pubsubAdapter()).toThrow(
-      "Could not load the 'bogus' Action Cable pubsub adapter. Ensure that the adapter is spelled correctly in config/cable.yml and that you've added the necessary adapter gem to your Gemfile.",
+      "Could not load the 'bogus' Action Cable pubsub adapter. Ensure that the adapter is spelled correctly in config/cable.yml and that you've added the necessary adapter package to your package.json.",
     );
   });
 });

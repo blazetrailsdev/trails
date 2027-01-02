@@ -73,13 +73,13 @@ export class Configuration {
       const klass = rbObjClass(e) as typeof LoadError;
       if (e.path === pathToAdapter) {
         const error = new klass(
-          `Could not load the '${adapter}' Action Cable pubsub adapter. Ensure that the adapter is spelled correctly in config/cable.yml and that you've added the necessary adapter gem to your Gemfile.`,
+          `Could not load the '${adapter}' Action Cable pubsub adapter. Ensure that the adapter is spelled correctly in config/cable.yml and that you've added the necessary adapter package to your package.json.`,
         );
         excSetBacktrace(error, excBacktrace(e));
         throw error;
       } else {
         const error = new klass(
-          `Error loading the '${adapter}' Action Cable pubsub adapter. Missing a gem it depends on? ${e.message}`,
+          `Error loading the '${adapter}' Action Cable pubsub adapter. Missing a package it depends on? ${e.message}`,
         );
         excSetBacktrace(error, excBacktrace(e));
         throw error;

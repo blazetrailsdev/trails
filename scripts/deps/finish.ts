@@ -3,7 +3,8 @@ import { DECLARED, type Manifest, manifests, readRoot } from "./workspace.js";
 
 type Owners = Record<string, string>;
 
-const { trailties, activerecordCli } = RANGE_OWNERS;
+/** `viteAssets` ranges are the constants of `packages/vite-assets/lib/version.ts`, which mirror the gem's. */
+const { trailties, activerecordCli, viteAssets } = RANGE_OWNERS;
 const aliases: Owners = RANGE_OWNERS.aliases;
 
 const GENERATORS: Record<string, Owners> = {
@@ -34,6 +35,7 @@ export function workspaceRange(
 
 export function moveRanges(source: string, all: readonly Manifest[], owners: Owners): string {
   return source.replace(RANGE, (whole, quote: string, name: string) => {
+    if (Object.hasOwn(viteAssets, name)) return whole;
     const range = workspaceRange(name, all, owners);
     return range === null ? whole : `${quote}${name}${quote}: "${range}"`;
   });

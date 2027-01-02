@@ -472,8 +472,8 @@ function seatedFqn(source: string, tsName: string, fqns: string[]): string | und
 }
 
 /**
- * Of several Ruby modules one file pairs with the same nested `export namespace`,
- * the rows whose path ends in the namespace's own. None where a path has no nested name.
+ * Of several Ruby modules one file pairs with the same nested `export namespace`
+ * or `static` class, the rows whose path ends in the namespace's own. None where a path has no nested name.
  */
 export function nestedRows(
   fqns: readonly string[],
@@ -1012,7 +1012,10 @@ export async function collectClassPaths(only?: string): Promise<Map<string, Clas
           const nested = await Promise.all(
             ambiguous.get(key)!.map((fqn) => tsPath({ ...entry, fqn })),
           );
-          const namespaced = new RegExp(`^\\s+export\\s+namespace\\s+${entry.tsName}\\b`, "m");
+          const namespaced = new RegExp(
+            `^\\s+(?:export\\s+namespace\\s+${entry.tsName}\\b|static\\s+${entry.tsName}\\s*=\\s*class\\b)`,
+            "m",
+          );
           if (namespaced.test(await read(entry.file))) {
             const rows = nestedRows(ambiguous.get(key)!, nested);
             if (rows.length > 0) {

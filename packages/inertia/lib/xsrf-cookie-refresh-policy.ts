@@ -24,7 +24,7 @@ export class XsrfCookieRefreshPolicy {
   }
 
   async isSkip(): Promise<boolean> {
-    if (this.configuration().xsrfCookieRefresh !== "lazy") return false;
+    if (this.configuration().xsrfCookieRefresh !== ":lazy") return false;
     if (!(this._request.isGet() || this._request.isHead())) return false;
 
     const cookies = this._request.cookies as Record<string, string>;

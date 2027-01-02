@@ -1,6 +1,6 @@
 import { jsRegexp } from "./js-regexp.js";
 import type { Inflector } from "./schema.js";
-import type { loadActiveSupport } from "./sibling.js";
+import type { loadActiveSupport } from "./optional-peers.js";
 
 type ActiveSupport = Awaited<ReturnType<typeof loadActiveSupport>>;
 type Scope = Parameters<InstanceType<ActiveSupport["Inflections"]>["clear"]>[0];

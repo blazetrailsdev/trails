@@ -76,7 +76,7 @@ describe("vite.rake", () => {
       `import type {} from "@blazetrails/vite-trails";\nimport "./boot.ts";\n\nimport "@blazetrails/trailties/all";\n\nawait 0;\n`,
     );
     expect(run).toHaveBeenCalledWith(
-      `npm add -D vite-plugin-ruby@${ViteAssets.DEFAULT_PLUGIN_VERSION}`,
+      `npm add -D vite@${ViteAssets.DEFAULT_VITE_VERSION} vite-plugin-ruby@${ViteAssets.DEFAULT_PLUGIN_VERSION}`,
       { stdinData: "\n" },
     );
     expect(await File.readAsync(config)).toBe(

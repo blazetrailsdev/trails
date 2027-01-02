@@ -50,8 +50,6 @@ function staticImports(source: string): { specifier: string; typeOnly: boolean }
 /** The optional package itself — a static import of it is the load-time hazard. */
 const YAML_PACKAGE = "yaml";
 
-const TOP_LEVEL_AWAITS = ["vite-assets/lib/config.ts"];
-
 const CROSS_PACKAGE_RE = /^@blazetrails\/([^/]+)(?:\/(.+))?$/;
 
 /**
@@ -154,9 +152,7 @@ async function offendersReachableFromIndex(pkg: string): Promise<string[]> {
     seen.add(key(node));
 
     const { imports, topLevelAwait } = await parse(path.join(PACKAGES, node.pkg, node.file));
-    if (topLevelAwait && !TOP_LEVEL_AWAITS.includes(key(node))) {
-      offenders.push(`${key(node)} (top-level await)`);
-    }
+    if (topLevelAwait) offenders.push(`${key(node)} (top-level await)`);
     for (const { specifier, typeOnly } of imports) {
       if (typeOnly) continue;
       if (specifier === YAML_PACKAGE) {
@@ -236,15 +232,6 @@ describe("yaml optional dependency", () => {
     expect(hasTopLevelAwait("for await (const x of xs) {}")).toBe(true);
     expect(hasTopLevelAwait("async function f() { await g(); }")).toBe(false);
     expect(hasTopLevelAwait("const f = async () => await g();")).toBe(false);
-  });
-
-  it("lists only files that still hold a top-level await", async () => {
-    for (const file of TOP_LEVEL_AWAITS) {
-      expect(
-        (await parse(path.join(PACKAGES, file))).topLevelAwait,
-        `${file} converged (vite-assets-default-config-loads-without-top-level-await): delete its row`,
-      ).toBe(true);
-    }
   });
 
   it("is imported for its values only by psych-yaml.ts", async () => {

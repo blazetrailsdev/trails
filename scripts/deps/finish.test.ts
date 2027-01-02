@@ -29,6 +29,12 @@ describe("pnpm deps:finish", () => {
     );
   });
 
+  it("leaves the ranges vite:install passes, which follow the gem", () => {
+    const source = `vite: "^8.0.0", "vite-plugin-ruby": "^5.2.5"`;
+    const all = [manifest(".", { vite: "^8.9.0", "vite-plugin-ruby": "^5.9.0" })];
+    expect(moveRanges(source, all, {})).toBe(source);
+  });
+
   it("reads the owner's range where packages differ", () => {
     const all = [manifest("packages/a", { x: "1.0.0" }), manifest("packages/b", { x: "2.0.0" })];
     expect(workspaceRange("x", all, { x: "packages/b" })).toBe("2.0.0");

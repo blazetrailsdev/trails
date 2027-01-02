@@ -6,7 +6,6 @@ import { assertNil, assertEqual } from "@blazetrails/activesupport/testing/asser
 import {
   Enumerable,
   include,
-  rbHash,
   resetConstants,
   uniq,
   TopLevel,
@@ -412,7 +411,7 @@ describe("GlobalIDCreationTest", () => {
     expect([gid1]).toEqual(uniq([gid1, gid2]));
     expect([gid1, gid3]).toEqual(uniq([gid1, gid2, gid3]));
 
-    expect(gid1.hash()).not.toEqual(rbHash(gid1.uri));
+    expect(gid1.hash()).not.toEqual(gid1.uri.hash());
 
     assertEqual(uniq([gid1, gid1.uri]), [gid1, gid1.uri]);
   });

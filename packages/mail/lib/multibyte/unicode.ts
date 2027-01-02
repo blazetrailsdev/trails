@@ -6,7 +6,6 @@ import { IOError } from "@blazetrails/ruby-compat/io-error";
 import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbEqq } from "@blazetrails/ruby-compat/rb-equal";
-import { bytes as rbBytes } from "@blazetrails/ruby-compat/string/bytes";
 import { EncodingError } from "./encoding-error.js";
 
 export class Codepoint {
@@ -394,7 +393,7 @@ export const Unicode = {
       return pack(
         unpack(
           pack(
-            (unpack(Uint8Array.from(rbBytes(string)), "C*") as number[])
+            (unpack(string, "C*") as number[])
               .map((b) => tidyByte(b))
               .flat()
               .filter((x) => x != null),
@@ -406,7 +405,7 @@ export const Unicode = {
       );
     }
 
-    const bytes: (number | number[])[] = unpack(Uint8Array.from(rbBytes(string)), "C*") as number[];
+    const bytes: (number | number[])[] = unpack(string, "C*") as number[];
     let contsExpected = 0;
     let lastLead = 0;
 
@@ -508,9 +507,7 @@ function tidyByte(byte: number | number[]): number[] {
   }
   if (byte < 160) {
     return unpack(
-      Uint8Array.from(
-        rbBytes(pack([(hashAref(database().cp1252, byte) as number | null) || byte], "U")),
-      ),
+      pack([(hashAref(database().cp1252, byte) as number | null) || byte], "U"),
       "C*",
     ) as number[];
   } else if (byte < 192) {

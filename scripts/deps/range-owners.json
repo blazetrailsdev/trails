@@ -5,5 +5,9 @@
     "@parcel/watcher": "packages/listen",
     "playwright": "packages/actiontext"
   },
+  "viteAssets": {
+    "vite": "DEFAULT_VITE_VERSION",
+    "vite-plugin-ruby": "DEFAULT_PLUGIN_VERSION"
+  },
   "activerecordCli": { "@types/node": "packages/activerecord-cli" }
 }

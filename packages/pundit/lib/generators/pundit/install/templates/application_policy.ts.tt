@@ -2,6 +2,24 @@
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbModName } from "@blazetrails/ruby-compat/object";
 
+class Scope {
+<% if (ts) { -%>
+  protected readonly user: unknown;
+  protected readonly scope: unknown;
+
+<% } -%>
+  constructor(user<%= ts ? ": unknown" : "" %>, scope<%= ts ? ": unknown" : "" %>) {
+    this.user = user;
+    this.scope = scope;
+  }
+
+  // Do not make resolve() async: returning a relation from an async function
+  // runs its query, so the caller would get an array it cannot chain.
+  resolve()<%= ts ? ": unknown" : "" %> {
+    throw new NoMethodError(`You must define #resolve in ${rbModName(this.constructor)}`);
+  }
+}
+
 // Pundit awaits every predicate, so one may load an association before it answers.
 // A caller must await it too: `if (await policy(post).isUpdate())`.
 export class ApplicationPolicy {
@@ -21,21 +39,5 @@ export class ApplicationPolicy {
   }
 
 <% } -%>
-  static Scope = class {
-<% if (ts) { -%>
-    protected readonly user: unknown;
-    protected readonly scope: unknown;
-
-<% } -%>
-    constructor(user<%= ts ? ": unknown" : "" %>, scope<%= ts ? ": unknown" : "" %>) {
-      this.user = user;
-      this.scope = scope;
-    }
-
-    // Do not make resolve() async: returning a relation from an async function
-    // runs its query, so the caller would get an array it cannot chain.
-    resolve()<%= ts ? ": unknown" : "" %> {
-      throw new NoMethodError(`You must define #resolve in ${rbModName(this.constructor)}`);
-    }
-  };
+  static Scope = Scope;
 }

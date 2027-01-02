@@ -41,8 +41,8 @@
       "@types/node": "26.6.12",
       ...(this.dependsOnSystemTest() ? { playwright: "^1.66.1" } : {}),
       typescript: "6.0.3",
-      vite: "^8.4.6",
-      ...(this.usingViteAssets() ? { "vite-plugin-ruby": "^5.2.6" } : {}),
+      vite: "^8.0.0",
+      ...(this.usingViteAssets() ? { "vite-plugin-ruby": "^5.2.5" } : {}),
       vitest: "^5.0.0",
       ...(this.skipEslint()
         ? {}

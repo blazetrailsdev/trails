@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, it } from "vitest";
 import { UNINFLECTED, schemaItems, type RubySchema } from "../lib/schema.js";
-import { loadSchemaTsParser } from "../lib/sibling.js";
+import { loadSchemaTsParser } from "../lib/optional-peers.js";
 import { STRUCTURE_SQL_DIALECTS } from "../lib/sql-tokens.js";
 import { parseStructureSql } from "../lib/structure-sql.js";
 

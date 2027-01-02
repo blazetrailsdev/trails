@@ -280,7 +280,6 @@ describe("TCTimezone", () => {
   beforeEach(() => {
     origDefaultDst = Timezone.defaultDst;
     origDataSource = DataSource.get();
-    DataSource.set(new TZInfo.DataSources.RubyDataSource());
   });
 
   afterEach(() => {
