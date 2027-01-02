@@ -2,7 +2,7 @@ import * as ts from "./ts-ast.js";
 import { underscore } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
 import { walk, type ClassInfo, type WalkOptions } from "./walker.js";
-import { localNameOf, type ConstantTableRows } from "./constant-table.js";
+import { localNameOf, type ConstantTableRow, type ConstantTableRows } from "./constant-table.js";
 import { resolveAssociationTarget } from "./resolve-target.js";
 import { isAssociationCall } from "./inherited-declarations.js";
 import { classKeyFile, classKeyName, shortestClassKey } from "./transitive-extends-walker.js";
@@ -31,6 +31,52 @@ function constantPath(
       slashed(file).slice(root.length + 1),
     ) ?? [];
   return dir === "assets" || dir === "javascript" ? undefined : path?.replace(/-/g, "_");
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function registryConstant(name: string): string {
+  return name.replaceAll("_", "").toLowerCase();
+}
+
+const registryTables = new WeakMap<
+  ReadonlySet<string>,
+  { defaultModels?: ReadonlySet<string>; root?: string; size: number; rows: ConstantTableRows }
+>();
+
+/** @noRailsEquivalent PERMANENT */
+export function registryTable(
+  modelRegistry: ReadonlySet<string>,
+  defaultModels?: ReadonlySet<string>,
+  root?: string,
+): ConstantTableRows {
+  const { size } = modelRegistry;
+  const built = registryTables.get(modelRegistry);
+  if (built?.size === size && built.defaultModels === defaultModels && built.root === root) {
+    return built.rows;
+  }
+  const nested: [string, ConstantTableRow][] = [];
+  const unrooted: [string, ConstantTableRow][] = [];
+  const autoloaded: [string, ConstantTableRow][] = [];
+  for (const key of [...modelRegistry].sort((a, b) => b.length - a.length)) {
+    const [fileName, className] = [classKeyFile(key), classKeyName(key)];
+    const exportName = defaultModels?.has(key) ? "default" : className;
+    const loaded = constantPath({ root }, fileName);
+    const under = root === undefined ? "" : `${slashed(root)}/`;
+    const path = (
+      loaded ?? slashed(fileName).slice(slashed(fileName).startsWith(under) ? under.length : 0)
+    )
+      .replace(/\.[cm]?tsx?$/, "")
+      .replace(loaded === undefined ? /^(?:.*\/)?(?:lib|models)\// : "", "")
+      .replaceAll("-", "_");
+    const cpath = (directory: string): string =>
+      registryConstant([...directory.split("/"), className].filter(Boolean).join("::"));
+    const row = { fileName, exportName, className };
+    nested.push([cpath(path), row]);
+    (loaded === undefined ? unrooted : autoloaded).push([cpath(directoryOf(path)), row]);
+  }
+  const rows = new Map([...nested, ...unrooted, ...autoloaded]);
+  registryTables.set(modelRegistry, { defaultModels, root, size, rows });
+  return rows;
 }
 
 function topLevel(named: readonly string[]): string | undefined {

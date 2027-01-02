@@ -458,9 +458,11 @@ function renderSchemaColumnDeclares(
     const trailsType = typeof value === "string" ? value : value.type;
     const keyLike = isForeignKeyColumn(col, value) || isDefaultTypedPrimaryKey(value);
     const tsType = keyLike
-      ? `${AR_IMPORT}.PrimaryKeyValue`
+      ? KEY_TYPE
       : renderSchemaValueType(value, createTimeZoneConversionAttribute(col, info, opts));
-    const writerType = keyLike ? tsType : writerTsTypeFor(trailsType, tsType);
+    const writerType = keyLike
+      ? `${AR_IMPORT}.PrimaryKeyValue`
+      : writerTsTypeFor(trailsType, tsType);
     out.push(attributeLine(renderDeclaredMemberName(col), tsType, col, writerType));
   }
   return out;
@@ -504,6 +506,7 @@ function skipTimeZoneConversionForAttributes(
 
 function primaryKeyTsType(type: string): string {
   if (type === "integer" || type === "bigint" || type === "big_integer") return "number";
+  if (type === "array") return `${AR_IMPORT}.PrimaryKeyScalar[]`;
   const tsType = tsTypeFor(type);
   return tsType === "unknown" ? `${AR_IMPORT}.PrimaryKeyScalar` : tsType;
 }
@@ -515,6 +518,8 @@ export function defaultTableName(className: string, prefix = ""): string {
 export function tableNameFor(info: ClassInfo): string {
   return info.tableName ?? defaultTableName(info.name, info.tableNamePrefix);
 }
+
+const KEY_TYPE = "string | number | bigint | null | undefined";
 
 function isForeignKeyColumn(col: string, value: SchemaColumnValue): boolean {
   if (col === "id" || !col.endsWith("_id")) return false;
@@ -801,7 +806,7 @@ function renderAttribute(
   const memberName = renderDeclaredMemberName(call.name);
   if (isForeignKeyColumn(call.name, call.trailsType)) {
     const pk = `${AR_IMPORT}.PrimaryKeyValue`;
-    return [attributeLine(memberName, pk, call.name, pk)];
+    return [attributeLine(memberName, KEY_TYPE, call.name, pk)];
   }
   const tsType = tsTypeFor(call.trailsType, timeZoneAware);
   const rendered = nullable
@@ -950,12 +955,7 @@ function renderDelegatedType(info: ClassInfo, call: DelegatedTypeCall): Rendered
         methodLine(singularName, notLoaded(read, `.includes('${role}')`, info.name, role)),
         ...(primaryKey === null
           ? []
-          : [
-              methodLine(
-                camelize(`${singular}_${primaryKey}`, false),
-                `${AR_IMPORT}.PrimaryKeyValue | null`,
-              ),
-            ]),
+          : [methodLine(camelize(`${singular}_${primaryKey}`, false), KEY_TYPE)]),
       ];
     }),
   ];

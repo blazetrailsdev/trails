@@ -261,6 +261,7 @@ class AppVisitor < Prism::Visitor
     concerns = @models.select { |owner, _| @owned[owner][:concern] || @hooked.include?(owner) }
     macros = @model_file ? { models: @models } : { models: {}, concerns: }
     macros[:macros] = @models.transform_values { |rows| rows.select { |row| @declared.include?(row[:macro]) } } if @declared.any?
+    macros[:machines] = @machines if @machines.any?
     { methods: @methods, tests: @tests, filters: @filters, permits: @permits, **macros, owners: @owned }
   end
 
@@ -272,6 +273,7 @@ class AppVisitor < Prism::Visitor
     @model_file = level == "models"
     @declaring = false
     @models = {}
+    @machines = {}
     @in_hook = false
     @option_mergers = { "self" => {} }
     @macros = macros
@@ -499,6 +501,8 @@ class AppVisitor < Prism::Visitor
     @owned[@owners.join("::")][:namespace] &&= superclass.nil? && namespace?(node.body, in_class)
     mixins = in_class ? mixins_of(node.body) : []
     (@owned[@owners.join("::")][:mixins] ||= []).concat(mixins) if mixins.any?
+    machines = in_class && !@model_file && !@test_file ? machines_of(node.body) : []
+    (@machines[@owners.join("::")] ||= []).concat(machines) if machines.any?
     saved = [@singleton, @in_class, @declaring, @on_instance]
     @singleton = 0
     @on_instance = false
@@ -528,6 +532,16 @@ class AppVisitor < Prism::Visitor
         node.compact_child_nodes.flat_map { |child| mixins_of(child, in_singleton:, nested: true) }
       end
     end
+  end
+
+  def machines_of(node)
+    case node
+    when nil, Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::LambdaNode then return []
+    when Prism::CallNode
+      return [] if elsewhere?(node)
+      return [StateMachine.new(node).row] if StateMachine.opens?(node) && [NilClass, Prism::SelfNode].include?(node.receiver.class)
+    end
+    node.compact_child_nodes.flat_map { |child| machines_of(child) }
   end
 
   def elsewhere?(node)

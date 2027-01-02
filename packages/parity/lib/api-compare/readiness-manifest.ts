@@ -101,11 +101,166 @@ const CONFIGURED_SUPERCLASSES: Readonly<Record<string, string>> = {
   "InertiaRails::Devtools::EntriesController": "ActionController::API",
 };
 
+type LoadHook = readonly [host: string, kind: "includes" | "extends" | "instance", ...string[]];
+
+const CONTROLLERS = ["ActionController::Base", "ActionController::API"];
+const inControllers = (...modules: string[]): LoadHook[] =>
+  CONTROLLERS.map((host) => [host, "includes", ...modules]);
+
+const LOAD_HOOKS: Readonly<Record<string, readonly LoadHook[]>> = {
+  devise: [
+    ...inControllers("Devise::Controllers::Helpers", "Devise::Controllers::UrlHelpers"),
+    ...inControllers("Devise::OmniAuth::UrlHelpers"),
+    ["ActionView::Base", "includes", "Devise::Controllers::UrlHelpers"],
+    ["ActionView::Base", "includes", "Devise::OmniAuth::UrlHelpers"],
+    ["ActionView::Base", "instance", "warden", "signed_in?", "devise_controller?"],
+    ["ActiveRecord::Base", "extends", "Devise::Models"],
+  ],
+  "devise-i18n": [["ActionView::Base", "includes", "DeviseI18n::ViewHelpers"]],
+  "devise-security": inControllers("DeviseSecurity::Controllers::Helpers"),
+  "devise-webauthn": [
+    ...inControllers("Devise::Webauthn::UrlHelpers"),
+    ["ActionView::Base", "includes", "Devise::Webauthn::UrlHelpers"],
+    ["ActionView::Base", "includes", "Devise::Webauthn::CredentialsHelper"],
+  ],
+  devise_invitable: inControllers("DeviseInvitable::Controllers::Helpers"),
+  flipper: [
+    ["ActiveRecord::Base", "includes", "Flipper::Model::ActiveRecord"],
+    ["ActiveSupport::TestCase", "includes", "Flipper::TestHelp"],
+  ],
+  geared_pagination: [["ActionController::Base", "includes", "GearedPagination::Controller"]],
+  globalid: [
+    ["ActiveRecord::Base", "includes", "GlobalID::Identification"],
+    ["ActiveRecord::FixtureSet", "extends", "GlobalID::FixtureSet"],
+  ],
+  inertia_rails: [
+    ["ActiveRecord::Base", "includes", "InertiaRails::LiveBroadcastable"],
+    ["ActionController::Base", "includes", "InertiaRails::Controller"],
+    ["ActionView::Base", "includes", "InertiaRails::Helper"],
+    ["ActionDispatch::IntegrationTest", "includes", "InertiaRails::Minitest::Helpers"],
+    ["ActionDispatch::Flash::FlashHash", "includes", "InertiaRails::FlashExtension"],
+    ["ActionDispatch::Flash::FlashNow", "includes", "InertiaRails::FlashExtension"],
+    ["ActionDispatch::Request", "includes", "InertiaRails::InertiaRequest"],
+    ["ActionDispatch::Routing::Mapper", "includes", "InertiaRails::InertiaMapper"],
+    ["ActionDispatch::DebugExceptions", "includes", "InertiaRails::InertiaDebugExceptions"],
+  ],
+  jbuilder: [
+    ["ActionController::API", "includes", "ActionController::Helpers"],
+    ["ActionController::API", "includes", "ActionController::ImplicitRender"],
+  ],
+  kaminari: [
+    ["ActionView::Base", "includes", "Kaminari::Helpers::HelperMethods"],
+    ["ActiveRecord::Base", "includes", "Kaminari::ActiveRecordExtension"],
+    [
+      "ActionView::LogSubscriber",
+      "includes",
+      "Kaminari::ActionViewExtension::LogSubscriberSilencer",
+    ],
+  ],
+  kredis: [
+    ["ActiveRecord::Base", "includes", "Kredis::Attributes"],
+    ["ActiveModel::Model", "includes", "Kredis::Attributes"],
+  ],
+  lexxy: [
+    ["ActiveStorage::Blob", "includes", "ActiveStorage::BlobWithPreviewUrl"],
+    ["ActionText::TagHelper", "includes", "Lexxy::TagHelper"],
+    ["ActionView::Helpers::FormHelper", "includes", "Lexxy::FormHelper"],
+    ["ActionView::Helpers::FormBuilder", "includes", "Lexxy::FormBuilder"],
+    ["ActionView::Helpers::Tags::ActionText", "includes", "Lexxy::ActionTextTag"],
+  ],
+  lograge: [
+    [
+      "ActionCable::Connection::Base",
+      "includes",
+      "Lograge::ActionCable::ConnectionInstrumentation",
+    ],
+    ["ActionCable::Channel::Base", "includes", "Lograge::ActionCable::ChannelInstrumentation"],
+  ],
+  orm_adapter: [["ActiveRecord::Base", "extends", "OrmAdapter::ToAdapter"]],
+  paper_trail: [
+    ...inControllers("PaperTrail::Rails::Controller"),
+    ["ActiveRecord::Base", "includes", "PaperTrail::Model"],
+  ],
+  "rails-controller-testing": [
+    ...["ActionController::TestCase", "ActionDispatch::IntegrationTest"].map((host): LoadHook => [
+      host,
+      "includes",
+      "Rails::Controller::Testing::TestProcess",
+    ]),
+    ...[
+      "ActionController::TestCase",
+      "ActionDispatch::IntegrationTest",
+      "ActionView::TestCase",
+    ].map((host): LoadHook => [host, "includes", "Rails::Controller::Testing::TemplateAssertions"]),
+    ["ActionDispatch::IntegrationTest", "includes", "Rails::Controller::Testing::Integration"],
+  ],
+  responders: [
+    ...inControllers("ActionController::RespondWith"),
+    ["ActionController::Base", "extends", "Responders::ControllerMethod"],
+  ],
+  solid_queue: [
+    ["ActiveJob::Base", "includes", "ActiveJob::ConcurrencyControls", "ActiveJob::BatchId"],
+  ],
+  strong_migrations: [
+    ["ActiveRecord::Migration", "includes", "StrongMigrations::Migration"],
+    ["ActiveRecord::MigrationContext", "includes", "StrongMigrations::MigrationContext"],
+    ["ActiveRecord::Migrator", "includes", "StrongMigrations::Migrator"],
+    ["ActiveRecord::SchemaDumper", "includes", "StrongMigrations::SchemaDumper"],
+  ],
+  "turbo-rails": [
+    ["ActionController::Base", "includes", "Turbo::Streams::TurboStreamsTagBuilder"],
+    ["ActionController::Base", "includes", "Turbo::Frames::FrameRequest"],
+    ["ActionController::Base", "includes", "Turbo::Native::Navigation"],
+    ...inControllers("Turbo::RequestIdTracking"),
+    ["ActionView::Base", "includes", "Turbo::DriveHelper", "Turbo::FramesHelper"],
+    ["ActionView::Base", "includes", "Turbo::IncludesHelper", "Turbo::StreamsHelper"],
+    ["ActionView::Base", "includes", "Turbo::Streams::ActionHelper"],
+    ["ActionView::Base", "instance", "turbo_frame_request?", "turbo_frame_request_id"],
+    ["ActionView::Base", "instance", "hotwire_native_app?", "turbo_native_app?"],
+    ["ActiveRecord::Base", "includes", "Turbo::Broadcastable"],
+    ["ActiveSupport::TestCase", "includes", "Turbo::TestAssertions"],
+    ["ActiveSupport::TestCase", "includes", "Turbo::Broadcastable::TestHelper"],
+    [
+      "ActionDispatch::IntegrationTest",
+      "includes",
+      "Turbo::TestAssertions::IntegrationTestAssertions",
+    ],
+    ["ActionDispatch::SystemTestCase", "includes", "Turbo::SystemTestHelper"],
+  ],
+  vite_rails: [["ActionView::Base", "includes", "ViteRails::TagHelpers"]],
+};
+
 /**
  * The public classes and modules of each gem that the units of `gems` port, with the names of their methods.
  * `CONFIGURED_SUPERCLASSES` is what a gem reads from its configuration, as the gem sets it:
  * vendor/devise/v5.0.4/lib/devise.rb:243 and :249, vendor/inertia_rails/v3.24.0/lib/inertia_rails/configuration.rb:59
  * and vendor/inertia_rails/v3.24.0/lib/inertia_rails/devtools/config.rb:15.
+ * `LOAD_HOOKS` is what a gem adds to a Rails class in an `ActiveSupport.on_load` block, an initializer or a file it requires; `helper` and `helper_method` add to
+ * `ActionView::Base`:
+ * vendor/devise/v5.0.4/lib/devise.rb:468 and :473, called at vendor/devise/v5.0.4/lib/devise/rails.rb:23 and :35,
+ * vendor/devise/v5.0.4/lib/devise/controllers/helpers.rb:13, vendor/devise/v5.0.4/lib/devise/orm/active_record.rb:5,
+ * vendor/devise-i18n/v1.16.1/lib/devise-i18n/railtie.rb:9, vendor/devise-security/v0.18.0/lib/devise-security/rails.rb:5,
+ * vendor/devise-webauthn/v0.6.0/lib/devise/webauthn/engine.rb:30 and :36,
+ * vendor/devise_invitable/v3.1.0/lib/devise_invitable/rails.rb:14, vendor/flipper/v1.5.1/lib/flipper/engine.rb:34,
+ * vendor/flipper/v1.5.1/lib/flipper/test_help.rb:91, vendor/geared_pagination/v1.2.0/lib/geared_pagination/engine.rb:6,
+ * vendor/globalid/v1.3.0/lib/global_id/railtie.rb:35 and :40,
+ * vendor/inertia_rails/v3.24.0/lib/inertia_rails/engine.rb:26, :32, :61, :62, :67, :72 and :84,
+ * vendor/inertia_rails/v3.24.0/lib/inertia_rails/controller.rb:8,
+ * vendor/inertia_rails/v3.24.0/lib/inertia_rails/minitest.rb:129, vendor/jbuilder/v2.15.0/lib/jbuilder/railtie.rb:20,
+ * vendor/kaminari/v1.3.3/kaminari-actionview/lib/kaminari/actionview.rb:6,
+ * vendor/kaminari/v1.3.3/kaminari-activerecord/lib/kaminari/activerecord.rb:6, vendor/kredis/v1.8.0/lib/kredis/railtie.rb:28 and :31,
+ * vendor/lexxy/v0.9.24/lib/lexxy/engine.rb:29 and :65,
+ * vendor/kaminari/v1.3.3/kaminari-actionview/lib/kaminari/actionview/action_view_extension.rb:23,
+ * vendor/lograge/v0.16.0/lib/lograge/rails_ext/action_cable/connection/base.rb:21,
+ * vendor/lograge/v0.16.0/lib/lograge/rails_ext/action_cable/channel/base.rb:25, vendor/orm_adapter/v0.5.0/lib/orm_adapter/adapters/active_record.rb:79,
+ * vendor/paper-trail/v17.0.1/lib/paper_trail/frameworks/rails/railtie.rb:17 and :25,
+ * vendor/rails-controller-testing/v1.0.5/lib/rails/controller/testing.rb:10, :15 and :21,
+ * vendor/responders/v3.2.1/lib/responders.rb:38, vendor/responders/v3.2.1/lib/responders/controller_method.rb:40,
+ * vendor/solid_queue/v1.7.2/lib/solid_queue/engine.rb:42, vendor/strong-migrations/v3.0.0/lib/strong_migrations.rb:97,
+ * vendor/turbo-rails/v2.0.23/lib/turbo/engine.rb:56, :63, :69, :95, :104, :112 and :134,
+ * vendor/turbo-rails/v2.0.23/app/controllers/turbo/frames/frame_request.rb:27,
+ * vendor/turbo-rails/v2.0.23/app/controllers/turbo/native/navigation.rb:10 and
+ * vendor/vite_ruby/v3.11.1/vite_rails/lib/vite_rails/engine.rb:15.
  */
 export function gemEntities(
   { packages }: Pick<ApiManifest, "packages">,
@@ -137,6 +292,16 @@ export function gemEntities(
       };
       const known = entities[fqn];
       entities[fqn] = known ? mergeEntities(known, entity) : entity;
+    }
+  }
+  for (const [gem, entities] of Object.entries(found)) {
+    for (const [host, kind, ...names] of Object.hasOwn(LOAD_HOOKS, gem) ? LOAD_HOOKS[gem] : []) {
+      const hooked: GemEntity = {
+        ...{ includes: [], extends: [], instance: [], class: [], included: [], scopes: [] },
+        [kind]: names,
+      };
+      const known = Object.hasOwn(entities, host) ? entities[host] : undefined;
+      entities[host] = known ? mergeEntities(known, hooked) : hooked;
     }
   }
   return found;

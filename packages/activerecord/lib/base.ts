@@ -1,5 +1,7 @@
 import type { Float } from "@blazetrails/ruby-compat/numeric";
-import type { Duration } from "@blazetrails/activesupport";
+import type { IPAddr } from "@blazetrails/ruby-compat";
+import type { Time } from "@blazetrails/date";
+import type { Duration, TimeWithZone } from "@blazetrails/activesupport";
 import {
   type Hash,
   block as rbBlock,
@@ -278,9 +280,24 @@ import { DynamicMatchers } from "./dynamic-matchers.js";
 
 export type AbstractModel = Omit<typeof Base, never> & (abstract new (...args: never[]) => Base);
 
-export type PrimaryKeyScalar = string | number | bigint | null | undefined;
+export type PrimaryKeyScalar =
+  | string
+  | number
+  | bigint
+  | boolean
+  | Float
+  | Uint8Array
+  | IPAddr
+  | Time
+  | TimeWithZone
+  | Temporal.PlainDate
+  | Temporal.PlainDateTime
+  | Temporal.Instant
+  | Record<string, string | null>
+  | null
+  | undefined;
 
-export type PrimaryKeyValue = PrimaryKeyScalar | PrimaryKeyScalar[];
+export type PrimaryKeyValue = PrimaryKeyScalar | (PrimaryKeyScalar | PrimaryKeyScalar[])[];
 
 export class Base extends Model {
   /** @internal */

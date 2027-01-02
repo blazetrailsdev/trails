@@ -143,6 +143,7 @@ export interface RubyFile {
   schema?: RubySchema | null;
   models?: Record<string, RubyMacro[]>;
   concerns?: Record<string, RubyMacro[]>;
+  machines?: Record<string, RubyMacro[]>;
   macros?: Record<string, RubyMacro[]>;
   owners?: Record<string, RubyOwner>;
   settings?: RubySetting[];
@@ -672,7 +673,8 @@ export async function readCalls(
     ([file]) => file === INFLECTIONS || roleOf(file, levels) === "routes",
   );
   const all = JSON.stringify(Object.fromEntries(drawn));
-  const { all: routes } = await extractCalls<string[]>("routes", { all }, cache);
+  type Drawn = Required<Pick<Names, "routes" | "deviseScopes">>;
+  const { all: named } = await extractCalls<Drawn>("routes", { all }, cache);
   const inflections = await readInflections({ rubyRoot }, cache);
   const structs = await sorbetStructs(rubyRoot, levels, cache);
   const calls = await extractCalls<CallFile>("calls", byFile, cache, structs);
@@ -680,7 +682,7 @@ export async function readCalls(
   const lockfile = await readIfExists(File.join(rubyRoot, "Gemfile.lock"));
   const gems = new Set(parseLockfile(lockfile ?? "").gems.keys());
   const unread = structures.flatMap(unreadTables);
-  return [calls, { columns, unread, routes, gemOf, gems, ...inflections }];
+  return [calls, { columns, unread, ...named, gemOf, gems, ...inflections }];
 }
 
 export async function runRuby(ruby: string, script: string, args: string[], stdinData = "") {

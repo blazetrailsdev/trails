@@ -175,7 +175,7 @@ pnpm trails-parity scaffold
   since nothing can follow a rest parameter. A method takes `..._rest: unknown[]` if an override of it
   needs more arguments than it has parameters. Each method throws `NotImplementedError("<ruby file>:<line>")`,
   as does each lambda, condition or constant a macro is given.
-- An `aasm` block is written whole: its options, states, events, transitions and callbacks, with a lambda or block that
+- An `aasm` block, of a model or of any other class, is written whole: its options, states, events, transitions and callbacks, with a lambda or block that
   throws. A statement the DSL does not have, such as a loop, becomes a `TODO` comment. Its types need
   [`trails-tsc`](../aasm/README.md#types).
 - The `include` and `extend` calls of any class are written, such as `include Singleton`. One whose argument is not a
@@ -588,8 +588,9 @@ type of its call when its method assigns it once; an instance variable the metho
 not assign, when its class does. The columns of `db/schema.rb`, what an `enum`, an
 `attribute`, an attachment or a rich text defines, and the route helpers of
 `config/routes.rb` are known methods, with the files it draws and the concerns it uses;
-helpers that a gem's macro adds are not. Nor are the methods a gem includes in Rails' own classes when they load, such as
-Devise's `sign_in`. Nor is the helper of an engine mounted without
+helpers that a gem's macro adds are not, except what Devise defines for a literal `devise_for`, such as `current_user`.
+The methods a gem trails ports includes in Rails' own classes when they load, such as Devise's `sign_in` in a controller
+or `devise` in a model, are calls to that gem when `Gemfile.lock` has it. Not known is the helper of an engine mounted without
 `as:`, whose name is set in the engine.
 Plural names need `@blazetrails/activesupport` in the port. The names of tables, associations
 and mounted apps follow the acronyms of `config/initializers/inflections.rb`, and those of
