@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Rollback, type Base, type Relation } from "@blazetrails/activerecord";
+import { assertCalledWith } from "@blazetrails/activesupport/testing/method-call-assertions";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import "../../test-helper.js";
 import { User } from "../../fake-app/active-record/models.js";
@@ -39,6 +41,51 @@ describe("PaginatableWithoutCount", () => {
     expect((await spawned.records()).length).toBe(10);
     await loading;
     expect((await users.records()).length).toBe(10);
+  });
+
+  it("knows its last page after a mocked call compares it", async () => {
+    const object = { foo: (..._args: unknown[]): unknown => null };
+    const expected = [...(await User.page(1).withoutCount().toArray())];
+    const users = User.page(1).withoutCount();
+    await assertCalledWith(object, "foo", [expected], {}, async () => {
+      object.foo(users);
+      await User.where({ id: (await User.last())!.id }).updateAll({ name: "last" });
+    });
+    expect(await users.isLastPage()).toBe(false);
+    expect((await users.records()).length).toBe(25);
+  });
+
+  it("keeps the rows of a mocked call where its preload has to wait for a reader", async () => {
+    class Reader extends User {
+      static {
+        this.tableName = "users";
+        this.hasMany(
+          "ownAuthorships",
+          function (this: Relation<Base>, _owner: unknown) {
+            return this;
+          },
+          { className: "Authorship", foreignKey: "user_id" },
+        );
+      }
+    }
+    const page = () => Reader.includes("ownAuthorships").order("id").page(1).withoutCount();
+    const object = { foo: (..._args: unknown[]): unknown => null };
+    await User.transaction(async () => {
+      await User.uncached(async () => {
+        const expected = [...(await page().toArray())];
+        const users = page();
+        await assertCalledWith(object, "foo", [expected], {}, async () => {
+          object.foo(users);
+          await User.where({ id: expected.slice(0, 5).map((user) => user.id) }).deleteAll();
+        });
+        expect(users.isLoaded).toBe(true);
+        const records = await users.records();
+        expect(records.map((user) => user.id)).toEqual(expected.map((user) => user.id));
+        expect(records[0].association("ownAuthorships").isLoaded()).toBe(true);
+        expect(await users.isLastPage()).toBe(false);
+      });
+      throw new Rollback();
+    });
   });
 
   it("loads again after a query that failed", async () => {
