@@ -23,7 +23,7 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
-import { Thread, rbFSleep } from "@blazetrails/ruby-compat/thread";
+import { Thread, rbFSleep, vmLeave } from "@blazetrails/ruby-compat/thread";
 import type {
   HttpRequest,
   HttpResponse,
@@ -71,6 +71,10 @@ export interface Options {
   /** @noRailsEquivalent PERMANENT */
   maxThreads?: number;
   /** @noRailsEquivalent PERMANENT */
+  firstDataTimeout?: number;
+  /** @noRailsEquivalent PERMANENT */
+  forceShutdownAfter?: number;
+  /** @noRailsEquivalent PERMANENT */
   config?: string;
   /** @noRailsEquivalent PERMANENT */
   configFiles?: string | string[];
@@ -89,7 +93,7 @@ const unhijacked = new Map<HttpSocket, Thread | null>();
 const hijackedSockets = new WeakMap<HttpSocket, Thread | null>();
 
 /** @noRailsEquivalent PERMANENT */
-const threadPools = new WeakMap<HttpServer, _ThreadPool>();
+const handlers = new WeakMap<HttpServer, Node>();
 
 /** @noRailsEquivalent PERMANENT */
 let halting = false;
@@ -101,16 +105,22 @@ let stopping: Promise<unknown> | null = null;
 const listeners = new WeakMap<HttpServer, HttpServer[]>();
 
 /** @noRailsEquivalent PERMANENT */
+class _ForceShutdown extends RuntimeError {}
+
+/** @noRailsEquivalent PERMANENT */
+const SHUTDOWN_GRACE_TIME = 5;
+
+/** @noRailsEquivalent PERMANENT */
 class _Automaton {
   readonly #pool: _ThreadPool;
   readonly #timeout: number;
   readonly #threadName: string;
-  readonly #message: "trim";
+  readonly #message: "trim" | "reap";
   #running = false;
   #thread: Thread<Promise<void>> | null = null;
 
   /** @noRailsEquivalent PERMANENT */
-  constructor(pool: _ThreadPool, timeout: number, threadName: string, message: "trim") {
+  constructor(pool: _ThreadPool, timeout: number, threadName: string, message: "trim" | "reap") {
     this.#pool = pool;
     this.#timeout = timeout;
     this.#threadName = threadName;
@@ -155,14 +165,41 @@ class _ThreadPool {
   readonly #name: string;
   #processors: Thread<Promise<void>>[] = [];
   #autoTrim: _Automaton | null = null;
+  #reaper: _Automaton | null = null;
   #shutdown = false;
+  #forceShutdown = false;
+  #backlogMax = 0;
+  readonly #shutdownGraceTime: number;
 
   /** @noRailsEquivalent PERMANENT */
-  constructor(name: string, options: { minThreads: number; maxThreads: number }) {
+  constructor(
+    name: string,
+    options: { minThreads: number; maxThreads: number; poolShutdownGraceTime?: number },
+  ) {
     this.#name = name;
+    this.#shutdownGraceTime = options.poolShutdownGraceTime ?? SHUTDOWN_GRACE_TIME;
     this.min = options.minThreads;
     this.max = options.maxThreads;
     for (let i = 0; i < this.min; i++) this.#spawnThread();
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  stats(): Record<string, number> {
+    const temp = this.#backlogMax;
+    this.#backlogMax = 0;
+    return {
+      backlog: this.#todo.length,
+      running: this.spawned,
+      poolCapacity: this.poolCapacity,
+      busyThreads: this.spawned - this.waiting + this.#todo.length,
+      ioThreads: 0,
+      backlogMax: temp,
+    };
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  get poolCapacity(): number {
+    return Math.max(this.waiting + (this.max - this.spawned), 0);
   }
 
   /** @inventedArm for — PERMANENT */
@@ -217,8 +254,15 @@ class _ThreadPool {
   push(work: () => Promise<void>): this {
     if (this.#shutdown) throw new RuntimeError("Unable to add work while shutting down");
     this.#todo.push(work);
+    const t = this.#todo.length;
+    if (t > this.#backlogMax) this.#backlogMax = t;
     if (this.waiting < this.#todo.length && this.spawned < this.max) this.#spawnThread();
     return this;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  spawnThreadIfNeeded(): void {
+    if (this.waiting < this.#todo.length && this.spawned < this.max) this.#spawnThread();
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -239,25 +283,58 @@ class _ThreadPool {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  spawnThreadIfNeeded(): void {
-    if (this.waiting < this.#todo.length && this.spawned < this.max) this.#spawnThread();
-  }
-
-  /** @noRailsEquivalent PERMANENT */
   autoTrim(timeout: number = DEFAULTS.autoTrimTime): void {
     this.#autoTrim = new _Automaton(this, timeout, `${this.#name} tp trim`, "trim");
     this.#autoTrim.start();
   }
 
-  /** @noRailsEquivalent CONVERGEABLE rack-node-force-shutdown-after-and-reap */
-  async shutdown(): Promise<void> {
+  /** @noRailsEquivalent PERMANENT */
+  autoReap(timeout: number = DEFAULTS.reapingTime): void {
+    this.#reaper = new _Automaton(this, timeout, `${this.#name} tp reap`, "reap");
+    this.#reaper.start();
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  async withForceShutdown<T>(block: () => T | Promise<T>): Promise<T> {
+    const t = Thread.current();
+    if (this.#forceShutdown) throw new _ForceShutdown();
+    t.set("withForceShutdown", true);
+    try {
+      return await block();
+    } finally {
+      t.set("withForceShutdown", null);
+      if (this.#forceShutdown) await vmLeave(() => {});
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  async shutdown(timeout: number): Promise<void> {
     this.#shutdown = true;
     this.trimRequested = this.spawned;
     this.#todo.close();
     this.#autoTrim?.stop();
-    while (this.#processors.length > 0) {
-      await this.#processors[0].join();
-      this.reap();
+    this.#reaper?.stop();
+    const join = async (innerTimeout: number | null): Promise<void> => {
+      const start = Process.clockGettime(Process.CLOCK_MONOTONIC);
+      while (this.#processors.length > 0) {
+        const elapsed = Process.clockGettime(Process.CLOCK_MONOTONIC) - start;
+        const remaining = innerTimeout === null ? null : innerTimeout - elapsed;
+        if (remaining !== null && remaining <= 0) return;
+        if ((await this.#processors[0].join(remaining)) === null) return;
+        this.reap();
+      }
+    };
+    if (timeout === -1) {
+      await join(null);
+    } else {
+      await join(timeout);
+      this.#forceShutdown = true;
+      for (const t of this.#processors) {
+        if (t.get("withForceShutdown") === true) t.raise(_ForceShutdown);
+      }
+      await join(this.#shutdownGraceTime);
+      for (const t of this.#processors) t.kill();
+      await join(1);
     }
     this.spawned = 0;
     this.#processors = [];
@@ -276,15 +353,44 @@ export class Node {
   readonly threadPool: _ThreadPool;
 
   /** @noRailsEquivalent PERMANENT */
+  readonly firstDataTimeout: number;
+
+  /** @noRailsEquivalent PERMANENT */
+  readonly forceShutdownAfter: number;
+
+  /** @noRailsEquivalent PERMANENT */
+  readonly outstanding = new Map<HttpSocket, number>();
+
+  #requestsCount = 0;
+
+  /** @noRailsEquivalent PERMANENT */
   constructor(
     app: RackApp | RackMiddleware,
-    options: { minThreads?: number; maxThreads?: number } = {},
+    options: {
+      minThreads?: number;
+      maxThreads?: number;
+      firstDataTimeout?: number;
+      forceShutdownAfter?: number;
+      poolShutdownGraceTime?: number;
+    } = {},
   ) {
     this.app = app;
+    this.firstDataTimeout = options.firstDataTimeout ?? DEFAULTS.firstDataTimeout;
+    this.forceShutdownAfter = options.forceShutdownAfter ?? DEFAULTS.forceShutdownAfter;
     this.threadPool = new _ThreadPool("trails", {
       minThreads: options.minThreads ?? DEFAULTS.minThreads,
       maxThreads: options.maxThreads ?? DEFAULTS.maxThreads,
+      poolShutdownGraceTime: options.poolShutdownGraceTime,
     });
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  stats(): Record<string, number> {
+    return {
+      ...this.threadPool.stats(),
+      maxThreads: this.threadPool.max,
+      requestsCount: this.#requestsCount,
+    };
   }
 
   /** @perf 7us — PERMANENT */
@@ -319,12 +425,12 @@ export class Node {
 
   /** @noRailsEquivalent PERMANENT */
   static async start(app: RackApp | RackMiddleware, options: Options = {}): Promise<HttpServer> {
-    let { persistentTimeout, minThreads, maxThreads } = options;
+    let { persistentTimeout, minThreads, maxThreads, firstDataTimeout, forceShutdownAfter } =
+      options;
     let launcher: Launcher | null = null;
-    const connections = new Set<HttpSocket>();
     const halt = (): Promise<void> => {
       halting = true;
-      for (const socket of connections) {
+      for (const socket of handler.outstanding.keys()) {
         if (!hijackedSockets.has(socket)) continue;
         socket.destroy();
         hijackedSockets.get(socket)?.kill();
@@ -347,7 +453,16 @@ export class Node {
             RACKUP_CLUSTER: JSON.stringify({
               configFiles,
               pid,
-              rackup: { config, Port, Host, persistentTimeout, minThreads, maxThreads },
+              rackup: {
+                config,
+                Port,
+                Host,
+                persistentTimeout,
+                minThreads,
+                maxThreads,
+                firstDataTimeout,
+                forceShutdownAfter,
+              },
             }),
           },
           RbConfig.ruby(),
@@ -358,6 +473,8 @@ export class Node {
       persistentTimeout ??= dsl.options.persistentTimeout;
       minThreads ??= dsl.options.minThreads;
       maxThreads ??= dsl.options.maxThreads;
+      firstDataTimeout ??= dsl.options.firstDataTimeout;
+      forceShutdownAfter ??= dsl.options.forceShutdownAfter;
 
       const events = new Events();
       launcher = {
@@ -380,15 +497,21 @@ export class Node {
       for (const name of dsl.options.plugins ?? []) await plugins.create(name);
       await plugins.fireStarts(launcher);
     }
-    const handler = new Node(app, { minThreads, maxThreads });
+    const handler = new Node(app, {
+      minThreads,
+      maxThreads,
+      firstDataTimeout,
+      forceShutdownAfter,
+    });
+    const { outstanding } = handler;
     const http = await getHttpAsync();
-    const outstanding = new WeakMap<HttpSocket, number>();
     const server = http.createServer((req, res) => {
       const socket = req.socket as HttpSocket;
       outstanding.set(socket, (outstanding.get(socket) ?? 0) + 1);
+      if (!server.listening) socket.setTimeout?.(0);
       res.on("close", () => {
         const count = outstanding.get(socket)! - 1;
-        outstanding.set(socket, count);
+        if (!socket.destroyed) outstanding.set(socket, count);
         if (count === 0 && !server.listening) socket.destroySoon();
       });
       handler.service(req, res).catch((error: unknown) => {
@@ -400,19 +523,20 @@ export class Node {
           res.socket?.destroy();
           return;
         }
-        res.writeHead(500, { "content-length": "0" });
+        res.writeHead(errorStatus(error), { "content-length": "0" });
         res.end();
       });
     });
     server.keepAliveTimeout = (persistentTimeout ?? DEFAULTS.persistentTimeout) * 1000;
     server.headersTimeout = server.keepAliveTimeout + 1000;
     server.on("connection", (socket) => {
-      connections.add(socket);
+      outstanding.set(socket, 0);
       socket.on("close", () => {
-        connections.delete(socket);
+        outstanding.delete(socket);
       });
     });
     server.on("upgrade", (req, socket, head) => {
+      outstanding.set(req.socket as HttpSocket, 1);
       handler.upgrade(req, socket, head).catch((error: unknown) => {
         stderr.write(
           `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
@@ -421,7 +545,7 @@ export class Node {
       });
     });
     Node.server = server;
-    threadPools.set(server, handler.threadPool);
+    handlers.set(server, handler);
     halting = false;
     stopping = null;
     let isStopping = false;
@@ -474,6 +598,7 @@ export class Node {
       server.once("error", reject);
       server.listen(tcpPort, address0, () => {
         server.off("error", reject);
+        handler.threadPool.autoReap();
         if (handler.threadPool.min !== handler.threadPool.max) handler.threadPool.autoTrim();
         for (const io of [server, ...ios]) {
           const { address, port } = io.address() as { address: string; port: number };
@@ -487,7 +612,8 @@ export class Node {
           const ping = (): boolean => {
             last = Process.clockGettime(Process.CLOCK_MONOTONIC);
             try {
-              io.write(`p${Process.pid}\n`);
+              const hsh = Object.entries(handler.stats());
+              io.write(`p${Process.pid}{ ${hsh.map(([k, v]) => `"${k}":${v}`).join(", ")} }\n`);
             } catch (error) {
               if (error instanceof IOError) {
                 handler.threadPool.checkIn = null;
@@ -534,23 +660,77 @@ export class Node {
         thread?.kill();
       }
       unhijacked.clear();
-      threadPools.get(server)?.reap();
+      const handler = handlers.get(server)!;
+      handler.threadPool.reap();
+      const start = Process.clockGettime(Process.CLOCK_MONOTONIC);
       const closing = [server, ...(listeners.get(server) ?? [])].map(async (io) => {
         await new Promise<void>((resolve, reject) => {
           io.close((error) => (error ? reject(error) : resolve()));
         });
       });
-      await Promise.all(closing);
-      await new Thread(async () => threadPools.get(server)?.shutdown()).value();
+      const closed = Promise.all(closing);
+      await Thread.pass();
+      for (const [socket, count] of handler.outstanding) {
+        if (count > 0) continue;
+        if (socket.bytesRead === 0) socket.destroy();
+        else socket.setTimeout?.(Math.max(handler.firstDataTimeout * 1000, 1));
+      }
+      let timeout = handler.forceShutdownAfter;
+      if (timeout === -1) {
+        await closed;
+      } else {
+        await within(closed, timeout);
+        timeout -= Process.clockGettime(Process.CLOCK_MONOTONIC) - start;
+        timeout = Math.max(timeout, 0);
+      }
+      await new Thread(async () => handler.threadPool.shutdown(timeout)).value();
+      for (const socket of handler.outstanding.keys()) socket.destroySoon();
+      await within(closed, 1);
+      for (const socket of handler.outstanding.keys()) socket.destroy();
+      await closed;
     })());
   }
 
   static #stopped: Promise<void> = Promise.resolve();
 
   /** @noRailsEquivalent PERMANENT */
+  async #finish(req: HttpRequest, res: HttpResponse): Promise<Uint8Array | null> {
+    if (req.headers["content-length"] == null && req.headers["transfer-encoding"] == null) {
+      return readBody(req);
+    }
+    const timeout = (): void => {
+      if (res.headersSent) return;
+      res.writeHead(408, { "content-length": "0", connection: "close" });
+      res.end();
+    };
+    try {
+      const { body } = await this.threadPool.withForceShutdown(() =>
+        Thread.blockingRegion<{ body: Promise<Uint8Array | null> | null }>((wake) => {
+          req.setTimeout?.(Math.max(this.firstDataTimeout * 1000, 1), () => {
+            timeout();
+            wake({ body: null });
+          });
+          const body = readBody(req);
+          const finished = (): void => wake({ body });
+          body.then(finished, finished);
+          return () => {};
+        }),
+      );
+      return await body;
+    } catch (error) {
+      if (!(error instanceof _ForceShutdown)) throw error;
+      timeout();
+      return null;
+    } finally {
+      res.socket?.setTimeout?.(0);
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT */
   service(req: HttpRequest, res: HttpResponse): Promise<void> {
     return this._process(res.socket ?? null, async (): Promise<void> => {
-      const input = await readBody(req);
+      this.#requestsCount += 1;
+      const input = await this.#finish(req, res);
       if (input === null) return;
       const env = await this.requestEnv(req, new StringIO(input));
       const socket = res.socket;
@@ -572,7 +752,9 @@ export class Node {
 
       let closing: Promise<void> | null = null;
       try {
-        const [status, headers, body] = await (rbProcCall(this.app, env) as Promise<RackResponse>);
+        const [status, headers, body] = await this.threadPool.withForceShutdown(
+          () => rbProcCall(this.app, env) as Promise<RackResponse>,
+        );
         try {
           if (hijacked) return;
           const partial = hashAref(headers, RACK_HIJACK);
@@ -633,8 +815,13 @@ export class Node {
 
   /** @noRailsEquivalent PERMANENT */
   upgrade(req: HttpRequest, socket: HttpSocket, head: Uint8Array): Promise<void> {
+    const tcp = req.socket as HttpSocket;
     const discard = (): void => {
       socket.destroy();
+    };
+    const onTimeout = (): void => {
+      socket.write(responseHead(408, { "content-length": "0" }));
+      tcp.destroySoon();
     };
     socket.on("error", discard);
     return this._process(socket, async (): Promise<void> => {
@@ -661,12 +848,14 @@ export class Node {
       });
 
       try {
+        this.#requestsCount += 1;
         const length = Number(header(req, "content-length") ?? 0);
         let input: string | Uint8Array = "";
         if (!(length > 0)) {
           if (head.length > 0) socket.unshift(head);
         } else {
           if (length > MAX_BODY_SIZE) throw new Error("Request body too large");
+          tcp.setTimeout?.(Math.max(this.firstDataTimeout * 1000, 1), onTimeout);
           const parsed: Uint8Array[] = [];
           await new Promise<void>((resolve, reject) => {
             const onData = (chunk: Uint8Array): void => {
@@ -720,6 +909,7 @@ export class Node {
               socket.resume();
             });
           }
+          tcp.setTimeout?.(0, onTimeout);
           input = bodyBytes;
         }
         const env = await this.requestEnv(req, new StringIO(input));
@@ -729,7 +919,9 @@ export class Node {
           return io!;
         };
 
-        const [status, headers, body] = await (rbProcCall(this.app, env) as Promise<RackResponse>);
+        const [status, headers, body] = await this.threadPool.withForceShutdown(
+          () => rbProcCall(this.app, env) as Promise<RackResponse>,
+        );
         try {
           if (hijacked) return;
           const partial = hashAref(headers, RACK_HIJACK);
@@ -749,7 +941,7 @@ export class Node {
             const str = rbObjAsString(chunk);
             socket.write(typeof str !== "string" || str.isWellFormed() ? str : b(str));
           }
-          socket.destroySoon();
+          tcp.destroySoon();
         } finally {
           await closeBody(body);
         }
@@ -761,8 +953,8 @@ export class Node {
         if (hijacked) return;
         if (socket.writableEnded) return;
         if (started) return void socket.destroy();
-        socket.write(responseHead(500, { "content-length": "0" }));
-        socket.destroySoon();
+        socket.write(responseHead(errorStatus(error), { "content-length": "0" }));
+        tcp.destroySoon();
       }
     });
   }
@@ -862,6 +1054,18 @@ function _chunks(ary: unknown): (string | Uint8Array)[] | null {
     if (typeof chunk !== "string" && !(chunk instanceof Uint8Array)) return null;
   }
   return ary.map((str) => (typeof str !== "string" || str.isWellFormed() ? str : b(str)));
+}
+
+function errorStatus(error: unknown): number {
+  if (!(error instanceof _ForceShutdown)) return 500;
+  stdout.write("Detected force shutdown of a thread\n");
+  return 503;
+}
+
+async function within(promise: Promise<unknown>, timeout: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout>;
+  const expired = new Promise<void>((resolve) => (timer = setTimeout(resolve, timeout * 1000)));
+  await Promise.race([promise, expired]).finally(() => clearTimeout(timer));
 }
 
 function sentHeaders(headers: RackResponse[1]): Record<string, string | string[]> {

@@ -1,12 +1,14 @@
-import { Errno } from "@blazetrails/ruby-compat/errno";
 import { File } from "@blazetrails/ruby-compat/file";
 import { IO, type PipeIO, STDERR } from "@blazetrails/ruby-compat/io";
 import { rbClusterFork, rbForkPayload } from "@blazetrails/ruby-compat/kernel-fork";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { stdout, trap } from "@blazetrails/ruby-compat/process-adapter";
+import { RUBY_ENGINE, RUBY_PATCHLEVEL, RUBY_VERSION } from "@blazetrails/ruby-compat/ruby-platform";
 import { Thread } from "@blazetrails/ruby-compat/thread";
+import { WorkerHandle } from "./cluster/worker-handle.js";
 import { DEFAULTS, DSL } from "./dsl.js";
 import { Events, LogWriter, PluginLoader, Plugins } from "./plugin.js";
+import { VERSION } from "./version.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface ClusterOptions {
@@ -27,19 +29,61 @@ export interface ClusterOptions {
   /** @noRailsEquivalent PERMANENT */
   workerBootTimeout?: number;
   /** @noRailsEquivalent PERMANENT */
+  workerShutdownTimeout?: number;
+  /** @noRailsEquivalent PERMANENT */
   [key: string]: unknown;
 }
 
-interface Worker {
-  index: number;
+/** @noRailsEquivalent PERMANENT */
+export interface WorkerStats {
+  /** @noRailsEquivalent PERMANENT */
+  startedAt: string;
+  /** @noRailsEquivalent PERMANENT */
   pid: number;
-  stopping: boolean;
+  /** @noRailsEquivalent PERMANENT */
+  index: number;
+  /** @noRailsEquivalent PERMANENT */
+  phase: number;
+  /** @noRailsEquivalent PERMANENT */
   booted: boolean;
-  lastCheckin: number;
-  hasExited: boolean;
-  replaces: Worker | null;
-  listening: Promise<boolean>;
-  exited: Promise<void>;
+  /** @noRailsEquivalent PERMANENT */
+  lastCheckin: string;
+  /** @noRailsEquivalent PERMANENT */
+  lastStatus: Record<string, number>;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export interface ClusterStats {
+  /** @noRailsEquivalent PERMANENT */
+  startedAt: string;
+  /** @noRailsEquivalent PERMANENT */
+  workers: number;
+  /** @noRailsEquivalent PERMANENT */
+  phase: number;
+  /** @noRailsEquivalent PERMANENT */
+  bootedWorkers: number;
+  /** @noRailsEquivalent PERMANENT */
+  oldWorkers: number;
+  /** @noRailsEquivalent PERMANENT */
+  workerStatus: WorkerStats[];
+  /** @noRailsEquivalent PERMANENT */
+  versions: {
+    /** @noRailsEquivalent PERMANENT */
+    rackup: string;
+    /** @noRailsEquivalent PERMANENT */
+    ruby: {
+      /** @noRailsEquivalent PERMANENT */
+      engine: string;
+      /** @noRailsEquivalent PERMANENT */
+      version: string;
+      /** @noRailsEquivalent PERMANENT */
+      patchlevel: number;
+    };
+  };
+}
+
+function utcIso8601(val: Date): string {
+  return val.toISOString().replace(/\.\d+Z$/, "Z");
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -55,7 +99,9 @@ export class Cluster {
   /** @noRailsEquivalent PERMANENT */
   readonly options: ClusterOptions;
   /** @noRailsEquivalent PERMANENT */
-  readonly workers: Worker[] = [];
+  readonly workers: WorkerHandle[] = [];
+  /** @noRailsEquivalent PERMANENT */
+  phase = 0;
   /** @noRailsEquivalent PERMANENT */
   stopping = false;
   /** @noRailsEquivalent PERMANENT */
@@ -68,7 +114,8 @@ export class Cluster {
   #nextCheck = 0;
   #booted = false;
   #isRestarting = false;
-  readonly #stoppingWorkers = new Set<Worker>();
+  #startedAt = new Date();
+  readonly #stoppingWorkers = new Set<WorkerHandle>();
   #read!: PipeIO;
   #write!: PipeIO;
 
@@ -104,7 +151,7 @@ export class Cluster {
           .concat(this.workers)
           .find((x) => x.pid === pid);
         if (w === undefined) continue;
-        if (req === "p") w.lastCheckin = Process.clockGettime(Process.CLOCK_MONOTONIC);
+        if (req === "p") w.ping(result.slice(1).replace(/^\d+/, "").trimEnd());
       }
     });
     const handOff = (work: Promise<void>): void => {
@@ -131,6 +178,8 @@ export class Cluster {
 
   /** @noRailsEquivalent PERMANENT */
   async boot(): Promise<void> {
+    this.phase = 0;
+    this.#startedAt = new Date();
     const plugins = new PluginLoader();
     for (const name of this.options.plugins ?? []) await plugins.create(name);
     await plugins.fireStarts(this);
@@ -171,9 +220,12 @@ export class Cluster {
   /** @noRailsEquivalent PERMANENT */
   waitWorkers(): void {
     for (const w of [...this.workers]) {
-      if (!w.hasExited) continue;
+      if (!w.hasExited) {
+        if (w.isTerm()) w.term();
+        continue;
+      }
       stdout.write(`* Worker ${w.index} (PID: ${w.pid}) exited\n`);
-      const old = w.booted ? null : w.replaces;
+      const old = w.isBooted() ? null : w.replaces;
       const i = this.workers.indexOf(w);
       if (old === null || old.hasExited) this.workers.splice(i, 1);
       else this.workers[i] = old;
@@ -183,40 +235,23 @@ export class Cluster {
   /** @noRailsEquivalent PERMANENT */
   timeoutWorkers(): void {
     const now = Process.clockGettime(Process.CLOCK_MONOTONIC);
-    for (const worker of this.workers) {
-      if (worker.stopping || worker.hasExited) continue;
-      const timeout = worker.booted
-        ? (this.options.workerTimeout ?? DEFAULTS.workerTimeout)
-        : (this.options.workerBootTimeout ?? DEFAULTS.workerBootTimeout);
-      if (worker.lastCheckin + timeout > now) continue;
-      const details = worker.booted
-        ? `(Worker ${worker.index} failed to check in within ${timeout} seconds)`
-        : `(Worker ${worker.index} failed to boot within ${timeout} seconds)`;
-      stdout.write(`! Terminating timed out worker ${details}: ${worker.pid}\n`);
-      worker.stopping = true;
-      try {
-        Process.kill("KILL", worker.pid);
-      } catch (error) {
-        if (!(error instanceof Errno.ESRCH)) throw error;
-      }
+    for (const w of this.workers) {
+      if (w.isTerm() || w.hasExited || w.pingTimeout() > now) continue;
+      const details = w.isBooted()
+        ? `(Worker ${w.index} failed to check in within ${this.options.workerTimeout ?? DEFAULTS.workerTimeout} seconds)`
+        : `(Worker ${w.index} failed to boot within ${this.options.workerBootTimeout ?? DEFAULTS.workerBootTimeout} seconds)`;
+      stdout.write(`! Terminating timed out worker ${details}: ${w.pid}\n`);
+      w.kill();
     }
   }
 
   /** @noRailsEquivalent PERMANENT */
-  spawnWorker(index: number): Worker {
+  spawnWorker(index: number): WorkerHandle {
     let listened!: (value: boolean) => void;
     let exited!: () => void;
-    const worker: Worker = {
-      index,
-      pid: 0,
-      stopping: false,
-      booted: false,
-      lastCheckin: Process.clockGettime(Process.CLOCK_MONOTONIC),
-      hasExited: false,
-      replaces: null,
-      listening: new Promise<boolean>((resolve) => (listened = resolve)),
-      exited: new Promise<void>((resolve) => (exited = resolve)),
-    };
+    const worker = new WorkerHandle(index, 0, this.phase, this.options);
+    worker.listening = new Promise<boolean>((resolve) => (listened = resolve));
+    worker.exited = new Promise<void>((resolve) => (exited = resolve));
     worker.pid = rbClusterFork(
       this.entry,
       {
@@ -227,14 +262,16 @@ export class Cluster {
             this.options.rackup?.persistentTimeout ?? this.options.persistentTimeout,
           minThreads: this.options.rackup?.minThreads ?? this.options.minThreads,
           maxThreads: this.options.rackup?.maxThreads ?? this.options.maxThreads,
+          firstDataTimeout: this.options.rackup?.firstDataTimeout ?? this.options.firstDataTimeout,
+          forceShutdownAfter:
+            this.options.rackup?.forceShutdownAfter ?? this.options.forceShutdownAfter,
         },
         workerCheckInterval: this.options.workerCheckInterval ?? DEFAULTS.workerCheckInterval,
       },
       () => {
-        worker.booted = true;
-        worker.lastCheckin = Process.clockGettime(Process.CLOCK_MONOTONIC);
+        worker.boot();
         listened(true);
-        if (this.#booted || !this.workers.every((w) => w.booted)) return;
+        if (this.#booted || !this.workers.every((w) => w.isBooted())) return;
         this.#booted = true;
         this.events.fireAfterBooted().catch((error: unknown) => {
           STDERR.write(
@@ -254,15 +291,14 @@ export class Cluster {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  async stopWorker(worker: Worker): Promise<void> {
-    worker.stopping = true;
-    try {
-      Process.kill("TERM", worker.pid);
-    } catch {
-      return;
-    }
+  async stopWorker(worker: WorkerHandle): Promise<void> {
     this.#stoppingWorkers.add(worker);
-    await worker.exited;
+    while (!worker.hasExited) {
+      worker.term();
+      let timer: ReturnType<typeof setTimeout>;
+      const slept = new Promise<void>((resolve) => (timer = setTimeout(resolve, 200)));
+      await Promise.race([worker.exited, slept]).finally(() => clearTimeout(timer));
+    }
     this.#stoppingWorkers.delete(worker);
   }
 
@@ -270,6 +306,7 @@ export class Cluster {
   phasedRestart(): Promise<void> {
     return (this.#restarting ??= (async () => {
       try {
+        this.phase += 1;
         for (let index = 0; index < this.workers.length; index++) {
           if (this.stopping) return;
           const old = this.workers[index];
@@ -332,5 +369,35 @@ export class Cluster {
       await this.events.fireAfterStopped();
       this.#onStopped();
     })());
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  stats(): ClusterStats {
+    const oldWorkerCount = this.workers.filter((w) => w.phase !== this.phase).length;
+    const now = Process.clockGettime(Process.CLOCK_MONOTONIC);
+    const workerStatus = this.workers.map((w) => {
+      w.resetMax();
+      return {
+        startedAt: utcIso8601(w.startedAt),
+        pid: w.pid,
+        index: w.index,
+        phase: w.phase,
+        booted: w.isBooted(),
+        lastCheckin: utcIso8601(new Date(Date.now() - (now - w.lastCheckin) * 1000)),
+        lastStatus: w.lastStatus,
+      };
+    });
+    return {
+      startedAt: utcIso8601(this.#startedAt),
+      workers: this.workers.length,
+      phase: this.phase,
+      bootedWorkers: workerStatus.filter((w) => w.booted).length,
+      oldWorkers: oldWorkerCount,
+      workerStatus,
+      versions: {
+        rackup: VERSION,
+        ruby: { engine: RUBY_ENGINE(), version: RUBY_VERSION, patchlevel: RUBY_PATCHLEVEL },
+      },
+    };
   }
 }

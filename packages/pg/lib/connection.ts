@@ -920,6 +920,8 @@ export class Connection {
     client.on?.("error", () => {});
     engine!.listen(this, conn);
     this.client = conn;
+    this.parameterStatuses = {};
+    this.sversion = 0;
   }
 
   connectPoll(): number {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { connect } from "node:net";
-import { Thread } from "@blazetrails/ruby-compat/thread";
+import { Thread, rbFSleep } from "@blazetrails/ruby-compat/thread";
 import type { RackApp } from "@blazetrails/rack";
 import { Node } from "../lib/handler/node.js";
 import { Rendezvous } from "./fixtures/rendezvous.js";
@@ -64,7 +64,7 @@ describe("Node thread pool", () => {
     pool.push(async () => void (isRun = true));
     await turn();
     expect(isRun).toBe(true);
-    await pool.shutdown();
+    await pool.shutdown(-1);
   });
 
   it("does the work queued behind a forced trim before the thread exits", async () => {
@@ -77,7 +77,7 @@ describe("Node thread pool", () => {
     await turn();
     expect(done).toEqual([1, 2]);
     expect([pool.spawned, pool.trimRequested]).toEqual([0, 0]);
-    await pool.shutdown();
+    await pool.shutdown(-1);
   });
 
   it("trims on a timer", async () => {
@@ -85,17 +85,113 @@ describe("Node thread pool", () => {
     pool.push(turn as () => Promise<never>);
     pool.autoTrim(0.01);
     await expect.poll(() => pool.spawned).toBe(0);
-    await pool.shutdown();
+    await pool.shutdown(-1);
   });
 
   it("finishes its backlog on shutdown, then refuses work", async () => {
     const pool = new Node(app, { minThreads: 0, maxThreads: 1 }).threadPool;
     const done: number[] = [];
     for (const i of [1, 2, 3]) pool.push(async () => void (await turn(), done.push(i)));
-    await pool.shutdown();
+    await pool.shutdown(-1);
     expect(done).toEqual([1, 2, 3]);
     expect(pool.spawned).toBe(0);
     expect(() => pool.push(async () => {})).toThrow("Unable to add work while shutting down");
+  });
+
+  it("raises in the threads inside with_force_shutdown, then kills the rest", async () => {
+    const node = new Node(app, { maxThreads: 3, poolShutdownGraceTime: 0.1 });
+    const pool = node.threadPool;
+    const ends: string[] = [];
+    pool.push(async () => {
+      await pool.withForceShutdown(() => rbFSleep()).catch((e: Error) => ends.push(e.message));
+    });
+    pool.push(() => new Promise(() => {}));
+    pool.push(async () => {
+      await rbFSleep(0.1);
+      ends.push("finished");
+    });
+    const before = poolThreads().length;
+    await pool.shutdown(0.2);
+    expect(ends).toHaveLength(2);
+    expect(ends[0]).toBe("finished");
+    expect(pool.spawned).toBe(0);
+    expect(poolThreads().length).toBe(before - 3);
+  });
+
+  it("answers 503 to a request that force_shutdown_after cuts off", async () => {
+    let isCalled = false;
+    const url = await run(
+      async () => {
+        isCalled = true;
+        await rbFSleep();
+        return [200, {}, [""]];
+      },
+      { forceShutdownAfter: 0.1 },
+    );
+    const res = fetch(url);
+    await expect.poll(() => isCalled).toBe(true);
+    await Node.shutdown();
+    expect((await res).status).toBe(503);
+  });
+
+  it("replaces a pool thread that is killed while the server runs", async () => {
+    let thread: Thread | null = null;
+    const url = await run(
+      async () => {
+        if (thread !== null) return [200, {}, ["ok"]];
+        thread = Thread.current();
+        return new Promise(() => {});
+      },
+      { Threads: "1:1" },
+    );
+    const abandoned = new AbortController();
+    const first = Promise.allSettled([fetch(url, { signal: abandoned.signal })]);
+    await expect.poll(() => thread).not.toBe(null);
+    const second = fetch(url, { signal: AbortSignal.timeout(5000) });
+    await turn();
+    thread!.kill();
+    expect(await (await second).text()).toBe("ok");
+    abandoned.abort();
+    expect((await first)[0].status).toBe("rejected");
+  });
+
+  it("reports Puma's stats", async () => {
+    const node = new Node(app, { minThreads: 1, maxThreads: 2 });
+    for (let i = 0; i < 4; i++) node.threadPool.push(turn as () => Promise<never>);
+    await Thread.pass();
+    expect(node.stats()).toEqual({
+      backlog: 2,
+      running: 2,
+      poolCapacity: 0,
+      busyThreads: 4,
+      ioThreads: 0,
+      backlogMax: 3,
+      maxThreads: 2,
+      requestsCount: 0,
+    });
+    await node.threadPool.shutdown(-1);
+    expect(node.stats()).toMatchObject({ backlog: 0, running: 0, backlogMax: 0 });
+  });
+
+  it("gives up a request whose body stops arriving, and answers one that goes on", async () => {
+    const url = await run(async (env) => [200, {}, [env["PATH_INFO"] as string]], {
+      firstDataTimeout: 0.3,
+    });
+    const received = ["", ""];
+    const clients = ["/stalled", "/slow"].map((path, i) => {
+      const client = connect(Number(new URL(url).port), "127.0.0.1");
+      client.on("data", (chunk) => (received[i] += chunk.toString()));
+      client.write(`POST ${path} HTTP/1.1\r\nHost: x\r\nContent-Length: 4\r\n\r\na`);
+      return client;
+    });
+    for (const byte of ["b", "c", "d"]) {
+      await rbFSleep(0.2);
+      clients[1].write(byte);
+    }
+    await expect.poll(() => received[1]).toMatch(/^HTTP\/1.1 200 .*\/slow/s);
+    expect(received[0]).toMatch(/^HTTP\/1.1 408 Request Timeout\r\n/);
+    expect(clients[0].destroyed).toBe(true);
+    clients[1].destroy();
   });
 
   it.each(["1:2:3", "5", "0:0"])("raises for Threads=%s, as Puma does", async (Threads) => {

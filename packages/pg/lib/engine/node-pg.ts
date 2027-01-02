@@ -448,8 +448,15 @@ function _unsupportedAuthentication(code: number, requireAuth: unknown, allowed:
     : `authentication method requirement "${requireAuth}" failed: server requested ${name}`;
 }
 
-function _isConnectionLost(error: unknown): boolean {
-  return !(error instanceof pg.DatabaseError) || error.severity === "FATAL";
+/** @noRailsEquivalent PERMANENT */
+const NEW_SESSION_TICKET_BYTES = 25;
+
+/** @noRailsEquivalent PERMANENT */
+function _recordOverhead(stream: Partial<TLSSocket>): number {
+  const cipher = stream.getCipher?.()?.standardName ?? "";
+  if (stream.getProtocol?.() === "TLSv1.3") return cipher.endsWith("_CCM_8_SHA256") ? 14 : 22;
+  if (cipher.includes("CHACHA20")) return 21;
+  return cipher.includes("_GCM_") ? 29 : Infinity;
 }
 
 async function _checkTargetSessionAttrs(
@@ -457,23 +464,21 @@ async function _checkTargetSessionAttrs(
   targetServerType: string,
   parameterStatuses: Record<string, string>,
   isSecured: boolean,
+  isCloseNotified: () => boolean,
 ): Promise<string | null> {
   const show = async (query: string, command = query): Promise<boolean> => {
     const { rows } = await client
       .query({ text: query, rowMode: "array" })
       .catch((error: unknown) => {
-        const isLost = _isConnectionLost(error);
-        const isFatal = isLost && error instanceof pg.DatabaseError;
-        const reason = _connectFailureReason(
-          isFatal ? new Error("Connection terminated unexpectedly") : error,
-          {
-            isConnected: true,
-            isHandshake: false,
-            isSecured,
-            isUnverified: false,
-            isSocket: false,
-          },
-        );
+        const isLost = !(error instanceof pg.DatabaseError);
+        const reason = _connectFailureReason(error, {
+          isConnected: true,
+          isHandshake: false,
+          isSecured,
+          isCloseNotified: isCloseNotified(),
+          isUnverified: false,
+          isSocket: false,
+        });
         throw new Error(isLost ? reason : `${reason}"${command}" failed\n`, { cause: error });
       });
     if (rows.length !== 1) throw new Error(`"${command}" failed\n`);
@@ -574,11 +579,12 @@ function _connectFailureReason(
     isConnected: boolean;
     isHandshake: boolean;
     isSecured: boolean;
+    isCloseNotified: boolean;
     isUnverified: boolean;
     isSocket: boolean;
   },
 ): string {
-  const { isConnected, isHandshake, isSecured, isUnverified, isSocket } = state;
+  const { isConnected, isHandshake, isSecured, isCloseNotified, isUnverified, isSocket } = state;
   if (error instanceof pg.DatabaseError) return emptyResult(error).errorMessage();
   const { code, message, syscall } = error as { code?: string; message: string; syscall?: string };
   const closed =
@@ -597,6 +603,10 @@ function _connectFailureReason(
       ? "SSL error: unexpected eof while reading\n"
       : `${closed}SSL SYSCALL error: ${strerror}\n`;
   if (isSecured && code === "ECONNRESET") return closed + closed;
+  if (isSecured && message === "Connection terminated unexpectedly")
+    return isCloseNotified
+      ? "SSL connection has been closed unexpectedly\n"
+      : "SSL error: unexpected eof while reading\n";
   if (message === "Connection terminated unexpectedly" || code === "ECONNRESET" || code === "EPIPE")
     return closed;
   if (isHandshake && code != null) {
@@ -651,6 +661,14 @@ export async function _connect(
   const parameterStatuses: Record<string, string> = {};
   let identity = _hostIdentityInfo(client, connParams, whichhost);
   const refuse = (error: unknown): void => _refuse(connection!, error);
+  const tcp = connection?.stream as Protocol["stream"] & { bytesRead: number };
+  let handshakeBytesRead = 0;
+  let recordOverhead = Infinity;
+  const isCloseNotified = (): boolean => {
+    if (!secured) return false;
+    const { bytesRead } = connection!.stream as typeof tcp;
+    return (tcp.bytesRead - handshakeBytesRead - bytesRead) % recordOverhead === 2;
+  };
   connection?.once?.("connect", () => {
     connected = true;
     identity = _hostIdentityInfo(client, connParams, whichhost);
@@ -697,8 +715,15 @@ export async function _connect(
     const stream = connection.stream as Partial<TLSSocket>;
     client.enableChannelBinding =
       channelBinding !== "disable" && typeof stream.getPeerCertificate === "function";
+    connection.stream.on("session", () => {
+      const ticket = stream.getTLSTicket?.();
+      if (ticket != null && stream.getProtocol?.() === "TLSv1.3")
+        handshakeBytesRead += NEW_SESSION_TICKET_BYTES + ticket.length;
+    });
     connection.stream.once("secureConnect", () => {
       secured = true;
+      handshakeBytesRead = tcp.bytesRead;
+      recordOverhead = _recordOverhead(stream);
       if (isDirect && !stream.alpnProtocol)
         refuse(
           new Error(
@@ -751,6 +776,7 @@ export async function _connect(
             isConnected: connected,
             isHandshake,
             isSecured: secured,
+            isCloseNotified: isCloseNotified(),
             isUnverified: authorizationError != null,
             isSocket,
           }) +
@@ -769,6 +795,7 @@ export async function _connect(
     targetServerType,
     parameterStatuses,
     secured,
+    isCloseNotified,
   ).catch((e: unknown) => {
     error = (e as Error).cause ?? null;
     return (e as Error).message;
@@ -780,7 +807,7 @@ export async function _connect(
     message: identity + mismatch,
     isSslRetried: false,
     isSslRefused: false,
-    isNextHostTried: error === null || !_isConnectionLost(error),
+    isNextHostTried: error === null || error instanceof pg.DatabaseError,
   };
 }
 
@@ -859,11 +886,13 @@ export function listen(conn: Connection, client: Client): void {
   const connection = client.connection;
   if (typeof connection?.on === "function") {
     connection.on("readyForQuery", (message: { status?: string }) => {
+      if (conn.client !== client) return;
       if (typeof message?.status === "string") conn.readyForQuery = message.status;
     });
     connection.on(
       "parameterStatus",
       (message: { parameterName: string; parameterValue: string }) => {
+        if (conn.client !== client) return;
         conn.parameterStatuses[message.parameterName] = message.parameterValue;
         if (message.parameterName === "server_version") {
           const match = /^(\d+)(?:\.(\d+)(?:\.(\d+))?)?/.exec(message.parameterValue);
@@ -890,6 +919,7 @@ export function listen(conn: Connection, client: Client): void {
       for (const waiter of [...conn._resultWaiters]) waiter();
     });
     connection.on("errorMessage", () => {
+      if (conn.client !== client) return;
       if (conn.readyForQuery === "T") conn.readyForQuery = "E";
     });
   }

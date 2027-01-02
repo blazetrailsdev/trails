@@ -3,11 +3,11 @@ import { once } from "node:events";
 import { connect } from "node:net";
 import { describe, expect, it } from "vitest";
 
-async function boot() {
+async function boot(env: Record<string, string> = {}) {
   const child = spawn(
     process.execPath,
     ["--no-warnings", `${import.meta.dirname}/fixtures/node-run-single.mjs`],
-    { env: { ...process.env, PORT: "0" } },
+    { env: { ...process.env, ...env, PORT: "0" } },
   );
   let out = "";
   child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
@@ -145,6 +145,81 @@ describe("Node.run without workers", () => {
       child.kill("SIGKILL");
     }
   }, 10_000);
+
+  it("exits after force_shutdown_after with a request that is never answered", async () => {
+    const { child, port, exited, output } = await boot({ FORCE_SHUTDOWN_AFTER: "1" });
+    try {
+      const never = Promise.allSettled([fetch(`http://127.0.0.1:${port}/never`)]);
+      await expect.poll(output).toContain("never");
+      child.kill("SIGTERM");
+      expect(await exited).toBe(0);
+      expect((await never)[0].status).toBe("rejected");
+      expect(output()).toContain("after_stopped");
+    } finally {
+      child.kill("SIGKILL");
+    }
+  }, 15_000);
+
+  it.each([
+    ["nothing", "", "", 0],
+    ["part of its headers", "GET /pl", "", 1],
+    [
+      "part of its body",
+      "POST /plain HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\nhe",
+      "408",
+      1,
+    ],
+  ])(
+    "exits after first_data_timeout with a client that has sent %s",
+    async (_, sent, why, min) => {
+      const { child, port, exited } = await boot({ FIRST_DATA_TIMEOUT: "1" });
+      const socket = connect(port, "127.0.0.1");
+      try {
+        let received = "";
+        socket.on("error", () => {});
+        socket.on("data", (chunk: Buffer) => (received += chunk.toString()));
+        await once(socket, "connect");
+        if (sent !== "") socket.write(sent);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        const start = performance.now();
+        child.kill("SIGTERM");
+        expect(await exited).toBe(0);
+        expect(performance.now() - start).toBeGreaterThan(min * 800);
+        expect(received.slice(9, 12)).toBe(why);
+      } finally {
+        socket.destroy();
+        child.kill("SIGKILL");
+      }
+    },
+    10_000,
+  );
+
+  it.each([
+    ["headers", "GET /pl", "ain HTTP/1.1\r\nHost: x\r\n\r\n"],
+    ["body", "POST /plain HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\nhe", "llo"],
+  ])(
+    "answers a request whose %s arrive in time after SIGTERM",
+    async (_, first, rest) => {
+      const { child, port, exited } = await boot({ FIRST_DATA_TIMEOUT: "3" });
+      const socket = connect(port, "127.0.0.1");
+      try {
+        let received = "";
+        socket.on("error", () => {});
+        socket.on("data", (chunk: Buffer) => (received += chunk.toString()));
+        socket.write(first);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        child.kill("SIGTERM");
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        socket.write(rest);
+        expect(await exited).toBe(0);
+        expect(received).toMatch(/^HTTP\/1.1 200 .*plain/s);
+      } finally {
+        socket.destroy();
+        child.kill("SIGKILL");
+      }
+    },
+    10_000,
+  );
 
   it("restarts with hijacked sockets open", async () => {
     const { child, port, listening } = await boot();

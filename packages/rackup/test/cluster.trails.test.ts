@@ -248,7 +248,7 @@ describe("Cluster", () => {
         );
         await until(() => fs.existsSync(slow));
         const restarting = cluster[restart]();
-        await until(() => old.stopping);
+        await until(() => old.isTerm());
 
         await cluster.stop();
         await running;
@@ -261,6 +261,86 @@ describe("Cluster", () => {
     },
     15000,
   );
+
+  it.each(["phasedRestart", "restart", "stop"] as const)(
+    "kills a worker that traps TERM once worker_shutdown_timeout has passed on %s",
+    async (stops) => {
+      const port = await freePort();
+      setEnv("PORT", String(port));
+      const cluster = new Cluster(entry, { workers: 1, workerShutdownTimeout: 1 });
+      const running = cluster.run();
+      await until(() => cluster.workers.length === 1);
+      const old = cluster.workers[0];
+      await old.listening;
+      await (await fetch(`http://127.0.0.1:${port}/trap`)).text();
+
+      const start = performance.now();
+      await cluster[stops]();
+      expect(performance.now() - start).toBeGreaterThan(1000);
+      expect([old.hasExited, old.signal]).toEqual([true, "KILL"]);
+
+      await cluster.stop();
+      await running;
+    },
+    15000,
+  );
+
+  it("puma stats clustered", async () => {
+    const port = await freePort();
+    setEnv("PORT", String(port));
+    const cluster = new Cluster(entry, {
+      workers: 1,
+      workerCheckInterval: 0.2,
+    });
+    const running = cluster.run();
+    await until(() => cluster.workers.length === 1);
+    await cluster.workers[0].listening;
+    await servingPids(port, 3);
+    await until(() => cluster.workers[0].lastStatus["requestsCount"] === 3);
+
+    const iso8601 = expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+    expect(cluster.stats()).toEqual({
+      startedAt: iso8601,
+      workers: 1,
+      phase: 0,
+      bootedWorkers: 1,
+      oldWorkers: 0,
+      workerStatus: [
+        {
+          startedAt: iso8601,
+          pid: cluster.workers[0].pid,
+          index: 0,
+          phase: 0,
+          booted: true,
+          lastCheckin: iso8601,
+          lastStatus: {
+            backlog: 0,
+            running: 1,
+            poolCapacity: 5,
+            busyThreads: 0,
+            ioThreads: 0,
+            backlogMax: expect.any(Number),
+            maxThreads: 5,
+            requestsCount: 3,
+          },
+        },
+      ],
+      versions: {
+        rackup: expect.any(String),
+        ruby: { engine: "ruby", version: expect.any(String), patchlevel: expect.any(Number) },
+      },
+    });
+
+    await cluster.phasedRestart();
+    expect(cluster.stats()).toMatchObject({
+      phase: 1,
+      oldWorkers: 0,
+      workerStatus: [{ phase: 1 }],
+    });
+
+    await cluster.stop();
+    await running;
+  }, 30000);
 
   it("worker check interval", async () => {
     setEnv("PORT", String(await freePort()));
