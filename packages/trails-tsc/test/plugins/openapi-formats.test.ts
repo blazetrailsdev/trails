@@ -26,6 +26,20 @@ async function generate(extra: string[] = []): Promise<ReturnType<typeof openapi
     this.get("bolts/raw", { to: "bolts#raw" });
     this.get("bolts/plain", { to: "bolts#plain" });
     for (const action of [
+      "cached",
+      "merged",
+      "root",
+      "late",
+      "called",
+      "each",
+      "listed",
+      "collection",
+      "inline",
+      "inlines",
+    ]) {
+      this.get(`nuts/${action}`, { to: `nuts#${action}` });
+    }
+    for (const action of [
       "indexed",
       "optional",
       "mapped",
@@ -399,5 +413,35 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
     for (const action of ["raw", "indexed", "optional", "mapped", "tupled", "maybe", "partial"]) {
       expect(schema(`/bolts/${action}`)).toBeUndefined();
     }
+  });
+
+  it("types a jbuilder cache! block, a call and a collection partial", async () => {
+    const { document, warnings } = await generate();
+    const paths = document.paths as Paths;
+    const schema = (action: string) =>
+      (
+        paths[`/nuts/${action}`].get.responses["200"] as {
+          content: Record<string, { schema?: unknown }>;
+        }
+      ).content["application/json"].schema;
+    const object = (properties: Record<string, unknown>) => ({
+      type: "object",
+      properties,
+      required: Object.keys(properties),
+    });
+    const [id, name] = [{ type: "number" }, { type: "string" }];
+    const nut = object({ id, name });
+    expect(schema("cached")).toEqual(object({ total: id, name }));
+    expect(schema("merged")).toEqual(object({ nut }));
+    expect(schema("root")).toEqual({ type: "array", items: object({ id }) });
+    expect(schema("called")).toEqual(nut);
+    expect(schema("each")).toEqual({ type: "array", items: object({ name }) });
+    expect(schema("collection")).toEqual({ type: "array", items: nut });
+    expect(schema("inline")).toEqual(object({ nut }));
+    expect(schema("inlines")).toEqual(object({ nuts: { type: "array", items: nut } }));
+    expect(warnings.filter((w) => w.startsWith("NutsController"))).toEqual([
+      "NutsController#late: json body is untyped (app/views/nuts/late.json.jbuilder)",
+      "NutsController#listed: json body is untyped (app/views/nuts/listed.json.jbuilder)",
+    ]);
   });
 });

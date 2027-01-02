@@ -642,7 +642,7 @@ function awaitedParens(awaits: Awaits): [open: string, close: string] {
 }
 
 export interface EmitStep {
-  node: TseNode & { prior?: string };
+  node: TseNode & { prior?: string; insertions?: readonly string[] };
   source?: TseNode;
   bufRef: string;
   awaits: Awaits;
@@ -769,27 +769,49 @@ function awaitedBlockHelper(value: string): string | null {
   return asyncBlock(m[2] === undefined ? `${m[1]}await ${value.slice(m[1].length)}` : value);
 }
 
-function forEachOpen(value: string, index: number, awaits: Awaits, declare: string): string {
+function forEachOpen(
+  value: string,
+  index: number,
+  awaits: Awaits,
+  declare: string,
+): [open: string, call: string, close: string] {
   const queue = `_tseQ${index}`;
   const seed = `${queue} = (async () => {})()`;
   if (awaits !== "thenable") {
-    return `{ let ${seed}; await ${value.trimStart()} ${queue} = (async () => { await ${queue};${declare}`;
+    return [
+      `{ let ${seed}; await `,
+      value.trimStart(),
+      ` ${queue} = (async () => { await ${queue};${declare}`,
+    ];
   }
   const pending = `_tseN${index}`;
-  return `{ let ${seed}, ${pending} = 0; ${ASSIGN_VALUE}${value.trimStart()} ${queue} = (async (_tseP = ${queue}) => { ${DECLARE_VALUE}${declare} if (${pending}++ > 0) await _tseP; try {`;
+  return [
+    `{ let ${seed}, ${pending} = 0; ${ASSIGN_VALUE}`,
+    value.trimStart(),
+    ` ${queue} = (async (_tseP = ${queue}) => { ${DECLARE_VALUE}${declare} if (${pending}++ > 0) await _tseP; try {`,
+  ];
 }
 
-function forEachClose(value: string, index: number, awaits: Awaits, declare: string): string {
+function forEachClose(
+  value: string,
+  index: number,
+  awaits: Awaits,
+  declare: string,
+): [open: string, call: string, close: string] {
   const queue = `_tseQ${index}`;
   const pending = `_tseN${index}`;
-  const call = withoutComments(value).trim().replace(/\s*;$/, "").slice(1);
+  const call = withoutComments(value).trim().replace(/\s*;$/, "");
   const settle =
     declare === ""
       ? `${AWAIT_VALUE}; if (${pending} > 0) await ${queue}`
       : `, ${settledValue(AWAITED_VALUE, awaiting)}; _tseU().w = _tseAll(null, ${pending}, [${queue}]), ${settledWait("_tseU().w", awaiting)}`;
   return awaits === "thenable"
-    ? `} catch (_tseE) { ${pending}++; throw _tseE; } finally { ${pending}--; } })().then(() => {}); }${call}${settle}; }`
-    : `})().then(() => {}); }${call}; await ${queue}; }`;
+    ? [
+        `} catch (_tseE) { ${pending}++; throw _tseE; } finally { ${pending}--; } })().then(() => {}); `,
+        call,
+        `${settle}; }`,
+      ]
+    : ["})().then(() => {}); ", call, `; await ${queue}; }`];
 }
 
 function withoutComments(value: string): string {
@@ -860,6 +882,7 @@ type Piece = TseNode & {
   ends?: boolean;
   tag?: OutputTag;
   written?: Piece;
+  insertions?: readonly string[];
 };
 
 const LITERAL_RE = /^\}(?:\\[\s\S]|\$(?!\{)|[^`\\$])*(?:`|\$\{)/;
@@ -2418,7 +2441,13 @@ function* stepsOf(
     if (closesForEach) {
       if (brackets.length > 0) bracketed(original, node.prior);
       forEachs.pop();
-      return { ...node, value: forEachClose(node.value, forEachs.length, forEach.awaits, declare) };
+      const [open, call, close] = forEachClose(
+        node.value,
+        forEachs.length,
+        forEach.awaits,
+        declare,
+      );
+      return { ...node, value: open + call + close, insertions: [open, close] };
     }
     if (awaits === false) {
       node = {
@@ -2486,7 +2515,8 @@ function* stepsOf(
       if (isLoneForEachStatement(value)) {
         count();
         forEachs.push({ depth: braceDepth, awaits });
-        return withLast(forEachOpen(value, forEachs.length - 1, awaits, declare));
+        const [open, call, close] = forEachOpen(value, forEachs.length - 1, awaits, declare);
+        return { ...withLast(open + call + close), insertions: [open, close] };
       }
     }
     const calls = blockCalls(value, prior);

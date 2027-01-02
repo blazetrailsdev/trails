@@ -63,7 +63,66 @@ describe("openapi", { timeout: 60_000 }, () => {
       "PostsController#destroy: json body is untyped (Record<string, unknown>)",
       "HooksController#profile: params read not documented (other)",
       "HooksController#untyped: request body is untyped",
+      "RendersController#text: json body is untyped (string)",
+      "RendersController#metadata: json body type cannot be named (Metadata): Object#asJson serializes its instance variables, which its type does not name; declare asJson on Metadata",
     ]);
+  });
+
+  it("documents no schema for a String rendered as json, which is sent verbatim", () => {
+    const paths = generate().document.paths as Paths;
+    const typed = {
+      description: "200",
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            properties: { count: { type: "number" } },
+            required: ["count"],
+          },
+        },
+      },
+    };
+    expect(paths["/renders/kept"].get.responses["200"]).toEqual(typed);
+    expect(paths["/renders/mixed"].get.responses["200"]).toEqual(typed);
+    expect(paths["/renders/text"].get.responses["200"]).toEqual({
+      description: "200",
+      content: { "application/json": {} },
+    });
+  });
+
+  it("types a rendered object by its asJson", () => {
+    const paths = generate().document.paths as Paths;
+    const link = {
+      type: "object",
+      properties: { url: { type: "string" }, at: { type: "string" } },
+      required: ["url", "at"],
+    };
+    const json = (schema: unknown) => ({
+      description: "200",
+      content: { "application/json": { schema } },
+    });
+    expect(paths["/renders/link"].get.responses["200"]).toEqual(json(link));
+    expect(paths["/renders/links"].get.responses["200"]).toEqual(
+      json({
+        type: "object",
+        properties: { links: { type: "array", items: link } },
+        required: ["links"],
+      }),
+    );
+    expect(paths["/renders/opengraph"].get.responses["200"]).toEqual(
+      json({
+        type: "object",
+        properties: { title: { type: ["string", "null"] } },
+        required: ["title"],
+      }),
+    );
+    expect(paths["/renders/times"].get.responses["200"]).toEqual(
+      json({
+        type: "object",
+        properties: { at: { type: "string" } },
+        required: ["at"],
+      }),
+    );
   });
 
   it("emits a request body from a raw body read", () => {

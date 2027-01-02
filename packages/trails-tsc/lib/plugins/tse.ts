@@ -111,15 +111,21 @@ function rewrittenYield(
   return emitted.startsWith(written, j) ? ["yield".length, written.length] : null;
 }
 
-function insertionRuns(source: string, emitted: string): [srcCol: number, genCol: number][] {
+function insertionRuns(
+  source: string,
+  emitted: string,
+  insertions: readonly string[] = [],
+): [srcCol: number, genCol: number][] {
   const verbatim = source.trim() === "" ? -1 : emitted.indexOf(source.trim());
   if (verbatim > 0) {
     const start = source.length - source.trimStart().length;
     return [
       [start, verbatim],
+      [source.trimEnd().length, verbatim + source.trim().length],
       [source.trimEnd().length, emitted.length],
     ];
   }
+  const words = [...insertions, ...LONGEST_FIRST];
   const runs: [number, number][] = [];
   let i = 0;
   let inRun = false;
@@ -134,7 +140,7 @@ function insertionRuns(source: string, emitted: string): [srcCol: number, genCol
     }
     const awaited = AWAIT_RE.exec(source.slice(i))?.[0];
     const keeps = awaited !== undefined && AWAIT_RE.test(emitted.slice(j));
-    const inserted = LONGEST_FIRST.find(
+    const inserted = words.find(
       (word) =>
         emitted.startsWith(word, j) && !source.startsWith(word, i) && !(keeps && word === "await "),
     );
@@ -202,7 +208,7 @@ function lineMappings(
     const i = m.genLine - genLine;
     if (i === 0 && first !== undefined && at !== -1) {
       return m === first
-        ? insertionRuns(srcFirst, genFirst).map(([sc, gc]) => ({
+        ? insertionRuns(srcFirst, genFirst, node.insertions).map(([sc, gc]) => ({
             genLine,
             srcLine: m.srcLine,
             genCol: at + to + gc,
@@ -212,7 +218,11 @@ function lineMappings(
     }
     if (i > 0 && m.genCol === 0 && srcLines[i] !== genLines[i]) {
       const end = isBare && i === genLines.length - 1 ? -1 : undefined;
-      return insertionRuns(srcLines[i] ?? "", genLines[i]?.slice(0, end) ?? "").map(([sc, gc]) => ({
+      return insertionRuns(
+        srcLines[i] ?? "",
+        genLines[i]?.slice(0, end) ?? "",
+        node.insertions,
+      ).map(([sc, gc]) => ({
         genLine: m.genLine,
         srcLine: m.srcLine,
         genCol: gc,

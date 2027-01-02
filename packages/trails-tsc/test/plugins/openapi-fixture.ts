@@ -53,6 +53,18 @@ export function routeSet(): RouteSet {
     ]) {
       this.post(`hooks/${action}`, { to: `hooks#${action}` });
     }
+    for (const action of [
+      "kept",
+      "text",
+      "mixed",
+      "link",
+      "links",
+      "metadata",
+      "opengraph",
+      "times",
+    ]) {
+      this.get(`renders/${action}`, { to: `renders#${action}` });
+    }
     this.get("hooks/search", { to: "hooks#search" });
     this.resources("hooks", { only: ["create", "destroy"] });
     this.namespace("admin", function (this: Mapper) {
