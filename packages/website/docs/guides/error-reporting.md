@@ -249,6 +249,8 @@ await Trails.error.disable(ErrorSubscriber, () =>
 ```
 
 Silencing lasts only for the function, and only for the current execution.
+With an async function it ends at the first `await`, so make one call to the
+reporter and return it, as above.
 `unsubscribe` removes a subscriber for good.
 
 ## Error-reporting Libraries
