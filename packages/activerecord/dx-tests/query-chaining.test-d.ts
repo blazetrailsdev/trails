@@ -175,6 +175,8 @@ describe("query chaining DX", () => {
   it("a grouped calculation is a Hash keyed by group's arguments", async () => {
     const byTitle = Post.group("title");
     expectTypeOf(await byTitle.count()).toEqualTypeOf<Hash<string, number>>();
+    expectTypeOf(await byTitle.sum("id")).toEqualTypeOf<Hash<string, number | bigint>>();
+    expectTypeOf(await byTitle.average("id")).toEqualTypeOf<Hash<string, unknown>>();
     expectTypeOf(await byTitle.maximum("published")).toEqualTypeOf<Hash<string, boolean>>();
 
     const both = Post.where({ title: "x" }).group("title").order("title").group("published");
