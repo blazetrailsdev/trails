@@ -136,6 +136,7 @@ const LOAD_HOOKS: Readonly<Record<string, readonly LoadHook[]>> = {
   inertia_rails: [
     ["ActiveRecord::Base", "includes", "InertiaRails::LiveBroadcastable"],
     ["ActionController::Base", "includes", "InertiaRails::Controller"],
+    ["ActionView::Base", "includes", "InertiaRails::Helper"],
     ["ActionDispatch::IntegrationTest", "includes", "InertiaRails::Minitest::Helpers"],
   ],
   jbuilder: [
@@ -217,6 +218,7 @@ const LOAD_HOOKS: Readonly<Record<string, readonly LoadHook[]>> = {
  * vendor/flipper/v1.5.1/lib/flipper/test_help.rb:91, vendor/geared_pagination/v1.2.0/lib/geared_pagination/engine.rb:6,
  * vendor/globalid/v1.3.0/lib/global_id/railtie.rb:35 and :40,
  * vendor/inertia_rails/v3.24.0/lib/inertia_rails/engine.rb:26 and :32,
+ * vendor/inertia_rails/v3.24.0/lib/inertia_rails/controller.rb:8,
  * vendor/inertia_rails/v3.24.0/lib/inertia_rails/minitest.rb:129, vendor/jbuilder/v2.15.0/lib/jbuilder/railtie.rb:20,
  * vendor/kaminari/v1.3.3/kaminari-actionview/lib/kaminari/actionview.rb:6,
  * vendor/kaminari/v1.3.3/kaminari-activerecord/lib/kaminari/activerecord.rb:6, vendor/kredis/v1.8.0/lib/kredis/railtie.rb:31,

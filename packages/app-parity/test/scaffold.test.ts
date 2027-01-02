@@ -687,6 +687,8 @@ end`,
       "rails/app/services/ship/order.rb":
         "module Ship; class Order; include AASM; aasm(column: :s) { state :sent }; end; end",
       "rails/app/controllers/a_controller.rb": "class AController; aasm.states; end",
+      "rails/lib/row.rb":
+        "class Row < ActiveRecord::Base; include AASM; aasm(column: :s) { state :sent }; end",
     });
     const app = await appFor();
     const shares = async () => {
@@ -718,6 +720,7 @@ end`,
     expect(plain).not.toContain("hidden");
     expect(await read("app/services/ship/order.ts")).toContain('this.aasm({ column: "s" }, ');
     expect(await read("app/controllers/a-controller.ts")).not.toContain("aasm");
+    expect(await read("lib/row.ts")).toContain('this.aasm({ column: "s" }, ');
     expect(trailsTsc(await link())).toMatchObject({ status: 0, stdout: "", stderr: "" });
     expect(await shares()).toEqual(before);
   });
