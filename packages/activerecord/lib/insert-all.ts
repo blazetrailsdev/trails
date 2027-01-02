@@ -524,7 +524,7 @@ export class Builder implements InsertBuilder {
   async valuesList(): Promise<string> {
     const types = this.extractTypesFor([...this.keysIncludingTimestamps()]);
 
-    const valuesList = this._insertAll.mapKeyWithValue<unknown>((key, value) => {
+    let valuesList = this._insertAll.mapKeyWithValue<unknown>((key, value) => {
       if (value instanceof Nodes.SqlLiteral) {
         return value;
       } else if (this.primaryKeys().includes(key) && value == null) {
@@ -537,10 +537,8 @@ export class Builder implements InsertBuilder {
           : SerializeCastValue.serialize(type, castValue);
       }
     });
-    for (const [i, values] of valuesList.entries()) {
-      if (values.some((value) => value instanceof Promise)) {
-        valuesList[i] = await Promise.all(values);
-      }
+    if (valuesList.some((values) => values.some((value) => value instanceof Promise))) {
+      valuesList = await Promise.all(valuesList.map((values) => Promise.all(values)));
     }
     return this.connection.visitor.compile(new Nodes.ValuesList(valuesList));
   }

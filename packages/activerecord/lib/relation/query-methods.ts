@@ -1012,15 +1012,13 @@ function assertStructurallyCompatible(
   self: QueryMethodsHost,
   other: QueryMethodsHost,
   methodName: string,
+  incompat = structurallyIncompatibleValuesFor.call(self, other),
 ): void {
-  const incompat = structurallyIncompatibleValuesFor.call(self, other);
-  if (incompat.length > 0) throwIncompatible(incompat, methodName);
-}
-
-function throwIncompatible(incompat: string[], methodName: string): never {
-  throw new ArgumentError(
-    `Relation passed to #${methodName} must be structurally compatible. Incompatible values: [${incompat.map((v) => `:${v}`).join(", ")}]`,
-  );
+  if (incompat.length > 0) {
+    throw new ArgumentError(
+      `Relation passed to #${methodName} must be structurally compatible. Incompatible values: [${incompat.map((v) => `:${v}`).join(", ")}]`,
+    );
+  }
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -1030,13 +1028,14 @@ function deferUntilNone(
   pending: readonly PendingNone[],
 ): PendingNone[] | null {
   const incompat = structurallyIncompatibleValuesFor.call(self, other);
-  if (pending.length === 0 || incompat.length === 0) return null;
+  const isUndecided = () =>
+    pending.some((none) => isSchemaCold(none.table, none.columnName) || none.isNone());
+  if (incompat.length === 0 || !isUndecided()) return null;
   return pending.map(({ table, columnName }) => ({
     table,
     columnName,
     isNone: () => {
-      const isCold = pending.some((none) => isSchemaCold(none.table, none.columnName));
-      if (!isCold && !pending.some((none) => none.isNone())) throwIncompatible(incompat, "or");
+      if (!isUndecided()) assertStructurallyCompatible(self, other, "or", incompat);
       return false;
     },
   }));

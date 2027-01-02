@@ -158,12 +158,9 @@ describe("== on a loaded relation", () => {
       /structurally compatible/,
     );
     await assertQueriesCount(0, {}, async () => {
-      for (const [a, b] of [
-        [ascending, unloaded],
-        [unloaded, ascending],
-      ]) {
-        expect(() => withComments(a).or(withComments(b))).toThrow(/structurally compatible/);
-      }
+      const [loaded, cold] = [withComments(ascending), withComments(unloaded)];
+      expect(() => loaded.or(cold)).toThrow(/structurally compatible/);
+      expect(() => cold.or(loaded)).toThrow(/structurally compatible/);
     });
   });
 });

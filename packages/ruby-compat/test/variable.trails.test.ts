@@ -111,6 +111,10 @@ describe("rb_const_remove", () => {
 describe("rb_const_get", () => {
   class Checks {}
   class LocalCheck {}
+
+  it("raises for a constant whose autoload has not defined it", () => {
+    expect(() => rbConstGet(defineModule({ Lazy: undefined }), "Lazy")).toThrow(NameError);
+  });
   class IncludedCheck {}
   class TopCheck {}
   constSet(Checks, "IncludedCheck", IncludedCheck);

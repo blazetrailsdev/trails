@@ -373,21 +373,16 @@ describe("SerializedAttributeTest", () => {
   ])("bulk writes store what create stores with %s", async (_name, klass) => {
     const content = () => new Loaded("Written") as never;
     const created = await klass.create({ content: content() });
-    const raw = await klass.withConnection((c) =>
-      c.selectValue(`SELECT content FROM topics WHERE id = ${created.id}`),
-    );
-    expect(raw).toBe("Written");
+    const raw = (id: unknown) =>
+      klass.withConnection((c) => c.selectValue(`SELECT content FROM topics WHERE id = ${id}`));
+    expect(await raw(created.id)).toBe("Written");
 
     await klass.insertAllBang([{ id: 9001, content: content() }]);
     await klass.insertAll([{ id: 9002, content: content() }]);
     await klass.upsertAll([{ id: 9003, content: content() }]);
     await klass.where({ id: created.id }).updateAll({ content: content() });
     for (const id of [9001, 9002, 9003, created.id]) {
-      expect(
-        await klass.withConnection((c) =>
-          c.selectValue(`SELECT content FROM topics WHERE id = ${id}`),
-        ),
-      ).toBe(raw);
+      expect(await raw(id)).toBe("Written");
     }
   });
 });

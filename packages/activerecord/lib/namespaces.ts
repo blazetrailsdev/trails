@@ -329,6 +329,7 @@ constSet(TopLevel, "ActiveRecord", ActiveRecord);
 extend(ActiveRecord, Autoload);
 ActiveRecord.autoload("Base");
 ActiveRecord.autoload("ConnectionHandling");
+ActiveRecord.autoload("DestroyAssociationAsyncJob");
 ActiveRecord.autoload("Encryption");
 ActiveRecord.autoload("FilterAttributeHandler");
 ActiveRecord.autoload("Fixture", "active_record/fixtures");

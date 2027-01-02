@@ -532,7 +532,16 @@ describe("IO#read in text mode over invalid UTF-8", () => {
     expect(await File.readAsync(path)).toBe(str);
 
     const copy = join(dir, "copy");
-    File.open(copy, "w", (f) => f.write(str));
-    expect(IO.binread(copy)).toEqual(IO.binread(path));
+    const lines: string[] = [];
+    File.foreach(path, (line) => lines.push(line));
+    expect(lines).toEqual([str]);
+    for (const write of [
+      () => File.open(copy, "w", (f) => f.write(str)),
+      () => File.write(copy, str),
+      () => File.writeAsync(copy, str),
+    ]) {
+      expect(await write()).toBe(4);
+      expect(IO.binread(copy)).toEqual(IO.binread(path));
+    }
   });
 });

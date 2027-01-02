@@ -86,8 +86,7 @@ describe("DatabaseTasks.registerTask", () => {
       classForAdapter(adapter: string): unknown;
     };
     const patterns = [...registry.tasks.keys()].map(String);
-    class First {}
-    class Second {}
+    const [First, Second] = [class {}, class {}];
     DatabaseTasks.registerTask(/sqlite/, First as never);
     DatabaseTasks.registerTask(/sqlite/, Second as never);
     expect([...registry.tasks.keys()].map(String)).toEqual(patterns);

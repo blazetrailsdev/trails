@@ -579,16 +579,9 @@ describe("processAdapter", () => {
 
     it("is let through by a bare rescue", () => {
       registerProcessAdapter(makeFakeAdapter());
-      const rescued = () => {
-        try {
-          abort();
-        } catch (e) {
-          if (e instanceof Exception && !(e instanceof StandardError)) throw e;
-        }
-      };
-
-      expect(rescued).toThrow(SystemExit);
-      expect(new SystemExit(1).name).toBe("SystemExit");
+      expect(() => abort()).toThrow(SystemExit);
+      expect(new SystemExit(1)).toBeInstanceOf(Exception);
+      expect(new SystemExit(1)).not.toBeInstanceOf(StandardError);
     });
 
     it('raises SystemExit with Ruby\'s "exit" message and writes nothing when given none', () => {

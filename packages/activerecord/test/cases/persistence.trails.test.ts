@@ -482,11 +482,9 @@ describe("PersistenceTest (trails)", () => {
     expect(record.decrement("bank_balance", 2) && balance()).toBe("1.0");
   });
 
-  it("incrementBang and decrementBang save a decimal's sum", async () => {
-    const { id } = await NumericData.create({
-      bank_balance: "1.50",
-      big_bank_balance: "1234567890123.45",
-    });
+  it("incrementBang, decrementBang and updateCounters save a decimal's exact sum", async () => {
+    const big_bank_balance = "1234567890123.45";
+    const { id } = await NumericData.create({ bank_balance: "1.50", big_bank_balance });
     const saved = async () => (await NumericData.find(id)) as NumericData;
 
     await (await saved()).incrementBang("bank_balance", 0.5);
@@ -495,13 +493,8 @@ describe("PersistenceTest (trails)", () => {
     expect((await saved()).bank_balance!.toString("F")).toBe("1.0");
     await (await saved()).incrementBang("big_bank_balance");
     expect((await saved()).big_bank_balance!.toString("F")).toBe("1234567890124.45");
-  });
-
-  it("updateCounters keeps a BigDecimal change exact", async () => {
-    const { id } = await NumericData.create({ bank_balance: "1.50" });
     await NumericData.updateCounters(id, { bank_balance: new BigDecimal("-0.25") as never });
-    const record = (await NumericData.find(id)) as NumericData;
-    expect(record.bank_balance!.toString("F")).toBe("1.25");
+    expect((await saved()).bank_balance!.toString("F")).toBe("0.75");
   });
 
   it.each([

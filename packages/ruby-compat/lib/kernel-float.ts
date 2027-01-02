@@ -1,5 +1,5 @@
 import { ArgumentError } from "./argument-error.js";
-import { rbBuiltinClassName, rbInspect } from "./object.js";
+import { rbBuiltinClassName, rbInspect, rbObjClassname } from "./object.js";
 
 const DECIMAL_REGEX =
   /^[+-]?(?:\d(?:_?\d)*(?:\.\d(?:_?\d)*)?|\.\d(?:_?\d)*)(?:[eE][+-]?\d(?:_?\d)*)?$/;
@@ -64,7 +64,7 @@ export function kernelFloat(
       if (typeof v === "number" || v instanceof Number) return v.valueOf();
       const cname = rbBuiltinClassName(val);
       throw new TypeError(
-        `can't convert ${cname} to Float (${cname}#to_f gives ${rbBuiltinClassName(v)})`,
+        `can't convert ${cname} to Float (${cname}#to_f gives ${rbObjClassname(v)})`,
       );
     }
   }

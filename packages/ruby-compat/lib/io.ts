@@ -341,8 +341,11 @@ function utf32Str(bytes: Uint8Array, littleEndian: boolean): string {
  * `rb_econv_open` raises for a pair it has no converter for
  * (`rb_econv_open_exc`, `vendor/ruby/v3.3.11/transcode.c:2097-2105`) rather than
  * writing the bytes of an encoding the stream did not ask for.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
-function doWriteconv(string: string, enc: Encoding | null): Uint8Array {
+export function doWriteconv(string: string, enc: Encoding | null): Uint8Array {
   if (enc !== null && enc !== Encoding.ASCII_8BIT && enc !== Encoding.UTF_8) {
     throw new ConverterNotFoundError(`code converter not found (UTF-8 to ${enc})`);
   }
@@ -1019,7 +1022,7 @@ export class IO {
       (data = await (src instanceof IO ? src.readAsync(16384) : src.read(16384))) != null &&
       data.length > 0
     ) {
-      const chunk = typeof data === "string" ? new TextEncoder().encode(data) : data;
+      const chunk = typeof data === "string" ? doWriteconv(data, null) : data;
       if (typeof dst === "string") chunks.push(chunk);
       else if (dst instanceof IO) await dst.writeAsync(chunk);
       else await dst.write(chunk);
@@ -1048,7 +1051,7 @@ export class IO {
    * (`vendor/ruby/v3.3.11/io.c:12396`).
    */
   static binwrite(name: string | PathLike, string: string | Uint8Array): number {
-    const buffer = typeof string === "string" ? new TextEncoder().encode(string) : string;
+    const buffer = typeof string === "string" ? doWriteconv(string, null) : string;
     getFs().writeFileSync(rbGetPath(name), buffer);
     return buffer.length;
   }
@@ -2236,7 +2239,7 @@ export class PipeIO extends IO {
    */
   override write(string: string | Uint8Array): number {
     this._checkWritable();
-    const bytes = typeof string === "string" ? new TextEncoder().encode(string) : string;
+    const bytes = typeof string === "string" ? doWriteconv(string, null) : string;
     this._push(bytes);
     return bytes.length;
   }
@@ -2260,7 +2263,7 @@ export class PipeIO extends IO {
       throw new ArgumentError(`expected true or false as exception: ${rbInspect(exception)}`);
     }
     this._checkWritable();
-    const bytes = typeof str === "string" ? new TextEncoder().encode(str) : str;
+    const bytes = typeof str === "string" ? doWriteconv(str, null) : str;
     if (bytes.length === 0) return 0;
     const room = PIPE_CAPACITY - this._pipe.length;
     if (room <= 0) {

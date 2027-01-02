@@ -106,18 +106,12 @@ describe("the options a migration passes to a schema method", () => {
   it("takes what Rails takes as options", () => {
     void class extends Migration.get(8.1) {
       async up(): Promise<void> {
-        await this.createTable("x", (t) => {
-          t.string("e", { index: { unique: true } });
-        });
-        await this.changeTable("x", async (t) => {
-          await t.string("e", { index: { unique: true } });
-        });
+        await this.createTable("x", (t) => t.string("e", { index: { unique: true } }));
+        await this.changeTable("x", (t) => t.string("e", { index: { unique: true } }));
         await this.addColumn("x", "e", "string", { index: { unique: true } });
         await this.addIndex("x", "a", { opclass: "gin_trgm_ops" });
         await this.changeColumn("x", "a", "decimal", { using: "a::decimal" });
-        await this.dropTable("x", { id: "uuid" }, (t) => {
-          t.string("e");
-        });
+        await this.dropTable("x", { id: "uuid" }, (t) => t.string("e"));
         await this.removeIndex("x", { column: "a", unique: true });
         await this.removeForeignKey("x", "y", { onDelete: "nullify" });
         // @ts-expect-error `uniqe` is misspelt

@@ -72,10 +72,8 @@ describe("DatabaseConfigurationsTrailsTest", () => {
       },
     });
     vi.stubEnv("RACK_ENV", "test");
-    try {
-      expect(configs.resolve(":primary")!.database).toBe("test.db");
-    } finally {
-      vi.unstubAllEnvs();
-    }
+    const resolved = configs.resolve(":primary")!;
+    vi.unstubAllEnvs();
+    expect(resolved.database).toBe("test.db");
   });
 });

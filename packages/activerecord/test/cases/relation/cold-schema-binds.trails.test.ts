@@ -258,15 +258,20 @@ describe("a relation built before its model's schema loads", () => {
     const some = () => Book.inOrderOf("nullable_status", ["married"]);
     for (const build of [() => none().or(other()), () => other().or(none())]) {
       await cool();
-      const ids = await build().ids();
-      expect(ids).toEqual(await build().ids());
-      expect(ids).toEqual([1]);
+      expect(await build().ids()).toEqual([1]);
+      expect(await build().ids()).toEqual([1]);
     }
     for (const build of [() => some().or(other()), () => other().or(some())]) {
       await cool();
       await expect(build().ids()).rejects.toThrow(/must be structurally compatible/);
       expect(build).toThrow(/must be structurally compatible/);
     }
+    await cool();
+    const [married, bogus] = [some(), none()];
+    await Book.loadSchema();
+    expect(() => married.or(other())).toThrow(/must be structurally compatible/);
+    expect(() => other().or(married)).toThrow(/must be structurally compatible/);
+    expect(await bogus.or(other()).ids()).toEqual([1]);
   });
 
   it("inOrderOf casts by the type of another cold model's column", async () => {

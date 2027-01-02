@@ -252,7 +252,8 @@ export function rbConstGet(klass: object, id: string, exclude = false, recurse =
     let tmp: object | null = klass;
     while (tmp !== null && !Object.hasOwn(tmp, id)) tmp = Object.getPrototypeOf(tmp) as object;
     if (tmp !== null) rbConstWarnIfDeprecated(tmp, id);
-    return (klass as Record<string, unknown>)[id];
+    const value = (klass as Record<string, unknown>)[id];
+    if (value !== undefined) return value;
   }
   if (recurse && typeof klass === "function") {
     for (const tmp of rbModAncestors(klass)) {

@@ -1812,19 +1812,10 @@ describe("Hash#reject", () => {
 describe("Hash#[]= over an object key", () => {
   it("hashes the key once", () => {
     let calls = 0;
-    class Key {
-      hash() {
-        calls++;
-        return 1;
-      }
-      eql(other: unknown) {
-        return other instanceof Key;
-      }
-    }
-    const hash = new Hash<Key, number>();
-    hash.set(new Key(), 1);
+    const key = () => ({ hash: () => ++calls && 1, eql: () => true });
+    const hash = new Hash<object, number>().set(key(), 1);
     expect(calls).toBe(1);
-    hash.set(new Key(), 2);
+    hash.set(key(), 2);
     expect(calls).toBe(2);
     expect([...hash.values()]).toEqual([2]);
   });

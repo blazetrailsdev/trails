@@ -1,7 +1,7 @@
 import { Time as RubyTime } from "@blazetrails/date";
 import { describe, it, expect, beforeAll } from "vitest";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
-import { UnknownAttributeError } from "@blazetrails/activemodel";
+import { UnknownAttributeError, ValueType } from "@blazetrails/activemodel";
 import { Builder } from "../../lib/insert-all.js";
 import { fixtures } from "../support/use-fixtures.js";
 import "../support/canonical-model-index.js";
@@ -214,8 +214,22 @@ describe("InsertAllTest (trails)", () => {
   );
 });
 
+class LoadedNameBook extends Book {
+  static {
+    const cast = (value: unknown) =>
+      value === "pending" ? new Promise(() => {}) : Promise.reject(new Error("load failed"));
+    this.attribute("name", Object.assign(new ValueType(), { cast }));
+  }
+}
+
 describe("InsertAll on a model whose schema is not loaded", () => {
   fixtures([]);
+
+  it("raises a later row's failed load while an earlier row's is pending", async () => {
+    await expect(
+      LoadedNameBook.insertAllBang([{ name: "pending" }, { name: "bad" }]),
+    ).rejects.toThrow("load failed");
+  });
 
   it("records timestamps on a model whose columns are not loaded yet", async () => {
     await (await Car.connection)!.schemaCache.clearDataSourceCacheBang("cars");

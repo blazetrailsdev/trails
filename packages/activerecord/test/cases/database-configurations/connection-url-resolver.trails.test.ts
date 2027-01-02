@@ -31,7 +31,7 @@ describe("ConnectionUrlResolver", () => {
     expect(hash.adapter).toBe("sqlite3");
   });
 
-  it.each(["node-sqlite", "bun-sqlite", "expo-sqlite", "libsql-remote", "libsql-replica"])(
+  it.each("node-sqlite bun-sqlite expo-sqlite libsql libsql-remote libsql-replica".split(" "))(
     "maps the %s scheme to that adapter, with the path sqlite3 gives",
     (adapter) => {
       expect(new ConnectionUrlResolver(`${adapter}:storage/x.sqlite3`).toHash()).toEqual({

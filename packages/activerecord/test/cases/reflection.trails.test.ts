@@ -373,13 +373,7 @@ describe("AmbiguousSourceReflectionForThroughAssociation", () => {
     }
     const reflection = reflectOnAssociation(AmbiguousPost, "people") as ThroughReflection;
     expect(() => reflection.sourceReflectionName()).toThrow(
-      new AmbiguousSourceReflectionForThroughAssociation(
-        "AmbiguousPost",
-        "hasMany",
-        "people",
-        { through: "taggings", className: "Person" },
-        ["person", "people"],
-      ),
+      AmbiguousSourceReflectionForThroughAssociation,
     );
     expect(() => reflection.sourceReflectionName()).toThrow(
       "Ambiguous source reflection for through association. Please specify a :source directive on your declaration like:\n" +
