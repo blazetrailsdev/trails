@@ -118,13 +118,15 @@ describe("Mysql2::Client error boundary", () => {
     };
     const host = "h".repeat(120);
     const socket = `/${"s".repeat(120)}`;
-    expect(await connect({ code: "ENOENT", errno: -2 }, { socket })).toMatchObject({
-      message: `Can't connect to local server through socket '${socket.slice(0, 64)}' (2)`,
+    const syscall = "connect";
+    expect(await connect({ code: "EACCES", errno: -13, syscall }, { socket })).toMatchObject({
+      message: `Can't connect to local server through socket '${socket.slice(0, 64)}' (13)`,
       errorNumber: 2002,
     });
-    const errors = [{ errno: -99 }, { errno: -111 }];
+    const refused = { code: "ECONNREFUSED", errno: -111, syscall, address: "::1", port: 1 };
+    const errors = [refused, { ...refused, code: "EADDRNOTAVAIL", errno: -99 }];
     expect(await connect({ code: "ECONNREFUSED", errors }, { host })).toMatchObject({
-      message: `Can't connect to server on '${host.slice(0, 64)}' (111)`,
+      message: `Can't connect to server on '${host.slice(0, 64)}' (99)`,
       errorNumber: 2002,
     });
     expect(await connect({ code: "EAI_AGAIN", errno: -3001 }, { host })).toMatchObject({
