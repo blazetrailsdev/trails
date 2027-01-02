@@ -83,7 +83,7 @@ describe("Node thread pool", () => {
   it("trims on a timer", async () => {
     const pool = new Node(app, { minThreads: 0, maxThreads: 3 }).threadPool;
     pool.push(turn as () => Promise<never>);
-    pool.autoTrim(0.01);
+    pool.autoTrimBang(0.01);
     await expect.poll(() => pool.spawned).toBe(0);
     await pool.shutdown(-1);
   });

@@ -50,7 +50,7 @@ export class WorkerHandle {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  boot(): void {
+  bootBang(): void {
     this.lastCheckin = Process.clockGettime(Process.CLOCK_MONOTONIC);
     this.#stage = "booted";
   }
@@ -61,7 +61,7 @@ export class WorkerHandle {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  ping(status: string): void {
+  pingBang(status: string): void {
     const hsh: Record<string, number> = {};
     for (const kv of status.replace(/[}{"]/g, "").trim().split(", ")) {
       const [k, v] = kv.split(":");

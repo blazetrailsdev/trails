@@ -112,6 +112,11 @@ export class DSL {
   }
 
   /** @noRailsEquivalent PERMANENT */
+  firstDataTimeout(seconds: number | string): void {
+    this.options.firstDataTimeout = Number(kernelInteger(seconds));
+  }
+
+  /** @noRailsEquivalent PERMANENT */
   pidfile(path: string): void {
     this.options.pidfile = String(path);
   }
@@ -125,11 +130,6 @@ export class DSL {
   forceShutdownAfter(val: number | string = ":forever"): void {
     const i = val === ":forever" ? -1 : val === ":immediately" ? 0 : kernelFloat(val);
     this.options.forceShutdownAfter = i;
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  firstDataTimeout(seconds: number | string): void {
-    this.options.firstDataTimeout = Number(kernelInteger(seconds));
   }
 
   /** @noRailsEquivalent PERMANENT */

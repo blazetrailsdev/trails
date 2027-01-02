@@ -128,7 +128,7 @@ class _Automaton {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  start(): void {
+  startBang(): void {
     this.#running = true;
     this.#thread = new Thread(async () => {
       Thread.current().holdsProcess = false;
@@ -283,15 +283,15 @@ class _ThreadPool {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  autoTrim(timeout: number = DEFAULTS.autoTrimTime): void {
+  autoTrimBang(timeout: number = DEFAULTS.autoTrimTime): void {
     this.#autoTrim = new _Automaton(this, timeout, `${this.#name} tp trim`, "trim");
-    this.#autoTrim.start();
+    this.#autoTrim.startBang();
   }
 
   /** @noRailsEquivalent PERMANENT */
-  autoReap(timeout: number = DEFAULTS.reapingTime): void {
+  autoReapBang(timeout: number = DEFAULTS.reapingTime): void {
     this.#reaper = new _Automaton(this, timeout, `${this.#name} tp reap`, "reap");
-    this.#reaper.start();
+    this.#reaper.startBang();
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -355,11 +355,8 @@ export class Node {
   /** @noRailsEquivalent PERMANENT */
   readonly firstDataTimeout: number;
 
-  /** @noRailsEquivalent PERMANENT */
-  readonly forceShutdownAfter: number;
-
-  /** @noRailsEquivalent PERMANENT */
-  readonly outstanding = new Map<HttpSocket, number>();
+  readonly #forceShutdownAfter: number;
+  readonly #outstanding = new Map<HttpSocket, number>();
 
   #requestsCount = 0;
 
@@ -376,7 +373,7 @@ export class Node {
   ) {
     this.app = app;
     this.firstDataTimeout = options.firstDataTimeout ?? DEFAULTS.firstDataTimeout;
-    this.forceShutdownAfter = options.forceShutdownAfter ?? DEFAULTS.forceShutdownAfter;
+    this.#forceShutdownAfter = options.forceShutdownAfter ?? DEFAULTS.forceShutdownAfter;
     this.threadPool = new _ThreadPool("trails", {
       minThreads: options.minThreads ?? DEFAULTS.minThreads,
       maxThreads: options.maxThreads ?? DEFAULTS.maxThreads,
@@ -430,7 +427,7 @@ export class Node {
     let launcher: Launcher | null = null;
     const halt = (): Promise<void> => {
       halting = true;
-      for (const socket of handler.outstanding.keys()) {
+      for (const socket of handler.#outstanding.keys()) {
         if (!hijackedSockets.has(socket)) continue;
         socket.destroy();
         hijackedSockets.get(socket)?.kill();
@@ -503,7 +500,7 @@ export class Node {
       firstDataTimeout,
       forceShutdownAfter,
     });
-    const { outstanding } = handler;
+    const outstanding = handler.#outstanding;
     const http = await getHttpAsync();
     const server = http.createServer((req, res) => {
       const socket = req.socket as HttpSocket;
@@ -600,8 +597,8 @@ export class Node {
       server.once("error", reject);
       server.listen(tcpPort, address0, () => {
         server.off("error", reject);
-        handler.threadPool.autoReap();
-        if (handler.threadPool.min !== handler.threadPool.max) handler.threadPool.autoTrim();
+        handler.threadPool.autoReapBang();
+        if (handler.threadPool.min !== handler.threadPool.max) handler.threadPool.autoTrimBang();
         for (const io of [server, ...ios]) {
           const { address, port } = io.address() as { address: string; port: number };
           const addr = address.includes(":") ? `[${address}]` : address;
@@ -672,21 +669,21 @@ export class Node {
       });
       const closed = new Thread(async () => void (await Promise.all(closing)));
       await Thread.pass();
-      for (const [socket, count] of handler.outstanding) {
+      for (const [socket, count] of handler.#outstanding) {
         if (count > 0) continue;
         if (socket.bytesRead === 0) socket.destroy();
         else socket.setTimeout?.(Math.max(handler.firstDataTimeout * 1000, 1));
       }
-      let timeout = handler.forceShutdownAfter;
+      let timeout = handler.#forceShutdownAfter;
       await closed.join(timeout === -1 ? null : timeout);
       if (timeout !== -1) {
         timeout -= Process.clockGettime(Process.CLOCK_MONOTONIC) - start;
         timeout = Math.max(timeout, 0);
       }
       await new Thread(async () => handler.threadPool.shutdown(timeout)).value();
-      for (const socket of handler.outstanding.keys()) socket.destroySoon();
+      for (const socket of handler.#outstanding.keys()) socket.destroySoon();
       await closed.join(1);
-      for (const socket of handler.outstanding.keys()) socket.destroy();
+      for (const socket of handler.#outstanding.keys()) socket.destroy();
       await closed.value();
     })());
   }

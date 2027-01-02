@@ -147,7 +147,7 @@ export class Cluster {
           .concat(this.workers)
           .find((x) => x.pid === pid);
         if (w === undefined) continue;
-        if (req === "p") w.ping(result.slice(1).replace(/^\d+/, "").trimEnd());
+        if (req === "p") w.pingBang(result.slice(1).replace(/^\d+/, "").trimEnd());
       }
     });
     const handOff = (work: Promise<void>): void => {
@@ -265,7 +265,7 @@ export class Cluster {
         workerCheckInterval: this.options.workerCheckInterval ?? DEFAULTS.workerCheckInterval,
       },
       () => {
-        worker.boot();
+        worker.bootBang();
         listened(true);
         if (this.#booted || !this.workers.every((w) => w.isBooted())) return;
         this.#booted = true;
