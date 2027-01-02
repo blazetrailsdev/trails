@@ -10,6 +10,7 @@ import {
   SecureRandom,
   Zlib,
   pack,
+  unpack,
   rbFArray,
   rbInspect,
   rbObjAsString,
@@ -108,7 +109,7 @@ describe("Rack::Session::Cookie", () => {
     it("uses base64 to decode", () => {
       const coder = new Cookie.Base64();
       const str = pack(["fuuuuu"], "m0");
-      expect(coder.decode(str)).toEqual(Base64.strictDecode64(str));
+      expect(coder.decode(str)).toEqual(unpack(str, "m0")[0]);
     });
 
     it("handles non-strict base64 encoding", () => {
@@ -127,7 +128,7 @@ describe("Rack::Session::Cookie", () => {
       it("marshals and base64 decodes", () => {
         const coder = new Cookie.Base64.Marshal();
         const str = pack([Marshal.dump("fuuuuu")], "m0");
-        expect(coder.decode(str)).toEqual(Marshal.load(Base64.strictDecode64(str)));
+        expect(coder.decode(str)).toEqual(Marshal.load(unpack(str, "m0")[0]));
       });
 
       it("rescues failures on decode", () => {
@@ -146,7 +147,7 @@ describe("Rack::Session::Cookie", () => {
       it("JSON and base64 decodes", () => {
         const coder = new Cookie.Base64.JSON();
         const str = pack([JSON.dump(["fuuuuu"])], "m0");
-        expect(coder.decode(str)).toEqual(JSON.parse(Base64.strictDecode64(str)));
+        expect(coder.decode(str)).toEqual(JSON.parse(unpack(str, "m0")[0] as Uint8Array));
       });
 
       it("rescues failures on decode", () => {
@@ -643,7 +644,7 @@ describe("Rack::Session::Cookie", () => {
       decode(str: string | null) {
         if (!str) return;
 
-        return Marshal.load(Base64.decode64(str));
+        return Marshal.load(unpack(str, "m")[0]);
       }
     })();
 

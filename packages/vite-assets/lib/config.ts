@@ -1,3 +1,4 @@
+import defaultConfig from "../default.vite.json" with { type: "json" };
 import { CompatibilityCheck } from "./compatibility-check.js";
 import { underscore } from "@blazetrails/activesupport";
 import { Dir } from "@blazetrails/ruby-compat/dir";
@@ -283,9 +284,7 @@ export class Config {
   ]);
 }
 
-Config.DEFAULT_CONFIG = Object.freeze(
-  await Config.loadJson(`${import.meta.dirname}/../default.vite.json`),
-);
+Config.DEFAULT_CONFIG = Object.freeze({ ...defaultConfig });
 Config.CONFIGURABLE_WITH_ENV = Object.freeze(
   [...Object.keys(Config.DEFAULT_CONFIG), "mode", "root"].filter(
     (option) => !Config.NOT_CONFIGURABLE_WITH_ENV.includes(option),

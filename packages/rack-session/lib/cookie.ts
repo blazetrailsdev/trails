@@ -7,7 +7,6 @@ import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { rbFCaller } from "@blazetrails/ruby-compat/backtrace-location";
 import { DelegateClass } from "@blazetrails/ruby-compat/delegate";
 import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
-import { constSet } from "@blazetrails/ruby-compat/include";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -290,6 +289,3 @@ export class Cookie extends PersistedSecure {
     );
   }
 }
-
-constSet(Cookie.Base64, "Marshal", Cookie.Base64.Marshal);
-constSet(Cookie, "Marshal", Cookie.Marshal);

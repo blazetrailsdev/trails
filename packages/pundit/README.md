@@ -127,7 +127,7 @@ declare class User extends Base {}
 declare class Post extends Base {
   author: User | null | Promise<User | null>;
 }
-declare class Scope {
+declare class ApplicationScope {
   constructor(user: unknown, scope: unknown);
   protected readonly scope: unknown;
   resolve(): unknown;
@@ -136,11 +136,19 @@ declare class ApplicationPolicy {
   constructor(user: unknown, record: unknown);
   readonly user: unknown;
   readonly record: unknown;
-  static Scope: typeof Scope;
+  static Scope: typeof ApplicationScope;
 }
 -->
 
 ```ts
+class Scope extends ApplicationPolicy.Scope {
+  declare protected readonly scope: Relation<Post>;
+
+  resolve() {
+    return this.scope.where({ published: true });
+  }
+}
+
 export class PostPolicy extends ApplicationPolicy {
   declare readonly user: User | null;
   declare readonly record: Post;
@@ -153,13 +161,7 @@ export class PostPolicy extends ApplicationPolicy {
     return ["title", "body"];
   }
 
-  static Scope = class extends ApplicationPolicy.Scope {
-    declare protected readonly scope: Relation<Post>;
-
-    resolve() {
-      return this.scope.where({ published: true });
-    }
-  };
+  static Scope = Scope;
 }
 ```
 

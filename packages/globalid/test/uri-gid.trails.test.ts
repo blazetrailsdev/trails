@@ -1,4 +1,6 @@
 import "./helper.js";
+import { rbEql, rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { describe, expect, it } from "vitest";
 import { GID } from "../lib/uri/gid.js";
 
@@ -43,5 +45,16 @@ describe("URI::GID class wrapper", () => {
     const gid = GID.parse("gid://bcx/Person/5?k=v");
     const a = gid.deconstructKeys(null);
     expect([a.app, a.modelName, a.modelId, a.params]).toEqual(["bcx", "Person", "5", gid.params]);
+  });
+
+  it("is eql? and hashes alike by its components, without normalizing the app", () => {
+    const gid = GID.parse("gid://bcx/Person/5?k=v");
+    const same = GID.parse("gid://bcx/Person/5?k=v");
+    const upper = GID.parse("gid://BCX/Person/5?k=v");
+    expect(rbEql(gid, same)).toBe(true);
+    expect(rbHash(gid)).toBe(rbHash(same));
+    expect(rbEqual(gid, upper)).toBe(true);
+    expect(rbEql(gid, upper)).toBe(false);
+    expect(rbHash(gid)).not.toBe(rbHash(upper));
   });
 });

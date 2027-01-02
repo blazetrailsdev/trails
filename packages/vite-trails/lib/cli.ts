@@ -171,21 +171,6 @@ async function setupViteConfig(this: InstallHost, viteConfig: string): Promise<v
   );
 }
 
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
-async function installJsPackages(this: InstallHost, deps: string): Promise<void> {
-  const { dependencies, devDependencies } = JSON.parse(
-    await (await this.root()).join("package.json").read(),
-  );
-  const declared = { ...dependencies, ...devDependencies };
-  const missing = deps
-    .split(" ")
-    .filter((dep) => !Object.hasOwn(declared, dep.slice(0, dep.lastIndexOf("@"))));
-  if (missing.length > 0) await rbCallSuper(this, installJsPackages, missing.join(" "));
-}
-
 /** @missingRailsArgs inject_line_before — PERMANENT */
 async function installSampleFiles(this: InstallHost): Promise<void> {
   const config = this.config();
@@ -222,7 +207,7 @@ async function installSampleFiles(this: InstallHost): Promise<void> {
 const Install = defineModule(
   { TRAILS_TEMPLATES, setupAppFiles, installSampleFiles },
   {},
-  { setupContentSecurityPolicy, setupTypes, setupViteConfig, installJsPackages },
+  { setupContentSecurityPolicy, setupTypes, setupViteConfig },
 );
 
 export const CLI = { Build, Install };

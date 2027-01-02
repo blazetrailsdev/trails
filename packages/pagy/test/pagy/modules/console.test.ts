@@ -1,4 +1,5 @@
-import { include, rbClassInheritedP } from "@blazetrails/ruby-compat/include";
+import { assertOperator } from "@blazetrails/activesupport/testing/assertions";
+import { include } from "@blazetrails/ruby-compat/include";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { Pagy } from "../../../lib/index.js";
@@ -31,7 +32,7 @@ describe("Pagy::Console", () => {
 
   describe("included", () => {
     it("includes Pagy::Paginator", () => {
-      expect(rbClassInheritedP(MockContext, Pagy.Method)).toBeTruthy();
+      assertOperator(MockContext, "<", Pagy.Method);
     });
   });
 

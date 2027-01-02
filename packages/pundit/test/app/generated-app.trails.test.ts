@@ -22,14 +22,16 @@ const POST_POLICY = `import type { Relation } from "@blazetrails/activerecord";
 import type { Post } from "../models/post.ts";
 import { ApplicationPolicy } from "./application-policy.ts";
 
-export class PostPolicy extends ApplicationPolicy {
-  static Scope = class extends ApplicationPolicy.Scope {
-    declare protected readonly scope: Relation<Post>;
+class Scope extends ApplicationPolicy.Scope {
+  declare protected readonly scope: Relation<Post>;
 
-    resolve() {
-      return this.scope.where({ title: "Hello" });
-    }
-  };
+  resolve() {
+    return this.scope.where({ title: "Hello" });
+  }
+}
+
+export class PostPolicy extends ApplicationPolicy {
+  static Scope = Scope;
 }
 `;
 
@@ -72,6 +74,11 @@ describe("Pundit in a generated app", { timeout: 300_000 }, () => {
     const json = JSON.parse(File.read(manifest)) as { dependencies: Record<string, string> };
     json.dependencies["@blazetrails/pundit"] = "*";
     File.write(manifest, JSON.stringify(json));
+    const tsconfig = File.join(app.root, "tsconfig.json");
+    write(
+      "tsconfig.json",
+      File.read(tsconfig).replace('"strict": true,', '"declaration": true,\n    $&'),
+    );
     await succeed("node", "bin/trails", "generate", "scaffold", "post", "title:string");
     await succeed("node", "bin/trails", "db:migrate");
     write("app/controllers/application-controller.ts", APPLICATION_CONTROLLER);

@@ -13,6 +13,7 @@ on:
       - "packages/*/tsconfig*.json"
       - "packages/*/typedoc.json"
       - "packages/*/README.md"
+      - "packages/vite-assets/default.vite*"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"

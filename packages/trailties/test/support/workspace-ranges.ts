@@ -10,11 +10,22 @@ async function readJson<T>(path: string): Promise<T> {
 }
 
 export async function expectWorkspaceRanges(pkg: Manifest): Promise<void> {
-  const { aliases, trailties: owners } = await readJson<
-    Record<"aliases" | "trailties", Record<string, string>>
-  >("scripts/deps/range-owners.json");
+  const {
+    aliases,
+    trailties: owners,
+    viteAssets,
+  } = await readJson<Record<"aliases" | "trailties" | "viteAssets", Record<string, string>>>(
+    "scripts/deps/range-owners.json",
+  );
+  const versions = await File.readAsync(
+    File.join(WORKSPACE, "packages/vite-assets/lib/version.ts"),
+  );
   for (const [name, range] of Object.entries({ ...pkg.dependencies, ...pkg.devDependencies })) {
     if (name.startsWith("@blazetrails/") || range === "*") continue;
+    if (Object.hasOwn(viteAssets, name)) {
+      expect(versions, name).toContain(`export const ${viteAssets[name]} = "${range}";`);
+      continue;
+    }
     const owner = await readJson<Manifest>(`${owners[name] ?? "."}/package.json`);
     const key = aliases[name] ?? name;
     const declared = ["dependencies", "devDependencies", "optionalDependencies"]

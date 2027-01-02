@@ -10,8 +10,8 @@ import { ExtractCache } from "./extract-cache.js";
 import { globOf, isSurfaceDisabled } from "./levels.js";
 import type { App } from "./load-config.js";
 import { ParityError } from "./parity-error.js";
-import { File, globFiles, loadActiveSupport } from "./sibling.js";
-import { loadSchemaTsParser, schemaTsParserSource } from "./sibling.js";
+import { loadActiveSupport, loadSchemaTsParser, schemaTsParserSource } from "./optional-peers.js";
+import { File, globFiles } from "./sibling.js";
 import type { StructureSqlDialect } from "./sql-tokens.js";
 import { parseStructureSql } from "./structure-sql.js";
 

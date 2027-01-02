@@ -3,7 +3,13 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { hashAset, update } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
-import { rbInspect, rbModName, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
+import {
+  rbInspect,
+  rbModName,
+  rbObjRespondTo,
+  rtest,
+  toSym,
+} from "@blazetrails/ruby-compat/object";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import { Trails } from "@blazetrails/trailties";
 import type { Controller } from "./base-prop.js";
@@ -95,8 +101,8 @@ export interface Configuration {
 export class Configuration {
   static readonly DEFAULT_SSR_URL = "http://localhost:13714";
   static readonly XSRF_COOKIE_REFRESH_OPTIONS: readonly string[] = Object.freeze([
-    "always",
-    "lazy",
+    ":always",
+    ":lazy",
   ]);
 
   static readonly DEFAULTS: Readonly<Required<ConfigurationOptions>> = Object.freeze({
@@ -283,12 +289,13 @@ export class Configuration {
   }
 
   get xsrfCookieRefresh(): string {
-    const value = this.evaluateOption(this.options.xsrfCookieRefresh);
+    let value: unknown = this.evaluateOption(this.options.xsrfCookieRefresh);
+    if (rbObjRespondTo(value, "toSym")) value = toSym(value);
     if (Configuration.XSRF_COOKIE_REFRESH_OPTIONS.includes(value as string)) return value as string;
 
     throw new ArgumentError(
-      `Invalid xsrf_cookie_refresh: ${typeof value === "string" ? `:${value}` : rbInspect(value)}. ` +
-        `Expected one of: ${Configuration.XSRF_COOKIE_REFRESH_OPTIONS.map((option) => `:${option}`).join(", ")}`,
+      `Invalid xsrf_cookie_refresh: ${rbInspect(value)}. ` +
+        `Expected one of: ${Configuration.XSRF_COOKIE_REFRESH_OPTIONS.map((option) => rbInspect(option)).join(", ")}`,
     );
   }
 

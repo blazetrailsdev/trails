@@ -76,7 +76,7 @@ describe("Inertia configuration", () => {
             expect(config.ssrEnabled).toBe(false);
             expect(config.ssrUrl).toBe("http://env-ssr-url:1234");
             expect(config.deepMergeSharedData).toBe(true);
-            expect(config.xsrfCookieRefresh).toBe("lazy");
+            expect(config.xsrfCookieRefresh).toBe(":lazy");
             return expect(config.ssrTimeout).toEqual(2.5);
           },
         );

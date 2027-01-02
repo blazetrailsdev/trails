@@ -1,58 +1,27 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Marshal, rational, rbHash } from "@blazetrails/ruby-compat";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { Marshal, rbHash } from "@blazetrails/ruby-compat";
 import {
   Country,
   CountryInfo,
-  CountryTimezone,
   DataSource,
   InvalidCountryCode,
   InvalidDataSource,
-  Timezone,
+  TZInfo,
+  TimezoneProxy,
 } from "../lib/index.js";
+import { loadPath } from "./tzinfo-data2/load-path.js";
 import { assertRaises } from "./support/test-utils.js";
-
-class CountriesTestDataSource extends DataSource {
-  /** @internal */
-  private readonly infos: Record<string, CountryInfo> = {
-    FR: new CountryInfo("FR", "France", [
-      new CountryTimezone("Europe/Paris", rational(146, 3), rational(7, 3)),
-    ]),
-    GB: new CountryInfo("GB", "Britain (UK)", [
-      new CountryTimezone("Europe/London", rational(6181, 120), rational(-1, 40)),
-    ]),
-    US: new CountryInfo("US", "United States", [
-      new CountryTimezone(
-        "America/New_York",
-        rational(48857, 1200),
-        rational(-266423, 3600),
-        "Eastern (most areas)",
-      ),
-      new CountryTimezone(
-        "America/Chicago",
-        rational(10477, 250),
-        rational(-1052327, 12000),
-        "Central (most areas)",
-      ),
-    ]),
-  };
-
-  override countryCodes(): readonly string[] {
-    return Object.keys(this.infos);
-  }
-
-  protected override loadCountryInfo(code: string): CountryInfo {
-    if (!Object.hasOwn(this.infos, code)) {
-      throw new InvalidCountryCode(`Invalid country code: ${code == null ? "nil" : code}`);
-    }
-    return this.infos[code];
-  }
-}
 
 describe("TCCountry", () => {
   let origDataSource: DataSource;
 
+  beforeAll(async () => {
+    Object.assign(TZInfo.loadPath, loadPath);
+    await TZInfo.DataSources.RubyDataSource.load();
+  });
+
   beforeEach(() => {
-    origDataSource = DataSource.set(new CountriesTestDataSource());
+    origDataSource = DataSource.get();
   });
 
   afterEach(() => {
@@ -151,7 +120,7 @@ describe("TCCountry", () => {
     expect(zones).toBeInstanceOf(Array);
     expect(zones.map((z) => z.identifier)).toEqual(Country.get("US").zoneIdentifiers());
 
-    zones.forEach((z) => expect(z).toBeInstanceOf(Timezone));
+    zones.forEach((z) => expect(z).toBeInstanceOf(TimezoneProxy));
   });
 
   it("zone info", () => {

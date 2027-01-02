@@ -3,10 +3,12 @@
   "compilerOptions": {
     "types": ["node"],
     "composite": true,
+    "module": "Node20",
+    "allowArbitraryExtensions": true,
     "outDir": "dist",
     "rootDir": "lib"
   },
-  "include": ["lib"],
+  "include": ["lib", "default.vite.d.json.ts"],
   "references": [
     {
       "path": "../activesupport"

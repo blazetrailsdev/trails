@@ -22,7 +22,7 @@ import {
 import { plan, portOrder, readPlan } from "../lib/plan.js";
 import { Resolver, type LevelUses, type RailsManifest } from "../lib/readiness.js";
 import { buildReport, type LevelReport, type Report } from "../lib/report.js";
-import { loadActiveSupport } from "../lib/sibling.js";
+import { loadActiveSupport } from "../lib/optional-peers.js";
 import { raiseFloors } from "../lib/write-floors.js";
 
 const PACKAGE = path.join(import.meta.dirname, "..");

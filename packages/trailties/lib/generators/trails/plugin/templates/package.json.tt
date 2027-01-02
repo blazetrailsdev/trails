@@ -58,10 +58,10 @@
 <% } -%>
     "typescript": "6.0.3",
 <% if (!this.skipAssetPipeline()) { -%>
-    "vite": "^8.4.6",
+    "vite": "^8.0.0",
 <% } -%>
 <% if (this.usingViteAssets()) { -%>
-    "vite-plugin-ruby": "^5.2.6",
+    "vite-plugin-ruby": "^5.2.5",
 <% } -%>
     "vitest": "^5.0.0"
   }
