@@ -428,8 +428,12 @@ function valuesRead(
     nodes.flatMap((n) => valuesIn(n, link, seen));
   const opened = (items: readonly ts.Node[]): ts.Node[] =>
     items.flatMap((item) => (isSpread(item) ? itemsIn([item]) : through([item])));
-  const listed = (list: ts.Node, items: ts.Node[]): ts.Node[] =>
-    isOfClasses(listType(list, link), link) ? items.filter((item) => !isUnread(item, link)) : items;
+  const listed = (list: ts.Node, items: ts.Node[]): ts.Node[] => {
+    const type = listType(list, link);
+    const read = items.filter((item) => !isUnread(item, link));
+    if (read.length === items.length || !isOfClasses(type, link)) return items;
+    return [...typesIn(itemType(type, link), link), ...read];
+  };
   const itemsIn = (holders: readonly ts.Node[], at?: number): ts.Node[] =>
     holders.flatMap((held): ts.Node[] => {
       if (ts.isTypeReferenceNode(held)) return itemOf(held, link);
@@ -853,7 +857,7 @@ function fieldsNamed(
 function typesIn(type: ts.Node | undefined, link: Link): ts.TypeReferenceNode[] {
   const references = type ? nodesIn(type).filter(ts.isTypeReferenceNode) : [];
   return references.flatMap((reference) => {
-    const own = resolvedType(reference, link);
+    const own = reference.typeArguments ? undefined : resolvedType(reference, link);
     const isAlias = own && own !== reference && ts.isTypeReferenceNode(own);
     return isAlias ? nodesIn(own).filter(ts.isTypeReferenceNode) : [reference];
   });
@@ -1541,9 +1545,25 @@ function listType(list: ts.Node, link: Link): ts.Node | undefined {
   const at = wrapping(list);
   const { parent } = at;
   const { type } = parent as Partial<ts.VariableDeclaration>;
-  const isAssigned = ts.isBinaryExpression(parent) && parent.right === at;
-  const target = isAssigned ? typeHeld(link)(parent.left) : undefined;
-  return type ? resolvedType(type, link) : (target ?? typeHeld(link)(at));
+  return type ? resolvedType(type, link) : (typeAround(at, link) ?? typeHeld(link)(at));
+}
+
+function typeAround(at: ts.Node, link: Link): ts.Node | undefined {
+  const { parent } = at;
+  if (ts.isBinaryExpression(parent))
+    return parent.right === at ? typeHeld(link)(parent.left) : undefined;
+  if (parent.kind === ts.SyntaxKind.PropertyAssignment)
+    return memberType(listType(parent.parent, link), lastName(parent), link);
+  if (ts.isArrayLiteralExpression(parent)) {
+    const index = [...parent.elements].indexOf(at as ts.Expression);
+    return itemType(listType(parent, link), link, index);
+  }
+  const callee = ts.isCallExpression(parent) ? unwrapped(parent.expression) : undefined;
+  if (!ts.isCallExpression(parent) || !callee || !isAccess(callee)) return undefined;
+  const name = accessName(callee) ?? "";
+  const first = name === "set" ? 1 : name === "splice" ? 2 : 0;
+  const isItem = ADDS_ITEM.includes(name) && [...parent.arguments].indexOf(at as never) >= first;
+  return isItem ? itemType(typeHeld(link)(callee.expression), link) : undefined;
 }
 
 function isOfClasses(
@@ -1638,10 +1658,12 @@ function typeOfValue(node: ts.Node, link: Link): ts.Node | undefined {
       const loop = looped && unwrapped(looped);
       const isCall = loop !== undefined && ts.isCallExpression(loop);
       const callee = isCall ? unwrapped(loop.expression) : undefined;
-      const listed = callee && isAccess(callee) && accessName(callee) === "entries";
-      const entries = listed ? held(callee.expression) : looped && held(looped);
+      const isNamed = callee && isAccess(callee) && accessName(callee) === "entries";
+      const listed = isNamed ? held(callee.expression) : undefined;
+      const entries = isCollectionType(listed) ? listed : looped && held(looped);
       const isMap = /^(new\s+)?(Readonly)?Map\b/.test(entries?.getText() ?? "");
-      if (listed || (isMap && !isCall)) return at === 1 ? itemType(entries, link) : undefined;
+      if (isCollectionType(listed) || (isMap && !isCall))
+        return at === 1 ? itemType(entries, link) : undefined;
       return itemType(declared(pattern.parent), link, at);
     }
     const { type, initializer } = declaration as Partial<ts.VariableDeclaration>;

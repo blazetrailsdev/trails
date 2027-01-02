@@ -631,6 +631,53 @@ describe("virtualize — deltas", () => {
     expect(body("Novel")).toMatch(/get author\(\): Novelist \| import/);
   });
 
+  test.each([
+    ["a has_one", 'this.hasOne("author");', "Author | null"],
+    [
+      "a nullable foreign key",
+      'this.belongsTo("author", { foreignKey: "ghost_id" });',
+      "Author | null",
+    ],
+    ["another class", 'this.belongsTo("author", { className: "Novelist" });', "Novelist"],
+    ["an unread foreign key", 'this.belongsTo("author", { foreignKey: KEY });', "Author"],
+  ])("a superclass's required belongsTo redefined as %s", (_, body, read) => {
+    const src =
+      'class Zine extends Base { static { this.belongsTo("author"); } }\n' +
+      `class SubZine extends Zine { static { ${body} } }\n`;
+    const { text } = virtualize(src, "zine.ts", {
+      isModelClass: () => true,
+      globalSuperNameOf: new Map([["Novelist", "Author"]]),
+      schemaColumnsByTable: {
+        zines: {
+          author_id: { type: "integer", null: false },
+          ghost_id: { type: "integer", null: true },
+        },
+      },
+    });
+    const sub = text.slice(text.indexOf("class SubZine"));
+    expect(sub).toContain(`get author(): ${read} | import("@blazetrails/activerecord").Assoc`);
+  });
+
+  test("a superclass's belongsTo is typed by a prefixed table", () => {
+    const file = "/app/models/lib/book.ts";
+    const src =
+      "abstract class ApplicationRecord extends Base {\n" +
+      '  static { this.abstractClass = true; this.belongsTo("author"); }\n}\n' +
+      "class Book extends ApplicationRecord {}\n" +
+      'class Novel extends Book { static { this.belongsTo("author", { className: "Novelist" }); } }\n';
+    const render = (tableNamePrefixes?: Record<string, string>): string =>
+      virtualize(src, file, {
+        isModelClass: () => true,
+        globalSuperNameOf: new Map([["Novelist", "Author"]]),
+        tableNamePrefixes,
+        schemaColumnsByTable: { lib_books: { author_id: { type: "integer", null: false } } },
+      }).text;
+    const prefixed = render({ [file]: "lib_" });
+    expect(prefixed).toMatch(/get author\(\): NonNullable<Exclude<InstanceType<typeof Application/);
+    expect(prefixed).toMatch(/get author\(\): Novelist \| import/);
+    expect(render()).not.toMatch(/get author\(\): (NonNullable|Novelist \| import)/);
+  });
+
   test("a member the subclass generates is declared once beside a superclass's belongsTo", () => {
     const src =
       'class ApplicationRecord extends Base { static { this.belongsTo("author"); } }\n' +

@@ -175,8 +175,8 @@ export function synthesizeDeclares(
       isKnownTarget,
       (name) => createTimeZoneConversionAttribute(name, info, opts),
       (call) =>
-        inheritedBelongsTo.required.has(call.name) ||
-        isRequiredForeignKey(info, call, opts.schemaColumnsByTable),
+        isRequiredForeignKey(info, call, opts.schemaColumnsByTable) ||
+        staysRequired(info, call, inheritedBelongsTo, opts.schemaColumnsByTable),
       added.get(call),
     ),
   }));
@@ -870,18 +870,34 @@ function notLoaded(read: string, load: string, model: string, member: string): s
 interface InheritedBelongsTo {
   calls: ReadonlyMap<string, AssociationCall>;
   required: ReadonlySet<string>;
+  superclasses: readonly TableClass[];
 }
 
 function readInheritedBelongsTo(opts: SynthesizeOptions): InheritedBelongsTo {
   const calls = new Map<string, AssociationCall>();
   const required = new Set<string>();
-  for (const klass of [...(opts.inheritedDeclarations?.associating ?? [])].reverse()) {
+  const superclasses = (opts.inheritedDeclarations?.associating ?? []).map((klass) => ({
+    ...klass,
+    tableNamePrefix: opts.tableNamePrefixes?.[klass.fileName],
+  }));
+  for (const klass of [...superclasses].reverse()) {
     for (const call of klass.calls) calls.set(call.name, call);
-    const named = { ...klass, tableNamePrefix: opts.tableNamePrefixes?.[klass.fileName] };
     for (const call of calls.values())
-      if (isRequiredForeignKey(named, call, opts.schemaColumnsByTable)) required.add(call.name);
+      if (isRequiredForeignKey(klass, call, opts.schemaColumnsByTable)) required.add(call.name);
   }
-  return { calls, required };
+  return { calls, required, superclasses };
+}
+
+function staysRequired(
+  info: ClassInfo,
+  call: AssociationCall,
+  { required, superclasses }: InheritedBelongsTo,
+  schema: SynthesizeOptions["schemaColumnsByTable"],
+): boolean {
+  if (call.kind !== "belongsTo" || !required.has(call.name)) return false;
+  const table = [info, ...superclasses].find((klass) => schema?.[tableNameFor(klass)]);
+  const column = table && foreignKeyColumn(table, call, schema);
+  return column === undefined || column.null === false;
 }
 
 function renderInheritedBelongsTo(
@@ -907,12 +923,19 @@ function isRequiredForeignKey(
   schema?: SynthesizeOptions["schemaColumnsByTable"],
 ): boolean {
   if (call.kind !== "belongsTo" || call.options["polymorphic"] === "true" || !schema) return false;
+  return foreignKeyColumn(info, call, schema)?.null === false;
+}
+
+function foreignKeyColumn(
+  info: TableClass,
+  call: AssociationCall,
+  schema?: SynthesizeOptions["schemaColumnsByTable"],
+): Exclude<SchemaColumnValue, string> | undefined {
   const explicit = call.options["foreignKey"];
   const fk =
     explicit === undefined ? `${underscore(call.name)}_id` : /^["'`](.*)["'`]$/.exec(explicit)?.[1];
-  if (fk === undefined) return false;
-  const value = schema[tableNameFor(info)]?.[fk];
-  return value !== undefined && typeof value !== "string" && value.null === false;
+  const value = fk === undefined ? undefined : schema?.[tableNameFor(info)]?.[fk];
+  return typeof value === "string" ? undefined : value;
 }
 
 function accessorLine(name: string, readerType: string, writerType: string): RenderedLine {

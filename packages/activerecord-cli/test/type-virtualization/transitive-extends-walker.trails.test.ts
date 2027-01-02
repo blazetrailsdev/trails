@@ -1061,7 +1061,13 @@ interface I { f(k: any): void } function g(): I { if (a) return make(); return n
 class K { model(k: any) { k.x = []; } } class H { w: Map<any, any> = new Map(); } const { w } = a ? new H() : make(); w.fill(new K(), Post);
 class K { model(k: any) { k.x = []; } } class H { w: Map<any, any> = new Map(); } (a ? new H() : make()).w.fill(new K(), Post);
 class K { model(k: any) { k.x = []; } } const w: Map<string, Map<any, any>> = new Map(); for (const [m] of w.entries()) (m as any).fill(new K(), Post);
-class K { model(k: any) { k.x = []; } } async function g(): Promise<any> { return make(); } (await g()).fill(new K(), Post);`;
+class K { model(k: any) { k.x = []; } } async function g(): Promise<any> { return make(); } (await g()).fill(new K(), Post);
+class K { model(k: any) { k.x = []; } } class R { entries(): [string, App][] { return make(); } } const r = new R(); for (const [, m] of r.entries()) m.fill(new K(), Post);
+type Lazy<T> = T | null; const s: Lazy<App> = make(); s!.f(Post);
+const m: Map<string, App[]> = new Map(); m.set("a", [make()]); m.get("a")![0].f(Post);
+const m: Map<string, Logs[]> = new Map(); m.set("a", [new S() as any]); m.get("a")![0].f(Post);
+const o: { all: App[] } = { all: [] }; o.all.push(make()); o.all[0].f(Post);
+const m = new Map<any, Logs[]>(); m.set([make()], []); for (const [l] of m) l[0].f(Post);`;
     test.each(linkedForms.split(/ ## |\n/))("%s in a linked file writes to one model", (write) => {
       expectOnlyPost(linkedApp(write, ""));
     });
@@ -1449,6 +1455,34 @@ interface Runs { f(k?: any): void }\nconst r = new R();\n`;
       [
         "an instance passed to an interface",
         `interface I { f(k: any): void } function go(s: I) { s.f(Post); } go(new Logs());`,
+      ],
+      [
+        "a method named entries",
+        `class K { model(k: any) { k.x = []; } } class R { entries(): [string, Map<any, any>][] { return make(); } } const r = new R(); for (const [, m] of r.entries()) m.set(new K(), Post);`,
+      ],
+      [
+        "the first of a method named entries",
+        `class K { model(k: any) { k.x = []; } } class R { entries(): [Map<any, any>, string][] { return make(); } } const r = new R(); for (const [m] of r.entries()) m.set(new K(), Post);`,
+      ],
+      [
+        "a generic alias of a class",
+        `type Lazy<T> = T | null; const s: Lazy<Logs> = make(); s!.f(Post);`,
+      ],
+      [
+        "an unread item of a list in a typed Map",
+        `const m: Map<string, Logs[]> = new Map(); m.set("a", [make()]); m.get("a")![0].f(Post);`,
+      ],
+      [
+        "an unread item of a list in a typed object",
+        `const o: { all: Logs[] } = { all: [] }; o.all.push(make()); o.all[0].f(Post);`,
+      ],
+      [
+        "an unread item of a list in a typed list",
+        `const l: Logs[][] = [[]]; l[0].push(make()); l[0][0].f(Post);`,
+      ],
+      [
+        "an interface's list an unread call takes",
+        `interface I { f(k: any): void } const l: I[] = [new Logs()]; wire(l); l[0].f(Post);`,
       ],
       ["a static field a third file reads", `Fills.add(Post.x);`, `Fills.get().join();`],
     ])("%s in a linked file that only reads changes no column", (_, write, third = "") => {
