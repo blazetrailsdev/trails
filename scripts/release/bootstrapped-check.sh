@@ -6,9 +6,12 @@ ATTEMPTS=${ATTEMPTS:-21}
 
 ask() {
   local answer status
-  answer=$(curl -sS -w '\n%{http_code}' -H "Cache-Control: no-cache" \
-    "https://registry.npmjs.org/${1/\//%2f}/$2?t=$(date +%s%N)") || true
+  for _ in 1 2 3; do
+    answer=$(curl -sS --max-time 10 -w '\n%{http_code}' -H "Cache-Control: no-cache" \
+      "https://registry.npmjs.org/${1/\//%2f}/$2?t=$(date +%s%N)") && break
+  done
   status=${answer##*$'\n'}
+  status=${status#000}
   case "$status" in
     200) jq -r .version <<<"${answer%$'\n'*}" ;;
     404) ;;

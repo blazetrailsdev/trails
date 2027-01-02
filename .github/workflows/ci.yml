@@ -269,12 +269,19 @@ jobs:
       - if: ${{ github.event_name == 'pull_request' && fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck }}
         id: types
         run: pnpm parity:types:unknown:ci --types-changed "$GITHUB_OUTPUT"
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.types.outputs.packages != '' && fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps['examples-on-types'] }}
+        id: loaded
+        env:
+          PACKAGES: ${{ steps.types.outputs.packages }}
+        run: |
+          read -ra packages <<< "$PACKAGES"
+          pnpm exec tsx scripts/guides-typecheck/loaded-packages.ts "${packages[@]}" >> "$GITHUB_OUTPUT"
       # RFC 0192: boot-graph per-package loaded/shipped table on the
       # serverless-lambda example; fails on a ruby-compat rise or a stale scc-map.
       - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck
         run: pnpm tsx scripts/boot-graph/measure.mts
       - name: Examples type check
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && (fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.examples || (fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps['examples-on-types'] && steps.types.outputs.changed == 'true')) }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && (fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.examples || (fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps['examples-on-types'] && steps.loaded.outputs.changed == 'true')) }}
         run: pnpm examples:typecheck
       - name: The playground lists every package its apps import
         if: ${{ !cancelled() && steps.build.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.examples }}
@@ -3557,17 +3564,45 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       actions: read
+      checks: read
       contents: write
       issues: write
     steps:
       - name: Fail if any required job failed, was cancelled, or unexpectedly skipped
+        id: verdict
         env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT: ${{ github.event_name == 'pull_request' && needs.changes.outputs.draft == 'true' && !contains(needs.changes.outputs.labels, '"run-full-ci"') && needs.changes.outputs.release != 'true' }}
           NEEDS_JSON: ${{ toJSON(needs) }}
           PLAN_LANES: ${{ needs.plan.outputs.lanes }}
           DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
         run: |
           set -euo pipefail
           echo "$NEEDS_JSON"
+          # Why a job was cancelled is in its annotations: GitHub gives a job past
+          # its time limit the same `cancelled` result as one whose run was
+          # cancelled. An answer that cannot be read counts as a time limit.
+          failed=$(jq '[.[] | select(.result == "failure")] | length' <<<"$NEEDS_JSON")
+          cancelled=$(jq '[.[] | select(.result == "cancelled")] | length' <<<"$NEEDS_JSON")
+          timed_out="" run_cancelled="" superseded=""
+          if [ "$cancelled" -gt 0 ] && { [ "$DRAFT" = "true" ] || [ "$GITHUB_EVENT_NAME" = "schedule" ]; }; then
+            run="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
+            jobs=$(gh api --paginate "$run/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "cancelled") | .id') || timed_out=true
+            for job in $jobs; do
+              why=$(gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" --jq '.[].message') || { timed_out=true; continue; }
+              case "$why" in
+                *"exceeded the maximum execution time"*) timed_out=true ;;
+                *"higher priority waiting request"*) run_cancelled=true superseded=true ;;
+                *) run_cancelled=true ;;
+              esac
+            done
+          fi
+          echo "run_cancelled=$run_cancelled" >> "$GITHUB_OUTPUT"
+          # Only `CI (draft)`, which branch protection does not accept, may pass here.
+          if [ "$DRAFT" = "true" ] && [ "$failed" -eq 0 ] && [ -n "$superseded" ] && [ -z "$timed_out" ]; then
+            echo "A newer run of this PR cancelled this one; its result is the one that counts."
+            exit 0
+          fi
           # Hard failures: failure or cancelled.
           bad=$(echo "$NEEDS_JSON" | jq -r 'to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | .key')
           if [ -n "$bad" ]; then
@@ -3606,14 +3641,24 @@ jobs:
       # Informational only — never fails the run. Captures peer-job
       # durations from the same workflow run; CI's own duration is excluded
       # because it isn't final at the time of this query.
-      - name: Open an issue for a red nightly
-        if: ${{ failure() && github.event.schedule == '0 7 * * *' }}
+      - name: Open, comment on or close the nightly's issue
+        if: ${{ always() && github.event.schedule == '0 7 * * *' && steps.verdict.outputs.run_cancelled != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh issue create -R "$GITHUB_REPOSITORY"
-          --title "Nightly CI failed"
-          --body "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          TITLE: Nightly CI failed
+          STATUS: ${{ job.status }}
+        run: |
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$TITLE\" in:title" --json number,title -q '.[] | select(.title == env.TITLE) | .number')
+          if [ "$STATUS" = "success" ]; then
+            for issue in $open; do
+              gh issue close "$issue" -R "$GITHUB_REPOSITORY" --comment "Green again: $url"
+            done
+          elif [ -n "$open" ]; then
+            gh issue comment "${open%%$'\n'*}" -R "$GITHUB_REPOSITORY" --body "$url"
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" --body "$url"
+          fi
       - name: Job timing report
         if: ${{ always() }}
         continue-on-error: true

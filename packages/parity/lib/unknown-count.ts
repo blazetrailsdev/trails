@@ -27,10 +27,10 @@
  * no key to name has `@openOptions <parameter> PERMANENT` in the JSDoc of its
  * method, or `@openOptions <parameter> CONVERGEABLE <story-id>`.
  *
- * `--types-changed <file>` appends `changed=true` to the file when the public
+ * `--types-changed <file>` appends `packages=<names>` to the file when the public
  * types of a package differ from the base ref's ({@link changedTypes}). CI runs
- * the examples type check on it, so a package PR that breaks an example fails
- * before it merges.
+ * the examples type check when a program in it loads one of them, so a package PR
+ * that breaks an example fails before it merges.
  *
  * `--list` prints the count per package, highest share first, and gates nothing.
  *
@@ -937,8 +937,9 @@ export async function main(argv: readonly string[] = [], cwd = ROOT_DIR): Promis
   if (typesChanged >= 0) {
     const output = argv[typesChanged + 1];
     if (output === undefined) throw new Error("usage: --types-changed <file>");
-    if (changedTypes(publishedAtBase, published).length > 0)
-      await fs.appendFile(output, "changed=true\n");
+    const changed = changedTypes(publishedAtBase, published).map((file) => file.split(path.sep)[1]);
+    if (changed.length > 0)
+      await fs.appendFile(output, `packages=${[...new Set(changed)].join(" ")}\n`);
   }
   const renamed = await renamedFrom(ref, cwd);
   const never = neverCallbackExceedances(base, current, renamed);

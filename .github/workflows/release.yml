@@ -192,7 +192,7 @@ jobs:
           publish_one() {
             local f=$1 spec
             spec="$(tar -xzOf "$f" package/package.json | jq -r '"\(.name)@\(.version)"')"
-            if [ "$(npm view "$spec" version 2>/dev/null)" = "${spec##*@}" ]; then
+            if [ "$(npm view "$spec" version --fetch-timeout=10000 --fetch-retries=2 2>/dev/null)" = "${spec##*@}" ]; then
               echo "$spec is already published"
             elif npm publish "$f" --ignore-scripts --provenance --access public --tag "$tag" >"$f.log" 2>&1; then
               echo "published $spec"
@@ -250,16 +250,19 @@ jobs:
           failed=0
           for f in *.tgz; do
             name="$(tar -xzOf "$f" package/package.json | jq -r .name)"
+            alpha=""
             for _ in $(seq 1 30); do
-              alpha="$(npm view "$name" dist-tags.alpha 2>/dev/null || true)"
+              # Under the job's 20 minutes, so a stall ends in the error below.
+              [ "$SECONDS" -lt 900 ] || break
+              alpha="$(npm view "$name" dist-tags.alpha --fetch-timeout=10000 --fetch-retries=0 2>/dev/null || true)"
               [ "$alpha" = "$version" ] && break
               sleep 10
             done
             if [ "$alpha" != "$version" ]; then
-              echo "::error::$name: alpha is ${alpha:-unset}, not $version, so latest was not moved"
+              echo "::error::$name: alpha is ${alpha:-unset} after ${SECONDS}s, not $version, so latest was not moved"
               exit 1
             fi
-            npm dist-tag add "$name@$version" latest || { echo "::error::$name: latest was not moved"; failed=1; }
+            npm dist-tag add "$name@$version" latest --fetch-timeout=10000 --fetch-retries=2 || { echo "::error::$name: latest was not moved"; failed=1; }
           done
           [ "$failed" = 0 ] || echo "::error::See docs/releasing.md, Dist-tags: each Trusted Publisher needs 'Allow npm dist-tag'."
           exit "$failed"

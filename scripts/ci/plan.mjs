@@ -72,13 +72,14 @@ export const TSE_COMPILER_RE = /^packages\/tse-compiler\//;
 export const UNIT_TESTS_RE =
   /^(\.github\/(dependabot|workflows\/(pages|upstream-drift))\.yml$|packages\/|examples\/[^/]+\/packages\/|scripts\/|parity\/|parity\.config\.ts$|eslint\/|eslint\.config\.mjs$|vendor\/((sources\.ts|sources\.lock\.json|sources\.test\.ts)$|[^/]+\/bump-ledger\/))/;
 /**
- * A PR's own example, guide and playground paths, and browser-runtime, which is
- * private and publishes its source, so it has no declarations to compare; the
- * nightly adds their package dependencies. A PR that changes a package's public types runs the step too: the
+ * A PR's own example, guide and playground paths; browser-runtime, which is
+ * private and publishes its source, so it has no declarations to compare; and
+ * the source of the compilers, which changes what an app's own files compile to
+ * and no declaration. The nightly adds their package dependencies. A PR that changes a package's public types runs the step too: the
  * `examples-on-types` step gate, with what `parity:types:unknown:ci` finds.
  */
 export const EXAMPLES_RE =
-  /^(examples\/|scripts\/(guides-typecheck\/|examples-typecheck\.sh$)|packages\/(website\/(docs\/guides|playground)|browser-runtime)\/)/;
+  /^(examples\/|scripts\/(guides-typecheck\/|examples-typecheck\.sh$)|packages\/(website\/(docs\/guides|playground)|browser-runtime|(trails-tsc|tsc-core|tse-compiler)\/(lib|bin)|activerecord-cli\/lib\/(type-virtualization|tsc-wrapper))\/)/;
 export const EXAMPLES_DEPS_RE =
   /^((packages|examples|scripts\/guides-typecheck)\/|scripts\/examples-typecheck\.sh$)/;
 export const WEBSITE_RE = /^(packages\/website\/|examples\/homepage\/)/;
@@ -640,7 +641,7 @@ export const LANES = {
         c.ar &&
         (weekly(c) ||
           (c.pr && (c.is("mysql2_affected") || c.label("run-mysql-prepared") || c.release)))),
-    shards: () => FULL,
+    shards: () => [1, 2, 3, 4],
   },
   "mysql-tests": {
     gate: "activerecord_affected",
