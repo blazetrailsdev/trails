@@ -1,8 +1,9 @@
+import { Rollback } from "@blazetrails/activerecord";
 import { Devise } from "@blazetrails/devise";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { everythingProviders } from "../../config/everything-providers.ts";
 import { ApplicationRecord } from "./application-record.ts";
-import type { Identity } from "./identity.ts";
+import { Identity } from "./identity.ts";
 import type { Login } from "./pending-login.ts";
 
 const EACH_KIND = "aA1-";
@@ -70,6 +71,21 @@ export class Everything extends ApplicationRecord {
     return everything;
   }
 
+  /**
+   * Saves a new account for this login, in place of one it left that nobody could confirm. The caller reads
+   * the result's `errors` if it is not saved.
+   */
+  static async signUp(login: Login): Promise<Everything> {
+    const { provider, uid } = login;
+    const everything = this.fromLogin(login);
+    await this.transaction(async () => {
+      const earlier = await (await Identity.findBy({ provider, uid }))?.everything;
+      if (earlier?.isNeverUsed()) await earlier.destroyBang();
+      if (!(await everything.save())) throw new Rollback();
+    });
+    return everything;
+  }
+
   /** Magic links make this false for every account, which switches the password rules off. */
   isPasswordRequired(): boolean {
     return (
@@ -108,8 +124,14 @@ export class Everything extends ApplicationRecord {
     return this.has_generated_password && !this.isConfirmed();
   }
 
-  noteChosenPassword(): void {
+  /**
+   * Whoever resets the password of an unconfirmed account has read its mail. The login that made the account
+   * never proved that, and may be somebody else's, so it is unlinked. Accepting an invitation confirms the
+   * account in the same save, hence the saved value.
+   */
+  async noteChosenPassword(): Promise<void> {
     this.has_generated_password = false;
+    if (this.attributeInDatabase("confirmed_at") == null) await this.identities.destroyAll();
   }
 
   /** The form for a new password asks for the current one, which nobody knows if it was generated. */
@@ -120,10 +142,17 @@ export class Everything extends ApplicationRecord {
     );
   }
 
-  /** Whether the account could still sign in with this login gone. */
-  async hasAnotherWayIn({ id }: Identity): Promise<boolean> {
-    if (!this.has_generated_password || (await this.passkeys.isAny())) return true;
+  /** Whether the account could still sign in with this login, or this passkey, gone. */
+  async hasAnotherWayIn({
+    identityId = 0,
+    passkeyId = 0,
+  }: {
+    identityId?: number;
+    passkeyId?: number;
+  }): Promise<boolean> {
+    if (!this.has_generated_password) return true;
+    if (await this.passkeys.where().not({ id: passkeyId }).isAny()) return true;
     const provider = Everything.omniauthProviders;
-    return await this.identities.where({ provider }).where().not({ id }).isAny();
+    return await this.identities.where({ provider }).where().not({ id: identityId }).isAny();
   }
 }

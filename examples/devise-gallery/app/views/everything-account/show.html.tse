@@ -22,7 +22,7 @@
       <strong>A new account's email is confirmed only if the provider says that it checked it.</strong>
       GitHub and GitLab can say so. Facebook and the Developer form do not, so you get a message with a link.
     </li>
-    <li><strong>The last way in cannot be unlinked.</strong></li>
+    <li><strong>The last way in cannot be removed</strong>, be it a login or a passkey.</li>
   </ul>
 <% }); %>
 
@@ -116,6 +116,7 @@
     <li><%= linkToSource("app/models/pending-login.ts") %></li>
     <li><%= linkToSource("app/controllers/everythings/omniauth-callbacks-controller.ts") %></li>
     <li><%= linkToSource("app/controllers/everythings/identities-controller.ts") %></li>
+    <li><%= linkToSource("app/controllers/everythings/passkeys-controller.ts") %></li>
     <li><%= linkToSource("app/controllers/everythings/provider-sign-ups-controller.ts") %></li>
     <li><%= linkToSource("app/controllers/everythings/password-messages-controller.ts") %></li>
     <li><%= linkToSource("config/initializers/omniauth.ts") %></li>

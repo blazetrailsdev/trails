@@ -31,15 +31,18 @@ const NAMES = { github: "GitHub", gitlab: "GitLab", facebook: "Facebook" };
 type Provider = keyof typeof NAMES;
 const PROVIDERS = Object.keys(NAMES) as Provider[];
 
-/** What each strategy makes of its provider's answer. Facebook's leaves out what is missing. */
+/**
+ * What each strategy makes of its provider's answer. GitHub's has no email unless it is verified, and
+ * Facebook's leaves out what is missing.
+ */
 const ANSWERS: Record<Provider, (email: string | null, isVerified: boolean) => object> = {
-  github: (email, verified) => ({
-    info: { nickname: "ada", name: "Ada", email },
+  github: (email, isVerified) => ({
+    info: { nickname: "ada", name: "Ada", email: isVerified ? email : null },
     extra: {
       rawInfo: { id: 1234, login: "ada" },
       allEmails: [
         { email: "other@example.com", primary: false, verified: true },
-        ...(email == null ? [] : [{ email, primary: true, verified }]),
+        ...(email == null ? [] : [{ email, primary: true, verified: isVerified }]),
       ],
     },
   }),
@@ -207,6 +210,11 @@ describe("IdentitiesTest", () => {
 
       await ada.destroyBang();
       await clearMessages();
+      if (provider === "github") {
+        await answer(provider, ADA, { isVerified: false });
+        expect(t.response.location).toBe(ASK_EMAIL);
+        return;
+      }
       await answer(provider, ADA, { isVerified: false });
       expect(await page.flash("notice")).toContain("A message with a confirmation link");
       await answer(provider, ADA, { isVerified: false });
@@ -271,6 +279,54 @@ describe("IdentitiesTest", () => {
       expect(await signedIn()).toEqual([`everything: ${ADA}`]);
     });
 
+    it("replaces an account nobody confirmed once the provider sends another email", async () => {
+      await answer(provider, null);
+      await t.post("/everythings/provider-sign-up", { params: { email: "adda@example.com" } });
+      await answer(provider, EMAIL);
+      expect(await page.flash("alert")).toContain("an account has this email already");
+      expect(await Everything.isExists({ email: "adda@example.com" })).toBe(true);
+
+      await answer(provider, ADA);
+      expect(await Everything.isExists({ email: "adda@example.com" })).toBe(false);
+      const ada = await Everything.findByBang({ email: ADA });
+      expect(ada.isConfirmed()).toBe(provider !== "facebook");
+      expect(await identities()).toEqual([SEEDED, `${provider} ${UID}`]);
+    });
+
+    it("confirms an account once the provider has checked its email", async () => {
+      await answer(provider, null);
+      await t.post("/everythings/provider-sign-up", { params: { email: ADA } });
+      await answer(provider, ADA);
+      const isChecked = provider !== "facebook";
+      expect(await signedIn()).toEqual(isChecked ? [`everything: ${ADA}`] : []);
+      expect(await Everything.count()).toBe(2);
+    });
+
+    it("unlinks the login of whoever typed the email when its owner resets the password", async () => {
+      await answer(provider, null);
+      await t.post("/everythings/provider-sign-up", { params: { email: ADA } });
+      const token = await (
+        await Everything.findByBang({ email: ADA })
+      ).sendResetPasswordInstructions();
+      await t.put("/everythings/password", {
+        params: {
+          everything: {
+            reset_password_token: token,
+            password: PASSWORD,
+            passwordConfirmation: PASSWORD,
+          },
+        },
+      });
+      expect(await identities()).toEqual([SEEDED]);
+      await (await Everything.findByBang({ email: ADA })).confirm();
+
+      await answer(provider, null);
+      expect(t.response.location).toBe(ASK_EMAIL);
+      expect(await signedIn()).toEqual([]);
+      await signIn(PASSWORD, ADA);
+      expect(await signedIn()).toEqual([`everything: ${ADA}`]);
+    });
+
     it("refuses an answer with no ID", async () => {
       await answer(provider, ADA, { uid: null });
       expect(await page.flash("alert")).toBe(failure("your provider sent no ID"));
@@ -295,6 +351,21 @@ describe("IdentitiesTest", () => {
       await unlink(login.id);
       expect(await page.flash("notice")).toContain("no longer signs in");
       expect(await ada.identities.where({ provider }).isExists()).toBe(false);
+
+      await ada.identities.destroyAll();
+      const keys = ["a", "b"].map((external_id) => ({
+        ...{ external_id, public_key: "x", sign_count: 0, name: "Key" },
+      }));
+      const [first, last] = [
+        await ada.passkeys.createBang(keys[0]),
+        await ada.passkeys.createBang(keys[1]),
+      ];
+      const removePasskey = (id: unknown) => t.delete(`/everythings/passkeys/${id}`);
+      await removePasskey(first.id);
+      expect(await ada.passkeys.count()).toBe(1);
+      await removePasskey(last.id);
+      expect(await page.flash("alert")).toContain("the only way in");
+      expect(await ada.passkeys.count()).toBe(1);
 
       const other = await Identity.findByBang({ uid: EMAIL });
       await unlink(other.id);

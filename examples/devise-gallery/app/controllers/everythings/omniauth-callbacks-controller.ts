@@ -74,15 +74,18 @@ export class OmniauthCallbacksController extends DeviseOmniauthCallbacksControll
     const identity = await Identity.findBy({ provider, uid });
     if (account != null) return await this.link(login, account, identity);
     const linked = await identity?.everything;
-    if (email === "" && (linked == null || linked.isNeverUsed())) {
+    const isReplaceable = linked?.isNeverUsed() && (isEmailVerified || email !== linked.email);
+    if (linked != null && !isReplaceable) return await this.signInWith(linked);
+
+    if (email === "") {
       await PendingLogin.save(this.session, login, null);
       return void (await this.redirectTo(this.newEverythingsProviderSignUpPath()));
     }
-    if (linked != null) return await this.signInWith(linked);
-    if (await Everything.isExists({ email })) return await this.refuse("email_taken");
+    const owner = await Everything.findBy({ email });
+    if (owner != null && owner.id !== linked?.id) return await this.refuse("email_taken");
 
-    const everything = Everything.fromLogin(login);
-    if (!(await everything.save())) {
+    const everything = await Everything.signUp(login);
+    if (!everything.isPersisted()) {
       return await this.refuseBecause(everything.errors.fullMessages.join(", "));
     }
     if (isEmailVerified) return await this.signInWith(everything);

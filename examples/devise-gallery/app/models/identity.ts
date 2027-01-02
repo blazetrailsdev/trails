@@ -2,7 +2,7 @@ import { ApplicationRecord } from "./application-record.ts";
 
 /**
  * One login with a provider, linked to one everything account. Only `provider` and `uid` find it: the
- * email is the one the provider sent when it was linked, and is here to be shown.
+ * email is the one the provider sent when it was linked, or the one typed at sign-up, and is only shown.
  */
 export class Identity extends ApplicationRecord {
   static {

@@ -304,8 +304,8 @@ table, with a row for each, unique on the provider and its ID.
 | ---------------------------------- | ----------------------------------------- | ------------------------------------- |
 | Linked already                     | Signs in, whatever its email is now       | Refused, if it is another account's   |
 | New, with an email nobody here has | Gets a new account                        | Linked, once they give their password |
-| New, with the email of an account  | Refused: sign in to it first, then link   | The same: the email does not matter   |
-| New, with no email                 | Is asked for one, then gets a new account | The same                              |
+| New, with the email of an account  | Refused: sign in to it first, then link   | Linked, once they give their password |
+| New, with no email                 | Is asked for one, then gets a new account | Linked, once they give their password |
 
 - **Who checked the email.** A new account can sign in at once only if the provider says that it checked the
   address. Otherwise Devise sends a confirmation message first:
@@ -318,16 +318,19 @@ table, with a row for each, unique on the provider and its ID.
   | Developer | Nothing, as anybody can fill in the form                              |
   | Nobody    | The visitor typed the email here, since the provider did not send one |
 
-- **A mistyped email can be corrected.** Until the account is confirmed, the same login asks for the email again,
-  and the new account replaces the old one.
+- **A mistyped email can be corrected.** Until the account is confirmed, the same login replaces it: with the email
+  the provider sends now, if that differs or has been checked since, or with one that the visitor types again.
+- **Resetting the password of an unconfirmed account unlinks its logins.** Somebody could sign up with a login of
+  their own and your email. Your reset then shuts them out, as it does someone who signed up with a password.
+  Confirming such an account first lets them in, so its page lists the linked logins: unlink any that is not yours.
 - **A login waits in the session** for that password or email, for ten minutes. `PendingLogin` notes whose it is,
   so the next person to sign in on that browser cannot link it. A wrong password counts towards the lock.
 - **A new account has a password nobody knows**, which always passes `secureValidatable`, and
   `has_generated_password` says so. It never expires, as the form for a new one would ask for it.
   "Email me a link to set a password" sends Devise's message for a forgotten password, and signs out, because
   Devise opens that link only to a visitor.
-- **The last way in cannot be unlinked.** A password, a passkey and another linked login count as one, but not a
-  login whose provider is no longer set up.
+- **The last way in cannot be removed.** A password, a passkey and a linked login count as one, but not a login
+  whose provider is no longer set up. `Everythings::PasskeysController` holds the gem's "Remove" to the same rule.
 
 `config/initializers/omniauth.ts` sets up the providers. Developer needs no keys, and is not in production. Each of
 the others is loaded, and gets its button, only when both its keys are set where the server starts:

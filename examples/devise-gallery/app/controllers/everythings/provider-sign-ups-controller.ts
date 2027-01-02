@@ -1,6 +1,4 @@
-import { Rollback } from "@blazetrails/activerecord";
 import { Everything } from "../../models/everything.ts";
-import { Identity } from "../../models/identity.ts";
 import { PendingLogin, type Login } from "../../models/pending-login.ts";
 import { ApplicationController } from "../application-controller.ts";
 
@@ -21,19 +19,12 @@ export class ProviderSignUpsController extends ApplicationController {
     this.errors = [];
   }
 
-  /**
-   * Whoever typed the email has not proved that it is theirs, so the account waits for a confirmation. It
-   * replaces an account nobody could confirm, which an email with a mistake in it leaves behind.
-   */
+  /** Whoever typed the email has not proved that it is theirs, so the account waits for a confirmation. */
   async create(): Promise<void> {
-    const email = String(this.params.get("email") ?? "");
-    const { provider, uid } = this.login;
-    const everything = Everything.fromLogin({ provider, uid, email, isEmailVerified: false });
-    await Everything.transaction(async () => {
-      const earlier = await (await Identity.findBy({ provider, uid }))?.everything;
-      if (earlier?.isNeverUsed()) await earlier.destroyBang();
-      if (!(await everything.save())) throw new Rollback();
-    });
+    const email = String(this.params.get("email") ?? "")
+      .trim()
+      .toLowerCase();
+    const everything = await Everything.signUp({ ...this.login, email, isEmailVerified: false });
     if (everything.isPersisted()) {
       await PendingLogin.clear(this.session);
       const notice = "We sent you a message with a link. Follow it, and then sign in the same way.";

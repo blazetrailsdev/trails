@@ -48,6 +48,7 @@ Trails.application.routes().draw(function () {
     skip: "omniauthCallbacks",
     controllers: {
       omniauthCallbacks: "everythings/omniauth_callbacks",
+      passkeys: "everythings/passkeys",
       unlocks: "everythings/unlocks",
     },
   });

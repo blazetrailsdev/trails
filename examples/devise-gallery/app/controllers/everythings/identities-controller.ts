@@ -47,7 +47,7 @@ export class IdentitiesController extends EverythingAccountController {
     const account = (await this.currentEverything())!;
     const isRemoved = await account.withLock(async () => {
       const identity = await account.identities.find(this.params.get("id"));
-      if (!(await account.hasAnotherWayIn(identity))) return false;
+      if (!(await account.hasAnotherWayIn({ identityId: identity.id }))) return false;
       await identity.destroyBang();
       return true;
     });
