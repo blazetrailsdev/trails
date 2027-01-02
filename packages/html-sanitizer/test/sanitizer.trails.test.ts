@@ -156,4 +156,19 @@ describe("HTML::Concern", () => {
     new Subclass().sanitizeCss("color: red;");
     expect(calls).toEqual(["sanitize", "parseFragment", "scrub", "serialize", "sanitizeCss"]);
   });
+
+  test.each([HTML4.SafeListSanitizer, HTML5.SafeListSanitizer])(
+    "SafeList falls back to the class's list for a null option",
+    (klass: typeof HTML4.SafeListSanitizer) => {
+      const input = '<custom>a</custom><b id="x">c</b>';
+
+      expect(new klass().sanitize(input, { tags: null, attributes: null })).toBe("a<b>c</b>");
+      expect(
+        new klass().sanitize(input, {
+          tags: klass.allowedTags,
+          attributes: klass.allowedAttributes,
+        }),
+      ).toBe("a<b>c</b>");
+    },
+  );
 });

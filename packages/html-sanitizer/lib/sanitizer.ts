@@ -57,8 +57,8 @@ export class Sanitizer {
 }
 
 export interface SanitizeOptions {
-  tags?: Iterable<string>;
-  attributes?: Iterable<string>;
+  tags?: Iterable<string> | null;
+  attributes?: Iterable<string> | null;
   scrubber?: Scrubber;
 }
 
