@@ -992,8 +992,10 @@ export class ConnectionPool implements ReapablePool {
             const error = new RuntimeError(
               "withConnectionSync borrowed a busy connection; its block must not go async",
             );
-            value.catch((reason: Error) =>
-              ActiveSupport.errorReporter.report(reason, { handled: true }),
+            new Thread(() =>
+              value.catch((reason: Error) =>
+                ActiveSupport.errorReporter.report(reason, { handled: true }),
+              ),
             );
             throw error;
           }
@@ -1081,7 +1083,11 @@ export class ConnectionPool implements ReapablePool {
         const error = new RuntimeError(
           "Async :checkout callback on a synchronous connection lease",
         );
-        ran.catch((reason: Error) => ActiveSupport.errorReporter.report(reason, { handled: true }));
+        new Thread(() =>
+          ran.catch((reason: Error) =>
+            ActiveSupport.errorReporter.report(reason, { handled: true }),
+          ),
+        );
         throw error;
       }
       conn._queryCache ||= this.queryCache;

@@ -1,5 +1,7 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Hash, hashAref } from "@blazetrails/ruby-compat/hash";
-import { HashWithIndifferentAccess } from "@blazetrails/activesupport";
+import { ActiveSupport, HashWithIndifferentAccess } from "@blazetrails/activesupport";
+import { stderr } from "@blazetrails/ruby-compat/process-adapter";
 import { describe, it, expect, vi } from "vitest";
 import { include } from "@blazetrails/ruby-compat/include";
 import { rbModMethodDefined, rbObjIvarGet } from "@blazetrails/ruby-compat/object";
@@ -550,6 +552,40 @@ describe("ActionDispatch::Routing::RouteSet::CustomUrlHelper", () => {
 
     expect(() => view.polymorphicPath(new Leaf())).toThrow(/`resolve` block must answer/);
     expect(() => view.polymorphicUrl(new Leaf())).toThrow(/`resolve` block must answer/);
+  });
+
+  it("gives a rejected resolve block to a Thread when its error subscriber rejects too", async () => {
+    class Leaf {
+      static modelName = { name: "Leaf", singularRouteKey: "leaf", routeKey: "leaves" };
+      modelName = Leaf.modelName;
+      toModel = () => this;
+      isPersisted = () => true;
+    }
+    const routes = new RouteSet();
+    routes.draw(function () {
+      this.resolve("Leaf", {}, async () => {
+        throw new Error("leaf failed");
+      });
+    });
+    const write = vi.spyOn(stderr, "write").mockImplementation(() => true);
+    const { logger } = ActiveSupport.errorReporter;
+    const subscriber = {
+      async report(error: Error): Promise<void> {
+        throw new TypeError(`cannot send: ${error.message}`);
+      },
+    };
+    ActiveSupport.errorReporter.logger = null;
+    ActiveSupport.errorReporter.subscribe(subscriber);
+    try {
+      expect(() => viewOf(routes).polymorphicPath(new Leaf())).toThrow(ArgumentError);
+      await vi.waitFor(() =>
+        expect(write.mock.calls.map(String).join("")).toContain("cannot send: leaf failed"),
+      );
+    } finally {
+      ActiveSupport.errorReporter.unsubscribe(subscriber);
+      ActiveSupport.errorReporter.logger = logger;
+      write.mockRestore();
+    }
   });
 
   it("carries every positional argument past the request's path params", () => {

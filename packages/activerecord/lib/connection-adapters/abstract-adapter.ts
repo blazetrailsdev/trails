@@ -1118,7 +1118,11 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
         this.unsetQueryCacheBang();
       });
       if (ran instanceof Promise) {
-        ran.catch((reason: Error) => ActiveSupport.errorReporter.report(reason, { handled: true }));
+        new Thread(() =>
+          ran.catch((reason: Error) =>
+            ActiveSupport.errorReporter.report(reason, { handled: true }),
+          ),
+        );
         throw new RuntimeError("Async :checkin callback on a synchronous connection checkin");
       }
     } else {
