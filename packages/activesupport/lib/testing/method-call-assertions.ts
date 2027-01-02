@@ -39,7 +39,7 @@ interface RelationLoad {
   compared: Promise<unknown[]>;
   inspected: Promise<string>;
   read: Promise<unknown>;
-  preloads: Preloads | null;
+  query: { copy: AsyncRelation; read: Read<unknown[]> } | null;
   settle: (() => Promise<unknown>) | null;
 }
 
@@ -539,8 +539,8 @@ function associationOf(relation: AsyncRelation): AsyncAssociation | null {
   return "loadTarget" in relation ? relation.proxyAssociation! : null;
 }
 
-function readAtCall(relation: AsyncRelation, loads: Loads, isSeated = false): RelationLoad {
-  const load = { isLate: false, preloads: null, settle: null } as RelationLoad;
+function readAtCall(relation: AsyncRelation, loads: Loads): RelationLoad {
+  const load = { isLate: false, query: null, settle: null } as RelationLoad;
   const association = associationOf(relation);
   const isLoaded = relation._isRecordsSynchronous || relation.loaded;
   let shown: unknown[] | null = null;
@@ -557,9 +557,7 @@ function readAtCall(relation: AsyncRelation, loads: Loads, isSeated = false): Re
     const builtAtCall = built.map(inspectAtCall);
     const copy = (association ? relation.scope!() : relation).clone().skipPreloadingBang();
     const read = readRecords(copy, load, loads);
-    if (isSeated && preloadsOf(copy).length > 0) {
-      load.preloads = preloadAtCall(copy, load, read, loads);
-    }
+    load.query = { copy, read };
     const records = [...(await read.result)];
     load.isLate = read.isLate;
     if (!association) return records;
@@ -634,13 +632,10 @@ function loadAtCall(relation: AsyncRelation, loads: Loads): Promise<unknown[]> {
   const isUnloaded =
     !relation._isRecordsSynchronous && !relation.loaded && !association?.isViolatesStrictLoading();
   const loading = isUnloaded ? loadInFlight(relation, association) : null;
-  const isSeated = isUnloaded && !loading;
   const load =
-    (loading && inFlight.get(loading)) ??
-    loads.get(relation) ??
-    readAtCall(relation, loads, isSeated);
+    (loading && inFlight.get(loading)) ?? loads.get(relation) ?? readAtCall(relation, loads);
   loads.set(relation, load);
-  if (isSeated) seat(relation, association, load);
+  if (isUnloaded && !loading) seat(relation, association, load, loads);
   return load.compared;
 }
 
@@ -674,8 +669,13 @@ function seat(
   relation: AsyncRelation,
   association: AsyncAssociation | null,
   load: RelationLoad,
+  loads: Loads,
 ): void {
-  const { preloads } = load;
+  const { query } = load;
+  const preloads =
+    query && preloadsOf(query.copy).length > 0
+      ? preloadAtCall(query.copy, load, query.read, loads)
+      : null;
   const rows = async () => {
     await load.records;
     await preloads?.preload();

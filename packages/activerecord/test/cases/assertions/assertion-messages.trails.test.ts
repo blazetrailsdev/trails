@@ -780,6 +780,11 @@ describe("assertCalledWith on a relation", () => {
     mock.call([Post.where({ id: 1 }), failing]);
     await expect(mock.awaitComparisons()).rejects.toThrow(MockExpectationError);
     expect(raised).toBe(true);
+
+    raised = false;
+    mock.expect("call", null, [[]]);
+    mock.call(failing);
+    await expect(mock.awaitComparisons()).rejects.toThrow("raised by the later query");
   });
 
   it("leaves the relation as it was for the block to read", async () => {
@@ -1019,6 +1024,30 @@ describe("assertCalledWith on a relation", () => {
           throw new Rollback();
         });
       }
+    });
+
+    it("holds the preloads of every argument", async () => {
+      const author = (await Author.first())!;
+      const count = (await Post.where({ author_id: author.id })).length;
+      const relations = ["posts", "postsWithComments"].map((name) =>
+        Author.where({ id: author.id }).includes(name),
+      );
+      await assertCalledWith(object, "foo", [[author], [author]], {}, async () => {
+        object.foo(...relations);
+        await Post.deleteAll();
+      });
+      const [first, second] = [await relations[0].records(), await relations[1].records()];
+      expect(first[0].association("posts").target).toHaveLength(count);
+      expect(second[0].association("postsWithComments").target).toHaveLength(count);
+
+      await expect(
+        assertCalledWith(object, "foo", [[author], [author]], {}, async () => {
+          object.foo(
+            Author.where({ id: author.id }),
+            Author.where({ id: author.id }).includes("noSuchAssociation"),
+          );
+        }),
+      ).rejects.toThrow("noSuchAssociation");
     });
 
     it("raises the error of a preload where the relation is unequal too", async () => {
