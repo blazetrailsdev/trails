@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type RouteSet } from "@blazetrails/actionpack";
 import { IntegrationTest } from "@blazetrails/actionpack/testing";
 import { TopLevel } from "@blazetrails/activesupport";
@@ -11,10 +11,9 @@ import { ArgumentError, File } from "@blazetrails/ruby-compat";
 import { credentials, switchPasswordTo } from "../../../test-helper.js";
 import { ActionMailbox } from "../../../../lib/action-mailbox.js";
 import { InboundEmail } from "../../../../lib/app/models/action-mailbox/inbound-email.js";
-import "../../../../lib/app/controllers/action-mailbox/ingresses/sendgrid/inbound-emails-controller.js";
 
 const routes = TopLevel.Trails!.application!.routes() as unknown as RouteSet;
-let t: IntegrationTest;
+let t: InboundEmailsControllerTest;
 
 function trailsSendgridInboundEmailsUrl(): string {
   return (
@@ -30,11 +29,25 @@ async function rawEmailOf(inboundEmail: InboundEmail): Promise<Uint8Array> {
   return (await inboundEmail.rawEmail.download())!;
 }
 
+class InboundEmailsControllerTest extends IntegrationTest {
+  static {
+    this.setup(() => {
+      ActionMailbox.ingress = "sendgrid";
+    });
+  }
+
+  receivingAnInboundEmail(): void {}
+}
+
 describe("ActionMailbox::Ingresses::Sendgrid::InboundEmailsControllerTest", () => {
-  beforeEach(() => {
-    ActionMailbox.ingress = "sendgrid";
-    t = new IntegrationTest(expect.getState().currentTestName!);
+  beforeEach(async () => {
+    t = new InboundEmailsControllerTest("receivingAnInboundEmail");
+    await t.beforeSetup();
     t.app = routes;
+  });
+
+  afterEach(async () => {
+    await t.afterTeardown();
   });
 
   it("receiving an inbound email from Sendgrid", async () => {

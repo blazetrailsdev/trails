@@ -77,7 +77,20 @@ it("keeps the public classes and modules of a gem, with the names of their metho
   const ruby = { packages: { dev: { classes, modules }, rails: { classes, modules: {} } } };
   const found = gemEntities(ruby as unknown as Pick<ApiManifest, "packages">, { dev: "devise" });
   expect(Object.keys(found)).toEqual(["devise"]);
-  expect(Object.keys(found.devise)).toEqual(["DeviseController", "M", "M::ClassMethods"]);
+  const own = ["DeviseController", "M", "M::ClassMethods"];
+  expect(Object.keys(found.devise).slice(0, 3)).toEqual(own);
+  for (const host of ["ActionController::Base", "ActionController::API"]) {
+    expect(found.devise[host].includes).toContain("Devise::Controllers::Helpers");
+  }
+  expect(found.devise["ActionView::Base"].instance).toContain("signed_in?");
+  expect(found.devise["ActiveRecord::Base"]).toMatchObject({
+    ...{ includes: [], extends: ["Devise::Models"], instance: [] },
+  });
+  const inertia = { packages: { gem: { classes: {}, modules: {} } } };
+  const { inertia_rails } = gemEntities(inertia as never, { gem: "inertia_rails" });
+  expect(inertia_rails["ActionDispatch::Request"].includes).toEqual([
+    "InertiaRails::InertiaRequest",
+  ]);
   expect(found.devise.DeviseController.superclass).toBe("ApplicationController");
   expect(found.devise.M).toMatchObject({
     ...{ instance: ["go"], class: ["included"], included: ["kept", "aasm"], scopes: ["kept"] },

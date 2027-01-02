@@ -64,6 +64,8 @@ export interface ParityPackage {
   classPathSeats?: boolean;
   /** Its extras are credited from its own Ruby names, not every gem's. */
   ownMovedCredit?: boolean;
+  /** The `dist` directory its engine's loader roots, which defines the implicit namespaces there. */
+  loaderRoot?: string;
 }
 
 const EXTRA_SURFACE_MODES: readonly unknown[] = ["tagged-only", "rowless"];
@@ -444,6 +446,7 @@ const UNIT_KEYS: Record<keyof ParityPackage, "string" | "boolean" | "strings"> =
   rubyRoot: "string",
   rubyNamespaces: "strings",
   registerDir: "string",
+  loaderRoot: "string",
 };
 
 type KeysOfUnion<T> = T extends unknown ? keyof T : never;

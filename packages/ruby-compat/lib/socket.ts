@@ -13,6 +13,7 @@ import { IO } from "./io.js";
 import { IOError } from "./io-error.js";
 import { rbInspect, rbObjAsString, rbObjClassname } from "./object.js";
 import { NotImplementedError } from "./not-implemented-error.js";
+import { getOs } from "./os-adapter.js";
 import { getProcessAdapter } from "./process-adapter.js";
 import { IPAddr } from "./ipaddr.js";
 import { b } from "./string/b.js";
@@ -781,6 +782,24 @@ export class Addrinfo {
   ) {}
 
   /**
+   * `Addrinfo#ipv4_loopback?` (`vendor/ruby/v3.3.11/ext/socket/raddrinfo.c:2523-2530`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  isIpv4Loopback(): boolean {
+    return /^127\.[\d.]+$/.test(this.ipAddress);
+  }
+
+  /**
+   * `Addrinfo#ipv6_loopback?` (`vendor/ruby/v3.3.11/ext/socket/raddrinfo.c:2574-2579`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  isIpv6Loopback(): boolean {
+    return this.ipAddress === "::1";
+  }
+
+  /**
    * `Addrinfo.getaddrinfo` (`vendor/ruby/v3.3.11/ext/socket/raddrinfo.c:2155-2162`),
    * over the HTTP adapter's resolver. A String `service` is a port number; a
    * service name has no `/etc/services` to resolve through. A test replaces it to resolve offline.
@@ -976,6 +995,20 @@ export class Socket extends BasicSocket {
       if (v6 !== null) return [["AF_INET6", port, v6, v6, Socket.AF_INET6, socktype, proto]];
     }
     throw new ResolutionError("getaddrinfo: Name or service not known");
+  }
+
+  /**
+   * `Socket.ip_address_list` (`vendor/ruby/v3.3.11/ext/socket/socket.c:1553`),
+   * over the OS adapter's interfaces.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  static ipAddressList(): Addrinfo[] {
+    const adapter = getOs();
+    if (adapter.ipAddressList === undefined) {
+      throw new NotImplementedError("ip_address_list() function is unimplemented on this machine");
+    }
+    return adapter.ipAddressList().map((address) => new Addrinfo(address, 0));
   }
 
   /**

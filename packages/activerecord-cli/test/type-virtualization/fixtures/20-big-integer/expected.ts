@@ -22,23 +22,23 @@ export interface Counter {
   isWillSaveChangeToHits(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   hitsChangeToBeSaved(): [bigint, bigint] | null;
   hitsInDatabase(): bigint;
-  get user_id(): import("@blazetrails/activerecord").PrimaryKeyValue;
+  get user_id(): string | number | bigint | null | undefined;
   set user_id(value: import("@blazetrails/activerecord").PrimaryKeyValue);
   user_idPreviouslyChanged(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   user_idChanged(options?: { from?: unknown; to?: unknown }): boolean | undefined;
-  user_idChange(): [import("@blazetrails/activerecord").PrimaryKeyValue, import("@blazetrails/activerecord").PrimaryKeyValue] | null;
+  user_idChange(): [string | number | bigint | null | undefined, string | number | bigint | null | undefined] | null;
   user_idWillChange(): unknown;
-  user_idWas(): import("@blazetrails/activerecord").PrimaryKeyValue;
-  user_idPreviousChange(): [import("@blazetrails/activerecord").PrimaryKeyValue, import("@blazetrails/activerecord").PrimaryKeyValue] | null;
-  user_idPreviouslyWas(): import("@blazetrails/activerecord").PrimaryKeyValue;
+  user_idWas(): string | number | bigint | null | undefined;
+  user_idPreviousChange(): [string | number | bigint | null | undefined, string | number | bigint | null | undefined] | null;
+  user_idPreviouslyWas(): string | number | bigint | null | undefined;
   restoreUser_id(): void;
   clearUser_idChange(): void;
   isSavedChangeToUser_id(options?: { from?: unknown; to?: unknown }): boolean | undefined;
-  savedChangeToUser_id(): [import("@blazetrails/activerecord").PrimaryKeyValue, import("@blazetrails/activerecord").PrimaryKeyValue] | null;
-  user_idBeforeLastSave(): import("@blazetrails/activerecord").PrimaryKeyValue;
+  savedChangeToUser_id(): [string | number | bigint | null | undefined, string | number | bigint | null | undefined] | null;
+  user_idBeforeLastSave(): string | number | bigint | null | undefined;
   isWillSaveChangeToUser_id(options?: { from?: unknown; to?: unknown }): boolean | undefined;
-  user_idChangeToBeSaved(): [import("@blazetrails/activerecord").PrimaryKeyValue, import("@blazetrails/activerecord").PrimaryKeyValue] | null;
-  user_idInDatabase(): import("@blazetrails/activerecord").PrimaryKeyValue;
+  user_idChangeToBeSaved(): [string | number | bigint | null | undefined, string | number | bigint | null | undefined] | null;
+  user_idInDatabase(): string | number | bigint | null | undefined;
   constructor: typeof Counter;
 }
 

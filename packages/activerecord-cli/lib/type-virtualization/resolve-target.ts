@@ -9,8 +9,9 @@ export function isBaseType(type: string): string {
 }
 
 export function resolveAssociationTarget(call: AssociationCall): string {
-  const explicit = call.options["className"];
-  if (explicit) return stripQuotes(explicit);
+  const { className, through, sourceType } = call.options;
+  const explicit = className ?? (through && sourceType);
+  if (explicit) return targetNamed(explicit);
   return classify(call.name);
 }
 
@@ -39,7 +40,7 @@ export function resolveThroughTarget(
   seen.add(guard);
 
   const sourceType = call.options["sourceType"];
-  if (sourceType) return resolveAlias(stripQuotes(sourceType), aliases);
+  if (sourceType) return resolveAlias(targetNamed(sourceType), aliases);
 
   const throughAssoc = definingAssocs.find((a) => a.name === throughName);
   if (!throughAssoc) return undefined;
@@ -66,10 +67,15 @@ function targetClassOf(
 ): string | undefined {
   if (assoc.options["polymorphic"] === "true") return AR_BASE;
   const explicit = assoc.options["className"];
-  if (explicit) return resolveAlias(stripQuotes(explicit), aliases);
+  if (explicit) return resolveAlias(targetNamed(explicit), aliases);
   if (assoc.options["through"])
     return resolveThroughTarget(definingAssocs, assoc, lookup, aliases, seen);
   return resolveAlias(classify(assoc.name), aliases);
+}
+
+function targetNamed(source: string): string {
+  const name = stripQuotes(source);
+  return name.includes("::") ? AR_BASE : name;
 }
 
 function resolveAlias(name: string, aliases: ReadonlyMap<string, string> | undefined): string {

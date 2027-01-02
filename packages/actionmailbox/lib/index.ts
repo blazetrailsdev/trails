@@ -18,6 +18,7 @@ import "./app/controllers/action-mailbox/ingresses/mandrill/inbound-emails-contr
 import "./app/controllers/action-mailbox/ingresses/postmark/inbound-emails-controller.js";
 import "./app/controllers/action-mailbox/ingresses/relay/inbound-emails-controller.js";
 import "./app/controllers/action-mailbox/ingresses/sendgrid/inbound-emails-controller.js";
+import "./app/controllers/trails/conductor/base-controller.js";
 import "./app/controllers/trails/conductor/action-mailbox/inbound-emails-controller.js";
 import "./app/controllers/trails/conductor/action-mailbox/inbound-emails/sources-controller.js";
 import "./app/controllers/trails/conductor/action-mailbox/incinerates-controller.js";

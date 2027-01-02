@@ -21,6 +21,7 @@ import {
   assertion,
   at,
   encode,
+  encryptElement,
   fingerprint,
   response,
   sign,
@@ -181,7 +182,7 @@ describe("the request to the identity provider", () => {
 
 const logoutRequest = (nameId = NAME_ID, attributes = 'ID="_request" Version="2.0"') =>
   encode(
-    `<samlp:LogoutRequest ${NAMESPACES} ${attributes} IssueInstant="${at(0)}"><saml:Issuer>${IDP_ENTITY_ID}</saml:Issuer>${nameId && `<saml:NameID>${nameId}</saml:NameID>`}</samlp:LogoutRequest>`,
+    `<samlp:LogoutRequest ${NAMESPACES} ${attributes} IssueInstant="${at(0)}"><saml:Issuer>${IDP_ENTITY_ID}</saml:Issuer>${nameId.startsWith("<") ? nameId : nameId && `<saml:NameID>${nameId}</saml:NameID>`}</samlp:LogoutRequest>`,
   );
 
 const logoutResponse = (inResponseTo: string) =>
@@ -216,6 +217,19 @@ describe("a logout started by the identity provider", () => {
     delete options.idpSloSessionDestroy;
     await slo({ SAMLRequest: logoutRequest() }, { saml_uid: NAME_ID, cart: 1 });
     expect(test.rackSession).toEqual({});
+  });
+
+  it("compares a decrypted EncryptedID with the session's", async () => {
+    options.privateKey = SP.key.toPem();
+    const encrypted = (text: string) =>
+      encryptElement("EncryptedID", `<saml:NameID>${text}</saml:NameID>`);
+    await expect(slo({ SAMLRequest: logoutRequest(await encrypted("other")) })).rejects.toThrow(
+      new ValidationError("SAML failed to process LogoutRequest ()"),
+    );
+    expect(destroyed).toBe(0);
+    test = new SamlTestCase(options);
+    await slo({ SAMLRequest: logoutRequest(await encrypted(NAME_ID)) });
+    expect(destroyed).toBe(1);
   });
 
   it("is rejected without running the callback", async () => {

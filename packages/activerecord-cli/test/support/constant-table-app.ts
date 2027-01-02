@@ -49,7 +49,7 @@ export function writeApp(withTable: boolean): string {
     "tsconfig.json",
     JSON.stringify({
       compilerOptions: { module: "nodenext", noEmit: true },
-      include: ["app", ".trails/autoload/*/constants.generated.d.ts"],
+      include: ["app", "lib", ".trails/autoload/*/constants.generated.d.ts"],
     }),
   );
   write(

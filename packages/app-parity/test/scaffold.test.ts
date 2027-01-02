@@ -664,6 +664,96 @@ end`,
     ]);
   });
 
+  const trailsTsc = (cwd: string) => {
+    const bin = path.join(ROOT, "packages/activerecord-cli/bin/trails-tsc.js");
+    return spawnSync("node", [bin, "-p", cwd], { cwd: ROOT, encoding: "utf8" });
+  };
+
+  it.runIf(isBuilt)("writes the aasm block of a class outside the models", async () => {
+    await write({
+      "rails/lib/plain.rb": `class Plain
+  include AASM
+  aasm { state :a, initial: true }
+  aasm(:move) do
+    state :up
+    event(:go) { transitions from: :up, to: :up, guard: :ready? }
+  end if true
+  def ready? = true
+  def self.build = Class.new { aasm { state :hidden } }
+end
+class Faster < Plain
+  aasm { state :b }
+end`,
+      "rails/app/services/ship/order.rb":
+        "module Ship; class Order; include AASM; aasm(column: :s) { state :sent }; end; end",
+      "rails/app/controllers/a_controller.rb": "class AController; aasm.states; end",
+      "rails/lib/row.rb":
+        "class Row < ActiveRecord::Base; include AASM; aasm(column: :s) { state :sent }; end",
+    });
+    const app = await appFor();
+    const shares = async () => {
+      const { levels } = await report(app);
+      return Object.values(levels).flatMap(({ items }) => items.map((i) => i.name));
+    };
+    const before = await shares();
+    expect(before.filter((name) => name.includes("aasm"))).toEqual([]);
+    await scaffold(app, []);
+    const plain = await read("lib/plain.ts");
+    expect(plain).toContain(`export class Plain {
+  declare static aasm: AASMClass["aasm"];
+
+  static {
+    include(this, AASM);
+    this.aasm((aasm) => {
+      aasm.state("a", { initial: true });
+    });
+    this.aasm("move", (aasm) => {
+      aasm.state("up");
+      aasm.event("go", (event) => {
+        event.transitions({ from: "up", to: "up", guard: "isReady" });
+      });
+    });
+  }`);
+    expect(plain).toContain(`    this.aasm((aasm) => {
+      aasm.state("b");
+    });`);
+    expect(plain).not.toContain("hidden");
+    expect(await read("app/services/ship/order.ts")).toContain('this.aasm({ column: "s" }, ');
+    expect(await read("app/controllers/a-controller.ts")).not.toContain("aasm");
+    expect(await read("lib/row.ts")).toContain('this.aasm({ column: "s" }, ');
+    expect(trailsTsc(await link())).toMatchObject({ status: 0, stdout: "", stderr: "" });
+    expect(await shares()).toEqual(before);
+  });
+
+  it.runIf(isBuilt)("writes models that name each other by path, which typecheck", async () => {
+    await write({
+      "rails/app/models/shop/shelf.rb": `class Shop::Shelf < ActiveRecord::Base
+  has_many :boxes, class_name: "::Home::Box"
+  def first_box = 1
+end`,
+      "rails/app/models/home/shelf.rb": "class Home::Shelf < ActiveRecord::Base; end",
+      "rails/app/models/home/box.rb": `class Home::Box < ActiveRecord::Base
+  belongs_to :shelf, class_name: "::Shop::Shelf"
+  has_many :siblings, through: :shelf, source: :boxes
+  belongs_to :gone, class_name: "::Gone::Shelf"
+end`,
+    });
+    const app = await appFor();
+    await scaffold(app, []);
+    await write({
+      "port/app/models/reads.ts": `import { Box } from "./home/box.js";
+const shelf = await new Box().shelf;
+export const first = shelf?.boxes.first().then((box) => box?.isNewRecord());
+export const method = shelf?.firstBox();
+export const sibling = new Box().siblings.first().then((other) => other?.isNewRecord());
+export const wrong: string = shelf?.boxes;
+`,
+    });
+    const { stderr } = trailsTsc(await link());
+    expect(stderr.match(/error TS\d+/g)).toEqual(["error TS2322"]);
+    expect(stderr).toContain("reads.ts(6,");
+  });
+
   it.runIf(isBuilt)("writes overrides with other keywords that typecheck", async () => {
     await write({
       "rails/lib/memory.rb": `class Memory

@@ -473,6 +473,10 @@ const alias = {
     "packages/actionpack/lib/action-dispatch/http/rack-cache.ts",
   ),
   "@blazetrails/actionpack/testing": path.resolve(__dirname, "packages/actionpack/lib/testing.ts"),
+  "@blazetrails/actionpack/action-controller/api/api-rendering": path.resolve(
+    __dirname,
+    "packages/actionpack/lib/action-controller/api/api-rendering.ts",
+  ),
   "@blazetrails/actionpack/abstract-controller/helpers": path.resolve(
     __dirname,
     "packages/actionpack/lib/abstract-controller/helpers.ts",
@@ -1217,6 +1221,13 @@ const RUNTIME_PACKAGES = [
 ];
 const RUNTIME_GLOB = `packages/{${RUNTIME_PACKAGES.join(",")}}`;
 
+const DALLI_SERVER_TESTS = [
+  "packages/dalli/test/integration/**/*.test.ts",
+  "packages/dalli/test/benchmark.test.ts",
+  "packages/dalli/test/test-instrumentation.test.ts",
+  "packages/dalli/test/test-rack-session.test.ts",
+];
+
 const VENDOR_EXCLUDE = process.env.OTHER_EXCLUDE?.split(",") ?? [];
 
 const AR_SPLIT = process.env.AR_SPLIT;
@@ -1652,6 +1663,27 @@ export default defineConfig({
       {
         resolve: otherResolve,
         test: {
+          name: "dalli",
+          globals: true,
+          testTimeout: 30_000,
+          hookTimeout: 60_000,
+          server: { deps: { inline: [/\/node_modules\/@blazetrails\//] } },
+          include: DALLI_SERVER_TESTS,
+          exclude: [
+            ...VENDOR_EXCLUDE,
+            ...SHARED_EXCLUDE,
+            ...(process.env.MEMCACHE_SERVERS ? [] : ["packages/dalli/test/integration/**"]),
+          ],
+          fileParallelism: false,
+          setupFiles: [
+            "./packages/vitest-matchers/lib/setup.ts",
+            "./packages/ruby-compat/test-setup/class-paths.ts",
+          ],
+        },
+      },
+      {
+        resolve: otherResolve,
+        test: {
           name: "thor",
           globals: true,
           include: ["packages/thor/test/**/*.test.ts"],
@@ -1694,7 +1726,7 @@ export default defineConfig({
             "packages/pundit/test/app/**",
             ...(process.env.REDIS_URL ? [] : ["packages/redis/test/**"]),
             ...(process.env.REDIS_CLIENT_SERVERS ? [] : REDIS_CLIENT_SERVER_TESTS),
-            ...(process.env.MEMCACHE_SERVERS ? [] : ["packages/dalli/test/integration/**"]),
+            ...DALLI_SERVER_TESTS,
             ...RUBY_COMPAT_IN_OTHER.map((name) => `packages/ruby-compat/test/${name}.test.ts`),
           ],
           setupFiles: [

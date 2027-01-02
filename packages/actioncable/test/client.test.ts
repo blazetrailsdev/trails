@@ -223,7 +223,7 @@ describe("ClientTest", () => {
     rackApp = ActionCable.server() as ServerBase,
     port = 0,
   ): Promise<void> {
-    const server = await Handler.Node.run(rackApp as never, { Host: "127.0.0.1", Port: port });
+    const server = await Handler.Node.start(rackApp as never, { Host: "127.0.0.1", Port: port });
 
     try {
       await block((server.address() as { port: number }).port);

@@ -33,11 +33,11 @@ export class Account extends Base {
   declare static messages: { <__Class extends { prototype: import("@blazetrails/activerecord").Base }>(this: __Class): import("@blazetrails/activerecord").Relation<__Class["prototype"]>; <__Class extends { prototype: import("@blazetrails/activerecord").Base }>(this: __Class): import("@blazetrails/activerecord").Relation<__Class["prototype"]> };
   declare isMessage: () => boolean;
   declare message: import("@blazetrails/activerecord").Base | null | import("@blazetrails/activerecord").AssociationNotLoaded<import("@blazetrails/activerecord").Base | null, ".includes('entryable') in the controller, typed Preloaded<Account, 'entryable'>">;
-  declare messageUuid: import("@blazetrails/activerecord").PrimaryKeyValue | null;
+  declare messageUuid: string | number | bigint | null | undefined;
   declare static accessNoticeMessages: { <__Class extends { prototype: import("@blazetrails/activerecord").Base }>(this: __Class): import("@blazetrails/activerecord").Relation<__Class["prototype"]>; <__Class extends { prototype: import("@blazetrails/activerecord").Base }>(this: __Class): import("@blazetrails/activerecord").Relation<__Class["prototype"]> };
   declare isAccessNoticeMessage: () => boolean;
   declare accessNoticeMessage: import("@blazetrails/activerecord").Base | null | import("@blazetrails/activerecord").AssociationNotLoaded<import("@blazetrails/activerecord").Base | null, ".includes('entryable') in the controller, typed Preloaded<Account, 'entryable'>">;
-  declare accessNoticeMessageUuid: import("@blazetrails/activerecord").PrimaryKeyValue | null;
+  declare accessNoticeMessageUuid: string | number | bigint | null | undefined;
   declare setPostsAttributes: (attributes: unknown) => Promise<void> | void;
   declare static targetTypes: string[];
   declare targetClass: typeof import("@blazetrails/activerecord").Base;

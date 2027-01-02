@@ -98,7 +98,9 @@ export class Pagy {
   declare static syncJavascript: ConfigurableStatics["syncJavascript"];
 
   static VERSION = "43.8.9";
-  static readonly ROOT = Object.freeze(new Pathname(import.meta.dirname).dirname());
+  static readonly ROOT: Readonly<Pathname> = Object.freeze(
+    new Pathname(import.meta.dirname).dirname(),
+  );
   static readonly DEFAULT: Readonly<Options> = Object.freeze({
     limit: 20,
     limitKey: "limit",

@@ -24,6 +24,10 @@
       "types": "./dist/abstract-controller/helpers.d.ts",
       "default": "./dist/abstract-controller/helpers.js"
     },
+    "./action-controller/api/api-rendering": {
+      "types": "./dist/action-controller/api/api-rendering.d.ts",
+      "default": "./dist/action-controller/api/api-rendering.js"
+    },
     "./action-dispatch": {
       "types": "./dist/action-dispatch.d.ts",
       "default": "./dist/action-dispatch.js"

@@ -5,7 +5,7 @@ import { SanitizeTags } from "./sanitize-tags.ts";
 
 type SanitizerClass = {
   new (): { sanitize(html: string, options: { tags: string[]; attributes: string[] }): string };
-  allowedAttributes: Iterable<string>;
+  allowedAttributes: Iterable<string> | null;
 };
 
 const EXTRA_ALLOWED_ATTRIBUTES = ["class"];
@@ -42,7 +42,7 @@ export class SanitizeAttributes extends Filter {
     return [
       ...(ContentHelper.allowedAttributes ??
         new Set([
-          ...this.sanitizerClass().allowedAttributes,
+          ...this.sanitizerClass().allowedAttributes!,
           ...ActionText.Attachment!.ATTRIBUTES,
         ])),
     ];

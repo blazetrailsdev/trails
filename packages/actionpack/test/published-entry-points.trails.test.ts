@@ -52,6 +52,7 @@ describe("published entry points", () => {
       "index.ts",
       "system-testing.ts",
       "helpers.ts",
+      "api-rendering.ts",
       "action-dispatch.ts",
       "testing.ts",
       "rack-cache.ts",

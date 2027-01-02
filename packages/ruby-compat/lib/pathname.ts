@@ -6,7 +6,7 @@ import { FileUtils } from "./file-utils.js";
 import { getFs } from "./fs-adapter.js";
 import { rbBlockGivenP } from "./hash.js";
 import { IO } from "./io.js";
-import { rbInspect, rbObjClassname } from "./object.js";
+import { rbInspect, rbObjClass, rbObjClassname } from "./object.js";
 import { rbHash } from "./rb-hash.js";
 import { stringValue } from "./string/support.js";
 
@@ -14,11 +14,11 @@ const SEPARATOR_PAT = /\//;
 const ABSOLUTE_PATH = /^\//;
 
 /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/pathname/pathname.c:1511` `rb_cPathname` */
-export class Pathname {
+class Pathname {
   private readonly _path: string;
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/pathname/pathname.c:97` `path_initialize`, whose `RB_TYPE_P(arg, T_STRING)` arm and `StringValue` (`:100-107`) take a binary String too */
-  constructor(arg: string | Uint8Array | { toPath(): string }) {
+  constructor(arg: PathnameArg) {
     const str = stringValue(
       typeof arg === "string" || arg instanceof Uint8Array ? arg : arg.toPath(),
     );
@@ -504,3 +504,26 @@ export class Pathname {
     }
   }
 }
+
+type PathnameArg = string | Uint8Array | { toPath(): string };
+
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+interface PathnameFactory extends Pathname {}
+
+type PathnameClass = Omit<typeof Pathname, "prototype"> & {
+  new (arg: PathnameArg): PathnameFactory;
+  (str: PathnameArg): PathnameFactory;
+  readonly prototype: PathnameFactory;
+};
+
+/** @noRailsEquivalent PERMANENT */
+const PathnameFactory = new Proxy(Pathname as PathnameClass, {
+  apply(_target, _thisArg, [str]: [PathnameArg]): PathnameFactory {
+    if (rbObjClass(str) === PathnameFactory) return str as PathnameFactory;
+    return new PathnameFactory(str);
+  },
+});
+
+Pathname.prototype.constructor = PathnameFactory;
+
+export { PathnameFactory as Pathname };

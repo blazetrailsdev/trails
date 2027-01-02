@@ -21,7 +21,7 @@ describe("Executor execution context", () => {
       return [200, {}, [""]] as unknown as RackResponse;
     }, executor);
 
-    const server = await Handler.Node.run((env) => mw.call(env), { Port: 0, Host: "127.0.0.1" });
+    const server = await Handler.Node.start((env) => mw.call(env), { Port: 0, Host: "127.0.0.1" });
     try {
       const address = server.address();
       const port = address && typeof address === "object" ? address.port : 0;

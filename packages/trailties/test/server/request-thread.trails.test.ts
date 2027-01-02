@@ -43,7 +43,7 @@ describe("request thread per Handler.Node#service (trails)", () => {
 
   it("gives two concurrent requests distinct leases through Handler.Node.run", async () => {
     const leases: object[] = [];
-    const server = await Handler.Node.run(gatedApp(leases), { Port: 0, Host: "127.0.0.1" });
+    const server = await Handler.Node.start(gatedApp(leases), { Port: 0, Host: "127.0.0.1" });
     try {
       await twoConcurrentRequests(urlOf(server));
     } finally {

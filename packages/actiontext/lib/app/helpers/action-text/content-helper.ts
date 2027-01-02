@@ -8,7 +8,10 @@ import { Attachment } from "../../../attachment.js";
 import type { AttachmentGallery } from "../../../attachment-gallery.js";
 import type { Content } from "../../../content.js";
 
-type SanitizerClass = { allowedTags: Set<string>; allowedAttributes: Set<string> };
+type SanitizerClass = {
+  allowedTags: Iterable<string> | null;
+  allowedAttributes: Iterable<string> | null;
+};
 
 type RenderOptions = Record<string, unknown>;
 
@@ -125,7 +128,7 @@ export class ContentHelper {
     return (
       this.allowedTags ??
       new Set([
-        ...(this.sanitizer.constructor as unknown as SanitizerClass).allowedTags,
+        ...(this.sanitizer.constructor as unknown as SanitizerClass).allowedTags!,
         Attachment.tagName,
         "figure",
         "figcaption",
@@ -137,7 +140,7 @@ export class ContentHelper {
     return (
       this.allowedAttributes ??
       new Set([
-        ...(this.sanitizer.constructor as unknown as SanitizerClass).allowedAttributes,
+        ...(this.sanitizer.constructor as unknown as SanitizerClass).allowedAttributes!,
         ...Attachment.ATTRIBUTES,
       ])
     );

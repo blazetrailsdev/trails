@@ -12,6 +12,7 @@ import {
   isReceipted,
   keptResidue,
   neededUnits,
+  nestedRows,
   renderClassPaths,
   renderSeatBlock,
   packageArgs,
@@ -87,6 +88,21 @@ describe("walkedClassPaths", () => {
     expect(record.excluded).toContain(
       "relation/predicate-builder/deferred-distinct-pk-in.ts::DeferredPluck",
     );
+  });
+});
+
+describe("nestedRows", () => {
+  const nested = "Concern.Parser.HTML4";
+
+  it("keeps the nested module and not its outer namesake", () => {
+    expect(
+      nestedRows(["Trails::HTML::Concern::Parser::HTML4", "Trails::HTML4"], [nested, nested]),
+    ).toEqual([{ fqn: "Trails::HTML::Concern::Parser::HTML4", tsName: nested }]);
+  });
+
+  it("answers no row, which reports the name unseated, where nothing matches", () => {
+    expect(nestedRows(["Trails::HTML4", "Loofah::HTML4"], [nested, nested])).toEqual([]);
+    expect(nestedRows(["A::HTML4", "B::HTML4"], [null, "HTML4"])).toEqual([]);
   });
 });
 

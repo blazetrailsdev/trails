@@ -175,7 +175,7 @@ pnpm trails-parity scaffold
   since nothing can follow a rest parameter. A method takes `..._rest: unknown[]` if an override of it
   needs more arguments than it has parameters. Each method throws `NotImplementedError("<ruby file>:<line>")`,
   as does each lambda, condition or constant a macro is given.
-- An `aasm` block is written whole: its options, states, events, transitions and callbacks, with a lambda or block that
+- An `aasm` block, of a model or of any other class, is written whole: its options, states, events, transitions and callbacks, with a lambda or block that
   throws. A statement the DSL does not have, such as a loop, becomes a `TODO` comment. Its types need
   [`trails-tsc`](../aasm/README.md#types).
 - The `include` and `extend` calls of any class are written, such as `include Singleton`. One whose argument is not a
@@ -187,9 +187,8 @@ pnpm trails-parity scaffold
   away. A controller action, a method with parameters, or one that replaces a private member or a property that holds
   a function stays a method, under a `// @ts-expect-error` line that names the member if TypeScript refuses it. That
   line is above the class where TypeScript reports the class, as it does for a static method. An instance property
-  that the superclass's constructor sets, such as `params` of `ActionCable::Channel::Base`, hides a getter of that
-  name: redeclare the field (`override readonly params = …`) or pass the value to `super(…)` instead. This is read
-  from the types of the packages installed in the port, so install them before you run `scaffold`.
+  that the superclass's constructor sets hides a getter of that name: redeclare the field (`override readonly name = …`)
+  or pass the value to `super(…)` instead. This is read from the types of the packages installed in the port, so install them before you run `scaffold`.
 - A method that overrides a method of a class trails ports keeps its Ruby parameters too. Ruby does not check them
   against the superclass and TypeScript does, so where it refuses them they are written with the type `any`, and none is
   required: `detailedMessage({ highlight = false }: any = {})`. Where that is refused as well, such as an override of a type
@@ -589,8 +588,9 @@ type of its call when its method assigns it once; an instance variable the metho
 not assign, when its class does. The columns of `db/schema.rb`, what an `enum`, an
 `attribute`, an attachment or a rich text defines, and the route helpers of
 `config/routes.rb` are known methods, with the files it draws and the concerns it uses;
-helpers that a gem's macro adds are not. Nor are the methods a gem includes in Rails' own classes when they load, such as
-Devise's `sign_in`. Nor is the helper of an engine mounted without
+helpers that a gem's macro adds are not, except what Devise defines for a literal `devise_for`, such as `current_user`.
+The methods a gem trails ports includes in Rails' own classes when they load, such as Devise's `sign_in` in a controller
+or `devise` in a model, are calls to that gem when `Gemfile.lock` has it. Not known is the helper of an engine mounted without
 `as:`, whose name is set in the engine.
 Plural names need `@blazetrails/activesupport` in the port. The names of tables, associations
 and mounted apps follow the acronyms of `config/initializers/inflections.rb`, and those of

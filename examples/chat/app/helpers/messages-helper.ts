@@ -18,11 +18,11 @@ import { DropTargetHelper } from "./drop-target-helper.ts";
 import { AttachmentPresentation, type Context } from "./messages/attachment-presentation.ts";
 
 const AUTO_LINK_ALLOWED_TAGS = Object.freeze([
-  ...HTML5.SafeListSanitizer.allowedTags,
+  ...HTML5.SafeListSanitizer.allowedTags!,
   ...EDITOR_FORMATTING_TAGS,
 ]);
 const AUTO_LINK_ALLOWED_ATTRIBUTES = Object.freeze([
-  ...HTML5.SafeListSanitizer.allowedAttributes,
+  ...HTML5.SafeListSanitizer.allowedAttributes!,
   ...EDITOR_FORMATTING_ATTRIBUTES,
 ]);
 

@@ -1,24 +1,24 @@
-import { afterEach, beforeEach } from "vitest";
 import { TopLevel } from "@blazetrails/activesupport";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Base as ActionMailerBase } from "@blazetrails/actionmailer";
 import { ActionController } from "@blazetrails/actionpack";
+import { IntegrationTest } from "@blazetrails/actionpack/testing";
 import { File, constSet, env, setEnv } from "@blazetrails/ruby-compat";
 import "./support/database/setup.js";
 import "@blazetrails/trailties/test-help";
 
-let previousInboundEmailPassword: string | undefined;
+TestCase.fileFixturePath = File.expandPath("fixtures/files", import.meta.dirname);
 
-beforeEach(() => {
-  previousInboundEmailPassword = env.RAILS_INBOUND_EMAIL_PASSWORD;
+type PasswordHost = { previousInboundEmailPassword?: string };
+
+IntegrationTest.setup((t: PasswordHost) => {
+  t.previousInboundEmailPassword = env.RAILS_INBOUND_EMAIL_PASSWORD;
   setEnv("RAILS_INBOUND_EMAIL_PASSWORD", "tbsy84uSV1Kt3ZJZELY2TmShPRs91E3yL4tzf96297vBCkDWgL");
 });
 
-afterEach(() => {
-  setEnv("RAILS_INBOUND_EMAIL_PASSWORD", previousInboundEmailPassword);
+IntegrationTest.teardown((t: PasswordHost) => {
+  setEnv("RAILS_INBOUND_EMAIL_PASSWORD", t.previousInboundEmailPassword);
 });
-
-TestCase.fileFixturePath = File.expandPath("fixtures/files", import.meta.dirname);
 
 export function credentials(): string {
   return ActionController.HttpAuthentication.Basic.encodeCredentials(

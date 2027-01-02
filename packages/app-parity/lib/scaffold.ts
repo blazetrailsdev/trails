@@ -1183,8 +1183,10 @@ class ScaffoldedFile {
     for (const own of this.#names.keys()) {
       if (this.ancestry.statics.has(own) && outerName(own) === name) this.emit(own);
     }
+    const machine = this.info.machines?.[name] && this.use("type AASMClass", AASM);
     const members = [
       ...nested,
+      ...(machine ? [`  declare static aasm: ${machine}["aasm"];`] : []),
       ...(macros.length > 0 ? [`  static {${body}\n  }`] : []),
       ...this.struct(name, fields ?? [], superCall),
       ...this.members(this.methodsOf(name, true), "static ", ""),
@@ -1340,6 +1342,10 @@ export async function scaffoldFiles(
     if (!isPorted && isLeftOut(rubyFile, levels)) continue;
     if (!isTest) {
       const models = { ...info.models, ...info.concerns };
+      for (const [owner, machines] of Object.entries(info.machines ?? {})) {
+        const rows = (models[owner] ?? []).filter((row) => row.macro !== "aasm");
+        models[owner] = [...rows, ...machines];
+      }
       code[rubyFile] = { ...info, models, owners: structuredClone(info.owners) };
       (isPorted ? ported : planned).push(rubyFile);
     }

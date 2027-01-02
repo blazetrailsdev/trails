@@ -897,6 +897,66 @@ end`,
       expect(steps.flat().map(({ gem, count }) => [gem, count])).toEqual([["zoo", 1]]);
     });
 
+    it("knows what the gems of the app add to Rails' own classes", async () => {
+      const controllers = gemOf({ includes: ["Devise::Controllers::Helpers"] });
+      const devise = {
+        "ActionController::Base": controllers,
+        "ActionView::Base": gemOf({ instance: ["signed_in?"] }),
+        "ActiveRecord::Base": gemOf({ extends: ["Devise::Models"] }),
+        "Devise::Controllers::Helpers": gemOf({ includes: ["Devise::Controllers::SignInOut"] }),
+        "Devise::Controllers::SignInOut": gemOf({ instance: ["sign_in"] }),
+        "Devise::Models": gemOf({ instance: ["devise"] }),
+      };
+      const turbo = {
+        "ActiveRecord::Base": gemOf({ includes: ["Turbo::Broadcastable"] }),
+        "Turbo::Broadcastable": gemOf({}),
+        "Turbo::Broadcastable::ClassMethods": gemOf({ instance: ["broadcasts_to"] }),
+      };
+      const names = "sign_in current_user authenticate_user! user_signed_in? devise broadcasts_to";
+      const files = {
+        "rails.json": JSON.stringify({
+          ...withGems,
+          entities: { ...withGems.entities, "ActionView::Base": of({}) },
+          gemEntities: { devise, "turbo-rails": turbo },
+        }),
+        "rails/vendor/bundle/ruby/3.3.0/gems/zoo-1.0/lib/zoo.rb": `module Zoo; ${names
+          .split(" ")
+          .map((name) => `def ${name} = 1;`)
+          .join(" ")} end`,
+        "rails/config/routes.rb": `Rails.application.routes.draw do
+  devise_for :users, :admins, controllers: {}
+  scope(as: :shop) { devise_for :clerk }
+  scope(as: "") { devise_for :clerks }
+  devise_for :people, singular: :person
+end`,
+        "rails/app/models/user.rb":
+          "class User < ApplicationRecord; devise :x; broadcasts_to :y; end",
+        "rails/app/controllers/users_controller.rb": `class UsersController < ApplicationController
+  before_action { authenticate_user! }
+  def show = [sign_in(1), current_user, user_signed_in?, current_shop_clerk, current_clerk, person_session, admin_signed_in?, current_nobody]
+end`,
+        "rails/app/views/users/show.html.erb": "<%= current_user %><%= signed_in? %>",
+      };
+      const locked = { "rails/Gemfile.lock": lockOf("devise", "turbo-rails", "zoo") };
+      const { app, levels, covered } = await usesOf({ ...files, ...locked });
+      expect(covered(levels.models!)).toEqual({ devise: "devise", broadcasts_to: "turbo-rails" });
+      expect(namesOf(levels.models!)).toEqual([]);
+      const helpers = ["sign_in", "authenticate_user!", "current_user", "user_signed_in?"];
+      const others = ["current_shop_clerk", "current_clerk", "person_session", "admin_signed_in?"];
+      expect(Object.keys(covered(levels.controllers!)).sort()).toEqual(
+        [...helpers, ...others].sort(),
+      );
+      expect(new Set(Object.values(covered(levels.controllers!)))).toEqual(new Set(["devise"]));
+      expect(namesOf(levels.controllers!)).toEqual(["UsersController.current_nobody"]);
+      expect(Object.keys(covered(levels.views!)).sort()).toEqual(["current_user", "signed_in?"]);
+      const { steps } = await readGemOrder(app);
+      expect(steps.flat().map(({ gem, count }) => [gem, count])).toEqual([]);
+
+      const unlocked = await usesOf({ "rails/Gemfile.lock": lockOf("zoo") });
+      expect(unlocked.covered(unlocked.levels.models!)).toEqual({});
+      expect(unlocked.covered(unlocked.levels.controllers!)).toEqual({});
+    });
+
     it("knows the methods of RSpec and the names a spec defines", async () => {
       const spec = `require "rails_helper"
 RSpec.describe Book, type: :model do

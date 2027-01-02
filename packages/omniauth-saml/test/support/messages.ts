@@ -137,7 +137,8 @@ export function sign(
   return signature.getSignedXml();
 }
 
-export async function encryptAssertion(
+export async function encryptElement(
+  element: "EncryptedAssertion" | "EncryptedID" | "EncryptedAttribute",
   xml: string,
   { key, cert }: KeyPair = SP,
   algorithm = "http://www.w3.org/2009/xmlenc11#aes256-gcm",
@@ -154,8 +155,13 @@ export async function encryptAssertion(
       (error, result) => (error ? reject(error) : resolve(result)),
     ),
   );
-  return `<saml:EncryptedAssertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">${encrypted}</saml:EncryptedAssertion>`;
+  return `<saml:${element} xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">${encrypted}</saml:${element}>`;
 }
+
+export const encryptAssertion = (
+  xml: string,
+  ...args: [pair?: KeyPair, algorithm?: string]
+): Promise<string> => encryptElement("EncryptedAssertion", xml, ...args);
 
 export const encode = (xml: string): string => Base64.strictEncode64(xml);
 

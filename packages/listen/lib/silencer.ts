@@ -1,3 +1,5 @@
+import type { Pathname } from "@blazetrails/ruby-compat/pathname";
+
 import { Controller } from "./silencer/controller.js";
 
 /** @noRailsEquivalent PERMANENT */
@@ -28,7 +30,7 @@ export class Silencer {
     this.ignorePatterns = this._initIgnores(options.ignore, options.ignoreBang);
   }
 
-  isSilenced(relativePath: string, type: "dir" | "file"): boolean {
+  isSilenced(relativePath: string | Pathname, type: "dir" | "file"): boolean {
     const path = relativePath.toString();
 
     return (

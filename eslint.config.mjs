@@ -1727,6 +1727,7 @@ export default defineConfig(
       "packages/oauth2/**/*.{ts,tsx,mts,cts}",
       "packages/lograge/**/*.{ts,tsx,mts,cts}",
       "packages/letter-opener/**/*.{ts,tsx,mts,cts}",
+      "packages/html-sanitizer/**/*.{ts,tsx,mts,cts}",
       "packages/i18n/**/*.{ts,tsx,mts,cts}",
       "packages/image-processing/**/*.{ts,tsx,mts,cts}",
       "packages/jbuilder/**/*.{ts,tsx,mts,cts}",

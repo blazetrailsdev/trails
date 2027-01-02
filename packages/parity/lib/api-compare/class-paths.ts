@@ -472,6 +472,20 @@ function seatedFqn(source: string, tsName: string, fqns: string[]): string | und
 }
 
 /**
+ * Of several Ruby modules one file pairs with the same nested `export namespace`,
+ * the rows whose path ends in the namespace's own. None where a path has no nested name.
+ */
+export function nestedRows(
+  fqns: readonly string[],
+  nested: readonly (string | null)[],
+): { fqn: string; tsName: string }[] {
+  if (!nested.every((p) => p !== null && p.includes("."))) return [];
+  return fqns
+    .map((fqn, i) => ({ fqn, tsName: nested[i]! }))
+    .filter(({ fqn, tsName }) => fqn.endsWith(`::${tsName.replaceAll(".", "::")}`));
+}
+
+/**
  * A lazy file's table, named from its path under the prefix so same-named files do not collide.
  * A file under `testing/` keeps that segment, so its table is a testing export (RFC 0223).
  */
@@ -999,14 +1013,12 @@ export async function collectClassPaths(only?: string): Promise<Map<string, Clas
             ambiguous.get(key)!.map((fqn) => tsPath({ ...entry, fqn })),
           );
           const namespaced = new RegExp(`^\\s+export\\s+namespace\\s+${entry.tsName}\\b`, "m");
-          if (
-            namespaced.test(await read(entry.file)) &&
-            nested.every((p) => p !== null && p.includes("."))
-          ) {
-            ambiguous
-              .get(key)!
-              .forEach((fqn, i) => entries.push({ ...entry, fqn, tsName: nested[i]!, ...placed }));
-            continue;
+          if (namespaced.test(await read(entry.file))) {
+            const rows = nestedRows(ambiguous.get(key)!, nested);
+            if (rows.length > 0) {
+              entries.push(...rows.map((row) => ({ ...entry, ...row, ...placed })));
+              continue;
+            }
           }
           ambiguousUnseated.add(`${dir}/${entry.file}::${entry.tsName}`);
           continue;
@@ -1155,6 +1167,7 @@ async function checkSeatedPaths(
   const errors: string[] = [];
   const cwd = packageDirPath(dir);
   const distDir = path.dirname(await entryFile(cwd));
+  const loaderRoot = parityConfig.packages.find((p) => p.name === dir)?.loaderRoot;
   const rows = await Promise.all(
     paths.map(async (p) => {
       if (typeof p === "string") return [p, null, null];
@@ -1169,6 +1182,15 @@ async function checkSeatedPaths(
     `await import(${JSON.stringify(await entryFile(cwd))});`,
     ...requires.map((file) => `await import(${JSON.stringify(file)});`),
     'const { classPathMismatches, constGet } = await import("@blazetrails/ruby-compat");',
+    ...(loaderRoot !== undefined
+      ? [
+          'const { Loader } = await import("@blazetrails/zeitwerk");',
+          "const loader = new Loader();",
+          `await loader.pushDir(${JSON.stringify(path.join(cwd, distDir, loaderRoot))});`,
+          "await loader.setup();",
+          "await loader.eagerLoad();",
+        ]
+      : []),
     `for (const [p, file, binding] of ${JSON.stringify(rows)}) {`,
     "  try { constGet(Object, p); } catch (e) {",
     "    if (file !== null && binding !== null && (await import(file))[binding] === undefined) continue;",

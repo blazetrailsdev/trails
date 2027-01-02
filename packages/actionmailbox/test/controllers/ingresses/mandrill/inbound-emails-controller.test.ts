@@ -10,7 +10,6 @@ import { ArgumentError, env, setEnv } from "@blazetrails/ruby-compat";
 import "../../../test-helper.js";
 import { ActionMailbox } from "../../../../lib/action-mailbox.js";
 import { InboundEmail } from "../../../../lib/app/models/action-mailbox/inbound-email.js";
-import "../../../../lib/app/controllers/action-mailbox/ingresses/mandrill/inbound-emails-controller.js";
 
 const routes = TopLevel.Trails!.application!.routes() as unknown as RouteSet;
 const urlHelpers = () => routes.urlHelpers() as unknown as Record<string, (o: object) => string>;
@@ -21,8 +20,7 @@ const trailsMandrillInboundEmailsUrl = () =>
 
 const SIGNATURE = "3zfhiOajn0zjWVD6NPBp1sZJyPA=";
 
-let t: IntegrationTest;
-let events: string;
+let t: InboundEmailsControllerTest;
 
 async function switchKeyTo(newKey: string | null, block: () => Promise<unknown>): Promise<void> {
   const previousKey = env.MANDRILL_INGRESS_API_KEY;
@@ -34,22 +32,36 @@ async function switchKeyTo(newKey: string | null, block: () => Promise<unknown>)
   }
 }
 
-describe("ActionMailbox::Ingresses::Mandrill::InboundEmailsControllerTest", () => {
-  let previousKey: string | undefined;
+class InboundEmailsControllerTest extends IntegrationTest {
+  previousKey: string | undefined;
+  events!: string;
+  static {
+    this.setup(async (t: InboundEmailsControllerTest) => {
+      t.previousKey = env.MANDRILL_INGRESS_API_KEY;
+      setEnv("MANDRILL_INGRESS_API_KEY", "1l9Qf7lutEf7h73VXfBwhw");
+      ActionMailbox.ingress = "mandrill";
+      t.events = JSON.stringify([
+        { event: "inbound", msg: { raw_msg: await t.fileFixture("../files/welcome.eml").read() } },
+      ]);
+    });
 
+    this.teardown((t: InboundEmailsControllerTest) => {
+      setEnv("MANDRILL_INGRESS_API_KEY", t.previousKey);
+    });
+  }
+
+  receivingAnInboundEmail(): void {}
+}
+
+describe("ActionMailbox::Ingresses::Mandrill::InboundEmailsControllerTest", () => {
   beforeEach(async () => {
-    previousKey = env.MANDRILL_INGRESS_API_KEY;
-    setEnv("MANDRILL_INGRESS_API_KEY", "1l9Qf7lutEf7h73VXfBwhw");
-    ActionMailbox.ingress = "mandrill";
-    t = new IntegrationTest(expect.getState().currentTestName!);
+    t = new InboundEmailsControllerTest("receivingAnInboundEmail");
+    await t.beforeSetup();
     t.app = routes;
-    events = JSON.stringify([
-      { event: "inbound", msg: { raw_msg: await t.fileFixture("../files/welcome.eml").read() } },
-    ]);
   });
 
   afterEach(async () => {
-    setEnv("MANDRILL_INGRESS_API_KEY", previousKey);
+    await t.afterTeardown();
   });
 
   it("verifying existence of Mandrill inbound route", async () => {
@@ -65,7 +77,7 @@ describe("ActionMailbox::Ingresses::Mandrill::InboundEmailsControllerTest", () =
       async () => {
         await t.post(trailsMandrillInboundEmailsUrl(), {
           headers: { "X-Mandrill-Signature": SIGNATURE },
-          params: { mandrill_events: events },
+          params: { mandrill_events: t.events },
         });
       },
     );
@@ -90,7 +102,7 @@ describe("ActionMailbox::Ingresses::Mandrill::InboundEmailsControllerTest", () =
       async () => {
         await t.post(trailsMandrillInboundEmailsUrl(), {
           headers: { "X-Mandrill-Signature": "forged" },
-          params: { mandrill_events: events },
+          params: { mandrill_events: t.events },
         });
       },
     );
@@ -103,7 +115,7 @@ describe("ActionMailbox::Ingresses::Mandrill::InboundEmailsControllerTest", () =
       await expect(
         t.post(trailsMandrillInboundEmailsUrl(), {
           headers: { "X-Mandrill-Signature": "gldscd2tAb/G+DmpiLcwukkLrC4=" },
-          params: { mandrill_events: events },
+          params: { mandrill_events: t.events },
         }),
       ).rejects.toThrow(ArgumentError);
     });
@@ -114,7 +126,7 @@ describe("ActionMailbox::Ingresses::Mandrill::InboundEmailsControllerTest", () =
       await expect(
         t.post(trailsMandrillInboundEmailsUrl(), {
           headers: { "X-Mandrill-Signature": "gldscd2tAb/G+DmpiLcwukkLrC4=" },
-          params: { mandrill_events: events },
+          params: { mandrill_events: t.events },
         }),
       ).rejects.toThrow(ArgumentError);
     });

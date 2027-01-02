@@ -1,10 +1,11 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, onTestFinished, vi } from "vitest";
 import type { IncomingMessage, Server } from "node:http";
 import { connect, type Socket } from "node:net";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { HttpRequest, HttpResponse, StringIO } from "@blazetrails/ruby-compat";
+import * as Ruby from "@blazetrails/ruby-compat";
 import { b, stderr, stdout, strNew, TCPSocket, Thread } from "@blazetrails/ruby-compat";
 import type { RackApp, RackBody, RackEnv, RackMiddleware } from "@blazetrails/rack";
 import { Files, Lint, RACK_HIJACK, RACK_INPUT, RACK_IS_HIJACK } from "@blazetrails/rack";
@@ -14,7 +15,7 @@ async function serving(
   app: RackApp | RackMiddleware,
   body: (url: string) => Promise<void>,
 ): Promise<void> {
-  const server = await Node.run(app, { Port: 0, Host: "127.0.0.1" });
+  const server = await Node.start(app, { Port: 0, Host: "127.0.0.1" });
   const address = server.address();
   const port = address && typeof address === "object" ? address.port : 0;
   try {
@@ -471,7 +472,7 @@ describe("Rack::Handler::Node", () => {
   }
 
   it("keeps an idle connection for Puma's default persistent_timeout, with headersTimeout above it", async () => {
-    const server = await Node.run(async () => [200, {}, ["ok"]], { Port: 0, Host: "127.0.0.1" });
+    const server = await Node.start(async () => [200, {}, ["ok"]], { Port: 0, Host: "127.0.0.1" });
     try {
       expect(server.keepAliveTimeout).toBe(65_000);
       expect(server.headersTimeout).toBe(66_000);
@@ -483,14 +484,14 @@ describe("Rack::Handler::Node", () => {
   it("reads persistentTimeout from the config file, and the rackup option overrides it", async () => {
     const configFiles = `${import.meta.dirname}/../fixtures/persistent-timeout.mjs`;
     const app = async (): Promise<[number, object, string[]]> => [200, {}, ["ok"]];
-    let server = await Node.run(app, { Port: 0, Host: "127.0.0.1", configFiles });
+    let server = await Node.start(app, { Port: 0, Host: "127.0.0.1", configFiles });
     try {
       expect(server.keepAliveTimeout).toBe(30_000);
       expect(server.headersTimeout).toBe(31_000);
     } finally {
       await Node.shutdown();
     }
-    server = await Node.run(app, {
+    server = await Node.start(app, {
       Port: 0,
       Host: "127.0.0.1",
       configFiles,
@@ -504,7 +505,7 @@ describe("Rack::Handler::Node", () => {
   });
 
   it("keeps an idle connection open past 5 s when persistentTimeout is set", async () => {
-    const server = await Node.run(async () => [200, { "content-length": "2" }, ["ok"]], {
+    const server = await Node.start(async () => [200, { "content-length": "2" }, ["ok"]], {
       Port: 0,
       Host: "127.0.0.1",
       persistentTimeout: 75,
@@ -1068,7 +1069,7 @@ describe("Rack::Handler::Node", () => {
       let hijackedIo: TCPSocket | null = null;
       let answer!: () => void;
       const answered = new Promise<void>((resolve) => (answer = resolve));
-      const server = await Node.run(
+      const server = await Node.start(
         async (env) => {
           if (env.PATH_INFO === "/taken") {
             hijackedIo = (env[RACK_HIJACK] as () => TCPSocket)();
@@ -1540,7 +1541,7 @@ describe("Rack::Handler::Node", () => {
 
     it("closes a socket it still owns on shutdown, and waits for the app to close one it hijacked", async () => {
       let hijackedIo: TCPSocket | null = null;
-      const server = await Node.run(
+      const server = await Node.start(
         async (env) => {
           if (env.PATH_INFO === "/taken") {
             hijackedIo = (env[RACK_HIJACK] as () => TCPSocket)();
@@ -1637,7 +1638,7 @@ describe("Node.run listening", () => {
     const write = vi.spyOn(stdout, "write").mockImplementation(() => 0 as never);
     try {
       const app: RackApp = async () => [200, {}, [""]];
-      const server = await Node.run(app, { Port: 0, Host: "127.0.0.1" });
+      const server = await Node.start(app, { Port: 0, Host: "127.0.0.1" });
       const address = server.address();
       const port = address && typeof address === "object" ? address.port : 0;
       expect(write).toHaveBeenCalledWith(`* Listening on http://127.0.0.1:${port}\n`);
@@ -1646,7 +1647,7 @@ describe("Node.run listening", () => {
       ).toBe(0);
       write.mockClear();
       try {
-        await expect(Node.run(app, { Port: port, Host: "127.0.0.1" })).rejects.toMatchObject({
+        await expect(Node.start(app, { Port: port, Host: "127.0.0.1" })).rejects.toMatchObject({
           code: "EADDRINUSE",
         });
         expect(write).not.toHaveBeenCalled();
@@ -1656,6 +1657,45 @@ describe("Node.run listening", () => {
       }
     } finally {
       write.mockRestore();
+    }
+  });
+
+  it("resolves once the server has closed, and yields the server before it", async () => {
+    let yielded!: (server: unknown) => void;
+    const started = new Promise((resolve) => (yielded = resolve));
+    const run = Node.run(async () => [200, {}, [""]], { Port: 0, Host: "127.0.0.1" }, yielded);
+    expect(await started).toBe(Node.server);
+    const running = new Promise((resolve) => setTimeout(resolve, 20, "running"));
+    expect(await Promise.race([run, running])).toBe("running");
+    await Node.shutdown();
+    await run;
+  });
+
+  it.runIf(Ruby.Socket.ipAddressList().some((addrinfo) => addrinfo.isIpv6Loopback()))(
+    "accepts on every loopback address for localhost",
+    async () => {
+      const options = { Port: 0, Host: "localhost" };
+      const write = vi.spyOn(stdout, "write");
+      onTestFinished(() => write.mockRestore());
+      const server = await Node.start(async () => [200, {}, ["ok"]], options);
+      onTestFinished(() => Node.shutdown());
+      const { port } = server.address() as { port: number };
+      const urls = ["127.0.0.1", "[::1]"].map((host) => `http://${host}:${port}`);
+      for (const url of urls) expect(write).toHaveBeenCalledWith(`* Listening on ${url}\n`);
+      for (const url of urls) expect(await (await fetch(url)).text()).toBe("ok");
+      await Node.shutdown();
+      for (const url of urls) await expect(fetch(url)).rejects.toThrow();
+    },
+  );
+
+  it("looks up loopback addresses only for localhost, and never binds every interface", async () => {
+    const ipAddressList = vi.spyOn(Ruby.Socket, "ipAddressList").mockReturnValue([]);
+    onTestFinished(() => ipAddressList.mockRestore());
+    for (const Host of ["127.0.0.1", "localhost"]) {
+      const server = await Node.start(async () => [200, {}, ["ok"]], { Port: 0, Host });
+      expect(["127.0.0.1", "::1"]).toContain((server.address() as { address: string }).address);
+      expect(ipAddressList).toHaveBeenCalledTimes(Host === "localhost" ? 1 : 0);
+      await Node.shutdown();
     }
   });
 });

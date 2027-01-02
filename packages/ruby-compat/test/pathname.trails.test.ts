@@ -13,6 +13,16 @@ describe("Pathname (trails)", () => {
     expect(new Pathname(new Pathname("a/b")).toString()).toBe("a/b");
   });
 
+  it("is callable as Kernel#Pathname, which answers a Pathname itself", () => {
+    const path = Pathname("a/b");
+    expect(path).toBeInstanceOf(Pathname);
+    expect(path.constructor).toBe(Pathname);
+    expect(path.equals(new Pathname("a/b"))).toBe(true);
+    expect(Pathname(path)).toBe(path);
+    class Subclass extends Pathname {}
+    expect(Pathname(new Subclass("a/b")).constructor).toBe(Pathname);
+  });
+
   it("is equal to another Pathname over the same string only", () => {
     expect(new Pathname("a/b").equals(new Pathname("a/b"))).toBe(true);
     expect(new Pathname("a/b").equals(new Pathname("a/b/"))).toBe(false);

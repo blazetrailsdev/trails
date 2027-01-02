@@ -128,7 +128,11 @@ skipping a class whose ancestry already holds it; its later members are
 defined with `rbModDefineMethod`, which writes them through to every live
 includer that has no own method of that name; and a later `include` into it
 reaches those includers, as `rb_include_module` walks a module's subclasses
-(`vendor/ruby/v3.3.11/class.c:1189-1215`). The gems' helper reopens
+(`vendor/ruby/v3.3.11/class.c:1189-1215`). That holds for a reopenable
+`Concern` too: Ruby's `append_features` only records the dependency, because the
+railtie reopens `ActionController::ApiRendering` before `API` autoloads and
+includes it, and ES imports load `API` first, so `Concern.appendFeatures` also
+appends to the live includers. The gems' helper reopens
 (`TextHelper`, `FormHelper`) and `RoutingUrlFor` are marked so. No site keeps
 a hand-written includer list, except the route set: `NamedRouteCollection`'s
 helper modules and `MountedHelpers` keep theirs, because `clear!` removes

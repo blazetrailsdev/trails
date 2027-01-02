@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { DEFAULT_ALLOWED_ATTRIBUTES, DEFAULT_ALLOWED_TAGS } from "../lib/config.js";
+import { HTML } from "../lib/index.js";
+
+const { DEFAULT_ALLOWED_ATTRIBUTES, DEFAULT_ALLOWED_TAGS } = HTML.Concern.Scrubber.SafeList;
 
 describe("default allowlists", () => {
   test("DEFAULT_ALLOWED_TAGS matches rails-html-sanitizer SafeList::DEFAULT_ALLOWED_TAGS", () => {

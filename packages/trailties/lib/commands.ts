@@ -1,5 +1,4 @@
 import "@blazetrails/activesupport/node";
-import { Handler } from "@blazetrails/rackup";
 import { SystemExit, exit, rbArgv, setExitCode } from "@blazetrails/ruby-compat/process-adapter";
 import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
 import { Exception } from "@blazetrails/ruby-compat/exception";
@@ -33,5 +32,4 @@ try {
   }
 }
 
-/** @inventedArm if — CONVERGEABLE node-handler-run-blocks-while-serving */
-if (Handler.Node?.server == null) exit();
+exit();

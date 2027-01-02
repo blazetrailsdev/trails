@@ -22,6 +22,7 @@ import {
   confirmation,
   encode,
   encryptAssertion,
+  encryptElement,
   fingerprint,
   keyPair,
   response,
@@ -542,19 +543,71 @@ describe("an encrypted assertion", () => {
       "The EncryptedAssertion uses AES-192 (http://www.w3.org/2009/xmlenc11#aes192-gcm), which is not supported",
     ]);
   });
+});
 
-  it("names EncryptedID and EncryptedAttribute as unsupported", async () => {
-    const data = /<xenc:EncryptedData.*<\/xenc:EncryptedData>/s.exec(
-      await encryptAssertion("<a/>"),
-    )![0];
-    const nameId = `<saml:EncryptedID>${data}</saml:EncryptedID>`;
-    expect(await errorsOf(signed({ nameId }))).toEqual([
-      "An EncryptedID found, which is not supported",
+describe("an EncryptedID and an EncryptedAttribute", () => {
+  const privateKey = SP.key.toPem();
+  const nameIdOf = (text: string, attributes = "") =>
+    encryptElement("EncryptedID", `<saml:NameID${attributes}>${text}</saml:NameID>`);
+  const statement = (...elements: string[]) =>
+    `<saml:AttributeStatement>${elements.join("")}</saml:AttributeStatement>`;
+
+  it("are decrypted, in the clear and inside an EncryptedAssertion", async () => {
+    const nil = '<saml:AttributeValue xsi:nil="true"/>';
+    const attributes = statement(
+      attribute("a", value("1")),
+      await encryptElement("EncryptedAttribute", attribute("b", value("2"), nil)),
+      attribute("c", value("3")),
+    );
+    const xml = sign(assertion({ nameId: await nameIdOf(NAME_ID), attributes }));
+    for (const body of [xml, await encryptAssertion(xml)]) {
+      const received = await accept(encode(response({ body })), { privateKey });
+      expect(received.nameId).toBe(NAME_ID);
+      expect(received.attributes.all()).toEqual({ a: ["1"], b: ["2", null], c: ["3"] });
+    }
+  });
+
+  it("are rejected with the wrong key, with none and with another element inside", async () => {
+    const id = signed({ nameId: await nameIdOf(NAME_ID) });
+    const inside = await encryptElement("EncryptedAttribute", attribute("b", value("2")));
+    const attributes = signed({ attributes: statement(inside) });
+    const wrong = { privateKey: OTHER.key.toPem() };
+    for (const [message, name] of [
+      [id, "EncryptedID"],
+      [attributes, "EncryptedAttribute"],
+    ] as const) {
+      expect(await errorsOf(message, wrong)).toEqual([`The ${name} could not be decrypted`]);
+      expect(await errorsOf(message)).toEqual([
+        `An ${name} found and no SP private key found on the settings to decrypt it`,
+      ]);
+      await expect(receive(message, { soft: false }).isValid()).rejects.toThrow(ValidationError);
+    }
+    const nameId = await encryptElement("EncryptedID", "<saml:Issuer>i</saml:Issuer>");
+    expect(await errorsOf(signed({ nameId }), { privateKey })).toEqual([
+      "The EncryptedID could not be decrypted",
     ]);
-    const attributes = `<saml:AttributeStatement><saml:EncryptedAttribute>${data}</saml:EncryptedAttribute></saml:AttributeStatement>`;
-    expect(await errorsOf(signed({ attributes }))).toEqual([
-      "An EncryptedAttribute found, which is not supported",
+  });
+
+  it("are checked like those in the clear", async () => {
+    const empty = signed({ nameId: await nameIdOf("") });
+    expect(await errorsOf(empty, { privateKey })).toEqual(["An empty NameID value found"]);
+    const qualified = signed({ nameId: await nameIdOf(NAME_ID, ' SPNameQualifier="other"') });
+    expect(await errorsOf(qualified, { privateKey, spEntityId: SP_ENTITY_ID })).toEqual([
+      "SPNameQualifier value does not match the SP entityID value.",
     ]);
+    const attributes = statement(
+      attribute("b", value("1")),
+      await encryptElement("EncryptedAttribute", attribute("b", value("2"))),
+    );
+    const message = signed({ attributes });
+    expect(await errorsOf(message, { privateKey }, { checkDuplicatedAttributes: true })).toEqual([
+      "Found an Attribute element with duplicated Name",
+    ]);
+  });
+
+  it("are not decrypted outside the signed assertion", async () => {
+    const message = encode(response({ body: sign(assertion()) + (await nameIdOf("forged")) }));
+    expect(await errorsOf(message, { privateKey })).toEqual([STRUCTURE]);
   });
 });
 

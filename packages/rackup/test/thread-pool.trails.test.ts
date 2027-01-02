@@ -10,7 +10,7 @@ const turn = () => new Promise((resolve) => setTimeout(resolve, 20));
 const poolThreads = () => Thread.list().filter((t) => /^trails tp \d/.test(t.name ?? ""));
 
 async function run(app: RackApp, options: object): Promise<string> {
-  const server = await Node.run(app, { Port: 0, Host: "127.0.0.1", ...options });
+  const server = await Node.start(app, { Port: 0, Host: "127.0.0.1", ...options });
   return `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
 }
 
