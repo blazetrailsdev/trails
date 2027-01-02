@@ -1281,8 +1281,45 @@ function refute(test: unknown, msg: string | (() => string) | null = null): true
 
 const E = "";
 
+interface DeferredPluck {
+  relation: AsyncRelation;
+  columnNames: (string | string[])[];
+  ids(): Promise<unknown[]>;
+}
+
 interface DeferredIds {
-  innerRelations?: (AsyncRelation | { relation: AsyncRelation })[];
+  left?: { name: string } | { expr: { name: string }[] };
+  innerRelations?: (AsyncRelation | DeferredPluck | { ids(): Promise<unknown[]> })[];
+}
+
+interface RecordLike {
+  attributes: Record<string, unknown>;
+  changedAttributeNamesToSave: string[];
+  inspect(): string;
+  isPersisted(): boolean;
+  _writeAttribute(name: string, value: unknown): unknown;
+}
+
+interface ReflectionLike {
+  klass: AsyncRelation["model"];
+  chain: ReflectionLike[];
+  scope?: ((...args: unknown[]) => unknown) | null;
+  isPolymorphic?(): boolean;
+  scopeFor(relation: AsyncRelation): AsyncRelation;
+}
+
+interface ResultLike {
+  columns: string[];
+  rows: unknown[][];
+}
+
+interface AssociationLike {
+  target: RecordLike[];
+  isLoaded(): boolean;
+  isViolatesStrictLoading(): boolean;
+  loadTarget(): unknown;
+  mergeTargetLists(persisted: unknown[], memory: RecordLike[]): RecordLike[];
+  reset(): void;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -1294,6 +1331,13 @@ export interface AsyncRelation {
         block: (c: { lock: { synchronize(block: () => unknown): unknown } }) => T,
       ): T;
     };
+    _reflectOnAssociation(name: string): ReflectionLike | null;
+    scopeForAssociation(): AsyncRelation;
+    typeForAttribute(name: string): {
+      cast(value: unknown): unknown;
+      deserialize(value: unknown): unknown;
+    };
+    unscoped(): AsyncRelation;
   };
   loaded: boolean;
   /**
@@ -1306,17 +1350,25 @@ export interface AsyncRelation {
    * @noRailsEquivalent PERMANENT
    */
   _isRecordsSynchronous: boolean;
-  values(): Record<string, unknown>;
   includesValues: unknown[];
   preloadValues: unknown[];
+  selectValues: unknown[];
+  groupValues: unknown[];
+  hasLimitOrOffset: boolean;
+  isEagerLoading: boolean;
   whereClause: { predicates: DeferredIds[] };
-  target?: { isPersisted(): boolean }[];
-  proxyAssociation?: { isViolatesStrictLoading(): boolean };
+  target?: RecordLike[];
+  proxyAssociation?: AssociationLike;
   scope?(): AsyncRelation;
   clone(): AsyncRelation;
   skipPreloadingBang(): AsyncRelation;
   toAry(): unknown[] | null;
+  load(): Promise<object>;
   records(): Promise<unknown[]>;
+  execMainQuery(): ResultLike | Promise<ResultLike>;
+  execQueries(): Promise<unknown[]>;
+  withConnection<T>(block: () => Promise<T>): Promise<T>;
+  preloadAssociations(records: unknown[]): Promise<void>;
   inspect(): string | Promise<string>;
 }
 
