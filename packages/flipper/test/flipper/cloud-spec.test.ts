@@ -2,6 +2,7 @@ import { STDOUT } from "@blazetrails/ruby-compat/io";
 import { Net } from "@blazetrails/ruby-compat/net/protocol";
 import { env as ENV, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { Queue } from "@blazetrails/ruby-compat/queue";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Set } from "@blazetrails/ruby-compat/set";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,6 +35,16 @@ const defaults = () => ({
   percentage_of_actors: null,
   percentage_of_time: null,
 });
+
+const stubNew = (instance: Client, hashIncluding: Partial<ClientOptions>) =>
+  vi.mocked(Client).mockImplementation(function (options) {
+    for (const [key, value] of Object.entries(hashIncluding)) {
+      if (options?.[key as keyof ClientOptions] !== value) {
+        throw new RuntimeError("received :new with unexpected arguments");
+      }
+    }
+    return instance;
+  });
 
 describe("Flipper::Cloud", () => {
   const originalToken = ENV["FLIPPER_CLOUD_TOKEN"] ?? null;
@@ -121,54 +132,30 @@ describe("Flipper::Cloud", () => {
 
   it("can set debug_output", () => {
     const instance = new Client({ token: "asdf", url: CLIENT_URL } as ClientOptions);
-    const receiveNew = vi.mocked(Client).mockImplementation(function () {
-      return instance;
-    });
-    receiveNew.mockClear();
+    const receiveNew = stubNew(instance, { debugOutput: STDOUT });
     Cloud.new({ token: "asdf", debugOutput: STDOUT });
-    expect(receiveNew).toHaveBeenCalled();
-    for (const [options] of receiveNew.mock.calls) {
-      expect(options).toEqual(expect.objectContaining({ debugOutput: STDOUT }));
-    }
+    expect(receiveNew).toHaveBeenCalledWith(expect.objectContaining({ debugOutput: STDOUT }));
   });
 
   it("can set read_timeout", () => {
     const instance = new Client({ token: "asdf", url: CLIENT_URL } as ClientOptions);
-    const receiveNew = vi.mocked(Client).mockImplementation(function () {
-      return instance;
-    });
-    receiveNew.mockClear();
+    const receiveNew = stubNew(instance, { readTimeout: 1 });
     Cloud.new({ token: "asdf", readTimeout: 1 });
-    expect(receiveNew).toHaveBeenCalled();
-    for (const [options] of receiveNew.mock.calls) {
-      expect(options).toEqual(expect.objectContaining({ readTimeout: 1 }));
-    }
+    expect(receiveNew).toHaveBeenCalledWith(expect.objectContaining({ readTimeout: 1 }));
   });
 
   it("can set open_timeout", () => {
     const instance = new Client({ token: "asdf", url: CLIENT_URL } as ClientOptions);
-    const receiveNew = vi.mocked(Client).mockImplementation(function () {
-      return instance;
-    });
-    receiveNew.mockClear();
+    const receiveNew = stubNew(instance, { openTimeout: 1 });
     Cloud.new({ token: "asdf", openTimeout: 1 });
-    expect(receiveNew).toHaveBeenCalled();
-    for (const [options] of receiveNew.mock.calls) {
-      expect(options).toEqual(expect.objectContaining({ openTimeout: 1 }));
-    }
+    expect(receiveNew).toHaveBeenCalledWith(expect.objectContaining({ openTimeout: 1 }));
   });
 
   it("can set write_timeout", () => {
     const instance = new Client({ token: "asdf", url: CLIENT_URL } as ClientOptions);
-    const receiveNew = vi.mocked(Client).mockImplementation(function () {
-      return instance;
-    });
-    receiveNew.mockClear();
+    const receiveNew = stubNew(instance, { openTimeout: 1 });
     Cloud.new({ token: "asdf", openTimeout: 1 });
-    expect(receiveNew).toHaveBeenCalled();
-    for (const [options] of receiveNew.mock.calls) {
-      expect(options).toEqual(expect.objectContaining({ openTimeout: 1 }));
-    }
+    expect(receiveNew).toHaveBeenCalledWith(expect.objectContaining({ openTimeout: 1 }));
   });
 
   it("can import", async () => {
